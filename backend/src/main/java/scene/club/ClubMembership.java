@@ -72,16 +72,16 @@ public class ClubMembership {
     }
 
     /** 동아리를 만든 사람 (생성 3단계). 바로 활동 · 관리자 역할 */
-    public static ClubMembership owner(Long clubId, Long userId, Long adminRoleId) {
+    public static ClubMembership owner(Long clubId, Long userId, Long adminRoleId, Instant now) {
         ClubMembership m = new ClubMembership(clubId, userId, MembershipStatus.ACTIVE, adminRoleId);
-        m.joinedAt = Instant.now();
+        m.joinedAt = now;
         return m;
     }
 
     /** 가입 신청 (FN-68). 승인 전이라 역할이 없다 */
-    public static ClubMembership applicant(Long clubId, Long userId) {
+    public static ClubMembership applicant(Long clubId, Long userId, Instant now) {
         ClubMembership m = new ClubMembership(clubId, userId, MembershipStatus.PENDING, null);
-        m.appliedAt = Instant.now();
+        m.appliedAt = now;
         return m;
     }
 
