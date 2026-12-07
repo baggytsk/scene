@@ -3,6 +3,7 @@ package scene.club;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,9 @@ import scene.user.UserRepository;
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 class ClubRepositoryTest {
+
+    /** 엔티티 팩토리에 넘기는 시각 (서비스에서는 Clock이 준다) */
+    private static final Instant NOW = Instant.parse("2026-12-01T00:00:00Z");
 
     private static final String DEFERRED_FKS =
             "SET CONSTRAINTS clubs_owner_membership_fkey, clubs_default_join_role_fkey IMMEDIATE";
@@ -190,7 +194,7 @@ class ClubRepositoryTest {
     void 역할_없는_활동_부원은_거부된다() {
         CreatedClub created = createCrew("소유자", "크루A");
         User member = users.save(User.signUp("부원"));
-        memberships.saveAndFlush(ClubMembership.applicant(created.club().getId(), member.getId()));
+        memberships.saveAndFlush(ClubMembership.applicant(created.club().getId(), member.getId(), NOW));
 
         assertViolates(() -> jdbc.update(
                         "UPDATE club_memberships SET status = 'ACTIVE' WHERE club_id = ? AND user_id = ?",
@@ -202,7 +206,7 @@ class ClubRepositoryTest {
     void 이유_없이_활동_아님이_된_멤버십은_거부된다() {
         CreatedClub created = createCrew("소유자", "크루A");
         User member = users.save(User.signUp("부원"));
-        memberships.saveAndFlush(ClubMembership.applicant(created.club().getId(), member.getId()));
+        memberships.saveAndFlush(ClubMembership.applicant(created.club().getId(), member.getId(), NOW));
 
         assertViolates(() -> jdbc.update(
                         "UPDATE club_memberships SET status = 'INACTIVE' WHERE club_id = ? AND user_id = ?",
@@ -215,7 +219,7 @@ class ClubRepositoryTest {
         CreatedClub created = createCrew("소유자", "크루A");
 
         assertViolates(() -> memberships.saveAndFlush(
-                        ClubMembership.applicant(created.club().getId(), created.owner().getId())),
+                        ClubMembership.applicant(created.club().getId(), created.owner().getId(), NOW)),
                 "club_memberships_club_user_key");
     }
 
@@ -308,7 +312,7 @@ class ClubRepositoryTest {
                 new ClubRole(club.getId(), "관리자"),
                 new ClubRole(club.getId(), "멤버"),
                 new ClubRole(club.getId(), "뷰어")));
-        memberships.save(ClubMembership.owner(club.getId(), owner.getId(), created.get(0).getId()));
+        memberships.save(ClubMembership.owner(club.getId(), owner.getId(), created.get(0).getId(), NOW));
         club.changeDefaultJoinRole(created.get(1).getId());
         clubs.flush();
         jdbc.execute(DEFERRED_FKS);

@@ -1,0 +1,69 @@
+package scene.common.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 앱이 분기하는 에러 `code` 목록. 응답 본문의 `code`는 이 이름 그대로 나간다.
+ * 이름은 바꾸지 않는다 (앱이 의존). 문구(detail)는 사람이 읽는 기본 문구라 바꿔도 된다.
+ */
+public enum ErrorCode {
+
+    // 공통: 요청 형식
+    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "요청 형식이 올바르지 않습니다."),
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "이 요청을 할 권한이 없습니다."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+    NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "지원하지 않는 응답 형식입니다."),
+    PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청이 너무 큽니다."),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 본문 형식입니다."),
+
+    // 공통: 서버
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요."),
+    SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 뒤 다시 시도해 주세요."),
+
+    // 회원
+    ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "이미 가입한 계정입니다."),
+    NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임입니다."),
+
+    // 동아리
+    CLUB_NAME_TAKEN(HttpStatus.CONFLICT, "같은 학교에 같은 이름의 동아리가 있습니다."),
+    ROLE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 역할이 있습니다."),
+    MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String message() {
+        return message;
+    }
+
+    /**
+     * Spring · 서블릿 컨테이너가 상태 코드만 정한 에러(깨진 JSON · 405 · `/error` 등)의 `code`.
+     * 목록에 없는 상태는 4xx면 MALFORMED_REQUEST, 그 밖은 INTERNAL_ERROR.
+     */
+    public static ErrorCode forStatus(int status) {
+        return switch (status) {
+            case 400 -> MALFORMED_REQUEST;
+            case 401 -> UNAUTHORIZED;
+            case 403 -> FORBIDDEN;
+            case 404 -> NOT_FOUND;
+            case 405 -> METHOD_NOT_ALLOWED;
+            case 406 -> NOT_ACCEPTABLE;
+            case 413 -> PAYLOAD_TOO_LARGE;
+            case 415 -> UNSUPPORTED_MEDIA_TYPE;
+            case 503 -> SERVICE_UNAVAILABLE;
+            default -> status >= 400 && status < 500 ? MALFORMED_REQUEST : INTERNAL_ERROR;
+        };
+    }
+}
