@@ -1,0 +1,99 @@
+package scene.common.error;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+
+/**
+ * DB 제약 위반 → 에러 `code` 표 (한 곳).
+ *
+ * <p>서비스가 먼저 확인한다(예: 닉네임 중복 조회). DB 제약은 동시에 들어온 요청을 막는 마지막 방어선이고,
+ * 이 표는 그때의 응답을 정한다. 표에 없는 제약이 터지면 서비스가 먼저 막았어야 할 버그라 500으로 둔다.
+ *
+ * <p>새 SQL에 제약 · 유일 인덱스를 더하면 {@link #MAPPED}이나 {@link #NOT_FROM_USER_INPUT} 중 한 곳에 넣는다.
+ * 빠뜨리면 테스트가 실패한다.
+ */
+public final class ConstraintErrorCodes {
+
+    /** 동시 요청으로 터질 수 있는 제약 → 앱에 알릴 code */
+    static final Map<String, ErrorCode> MAPPED = Map.of(
+            "users_nickname_lower_key", ErrorCode.NICKNAME_TAKEN,
+            "login_methods_provider_user_key", ErrorCode.ALREADY_SIGNED_UP,
+            "clubs_school_name_key", ErrorCode.CLUB_NAME_TAKEN,
+            "club_roles_club_name_key", ErrorCode.ROLE_NAME_TAKEN,
+            "club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS);
+
+    /** 사용자 입력으로는 터지지 않는 제약 (서버가 만드는 값이거나 서비스가 먼저 막는다). 터지면 500 */
+    static final Set<String> NOT_FROM_USER_INPUT = Set.of(
+            // 기본 키 · 공개 ID: 서버(DB)가 만든다
+            "users_pkey", "users_public_id_key", "users_public_id_v7_check",
+            "login_methods_pkey",
+            "schools_pkey", "schools_public_id_key", "schools_public_id_v7_check",
+            "clubs_pkey", "clubs_public_id_key", "clubs_public_id_v7_check",
+            "club_roles_pkey", "club_roles_public_id_key", "club_roles_public_id_v7_check",
+            "club_role_permissions_pkey",
+            "club_memberships_pkey",
+            "membership_history_pkey",
+            // 복합 외래 키가 가리키려고 두는 유일 제약 (행마다 이미 유일한 열을 묶음)
+            "club_roles_club_id_id_key", "club_memberships_club_user_status_key",
+            // 학교 목록은 기준 데이터 (마이그레이션으로만 넣는다)
+            "schools_name_key",
+            // 값 범위 · 형식: 입력 검증이 먼저 막는다
+            "users_status_check", "users_nickname_required_check", "users_withdrawn_anonymized_check",
+            "users_nickname_length_check", "users_real_name_length_check",
+            "users_nickname_nfc_check", "users_real_name_nfc_check",
+            "login_methods_provider_check",
+            "clubs_type_check", "clubs_join_policy_check", "clubs_school_by_type_check",
+            "clubs_name_length_check", "clubs_name_nfc_check",
+            "clubs_owner_status_check", "clubs_owner_by_deleted_check",
+            "club_roles_name_length_check", "club_roles_name_nfc_check",
+            "club_role_permissions_permission_check",
+            "club_memberships_status_check", "club_memberships_role_by_status_check",
+            "club_memberships_end_reason_check",
+            "club_memberships_nickname_length_check", "club_memberships_nickname_nfc_check",
+            "membership_history_action_check",
+            // 외래 키: 서비스가 대상을 먼저 찾고(없으면 404), 상태 전환은 한 트랜잭션에서 함께 한다
+            "login_methods_user_id_fkey",
+            "clubs_school_id_fkey", "clubs_owner_membership_fkey", "clubs_default_join_role_fkey",
+            "club_roles_club_id_fkey",
+            "club_role_permissions_role_id_fkey",
+            "club_memberships_club_id_fkey", "club_memberships_user_id_fkey", "club_memberships_role_fkey",
+            "membership_history_membership_fkey", "membership_history_actor_user_id_fkey",
+            "membership_history_from_role_fkey", "membership_history_to_role_fkey");
+
+    /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
+    private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");
+
+    private ConstraintErrorCodes() {
+    }
+
+    /** 위반한 제약. 유일 인덱스 위반이면 인덱스 이름이 constraint에 들어온다 */
+    public record Violation(String sqlState, String constraint) {
+
+        /** 표에 있으면 그 code, 없으면 빈 값 (→ 500) */
+        public Optional<ErrorCode> errorCode() {
+            return Optional.ofNullable(MAPPED.get(constraint));
+        }
+    }
+
+    /**
+     * 예외의 원인 사슬에서 PostgreSQL 제약 위반을 찾는다.
+     * save · flush · SET CONSTRAINTS · 커밋 어디서 터져 무엇으로 감싸졌든 같은 결과가 나온다.
+     */
+    public static Optional<Violation> find(Throwable thrown) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable t = thrown; t != null && seen.add(t); t = t.getCause()) {
+            if (t instanceof PSQLException psql && CONSTRAINT_STATES.contains(psql.getSQLState())) {
+                ServerErrorMessage message = psql.getServerErrorMessage();
+                if (message != null && message.getConstraint() != null) {
+                    return Optional.of(new Violation(psql.getSQLState(), message.getConstraint()));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+}
