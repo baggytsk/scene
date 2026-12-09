@@ -1,0 +1,5 @@
+# 테스트 전용 설정 (classpath:/config/application.yml은 본 application.yml 위에 덮인다)
+scene:
+  auth:
+    # 테스트 컨텍스트마다 무작위 서명 키. 키 값을 저장소에 두지 않는다
+    generate-dev-secret: true

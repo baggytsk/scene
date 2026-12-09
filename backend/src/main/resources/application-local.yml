@@ -1,5 +1,14 @@
 # bootRun(local 프로필) 전용 개발 설정
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
 scene:
+  auth:
+    # SCENE_AUTH_TOKEN_SECRET이 없으면 시작할 때마다 무작위 키 (재시작하면 로그인이 풀린다)
+    generate-dev-secret: true
   web:
     # Expo 웹 개발 서버
     allowed-origins:

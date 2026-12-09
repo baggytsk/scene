@@ -15,8 +15,9 @@ import scene.common.security.SceneHttpSecurity;
  * 테스트 전용 경로(/test/**)의 필터 체인. 본 체인과 **같은 필터 · 같은 거부 응답**을 쓰고 경로 규칙만 테스트용이다.
  * 본 체인보다 먼저 맞춰 보도록 순서를 앞에 둔다.
  *
- * <p>토큰 검증기는 문자열로 결과를 정하는 가짜다 (진짜 서명 검증은 로그인 API).
- * {@code "expired"} → 만료 · {@code "forged"} → 위조 · {@code "valid:<회원 공개 ID>"} → 유효.
+ * <p>토큰 검증기는 문자열로 결과를 정하는 가짜다 (필터 · 경로 규칙만 보는 테스트용, 진짜 토큰은 {@link TestTokens}).
+ * {@code "expired"} → 만료 · {@code "forged"} → 위조 · {@code "valid:<회원 공개 ID>:<세션 공개 ID>"} → 유효.
+ * 진짜 토큰 테스트는 이 설정을 import하지 않는다 (가짜 검증기가 @Primary라 진짜를 가린다).
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestSecurityConfiguration {
@@ -24,8 +25,8 @@ public class TestSecurityConfiguration {
     public static final String EXPIRED = "expired";
     public static final String FORGED = "forged";
 
-    public static String validTokenFor(UUID userPublicId) {
-        return "valid:" + userPublicId;
+    public static String validTokenFor(TestUsers.TestLogin login) {
+        return "valid:" + login.userPublicId() + ":" + login.sessionPublicId();
     }
 
     @Bean
@@ -49,9 +50,10 @@ public class TestSecurityConfiguration {
                 return new AccessTokenVerifier.Expired();
             }
             if (token.startsWith("valid:")) {
+                String[] ids = token.substring(6).split(":");
                 try {
-                    return new AccessTokenVerifier.Valid(UUID.fromString(token.substring(6)), UUID.randomUUID());
-                } catch (IllegalArgumentException e) {
+                    return new AccessTokenVerifier.Valid(UUID.fromString(ids[0]), UUID.fromString(ids[1]));
+                } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
                     return new AccessTokenVerifier.Invalid();
                 }
             }

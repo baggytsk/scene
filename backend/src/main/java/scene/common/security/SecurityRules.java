@@ -33,6 +33,8 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/actuator/health").permitAll()
                 // 로그인 · refresh · 로그아웃: Access 대신 OAuth 응답 · 가입 토큰 · Refresh 토큰을 본다
                 .requestMatchers("/auth/**").permitAll()
+                // API 문서 (springdoc). 기본 꺼짐이라 local 프로필이 아니면 404
+                .requestMatchers(GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 탈퇴 복구: 탈퇴 대기 본인만

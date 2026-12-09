@@ -2,7 +2,6 @@ package scene.common.security;
 
 import java.util.List;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 /**
@@ -14,9 +13,9 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 public final class TokenHolder extends AbstractAuthenticationToken {
 
     private final UUID userPublicId;
-    private final @Nullable UUID sessionPublicId;
+    private final UUID sessionPublicId;
 
-    public TokenHolder(UUID userPublicId, @Nullable UUID sessionPublicId) {
+    public TokenHolder(UUID userPublicId, UUID sessionPublicId) {
         super(List.of());
         this.userPublicId = userPublicId;
         this.sessionPublicId = sessionPublicId;
@@ -27,8 +26,8 @@ public final class TokenHolder extends AbstractAuthenticationToken {
         return userPublicId;
     }
 
-    /** 로그인 세션 끊김 확인은 로그인 API에서 (세션 표가 그때 생긴다) */
-    public @Nullable UUID sessionPublicId() {
+    /** 이 토큰이 나온 로그인 세션. 회원 상태 필터가 끊겼는지 본다 */
+    public UUID sessionPublicId() {
         return sessionPublicId;
     }
 
