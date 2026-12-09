@@ -13,6 +13,13 @@ public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "이 요청을 할 권한이 없습니다."),
+
+    // 인증 · 접근 (앱은 TOKEN_EXPIRED면 refresh, UNAUTHORIZED면 다시 로그인)
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다."),
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정입니다."),
+    WITHDRAWAL_PENDING(HttpStatus.FORBIDDEN, "탈퇴 신청 중인 계정입니다."),
+    ORIGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "허용되지 않은 출처의 요청입니다."),
+
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없습니다."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
     NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "지원하지 않는 응답 형식입니다."),
