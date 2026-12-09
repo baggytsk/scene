@@ -37,7 +37,17 @@ logging:
   pattern:
     level: "%5p [%X{requestId:-}]"
 
+# API 문서는 켜는 프로필에서만 (local). 운영 프로필을 빠뜨려도 노출되지 않게 기본은 끈다
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 scene:
+  auth:
+    # Access 토큰 서명 키 (Base64, 32바이트 이상). 없으면 시작하지 않는다
+    token-secret: ${SCENE_AUTH_TOKEN_SECRET:}
   web:
     # CORS 허용 출처 = CSRF(Origin 검사) 허용 목록. 운영 주소는 배포 때, 개발 주소는 application-local.yml
     allowed-origins: []
