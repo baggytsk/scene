@@ -1,0 +1,6 @@
+# bootRun(local 프로필) 전용 개발 설정
+scene:
+  web:
+    # Expo 웹 개발 서버
+    allowed-origins:
+      - http://localhost:8081
