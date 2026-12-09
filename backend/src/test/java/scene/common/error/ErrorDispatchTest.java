@@ -18,13 +18,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import scene.TestcontainersConfiguration;
 import scene.common.web.RequestIdFilter;
+import scene.support.TestSecurityConfiguration;
 
 /**
  * 필터 · 서블릿 단계 에러는 전역 처리기를 지나지 않고 서블릿 컨테이너가 /error로 넘긴다.
  * MockMvc는 이 넘기기를 하지 않아서 실제 HTTP로 확인한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({TestcontainersConfiguration.class, ErrorDispatchTest.FailingFilters.class})
+@Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class, ErrorDispatchTest.FailingFilters.class})
 class ErrorDispatchTest {
 
     @LocalServerPort

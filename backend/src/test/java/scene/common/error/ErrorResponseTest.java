@@ -29,9 +29,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RestController;
 import scene.TestcontainersConfiguration;
 import scene.common.web.RequestIdFilter;
+import scene.support.TestSecurityConfiguration;
 
 /**
  * 컨트롤러까지 온 에러가 모두 RFC 9457 + code + requestId로 나오는지 (테스트 전용 컨트롤러로 확인).
@@ -39,7 +41,7 @@ import scene.common.web.RequestIdFilter;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, ErrorResponseTest.TestController.class})
+@Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class, ErrorResponseTest.TestController.class})
 class ErrorResponseTest {
 
     private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -116,6 +118,12 @@ class ErrorResponseTest {
     }
 
     @Test
+    void 커밋_때_터지는_지연_외래_키_위반도_전역_처리기가_잡는다() throws Exception {
+        expectProblem(mockMvc.perform(post("/test/errors/club-without-owner")), 500, "INTERNAL_ERROR")
+                .andExpect(content().string(not(containsString("clubs_owner_membership_fkey"))));
+    }
+
+    @Test
     void 요청_ID는_서버가_만들고_들어온_값은_쓰지_않는다() throws Exception {
         mockMvc.perform(get("/test/errors/ok").header(RequestIdFilter.HEADER, "evil\nforged-id"))
                 .andExpect(status().isOk())
@@ -143,9 +151,11 @@ class ErrorResponseTest {
     static class TestController {
 
         private final JdbcTemplate jdbc;
+        private final TransactionTemplate tx;
 
-        TestController(JdbcTemplate jdbc) {
+        TestController(JdbcTemplate jdbc, TransactionTemplate tx) {
             this.jdbc = jdbc;
+            this.tx = tx;
         }
 
         @GetMapping("/ok")
@@ -178,6 +188,19 @@ class ErrorResponseTest {
         void duplicateNickname(@RequestParam String nickname) {
             jdbc.update("INSERT INTO users (status, nickname) VALUES ('ACTIVE', ?)", nickname);
             jdbc.update("INSERT INTO users (status, nickname) VALUES ('ACTIVE', ?)", nickname.toUpperCase());
+        }
+
+        /** 소유자 멤버십 없이 동아리만 만든 서비스 버그. 소유자 외래 키는 지연 검사라 INSERT는 통과하고 커밋 때 터진다 */
+        @PostMapping("/club-without-owner")
+        void clubWithoutOwner() {
+            tx.executeWithoutResult(s -> {
+                Long userId = jdbc.queryForObject(
+                        "INSERT INTO users (status, nickname) VALUES ('ACTIVE', ?) RETURNING id", Long.class,
+                        "c" + UUID.randomUUID().toString().substring(0, 8));
+                jdbc.update("""
+                        INSERT INTO clubs (type, name, region, owner_user_id, owner_status)
+                        VALUES ('CREW', '소유자 없는 크루', '서울', ?, 'ACTIVE')""", userId);
+            });
         }
 
         /** 입력 검증이 막았어야 할 값이 DB까지 간 상황 (버그) */
