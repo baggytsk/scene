@@ -91,7 +91,7 @@ class SecurityTest {
 
     @Test
     void 인증_방식_이름은_대소문자를_가리지_않는다() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         mockMvc.perform(get("/test/active/ok")
                         .header(HttpHeaders.AUTHORIZATION, "bearer " + TestSecurityConfiguration.validTokenFor(member)))
@@ -106,24 +106,24 @@ class SecurityTest {
 
     @Test
     void 유효_토큰의_활동_회원은_통과하고_상태_조회는_요청당_한_번() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         mockMvc.perform(get("/test/active/ok").header(HttpHeaders.AUTHORIZATION, bearerFor(member)))
                 .andExpect(status().isOk());
 
-        verify(memberStatusReader, times(1)).read(any());
+        verify(memberStatusReader, times(1)).read(any(), any());
     }
 
     @Test
     void 쿠키_토큰도_읽는다() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         mockMvc.perform(get("/test/active/ok").cookie(accessCookie(member))).andExpect(status().isOk());
     }
 
     @Test
     void 헤더가_있으면_쿠키는_보지_않는다() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         expectProblem(mockMvc.perform(get("/test/active/ok")
                         .header(HttpHeaders.AUTHORIZATION, bearer("forged")).cookie(accessCookie(member))),
@@ -135,15 +135,15 @@ class SecurityTest {
         expectProblem(mockMvc.perform(get("/test/public/ok")
                 .header(HttpHeaders.AUTHORIZATION, bearerFor(user(UserStatus.WITHDRAWN)))), 401, "UNAUTHORIZED");
         expectProblem(mockMvc.perform(get("/test/public/ok")
-                .header(HttpHeaders.AUTHORIZATION, bearerFor(UUID.randomUUID()))), 401, "UNAUTHORIZED");
+                .header(HttpHeaders.AUTHORIZATION, bearerFor(new TestUsers.TestLogin(UUID.randomUUID(), UUID.randomUUID())))),
+                401, "UNAUTHORIZED");
     }
 
     @Test
     void refresh_경로는_만료된_Access를_읽지_않는다() throws Exception {
-        // 0-2에는 refresh 컨트롤러가 없어 404. 401이 아니면 Access를 건너뛴 것이다
-        mockMvc.perform(post("/auth/refresh").cookie(new Cookie(AuthCookies.ACCESS, "expired"))
-                        .header(HttpHeaders.ORIGIN, WEB))
-                .andExpect(status().isNotFound());
+        // Access를 읽었다면 TOKEN_EXPIRED. Refresh 토큰이 없어서 컨트롤러가 UNAUTHORIZED를 낸 것이면 건너뛴 것이다
+        expectProblem(mockMvc.perform(post("/auth/refresh").cookie(new Cookie(AuthCookies.ACCESS, "expired"))
+                .header(HttpHeaders.ORIGIN, WEB)), 401, "UNAUTHORIZED");
     }
 
     // ── 회원 상태 · 경로 규칙 ──
@@ -245,7 +245,7 @@ class SecurityTest {
 
     @Test
     void 인증_쿠키_POST가_다른_Origin이면_403_ORIGIN_NOT_ALLOWED() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         expectProblem(mockMvc.perform(post("/test/active/ok").cookie(accessCookie(member))
                 .header(HttpHeaders.ORIGIN, "https://evil.example")), 403, "ORIGIN_NOT_ALLOWED");
@@ -253,7 +253,7 @@ class SecurityTest {
 
     @Test
     void 인증_쿠키_POST에_Origin이_없으면_403_ORIGIN_NOT_ALLOWED() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         expectProblem(mockMvc.perform(post("/test/active/ok").cookie(accessCookie(member))),
                 403, "ORIGIN_NOT_ALLOWED");
@@ -267,7 +267,7 @@ class SecurityTest {
 
     @Test
     void 인증_쿠키_POST가_허용_Origin이면_통과() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         mockMvc.perform(post("/test/active/ok").cookie(accessCookie(member)).header(HttpHeaders.ORIGIN, WEB))
                 .andExpect(status().isOk());
@@ -275,7 +275,7 @@ class SecurityTest {
 
     @Test
     void 헤더_토큰_POST는_Origin이_없어도_통과() throws Exception {
-        UUID member = user(UserStatus.ACTIVE);
+        TestUsers.TestLogin member = user(UserStatus.ACTIVE);
 
         mockMvc.perform(post("/test/active/ok").header(HttpHeaders.AUTHORIZATION, bearerFor(member)))
                 .andExpect(status().isOk());
@@ -312,19 +312,19 @@ class SecurityTest {
 
     // ── 도우미 ──
 
-    private UUID user(UserStatus status) {
-        return TestUsers.create(jdbc, tx, status);
+    private TestUsers.TestLogin user(UserStatus status) {
+        return TestUsers.login(jdbc, tx, status);
     }
 
     private static String bearer(String token) {
         return "Bearer " + token;
     }
 
-    private static String bearerFor(UUID member) {
+    private static String bearerFor(TestUsers.TestLogin member) {
         return bearer(TestSecurityConfiguration.validTokenFor(member));
     }
 
-    private static Cookie accessCookie(UUID member) {
+    private static Cookie accessCookie(TestUsers.TestLogin member) {
         return new Cookie(AuthCookies.ACCESS, TestSecurityConfiguration.validTokenFor(member));
     }
 

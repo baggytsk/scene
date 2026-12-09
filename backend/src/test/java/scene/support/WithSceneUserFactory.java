@@ -1,6 +1,5 @@
 package scene.support;
 
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContext;
@@ -19,9 +18,9 @@ class WithSceneUserFactory implements WithSecurityContextFactory<WithSceneUser> 
 
     @Override
     public SecurityContext createSecurityContext(WithSceneUser annotation) {
-        UUID publicId = TestUsers.create(jdbc, tx, annotation.status());
+        TestUsers.TestLogin login = TestUsers.login(jdbc, tx, annotation.status());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(new TokenHolder(publicId, null));
+        context.setAuthentication(new TokenHolder(login.userPublicId(), login.sessionPublicId()));
         return context;
     }
 }
