@@ -1,0 +1,49 @@
+package scene.common.security;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Optional;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import scene.common.error.ErrorCode;
+import scene.common.error.ProblemWriter;
+import scene.user.UserStatus;
+
+/**
+ * 토큰의 공개 ID로 회원의 **지금** 상태를 DB에서 읽어 권한으로 바꾼다.
+ * 상태를 토큰에만 실으면 정지 · 탈퇴 신청 뒤에도 Access가 만료(30분)까지 통한다.
+ *
+ * <p>없는 회원 · 탈퇴 완료는 401 UNAUTHORIZED를 바로 쓰고 멈춘다. 정지 · 탈퇴 대기는 인증은 하고
+ * 경로 규칙이 허용한 곳만 통과한다 (거부 code는 {@link DenialCodes}).
+ * 로그인 세션 끊김 확인은 세션 표가 생기는 로그인 API에서 같은 조회에 더한다.
+ */
+final class MemberStatusFilter extends OncePerRequestFilter {
+
+    private final MemberStatusReader reader;
+    private final ProblemWriter problemWriter;
+
+    MemberStatusFilter(MemberStatusReader reader, ProblemWriter problemWriter) {
+        this.reader = reader;
+        this.problemWriter = problemWriter;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        if (SecurityContextHolder.getContext().getAuthentication() instanceof TokenHolder holder) {
+            Optional<MemberStatusReader.Member> member = reader.read(holder.userPublicId());
+            if (member.isEmpty() || member.get().status() == UserStatus.WITHDRAWN) {
+                SecurityContextHolder.clearContext();
+                problemWriter.write(request, response, ErrorCode.UNAUTHORIZED);
+                return;
+            }
+            SceneAuthentication authentication =
+                    new SceneAuthentication(member.get().id(), holder.userPublicId(), member.get().status());
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        }
+        chain.doFilter(request, response);
+    }
+}

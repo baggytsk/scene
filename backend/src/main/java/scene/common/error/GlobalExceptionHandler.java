@@ -12,6 +12,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,6 +22,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import scene.common.security.DenialCodes;
 import scene.common.web.RequestIdFilter;
 
 /**
@@ -44,6 +47,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         } else {
             log.debug("요청 거부 {}", code);
         }
+        return respond(Problems.of(code, request));
+    }
+
+    /**
+     * 메서드 검사(@PreAuthorize 등)의 거부. 필터 단계 거부와 같은 함수로 code를 정한다.
+     * 이 처리가 없으면 아래 Exception 처리에 걸려 500이 된다.
+     */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    ResponseEntity<ProblemDetail> handleDenied(RuntimeException ex, HttpServletRequest request) {
+        ErrorCode code = DenialCodes.forCurrentUser();
+        log.info("메서드 검사 거부 {} {} {}", code, request.getRequestURI(), DenialCodes.describeCurrentUser());
         return respond(Problems.of(code, request));
     }
 
