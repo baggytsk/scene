@@ -1,6 +1,7 @@
 package scene.common.security;
 
 import jakarta.servlet.DispatcherType;
+import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
@@ -32,13 +33,15 @@ public class SceneHttpSecurity {
     private final MemberStatusReader memberStatusReader;
     private final ProblemWriter problemWriter;
     private final SceneWebProperties webProperties;
+    private final Clock clock;
 
     SceneHttpSecurity(AccessTokenVerifier verifier, MemberStatusReader memberStatusReader,
-            ProblemWriter problemWriter, SceneWebProperties webProperties) {
+            ProblemWriter problemWriter, SceneWebProperties webProperties, Clock clock) {
         this.verifier = verifier;
         this.memberStatusReader = memberStatusReader;
         this.problemWriter = problemWriter;
         this.webProperties = webProperties;
+        this.clock = clock;
     }
 
     public SecurityFilterChain build(HttpSecurity http,
@@ -58,7 +61,7 @@ public class SceneHttpSecurity {
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(denialHandler)
                         .accessDeniedHandler(denialHandler))
-                .addFilterBefore(new MemberStatusFilter(memberStatusReader, problemWriter), AuthorizationFilter.class)
+                .addFilterBefore(new MemberStatusFilter(memberStatusReader, problemWriter, clock), AuthorizationFilter.class)
                 .addFilterBefore(new AccessTokenFilter(verifier, problemWriter), MemberStatusFilter.class)
                 // CORS 필터보다 앞: 뒤에 두면 다른 출처 요청을 CORS 필터가 먼저 본문 없는 403으로 막아 code가 안 나간다
                 .addFilterBefore(new OriginCheckFilter(new HashSet<>(webProperties.allowedOrigins()), problemWriter),
