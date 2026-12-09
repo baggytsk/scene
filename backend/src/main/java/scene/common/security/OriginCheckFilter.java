@@ -46,6 +46,7 @@ final class OriginCheckFilter extends OncePerRequestFilter {
 
     private static boolean carriesAuthCookie(HttpServletRequest request) {
         return AccessTokenFilter.cookieValue(request, AuthCookies.ACCESS) != null
-                || AccessTokenFilter.cookieValue(request, AuthCookies.REFRESH) != null;
+                || AccessTokenFilter.cookieValue(request, AuthCookies.REFRESH) != null
+                || AccessTokenFilter.cookieValue(request, AuthCookies.SIGNUP) != null;
     }
 }

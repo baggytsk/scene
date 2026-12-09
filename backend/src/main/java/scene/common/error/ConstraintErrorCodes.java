@@ -39,6 +39,7 @@ public final class ConstraintErrorCodes {
             "club_memberships_pkey",
             "membership_history_pkey",
             "login_sessions_pkey", "login_sessions_public_id_key", "login_sessions_public_id_v7_check",
+            "oauth_exchange_codes_pkey", "oauth_exchange_codes_code_hash_key",
             // 복합 외래 키가 가리키려고 두는 유일 제약 (행마다 이미 유일한 열을 묶음)
             "club_roles_club_id_id_key", "club_memberships_club_user_status_key",
             // 학교 목록은 기준 데이터 (마이그레이션으로만 넣는다)
@@ -61,6 +62,8 @@ public final class ConstraintErrorCodes {
             "login_sessions_client_check", "login_sessions_refresh_hash_length_check",
             "login_sessions_previous_refresh_hash_length_check", "login_sessions_revoke_reason_check",
             "login_sessions_revoked_check", "login_sessions_expiry_check",
+            "oauth_exchange_codes_code_hash_length_check", "oauth_exchange_codes_code_challenge_length_check",
+            "oauth_exchange_codes_provider_check",
             // 외래 키: 서비스가 대상을 먼저 찾고(없으면 404), 상태 전환은 한 트랜잭션에서 함께 한다
             "login_methods_user_id_fkey",
             "clubs_school_id_fkey", "clubs_owner_membership_fkey", "clubs_default_join_role_fkey",

@@ -386,6 +386,15 @@ class AuthApiTest {
         assertThat(revokeReason(web)).isEqualTo("LOGOUT");
     }
 
+    // ── 카카오 키가 없을 때 ──
+
+    @Test
+    void 카카오_키가_없으면_카카오_경로만_503() throws Exception {
+        expectProblem(mockMvc.perform(get("/auth/kakao/authorize").param("client", "web")), 503,
+                "SERVICE_UNAVAILABLE");
+        mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
     // ── 도우미 ──
 
     private TestTokens.Login app() {

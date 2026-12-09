@@ -17,7 +17,7 @@ import scene.common.error.SceneException;
 import scene.common.security.AuthCookies;
 
 /**
- * 토큰 재발급 · 로그아웃. Access 토큰을 읽지 않는 경로다 (만료된 뒤에 부른다).
+ * 토큰 재발급 · 로그아웃 · 앱 소셜 로그인 코드 교환. Access 토큰을 읽지 않는 경로다 (만료된 뒤에 부른다).
  *
  * <p>Refresh 토큰은 웹 = 쿠키, 앱 = 본문. 본문에 있으면 본문만 본다.
  * 응답도 같은 방식: 웹은 Set-Cookie와 만료 시각만, 앱은 본문에 토큰 (앱 응답에는 Set-Cookie를 보내지 않는다).
@@ -27,10 +27,12 @@ import scene.common.security.AuthCookies;
 class AuthController {
 
     private final LoginSessionService sessions;
+    private final SocialLoginService socialLogin;
     private final Clock clock;
 
-    AuthController(LoginSessionService sessions, Clock clock) {
+    AuthController(LoginSessionService sessions, SocialLoginService socialLogin, Clock clock) {
         this.sessions = sessions;
+        this.socialLogin = socialLogin;
         this.clock = clock;
     }
 
@@ -71,6 +73,30 @@ class AuthController {
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clearAccess().toString())
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clearRefresh().toString())
                 .build();
+    }
+
+    /**
+     * 앱 소셜 로그인의 마지막 단계: 콜백이 앱 주소로 준 일회용 코드 + 앱이 처음 만든 PKCE verifier.
+     * 가입한 회원이면 토큰, 처음 온 사람이면 가입 토큰. 코드는 맞든 틀리든 한 번 쓰면 없어진다.
+     */
+    @PostMapping("/app/exchange")
+    ResponseEntity<?> exchange(@RequestBody ExchangeRequest body) {
+        if (body.code() == null || body.codeVerifier() == null) {
+            throw new SceneException(ErrorCode.UNAUTHORIZED);
+        }
+        return switch (socialLogin.exchange(body.code(), body.codeVerifier())) {
+            case SocialLoginService.Outcome.LoggedIn loggedIn -> ResponseEntity.ok(TokenResponse.forApp(loggedIn.tokens()));
+            case SocialLoginService.Outcome.Signup signup -> ResponseEntity.ok(
+                    new SignupResponse(signup.signupToken().token(), signup.signupToken().expiresAt()));
+            case SocialLoginService.Outcome.Rejected rejected -> throw new SceneException(ErrorCode.UNAUTHORIZED);
+        };
+    }
+
+    record ExchangeRequest(@Nullable String code, @Nullable String codeVerifier) {
+    }
+
+    /** 가입 화면으로: 이 토큰을 가입 API에 함께 보낸다 */
+    record SignupResponse(String signupToken, Instant signupTokenExpiresAt) {
     }
 
     /** 앱이 보내는 본문 */
