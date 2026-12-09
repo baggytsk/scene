@@ -1,0 +1,15 @@
+package scene.auth.kakao;
+
+/** 카카오와 주고받는 부분. 테스트는 가짜로 바꾼다 */
+public interface KakaoClient {
+
+    /** 사용자를 보낼 카카오 인가 주소 (state · PKCE challenge 포함) */
+    String authorizeUrl(String state, String codeChallenge);
+
+    /**
+     * 인가 코드를 카카오 토큰으로 바꾸고 카카오 회원번호를 읽는다. 카카오 토큰은 여기서 버린다 (저장하지 않음).
+     *
+     * @throws KakaoLoginException 카카오가 거절하거나 응답이 이상하면
+     */
+    String fetchUserId(String code, String codeVerifier);
+}

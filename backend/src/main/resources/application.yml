@@ -48,6 +48,13 @@ scene:
   auth:
     # Access 토큰 서명 키 (Base64, 32바이트 이상). 없으면 시작하지 않는다
     token-secret: ${SCENE_AUTH_TOKEN_SECRET:}
+    # 소셜 로그인이 끝나면 보낼 웹 앱 주소. 앱은 scene://auth (기본값)
+    web-url: ${SCENE_WEB_URL:}
+  # 카카오 로그인. 셋 중 하나라도 없으면 카카오 경로만 503 (서버는 뜬다). 키는 환경 변수로만
+  kakao:
+    client-id: ${SCENE_KAKAO_CLIENT_ID:}
+    client-secret: ${SCENE_KAKAO_CLIENT_SECRET:}
+    redirect-uri: ${SCENE_KAKAO_REDIRECT_URI:}
   web:
     # CORS 허용 출처 = CSRF(Origin 검사) 허용 목록. 운영 주소는 배포 때, 개발 주소는 application-local.yml
     allowed-origins: []
