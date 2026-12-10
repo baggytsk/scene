@@ -199,7 +199,7 @@ class ErrorResponseTest {
                         "c" + UUID.randomUUID().toString().substring(0, 8));
                 jdbc.update("""
                         INSERT INTO clubs (type, name, region, owner_user_id, owner_status)
-                        VALUES ('CREW', '소유자 없는 크루', '서울', ?, 'ACTIVE')""", userId);
+                        VALUES ('CREW', '소유자 없는 크루', 'SEOUL', ?, 'ACTIVE')""", userId);
             });
         }
 

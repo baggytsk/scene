@@ -10,12 +10,19 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 @EnableConfigurationProperties(SceneWebProperties.class)
 public class SecurityConfig {
+
+    /** {@code @PreAuthorize}를 감싼 애너테이션의 '{value}' 자리를 채운다 (@RequiresClubPermission) */
+    @Bean
+    static AnnotationTemplateExpressionDefaults templateExpressionDefaults() {
+        return new AnnotationTemplateExpressionDefaults();
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SceneHttpSecurity scene, PhotoRepository photos,

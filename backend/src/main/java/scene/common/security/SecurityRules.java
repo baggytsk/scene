@@ -55,6 +55,8 @@ public final class SecurityRules {
                 .requestMatchers(DELETE, "/me/withdrawal").hasAuthority(SceneAuthorities.WITHDRAWAL_PENDING)
                 // 사진 올리기: 활동 회원 (한도는 PhotoUploadFilter)
                 .requestMatchers(POST, "/photos").hasAuthority(SceneAuthorities.ACTIVE)
+                // 동아리 만들기: 활동 회원
+                .requestMatchers(POST, "/clubs").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

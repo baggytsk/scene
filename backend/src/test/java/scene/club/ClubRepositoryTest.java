@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import scene.TestcontainersConfiguration;
+import scene.common.code.Region;
 import scene.school.School;
 import scene.school.SchoolRepository;
 import scene.user.User;
@@ -75,7 +76,7 @@ class ClubRepositoryTest {
     @Test
     void 소유자_멤버십_없이_만든_동아리는_거부된다() {
         User owner = users.save(User.signUp("소유자"));
-        clubs.saveAndFlush(Club.create(ClubType.CREW, "크루A", null, "서울", owner.getId()));
+        clubs.saveAndFlush(Club.create(ClubType.CREW, "크루A", null, Region.SEOUL, owner.getId()));
 
         assertViolates(() -> jdbc.execute(DEFERRED_FKS), "clubs_owner_membership_fkey");
     }
@@ -110,7 +111,7 @@ class ClubRepositoryTest {
         User other = users.save(User.signUp("소유자B"));
 
         assertViolates(() -> clubs.saveAndFlush(
-                        Club.create(ClubType.CLUB, "hype", school.getId(), "서울", other.getId())),
+                        Club.create(ClubType.CLUB, "hype", school.getId(), Region.SEOUL, other.getId())),
                 "clubs_school_name_key");
     }
 
@@ -148,7 +149,7 @@ class ClubRepositoryTest {
     void 학교_없는_대학_동아리는_거부된다() {
         User owner = users.save(User.signUp("소유자"));
 
-        assertViolates(() -> clubs.saveAndFlush(Club.create(ClubType.CLUB, "Hype", null, "서울", owner.getId())),
+        assertViolates(() -> clubs.saveAndFlush(Club.create(ClubType.CLUB, "Hype", null, Region.SEOUL, owner.getId())),
                 "clubs_school_by_type_check");
     }
 
@@ -158,7 +159,7 @@ class ClubRepositoryTest {
         User owner = users.save(User.signUp("소유자"));
 
         assertViolates(() -> clubs.saveAndFlush(
-                        Club.create(ClubType.CREW, "크루A", school.getId(), "서울", owner.getId())),
+                        Club.create(ClubType.CREW, "크루A", school.getId(), Region.SEOUL, owner.getId())),
                 "clubs_school_by_type_check");
     }
 
@@ -307,7 +308,7 @@ class ClubRepositoryTest {
     /** 동아리 만들기는 한 트랜잭션 1~5단계 (서비스가 생기면 그쪽으로 옮긴다) */
     private CreatedClub createClub(ClubType type, Long schoolId, String ownerNickname, String name) {
         User owner = users.save(User.signUp(ownerNickname));
-        Club club = clubs.save(Club.create(type, name, schoolId, "서울", owner.getId()));
+        Club club = clubs.save(Club.create(type, name, schoolId, Region.SEOUL, owner.getId()));
         List<ClubRole> created = roles.saveAll(List.of(
                 new ClubRole(club.getId(), "관리자"),
                 new ClubRole(club.getId(), "멤버"),

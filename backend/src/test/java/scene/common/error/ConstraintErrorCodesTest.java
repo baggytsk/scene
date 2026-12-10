@@ -79,7 +79,7 @@ class ConstraintErrorCodesTest {
                     "INSERT INTO users (status, nickname) VALUES ('ACTIVE', 'commit') RETURNING id", Long.class);
             jdbc.update("""
                     INSERT INTO clubs (type, name, region, owner_user_id, owner_status)
-                    VALUES ('CREW', '커밋 크루', '서울', ?, 'ACTIVE')""", userId);
+                    VALUES ('CREW', '커밋 크루', 'SEOUL', ?, 'ACTIVE')""", userId);
         }));
 
         assertThat(thrown).isNotNull();
