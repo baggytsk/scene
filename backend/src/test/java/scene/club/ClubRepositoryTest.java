@@ -106,7 +106,7 @@ class ClubRepositoryTest {
 
     @Test
     void 같은_학교에_대소문자만_다른_같은_이름_동아리는_거부된다() {
-        School school = schools.save(new School("테스트대학교"));
+        School school = schools.save(new School("테스트대학교", Region.SEOUL));
         createClub(ClubType.CLUB, school.getId(), "소유자A", "Hype");
         User other = users.save(User.signUp("소유자B"));
 
@@ -117,8 +117,8 @@ class ClubRepositoryTest {
 
     @Test
     void 학교가_다르면_같은_이름_동아리를_만들_수_있다() {
-        School a = schools.save(new School("가대학교"));
-        School b = schools.save(new School("나대학교"));
+        School a = schools.save(new School("가대학교", Region.SEOUL));
+        School b = schools.save(new School("나대학교", Region.SEOUL));
 
         createClub(ClubType.CLUB, a.getId(), "소유자A", "Hype");
         createClub(ClubType.CLUB, b.getId(), "소유자B", "Hype");
@@ -136,7 +136,7 @@ class ClubRepositoryTest {
 
     @Test
     void 지운_동아리의_이름은_같은_학교에서_다시_쓸_수_있다() {
-        School school = schools.save(new School("테스트대학교"));
+        School school = schools.save(new School("테스트대학교", Region.SEOUL));
         CreatedClub old = createClub(ClubType.CLUB, school.getId(), "소유자A", "Hype");
         deleteClub(old.club().getId());
 
@@ -155,7 +155,7 @@ class ClubRepositoryTest {
 
     @Test
     void 학교_달린_크루는_거부된다() {
-        School school = schools.save(new School("테스트대학교"));
+        School school = schools.save(new School("테스트대학교", Region.SEOUL));
         User owner = users.save(User.signUp("소유자"));
 
         assertViolates(() -> clubs.saveAndFlush(

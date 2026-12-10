@@ -32,7 +32,7 @@ public final class ConstraintErrorCodes {
             // 기본 키 · 공개 ID: 서버(DB)가 만든다
             "users_pkey", "users_public_id_key", "users_public_id_v7_check",
             "login_methods_pkey",
-            "schools_pkey", "schools_public_id_key", "schools_public_id_v7_check",
+            "schools_pkey", "schools_public_id_key", "schools_public_id_v7_check", "schools_region_check",
             "clubs_pkey", "clubs_public_id_key", "clubs_public_id_v7_check",
             "club_roles_pkey", "club_roles_public_id_key", "club_roles_public_id_v7_check",
             "club_role_permissions_pkey",

@@ -1,6 +1,8 @@
 package scene.club;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -9,23 +11,32 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.code.Region;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
-/** 동아리 만들기 (FN-2). 활동 회원만 (경로 규칙) */
+/** 동아리 만들기 (FN-2) · 찾기 · 미리보기 · 소개 고치기 (FN-22) */
 @RestController
 class ClubController {
 
     private final ClubCreationService creation;
+    private final ClubQueryService query;
+    private final ClubProfileService profile;
 
-    ClubController(ClubCreationService creation) {
+    ClubController(ClubCreationService creation, ClubQueryService query, ClubProfileService profile) {
         this.creation = creation;
+        this.query = query;
+        this.profile = profile;
     }
 
     @PostMapping("/clubs")
@@ -34,6 +45,47 @@ class ClubController {
                 body.schoolId(), body.region(), body.genres() == null ? Set.of() : EnumSet.copyOf(body.genres()),
                 body.intro(), Boolean.TRUE.equals(body.recruiting()), body.coverPhotoId()));
         return ResponseEntity.created(URI.create("/clubs/" + club.clubId())).body(club);
+    }
+
+    /** 찾기: 지운 동아리 빼고 최신순. 커서는 앞 응답의 {@code nextCursor}를 그대로 */
+    @GetMapping("/clubs")
+    ClubSummary.Page search(@RequestParam(required = false) @Nullable @Size(max = 30) String q,
+            @RequestParam(required = false) @Nullable UUID school,
+            @RequestParam(required = false) @Nullable Region region,
+            @RequestParam(required = false) @Nullable @Size(max = 64) String cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return query.search(new ClubQueryService.Search(ProfileText.clean(q), school, region, cursor, size));
+    }
+
+    /** 미리보기. 로그인 여부에 따라 내 가입 상태가 달라 공유 캐시에 두지 않는다 */
+    @GetMapping("/clubs/{clubId}")
+    ResponseEntity<ClubPreview> preview(@Nullable SceneAuthentication user, @PathVariable UUID clubId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(query.preview(clubId, user == null ? null : user.userId()));
+    }
+
+    /** 소개 고치기: 통째로 바꾼다. 대표 사진을 빼려면 {@code coverPhotoId}를 비운다 */
+    @PutMapping("/clubs/{clubId}/profile")
+    ClubPreview updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
+            @Valid @RequestBody UpdateProfileRequest body) {
+        return profile.update(clubId, user.userId(), new ClubProfileService.Profile(body.region(),
+                body.genres().isEmpty() ? EnumSet.noneOf(Genre.class) : EnumSet.copyOf(body.genres()),
+                body.intro(), body.recruiting(), body.coverPhotoId()));
+    }
+
+    /**
+     * 나중에 더하는 필드는 빠지면 지금 값을 그대로 두는 선택 필드로 둔다 (업데이트하지 않은 앱이 빈 값으로 지우지 않게).
+     */
+    record UpdateProfileRequest(@NotNull Region region,
+            @NotNull Set<Genre> genres,
+            @Nullable @Size(max = 500) String intro,
+            @NotNull Boolean recruiting,
+            @Nullable UUID coverPhotoId) {
+
+        UpdateProfileRequest {
+            intro = ProfileText.clean(intro);
+        }
     }
 
     /**

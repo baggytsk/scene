@@ -98,6 +98,21 @@ public class PhotoService {
                 .update();
     }
 
+    /**
+     * 동아리 대표 사진을 뗀다 (바꾸기 · 빼기). 지울 사진은 요청 값이 아니라 그 동아리의 {@code cover_photo_id}에서만 읽는다.
+     * 대표 사진은 동아리 것이라 올린 사람을 보지 않는다 (바꾸는 운영진이 처음 올린 사람과 다를 수 있다). 권한은 부르는 쪽이 봤다.
+     * 동아리의 대표 사진 칸을 바꾸기 전에 부른다.
+     */
+    public void discardClubCover(long clubId) {
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE id = (SELECT cover_photo_id FROM clubs WHERE id = :club)
+                          AND purpose = 'CLUB_COVER' AND status = 'IN_USE'
+                        """)
+                .param("club", clubId)
+                .update();
+    }
+
     /** 붙인 사진의 공개 ID (주소를 만들 때) */
     public UUID publicIdOf(long photoId) {
         return photos.findById(photoId).map(Photo::publicId).orElseThrow();
