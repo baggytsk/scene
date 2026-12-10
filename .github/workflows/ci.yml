@@ -76,6 +76,9 @@ jobs:
             backend/*.gradle*
             backend/gradle/wrapper/gradle-wrapper.properties
       - run: ./gradlew build
+      # 테스트가 앱 타입의 원본(API 문서)을 다시 쓴다. 서버 API를 바꾸고 커밋하지 않았으면 실패
+      - name: API 문서가 커밋된 것과 같은지
+        run: git diff --exit-code -- ../app/src/api/openapi.json
 
   app:
     name: app typecheck · web build
@@ -93,6 +96,10 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - name: 앱 타입이 API 문서와 같은지
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts
       - run: npm run typecheck
       - run: npm run build:web
 

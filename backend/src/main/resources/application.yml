@@ -49,6 +49,9 @@ logging:
 
 # API 문서는 켜는 프로필에서만 (local). 운영 프로필을 빠뜨려도 노출되지 않게 기본은 끈다
 springdoc:
+  # 응답 형식을 */* 대신 JSON으로 적는다 (앱 타입 생성이 읽는다)
+  default-produces-media-type: application/json
+  writer-with-order-by-keys: true
   api-docs:
     enabled: false
   swagger-ui:

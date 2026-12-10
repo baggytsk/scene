@@ -1,6 +1,9 @@
 package scene.auth;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -80,6 +83,8 @@ class AuthController {
      * 가입한 회원이면 토큰, 처음 온 사람이면 가입 토큰. 코드는 맞든 틀리든 한 번 쓰면 없어진다.
      */
     @PostMapping("/app/exchange")
+    @ApiResponse(responseCode = "200", description = "회원이면 토큰, 처음 온 사람이면 가입 토큰 (signupToken이 있는지로 가른다)",
+            content = @Content(schema = @Schema(oneOf = {TokenResponse.class, SignupResponse.class})))
     ResponseEntity<?> exchange(@RequestBody ExchangeRequest body) {
         if (body.code() == null || body.codeVerifier() == null) {
             throw new SceneException(ErrorCode.UNAUTHORIZED);
