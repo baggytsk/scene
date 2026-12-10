@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import scene.common.security.DenialCodes;
 import scene.common.web.RequestIdFilter;
@@ -77,6 +78,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     return ErrorCode.INTERNAL_ERROR;
                 });
         return respond(Problems.of(code, request));
+    }
+
+    /**
+     * multipart 한도(파일 10MB · 요청 11MB) 초과. 지금 multipart를 받는 곳은 사진뿐이라 사진 code로 낸다.
+     * 상태별 code({@link ErrorCode#forStatus})는 413을 일반 code로 두어 다른 API의 413이 사진 code가 되지 않게.
+     */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ErrorCode code = ErrorCode.PHOTO_TOO_LARGE;
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), code.message());
+        problem.setProperty(Problems.CODE, code.name());
+        log.debug("요청 거부 {}", code);
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), code.status(), request);
     }
 
     /** 본문 @Valid 실패 */

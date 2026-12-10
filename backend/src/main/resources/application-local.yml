@@ -13,6 +13,10 @@ scene:
   # 키(SCENE_KAKAO_CLIENT_ID · SCENE_KAKAO_CLIENT_SECRET)는 환경 변수로. 콜백 주소는 카카오 콘솔에도 같은 값을 등록
   kakao:
     redirect-uri: http://localhost:8080/auth/kakao/callback
+  # 사진은 로컬 폴더에, 공개 사진은 서버가 /local-photos/public/**로 내보낸다. 실기기는 cdn-url을 LAN 주소로
+  photos:
+    cdn-url: http://localhost:8080/local-photos
+    local-dir: build/local-photos
   web:
     # Expo 웹 개발 서버
     allowed-origins:
