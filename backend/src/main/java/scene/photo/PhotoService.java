@@ -88,6 +88,22 @@ public class PhotoService {
     }
 
     /**
+     * 붙여 쓰던 사진을 뗀다 (프로필 사진 바꾸기 · 빼기). 부르는 쪽 트랜잭션 안에서 {@code DELETED} 표시만 하고
+     * 파일은 정리 일괄 처리가 지운다: 되돌려져도 프로필이 없는 파일을 가리키지 않게.
+     */
+    public void discard(long photoId, long ownerUserId) {
+        jdbc.sql("UPDATE photos SET status = 'DELETED' WHERE id = :id AND owner_user_id = :owner AND status = 'IN_USE'")
+                .param("id", photoId)
+                .param("owner", ownerUserId)
+                .update();
+    }
+
+    /** 붙인 사진의 공개 ID (주소를 만들 때) */
+    public UUID publicIdOf(long photoId) {
+        return photos.findById(photoId).map(Photo::publicId).orElseThrow();
+    }
+
+    /**
      * 내가 올린 · 같은 용도 · 같은 동아리 · 붙이지 않은 · 24시간 안의 사진을 붙인다 (조건부 UPDATE 한 번이라
      * 같은 사진을 동시에 붙여도 하나만 된다). 아니면 400 PHOTO_NOT_USABLE. 사진의 내부 ID를 돌려준다.
      *

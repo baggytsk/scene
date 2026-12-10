@@ -200,8 +200,7 @@ class SecurityTest {
     @Test
     @WithSceneUser(status = UserStatus.SUSPENDED)
     void 정지_회원도_내_정보_보기는_규칙을_통과한다() throws Exception {
-        // 컨트롤러는 로그인 API에서 생긴다. 404면 규칙은 통과한 것이다
-        mockMvc.perform(get("/me")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/me")).andExpect(status().isOk());
     }
 
     @Test

@@ -14,7 +14,7 @@ import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 
 /** 처리 테스트용 사진을 코드로 만든다 (실제 위치가 든 사진을 레포에 두지 않는다) */
-final class TestImages {
+public final class TestImages {
 
     static final Color RED = new Color(220, 20, 20);
 
@@ -41,7 +41,7 @@ final class TestImages {
         return write(image, "png");
     }
 
-    static byte[] jpeg(int width, int height) {
+    public static byte[] jpeg(int width, int height) {
         return jpeg(marked(width, height));
     }
 
