@@ -34,6 +34,9 @@ public enum ErrorCode {
     // 회원
     ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "이미 가입한 계정입니다."),
     NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임입니다."),
+    TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요."),
+    NICKNAME_CHANGE_TOO_SOON(HttpStatus.CONFLICT, "닉네임은 30일에 한 번 바꿀 수 있습니다."),
+    REAL_NAME_LOCKED(HttpStatus.CONFLICT, "실명은 한 번만 고칠 수 있습니다."),
 
     // 사진
     PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "jpg · png 사진만 올릴 수 있습니다."),
