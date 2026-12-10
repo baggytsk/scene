@@ -28,6 +28,9 @@ public final class SecurityRules {
             PathPatternRequestMatcher.withDefaults().matcher("/auth/**"),
             PathPatternRequestMatcher.withDefaults().matcher(GET, "/local-photos/**"));
 
+    /** 경로의 공개 ID (UUID 문자열) */
+    private static final String UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
     /** 계정 상태와 상관없이 본인이 쓸 수 있는 권한 (활동 · 탈퇴 대기 · 정지) */
     private static final String[] ANY_MEMBER =
             {SceneAuthorities.ACTIVE, SceneAuthorities.WITHDRAWAL_PENDING, SceneAuthorities.SUSPENDED};
@@ -57,6 +60,10 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/photos").hasAuthority(SceneAuthorities.ACTIVE)
                 // 동아리 만들기: 활동 회원
                 .requestMatchers(POST, "/clubs").hasAuthority(SceneAuthorities.ACTIVE)
+                // 학교 고르기 · 동아리 찾기 · 미리보기: 공개. 미리보기는 공개 ID 모양만 (뒤에 생길 /clubs/mine 같은 경로가 열리지 않게)
+                .requestMatchers(GET, "/schools", "/clubs", "/clubs/{clubId:" + UUID_PATTERN + "}").permitAll()
+                // 동아리 소개 고치기: 활동 회원 + 메서드의 CLUB_MANAGE
+                .requestMatchers(PUT, "/clubs/{clubId}/profile").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

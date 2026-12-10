@@ -188,13 +188,14 @@ class SecurityTest {
 
     @Test
     void 본_규칙에_없는_경로는_비로그인_401() throws Exception {
-        expectProblem(mockMvc.perform(get("/clubs")), 401, "UNAUTHORIZED");
+        // 미리보기는 공개 ID 모양만 열려 있다
+        expectProblem(mockMvc.perform(get("/clubs/mine")), 401, "UNAUTHORIZED");
     }
 
     @Test
     @WithSceneUser
     void 본_규칙에_없는_경로는_로그인하면_403_FORBIDDEN() throws Exception {
-        expectProblem(mockMvc.perform(get("/clubs")), 403, "FORBIDDEN");
+        expectProblem(mockMvc.perform(get("/clubs/mine")), 403, "FORBIDDEN");
     }
 
     @Test

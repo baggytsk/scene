@@ -1,0 +1,184 @@
+package scene.club;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import scene.common.code.Genre;
+import scene.common.code.Region;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+import scene.common.sql.Like;
+import scene.photo.PhotoKeys;
+import scene.photo.PhotoUrls;
+
+/** 동아리 찾기 · 미리보기 (FN-22). 공개라 동아리 권한 검사가 없다. 지운 동아리는 나오지 않는다 */
+@Service
+public class ClubQueryService {
+
+    /** 가입 신청이 저절로 끝나는 기간. 일괄 처리 전에도 읽을 때 지난 신청은 대기로 보지 않는다 */
+    static final Duration APPLICATION_TTL = Duration.ofDays(30);
+
+    private static final String CLUB_COLUMNS = """
+            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
+                   s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
+            FROM clubs c
+            LEFT JOIN schools s ON s.id = c.school_id
+            LEFT JOIN photos p ON p.id = c.cover_photo_id
+            WHERE c.deleted_at IS NULL
+            """;
+
+    private final JdbcClient jdbc;
+    private final PhotoUrls photoUrls;
+    private final Clock clock;
+
+    ClubQueryService(JdbcClient jdbc, PhotoUrls photoUrls, Clock clock) {
+        this.jdbc = jdbc;
+        this.photoUrls = photoUrls;
+        this.clock = clock;
+    }
+
+    /** 찾기 조건. 비어 있는 조건은 걸지 않는다 */
+    public record Search(@Nullable String q, @Nullable UUID schoolId, @Nullable Region region,
+            @Nullable String cursor, int size) {
+    }
+
+    /** 최신순(공개 ID 내림차순) 한 페이지. 한 개 더 읽어 다음이 있는지 본다 */
+    @Transactional(readOnly = true)
+    public ClubSummary.Page search(Search search) {
+        StringBuilder sql = new StringBuilder(CLUB_COLUMNS);
+        Map<String, Object> params = new HashMap<>();
+        if (search.q() != null && !search.q().isBlank()) {
+            sql.append(" AND lower(c.name) LIKE lower(:pattern)");
+            params.put("pattern", Like.contains(search.q().strip()));
+        }
+        if (search.schoolId() != null) {
+            sql.append(" AND s.public_id = :school");
+            params.put("school", search.schoolId());
+        }
+        if (search.region() != null) {
+            sql.append(" AND c.region = :region");
+            params.put("region", search.region().name());
+        }
+        if (search.cursor() != null) {
+            sql.append(" AND c.public_id < :cursor");
+            params.put("cursor", ClubCursor.decode(search.cursor()));
+        }
+        sql.append(" ORDER BY c.public_id DESC LIMIT :limit");
+        params.put("limit", search.size() + 1);
+
+        List<Row> rows = new ArrayList<>(jdbc.sql(sql.toString()).params(params).query(this::row).list());
+        String next = null;
+        if (rows.size() > search.size()) {
+            rows = rows.subList(0, search.size());
+            next = ClubCursor.encode(rows.getLast().publicId());
+        }
+        List<Long> ids = rows.stream().map(Row::id).toList();
+        Map<Long, List<Genre>> genres = genres(ids);
+        Map<Long, Integer> counts = memberCounts(ids);
+        List<ClubSummary> items = rows.stream()
+                .map(r -> new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
+                        genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
+                        counts.getOrDefault(r.id(), 0)))
+                .toList();
+        return new ClubSummary.Page(items, next);
+    }
+
+    /** 미리보기. 없거나 지운 동아리는 404 CLUB_NOT_FOUND. {@code userId}는 로그인했을 때만 */
+    @NoClubPermission("공개 미리보기")
+    @Transactional(readOnly = true)
+    public ClubPreview preview(UUID clubId, @Nullable Long userId) {
+        Row r = jdbc.sql(CLUB_COLUMNS + " AND c.public_id = :club")
+                .param("club", clubId)
+                .query(this::row)
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        List<Long> ids = List.of(r.id());
+        return new ClubPreview(r.publicId(), r.type(), r.name(), r.school(), r.region(),
+                genres(ids).getOrDefault(r.id(), List.of()), r.intro(), r.recruiting(), r.joinPolicy(),
+                cover(r.coverPublicId()), r.createdAt(), memberCounts(ids).getOrDefault(r.id(), 0),
+                userId == null ? null : myMembership(r.id(), userId));
+    }
+
+    /** 신청 대기(30일 안) · 활동만. 끝난 멤버십 · 지난 신청은 없음 */
+    private ClubPreview.@Nullable MyMembership myMembership(long clubId, long userId) {
+        Instant cutoff = clock.instant().minus(APPLICATION_TTL);
+        return jdbc.sql("""
+                        SELECT status FROM club_memberships
+                        WHERE club_id = :club AND user_id = :user
+                          AND (status = 'ACTIVE'
+                               OR (status = 'PENDING' AND (applied_at IS NULL OR applied_at > :cutoff)))
+                        """)
+                .param("club", clubId)
+                .param("user", userId)
+                .param("cutoff", Timestamp.from(cutoff))
+                .query((rs, n) -> new ClubPreview.MyMembership(MembershipStatus.valueOf(rs.getString("status"))))
+                .optional()
+                .orElse(null);
+    }
+
+    private Map<Long, List<Genre>> genres(Collection<Long> clubIds) {
+        Map<Long, List<Genre>> result = new HashMap<>();
+        if (clubIds.isEmpty()) {
+            return result;
+        }
+        jdbc.sql("SELECT club_id, genre FROM club_genres WHERE club_id IN (:ids) ORDER BY club_id, genre")
+                .param("ids", clubIds)
+                .query(rs -> {
+                    result.computeIfAbsent(rs.getLong("club_id"), k -> new ArrayList<>())
+                            .add(Genre.valueOf(rs.getString("genre")));
+                });
+        result.values().forEach(list -> list.sort(null));
+        return result;
+    }
+
+    private Map<Long, Integer> memberCounts(Collection<Long> clubIds) {
+        Map<Long, Integer> result = new HashMap<>();
+        if (clubIds.isEmpty()) {
+            return result;
+        }
+        jdbc.sql("""
+                        SELECT club_id, count(*) AS n FROM club_memberships
+                        WHERE club_id IN (:ids) AND status = 'ACTIVE'
+                        GROUP BY club_id
+                        """)
+                .param("ids", clubIds)
+                .query(rs -> {
+                    result.put(rs.getLong("club_id"), rs.getInt("n"));
+                });
+        return result;
+    }
+
+    private ClubView.@Nullable Cover cover(@Nullable UUID photoId) {
+        return photoId == null ? null
+                : new ClubView.Cover(photoId, photoUrls.published(photoId, PhotoKeys.Variant.DISPLAY),
+                        photoUrls.published(photoId, PhotoKeys.Variant.THUMB));
+    }
+
+    private Row row(ResultSet rs, int rowNum) throws SQLException {
+        UUID schoolId = rs.getObject("school_public_id", UUID.class);
+        return new Row(rs.getLong("id"), rs.getObject("public_id", UUID.class),
+                ClubType.valueOf(rs.getString("type")), rs.getString("name"),
+                schoolId == null ? null : new ClubView.SchoolRef(schoolId, rs.getString("school_name")),
+                Region.valueOf(rs.getString("region")), rs.getString("intro"), rs.getBoolean("recruiting"),
+                JoinPolicy.valueOf(rs.getString("join_policy")), rs.getTimestamp("created_at").toInstant(),
+                rs.getObject("cover_public_id", UUID.class));
+    }
+
+    private record Row(long id, UUID publicId, ClubType type, String name, ClubView.@Nullable SchoolRef school,
+            Region region, @Nullable String intro, boolean recruiting, JoinPolicy joinPolicy, Instant createdAt,
+            @Nullable UUID coverPublicId) {
+    }
+}

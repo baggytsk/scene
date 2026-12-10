@@ -107,6 +107,10 @@ public class Club {
         this.recruiting = recruiting;
     }
 
+    public void changeRegion(Region region) {
+        this.region = region;
+    }
+
     public void changeCoverPhoto(@Nullable Long photoId) {
         this.coverPhotoId = photoId;
     }
