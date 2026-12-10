@@ -1,0 +1,1190 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "paths" : {
+    "/auth/app/exchange" : {
+      "post" : {
+        "operationId" : "exchange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExchangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/TokenResponse"
+                  }, {
+                    "$ref" : "#/components/schemas/SignupResponse"
+                  } ]
+                }
+              }
+            },
+            "description" : "회원이면 토큰, 처음 온 사람이면 가입 토큰 (signupToken이 있는지로 가른다)"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/auth/kakao/authorize" : {
+      "get" : {
+        "operationId" : "authorize",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "client",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "code_challenge",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "code_challenge_method",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "redirect",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kakao-login-controller" ]
+      }
+    },
+    "/auth/kakao/callback" : {
+      "get" : {
+        "operationId" : "callback",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "error",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "cookie",
+          "name" : "scene_oauth",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "kakao-login-controller" ]
+      }
+    },
+    "/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "scene_refresh",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "scene_refresh",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/auth/signup" : {
+      "post" : {
+        "operationId" : "signUp",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "scene_signup",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      }
+    },
+    "/clubs" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "school",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "region",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Page"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateClubRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
+      }
+    },
+    "/clubs/{clubId}" : {
+      "get" : {
+        "operationId" : "preview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
+      }
+    },
+    "/clubs/{clubId}/profile" : {
+      "put" : {
+        "operationId" : "updateProfile_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
+      }
+    },
+    "/error" : {
+      "delete" : {
+        "operationId" : "error_3",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "get" : {
+        "operationId" : "error",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "head" : {
+        "operationId" : "error_5",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "options" : {
+        "operationId" : "error_6",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "patch" : {
+        "operationId" : "error_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "post" : {
+        "operationId" : "error_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      },
+      "put" : {
+        "operationId" : "error_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scene-error-controller" ]
+      }
+    },
+    "/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/me/profile" : {
+      "put" : {
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/me/real-name" : {
+      "put" : {
+        "operationId" : "enterRealName",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RealNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/photos" : {
+      "post" : {
+        "operationId" : "upload",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "purpose",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "USER_PROFILE", "CLUB_COVER", "EVENT", "MEMBER_PROFILE", "CLUB_POST", "CLUB_ITEM" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "photo-controller" ]
+      }
+    },
+    "/schools" : {
+      "get" : {
+        "operationId" : "search_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SchoolList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "school-controller" ]
+      }
+    },
+    "/terms" : {
+      "get" : {
+        "operationId" : "terms",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TermsItem"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "terms-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Agreement" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ClubPreview" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "coverPhoto" : {
+            "$ref" : "#/components/schemas/Cover"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            }
+          },
+          "intro" : {
+            "type" : "string"
+          },
+          "joinPolicy" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "myMembership" : {
+            "$ref" : "#/components/schemas/MyMembership"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "recruiting" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "school" : {
+            "$ref" : "#/components/schemas/SchoolRef"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "recruiting", "region", "type" ]
+      },
+      "ClubSummary" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "coverPhoto" : {
+            "$ref" : "#/components/schemas/Cover"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            }
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "recruiting" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "school" : {
+            "$ref" : "#/components/schemas/SchoolRef"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "clubId", "genres", "memberCount", "name", "recruiting", "region", "type" ]
+      },
+      "ClubView" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "coverPhoto" : {
+            "$ref" : "#/components/schemas/Cover"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            }
+          },
+          "intro" : {
+            "type" : "string"
+          },
+          "joinPolicy" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "recruiting" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "school" : {
+            "$ref" : "#/components/schemas/SchoolRef"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "type" ]
+      },
+      "Cover" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "photoId", "thumbUrl", "url" ]
+      },
+      "CreateClubRequest" : {
+        "type" : "object",
+        "properties" : {
+          "coverPhotoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            },
+            "uniqueItems" : true
+          },
+          "intro" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{2,30}"
+          },
+          "recruiting" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "schoolId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "name", "region", "type" ]
+      },
+      "ExchangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "codeVerifier" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Me" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "nicknameChangeableAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "profilePhoto" : {
+            "$ref" : "#/components/schemas/ProfilePhoto"
+          },
+          "publicId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "realName" : {
+            "type" : "string"
+          },
+          "realNameEditable" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
+          }
+        },
+        "required" : [ "createdAt", "nickname", "publicId", "realNameEditable", "status" ]
+      },
+      "MyMembership" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "INACTIVE" ]
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "Page" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClubSummary"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "properties" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        }
+      },
+      "ProfilePhoto" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "photoId", "thumbUrl", "url" ]
+      },
+      "ProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nickname" ]
+      },
+      "RealNameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "realName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "realName" ]
+      },
+      "RefreshRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SchoolItem" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "schoolId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "region", "schoolId" ]
+      },
+      "SchoolList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SchoolItem"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "SchoolRef" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "schoolId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "schoolId" ]
+      },
+      "SignupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "agreements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Agreement"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "realName" : {
+            "type" : "string"
+          },
+          "signupToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "agreements", "nickname" ]
+      },
+      "SignupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "signupToken" : {
+            "type" : "string"
+          },
+          "signupTokenExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "signupToken", "signupTokenExpiresAt" ]
+      },
+      "TermsItem" : {
+        "type" : "object",
+        "properties" : {
+          "required" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "required", "title", "type", "url", "version" ]
+      },
+      "TokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "accessTokenExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "refreshTokenExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accessTokenExpiresAt", "refreshTokenExpiresAt" ]
+      },
+      "UpdateProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "coverPhotoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            },
+            "uniqueItems" : true
+          },
+          "intro" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "recruiting" : {
+            "type" : "boolean"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          }
+        },
+        "required" : [ "genres", "recruiting", "region" ]
+      },
+      "UploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "photoId" ]
+      }
+    }
+  }
+}
