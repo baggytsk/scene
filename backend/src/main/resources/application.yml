@@ -4,6 +4,13 @@ spring:
   autoconfigure:
     # 아이디 · 비밀번호 로그인은 쓰지 않는다 (소셜 + 토큰). 기본 사용자 · 임시 비밀번호를 만들지 않게
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  servlet:
+    # 사진 업로드 (multipart를 받는 곳은 /photos뿐, 다른 경로는 PhotoUploadFilter가 415).
+    # 임계값을 한도보다 크게 해 원본을 디스크 임시 파일로 쓰지 않는다 (위치 정보가 든 원본이 남지 않게)
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+      file-size-threshold: 11MB
   jpa:
     # 테이블은 Flyway만 만든다. 엔티티와 스키마가 다르면 시작할 때 실패시킨다
     hibernate:
@@ -26,6 +33,9 @@ management:
 # 에러 응답에 내부 정보(스택 · 예외 메시지 · 검증 상세)를 싣지 않는다.
 # /error는 직접 만든 컨트롤러가 내지만, 그것이 빠져도 안전하게 한 겹 더
 server:
+  # 한도를 넘은 본문을 이만큼까지는 읽어 버리고 413을 보낸다 (넘으면 연결을 끊는다)
+  tomcat:
+    max-swallow-size: 12MB
   error:
     include-stacktrace: never
     include-message: never
@@ -55,6 +65,9 @@ scene:
     client-id: ${SCENE_KAKAO_CLIENT_ID:}
     client-secret: ${SCENE_KAKAO_CLIENT_SECRET:}
     redirect-uri: ${SCENE_KAKAO_REDIRECT_URI:}
+  # 사진. 공개 사진 주소 앞부분 (운영은 CloudFront, 저장소 S3는 배포 때)
+  photos:
+    cdn-url: ${SCENE_PHOTOS_CDN_URL:}
   web:
     # CORS 허용 출처 = CSRF(Origin 검사) 허용 목록. 운영 주소는 배포 때, 개발 주소는 application-local.yml
     allowed-origins: []

@@ -40,8 +40,9 @@ public final class ConstraintErrorCodes {
             "membership_history_pkey",
             "login_sessions_pkey", "login_sessions_public_id_key", "login_sessions_public_id_v7_check",
             "oauth_exchange_codes_pkey", "oauth_exchange_codes_code_hash_key",
+            "photos_pkey", "photos_public_id_key", "photos_public_id_v7_check",
             // 복합 외래 키가 가리키려고 두는 유일 제약 (행마다 이미 유일한 열을 묶음)
-            "club_roles_club_id_id_key", "club_memberships_club_user_status_key",
+            "club_roles_club_id_id_key", "club_memberships_club_user_status_key", "photos_club_id_id_key",
             // 학교 목록은 기준 데이터 (마이그레이션으로만 넣는다)
             "schools_name_key",
             // 값 범위 · 형식: 입력 검증이 먼저 막는다
@@ -64,6 +65,10 @@ public final class ConstraintErrorCodes {
             "login_sessions_revoked_check", "login_sessions_expiry_check",
             "oauth_exchange_codes_code_hash_length_check", "oauth_exchange_codes_code_challenge_length_check",
             "oauth_exchange_codes_provider_check",
+            // 사진: 용도 · 공개 여부 · 상태는 서버가 정한다
+            "photos_purpose_check", "photos_visibility_check", "photos_visibility_by_purpose_check",
+            "photos_club_by_visibility_check", "photos_status_check", "photos_used_by_status_check",
+            "photos_size_check",
             // 외래 키: 서비스가 대상을 먼저 찾고(없으면 404), 상태 전환은 한 트랜잭션에서 함께 한다
             "login_methods_user_id_fkey",
             "clubs_school_id_fkey", "clubs_owner_membership_fkey", "clubs_default_join_role_fkey",
@@ -72,7 +77,8 @@ public final class ConstraintErrorCodes {
             "club_memberships_club_id_fkey", "club_memberships_user_id_fkey", "club_memberships_role_fkey",
             "membership_history_membership_fkey", "membership_history_actor_user_id_fkey",
             "membership_history_from_role_fkey", "membership_history_to_role_fkey",
-            "login_sessions_user_id_fkey");
+            "login_sessions_user_id_fkey",
+            "photos_owner_user_id_fkey", "photos_club_id_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

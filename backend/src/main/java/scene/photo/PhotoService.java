@@ -1,0 +1,147 @@
+package scene.photo;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+
+/**
+ * 올리기와 붙이기. 올리기는 트랜잭션 없이(처리 · 저장소는 DB 연결을 잡지 않고), 행 저장만 짧게 커밋한다.
+ * 붙이기는 부르는 쪽 트랜잭션 안에서, 그 쪽의 검증이 모두 끝난 뒤 마지막 단계로 부른다.
+ */
+@Service
+public class PhotoService {
+
+    private static final Logger log = LoggerFactory.getLogger(PhotoService.class);
+
+    /** 올린 뒤 이 시간 안에만 붙일 수 있다. 정리 일괄 처리는 이보다 길게(25시간) 기다린다 */
+    public static final Duration USE_WINDOW = Duration.ofHours(24);
+    /** 동시에 디코딩 · 재인코딩하는 사진 수 (메모리) */
+    static final int PROCESSING_SLOTS = 2;
+    static final Duration PROCESSING_WAIT = Duration.ofSeconds(5);
+
+    private final ImageProcessor processor;
+    private final PhotoRepository photos;
+    private final ObjectProvider<PhotoStorage> storage;
+    private final JdbcClient jdbc;
+    private final Clock clock;
+    private final Semaphore processing = new Semaphore(PROCESSING_SLOTS, true);
+
+    PhotoService(ImageProcessor processor, PhotoRepository photos, ObjectProvider<PhotoStorage> storage,
+            JdbcClient jdbc, Clock clock) {
+        this.processor = processor;
+        this.photos = photos;
+        this.storage = storage;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /** 다시 저장한 두 벌을 {@code temp/}에 두고 TEMP 행을 만든다. 공개 ID를 돌려준다 */
+    public UUID upload(long ownerUserId, PhotoPurpose purpose, byte[] input) {
+        if (purpose.visibility() != PhotoVisibility.PUBLIC) {
+            // 동아리 내부 사진은 아직 받지 않는다 (서명 주소 · 부원 확인과 함께)
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        PhotoStorage store = storage.getIfAvailable();
+        if (store == null) {
+            throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        ImageProcessor.Processed processed = processWithSlot(input);
+
+        Photo photo = photos.save(Photo.publicTemp(ownerUserId, purpose, processed.width(), processed.height(),
+                clock.instant()));
+        UUID publicId = photo.publicId();
+        try {
+            store.put(PhotoKeys.temp(publicId, PhotoKeys.Variant.DISPLAY), processed.display());
+            store.put(PhotoKeys.temp(publicId, PhotoKeys.Variant.THUMB), processed.thumb());
+        } catch (RuntimeException e) {
+            log.warn("사진 저장 실패 {}", publicId, e);
+            for (PhotoKeys.Variant variant : PhotoKeys.Variant.values()) {
+                try {
+                    store.delete(PhotoKeys.temp(publicId, variant));
+                } catch (RuntimeException ignored) {
+                    log.warn("실패한 사진 파일 지우기 실패 {} {}", publicId, variant);
+                }
+            }
+            try {
+                photos.deleteById(photo.id());
+            } catch (RuntimeException deleteFailed) {
+                // TEMP 행으로 남고 정리 일괄 처리가 지운다
+                log.warn("실패한 사진 행 지우기 실패 {}", publicId, deleteFailed);
+            }
+            throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        return publicId;
+    }
+
+    /**
+     * 내가 올린 · 같은 용도 · 같은 동아리 · 붙이지 않은 · 24시간 안의 사진을 붙인다 (조건부 UPDATE 한 번이라
+     * 같은 사진을 동시에 붙여도 하나만 된다). 아니면 400 PHOTO_NOT_USABLE. 사진의 내부 ID를 돌려준다.
+     *
+     * <p>공개 사진은 붙이는 순간 공개 경로로 복사된다. 부르는 쪽은 자기 검증을 모두 끝낸 뒤 마지막에 부른다
+     * (복사 뒤 되돌려지면 공개 파일이 정리 일괄 처리 때까지 남는다).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long use(UUID photoPublicId, long ownerUserId, PhotoPurpose purpose, @Nullable Long clubId) {
+        Instant now = clock.instant();
+        String clubCondition = clubId == null ? "club_id IS NULL" : "club_id = :club";
+        JdbcClient.StatementSpec statement = jdbc.sql("""
+                        UPDATE photos SET status = 'IN_USE', used_at = :now
+                        WHERE public_id = :photo AND owner_user_id = :owner AND purpose = :purpose
+                          AND status = 'TEMP' AND created_at > :cutoff AND %s
+                        RETURNING id
+                        """.formatted(clubCondition))
+                .param("now", Timestamp.from(now))
+                .param("photo", photoPublicId)
+                .param("owner", ownerUserId)
+                .param("purpose", purpose.name())
+                .param("cutoff", Timestamp.from(now.minus(USE_WINDOW)));
+        if (clubId != null) {
+            statement = statement.param("club", clubId);
+        }
+        long id = statement.query(Long.class).optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.PHOTO_NOT_USABLE));
+
+        if (purpose.visibility() == PhotoVisibility.PUBLIC) {
+            PhotoStorage store = storage.getIfAvailable();
+            if (store == null) {
+                throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+            }
+            for (PhotoKeys.Variant variant : PhotoKeys.Variant.values()) {
+                store.copy(PhotoKeys.temp(photoPublicId, variant), PhotoKeys.published(photoPublicId, variant));
+            }
+        }
+        return id;
+    }
+
+    private ImageProcessor.Processed processWithSlot(byte[] input) {
+        boolean acquired;
+        try {
+            acquired = processing.tryAcquire(PROCESSING_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        if (!acquired) {
+            throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        try {
+            return processor.process(input);
+        } finally {
+            processing.release();
+        }
+    }
+}

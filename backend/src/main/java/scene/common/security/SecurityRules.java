@@ -2,11 +2,13 @@ package scene.common.security;
 
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
 
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -17,8 +19,13 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  */
 public final class SecurityRules {
 
-    /** Access 토큰을 읽지 않는 경로. 만료된 뒤에 부르는 refresh · 로그아웃 · 로그인(OAuth · 토큰 교환) */
-    static final RequestMatcher SKIP_ACCESS_TOKEN = PathPatternRequestMatcher.withDefaults().matcher("/auth/**");
+    /**
+     * Access 토큰을 읽지 않는 경로. 만료된 뒤에 부르는 refresh · 로그아웃 · 로그인(OAuth · 토큰 교환),
+     * local 사진(이미지 요청엔 토큰이 없고, 만료 쿠키가 붙어도 401이 되지 않게)
+     */
+    static final RequestMatcher SKIP_ACCESS_TOKEN = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/auth/**"),
+            PathPatternRequestMatcher.withDefaults().matcher(GET, "/local-photos/**"));
 
     /** 계정 상태와 상관없이 본인이 쓸 수 있는 권한 (활동 · 탈퇴 대기 · 정지) */
     private static final String[] ANY_MEMBER =
@@ -35,10 +42,14 @@ public final class SecurityRules {
                 .requestMatchers("/auth/**").permitAll()
                 // API 문서 (springdoc). 기본 꺼짐이라 local 프로필이 아니면 404
                 .requestMatchers(GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                // local 프로필의 공개 사진 (운영은 CloudFront). 다른 프로필은 핸들러가 없어 404
+                .requestMatchers(GET, "/local-photos/**").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 탈퇴 복구: 탈퇴 대기 본인만
                 .requestMatchers(DELETE, "/me/withdrawal").hasAuthority(SceneAuthorities.WITHDRAWAL_PENDING)
+                // 사진 올리기: 활동 회원 (한도는 PhotoUploadFilter)
+                .requestMatchers(POST, "/photos").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

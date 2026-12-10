@@ -29,10 +29,16 @@ public enum ErrorCode {
     // 공통: 서버
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요."),
     SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 뒤 다시 시도해 주세요."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요."),
 
     // 회원
     ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "이미 가입한 계정입니다."),
     NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임입니다."),
+
+    // 사진
+    PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "jpg · png 사진만 올릴 수 있습니다."),
+    PHOTO_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "사진이 너무 큽니다."),
+    PHOTO_NOT_USABLE(HttpStatus.BAD_REQUEST, "이 사진은 쓸 수 없습니다. 다시 올려 주세요."),
 
     // 동아리
     CLUB_NAME_TAKEN(HttpStatus.CONFLICT, "같은 학교에 같은 이름의 동아리가 있습니다."),
@@ -69,6 +75,7 @@ public enum ErrorCode {
             case 406 -> NOT_ACCEPTABLE;
             case 413 -> PAYLOAD_TOO_LARGE;
             case 415 -> UNSUPPORTED_MEDIA_TYPE;
+            case 429 -> TOO_MANY_REQUESTS;
             case 503 -> SERVICE_UNAVAILABLE;
             default -> status >= 400 && status < 500 ? MALFORMED_REQUEST : INTERNAL_ERROR;
         };
