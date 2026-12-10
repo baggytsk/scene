@@ -69,6 +69,8 @@ public final class ConstraintErrorCodes {
             "photos_purpose_check", "photos_visibility_check", "photos_visibility_by_purpose_check",
             "photos_club_by_visibility_check", "photos_status_check", "photos_used_by_status_check",
             "photos_size_check",
+            // 약관 동의: 가입 때 서버가 현재 버전으로 한 번 넣는다
+            "terms_agreements_pkey", "terms_agreements_type_check", "terms_agreements_user_type_version_key",
             // 외래 키: 서비스가 대상을 먼저 찾고(없으면 404), 상태 전환은 한 트랜잭션에서 함께 한다
             "login_methods_user_id_fkey",
             "clubs_school_id_fkey", "clubs_owner_membership_fkey", "clubs_default_join_role_fkey",
@@ -78,7 +80,8 @@ public final class ConstraintErrorCodes {
             "membership_history_membership_fkey", "membership_history_actor_user_id_fkey",
             "membership_history_from_role_fkey", "membership_history_to_role_fkey",
             "login_sessions_user_id_fkey",
-            "photos_owner_user_id_fkey", "photos_club_id_fkey");
+            "photos_owner_user_id_fkey", "photos_club_id_fkey",
+            "terms_agreements_user_id_fkey", "users_profile_photo_id_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");
