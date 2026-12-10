@@ -44,6 +44,7 @@ public enum ErrorCode {
     PHOTO_NOT_USABLE(HttpStatus.BAD_REQUEST, "이 사진은 쓸 수 없습니다. 다시 올려 주세요."),
 
     // 동아리
+    CLUB_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리를 찾을 수 없습니다."),
     CLUB_NAME_TAKEN(HttpStatus.CONFLICT, "같은 학교에 같은 이름의 동아리가 있습니다."),
     ROLE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 역할이 있습니다."),
     MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다.");
