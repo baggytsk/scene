@@ -1,0 +1,122 @@
+package scene.user;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+import scene.photo.PhotoKeys;
+import scene.photo.PhotoPurpose;
+import scene.photo.PhotoService;
+import scene.photo.PhotoUrls;
+
+/** 내 정보 보기 · 프로필 고치기 · 실명 입력 (FN-1) */
+@Service
+public class MeService {
+
+    /** 닉네임은 마지막으로 바꾼 뒤 이만큼 지나야 다시 바꿀 수 있다 (가입 때 정한 닉네임은 세지 않는다) */
+    public static final Duration NICKNAME_COOLDOWN = Duration.ofDays(30);
+
+    private final UserRepository users;
+    private final PhotoService photos;
+    private final PhotoUrls photoUrls;
+    private final Clock clock;
+
+    MeService(UserRepository users, PhotoService photos, PhotoUrls photoUrls, Clock clock) {
+        this.users = users;
+        this.photos = photos;
+        this.photoUrls = photoUrls;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public Me view(long userId) {
+        return toMe(user(userId));
+    }
+
+    /**
+     * 프로필 세 칸을 통째로 바꾼다. 같은 값인 칸은 건드리지 않는다.
+     * 사진은 다른 검증이 모두 끝난 뒤 마지막에 붙인다 (photos.md: 붙인 뒤 되돌려지는 경우를 커밋 실패로 좁힌다).
+     */
+    @Transactional
+    public Me updateProfile(long userId, String nickname, @Nullable String bio, @Nullable UUID photoId) {
+        User user = user(userId);
+        Instant now = clock.instant();
+
+        if (!nickname.equals(user.getNickname())) {
+            Instant changeableAt = nicknameChangeableAt(user, now);
+            if (changeableAt != null) {
+                throw new SceneException(ErrorCode.NICKNAME_CHANGE_TOO_SOON);
+            }
+            if (users.existsByNicknameIgnoringCaseExcept(nickname, userId)) {
+                throw new SceneException(ErrorCode.NICKNAME_TAKEN);
+            }
+            user.changeNickname(nickname, now);
+        }
+        user.changeBio(bio);
+
+        Long current = user.getProfilePhotoId();
+        UUID currentPublicId = current == null ? null : photos.publicIdOf(current);
+        if (!Objects.equals(photoId, currentPublicId)) {
+            Long next = photoId == null ? null : photos.use(photoId, userId, PhotoPurpose.USER_PROFILE, null);
+            if (current != null) {
+                photos.discard(current, userId);
+            }
+            user.changeProfilePhoto(next);
+        }
+        return toMe(user);
+    }
+
+    /** 비어 있으면 넣기, 있으면 한 번만 고치기. 같은 값이면 아무것도 하지 않는다 */
+    @Transactional
+    public Me enterRealName(long userId, String realName) {
+        User user = user(userId);
+        if (realName.equals(user.getRealName())) {
+            return toMe(user);
+        }
+        if (user.getRealNameCorrectedAt() != null) {
+            throw new SceneException(ErrorCode.REAL_NAME_LOCKED);
+        }
+        user.enterRealName(realName, clock.instant());
+        return toMe(user);
+    }
+
+    private User user(long userId) {
+        // 회원 상태 필터가 이 요청에서 이미 읽은 회원이다
+        return users.findById(userId).orElseThrow(() -> new SceneException(ErrorCode.UNAUTHORIZED));
+    }
+
+    private static @Nullable Instant nicknameChangeableAt(User user, Instant now) {
+        if (user.getNicknameChangedAt() == null) {
+            return null;
+        }
+        Instant at = user.getNicknameChangedAt().plus(NICKNAME_COOLDOWN);
+        return now.isBefore(at) ? at : null;
+    }
+
+    private Me toMe(User user) {
+        ProfilePhoto photo = null;
+        if (user.getProfilePhotoId() != null) {
+            UUID publicId = photos.publicIdOf(user.getProfilePhotoId());
+            photo = new ProfilePhoto(publicId, photoUrls.published(publicId, PhotoKeys.Variant.DISPLAY),
+                    photoUrls.published(publicId, PhotoKeys.Variant.THUMB));
+        }
+        return new Me(user.getPublicId(), user.getStatus(), user.getNickname(), user.getBio(), user.getRealName(),
+                user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
+                nicknameChangeableAt(user, clock.instant()), user.getCreatedAt());
+    }
+
+    /** 내 정보. 실명은 본인에게만 이렇게 나간다 */
+    public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
+            @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
+            @Nullable Instant nicknameChangeableAt, Instant createdAt) {
+    }
+
+    public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {
+    }
+}

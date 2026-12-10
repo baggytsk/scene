@@ -3,8 +3,8 @@ package scene.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,7 +35,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -46,8 +45,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 import scene.TestcontainersConfiguration;
 import scene.common.security.AuthCookies;
 import scene.common.web.RequestIdFilter;
@@ -63,8 +60,7 @@ import scene.user.UserStatus;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class,
-        AuthApiTest.MeController.class})
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class})
 @TestPropertySource(properties = "scene.web.allowed-origins=" + AuthApiTest.WEB)
 @TruncateTables
 @ExtendWith(MutableClock.Reset.class)
@@ -98,7 +94,7 @@ class AuthApiTest {
 
         mockMvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(login.accessToken())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(login.userPublicId().toString()));
+                .andExpect(jsonPath("$.publicId").value(login.userPublicId().toString()));
     }
 
     @Test
@@ -490,15 +486,5 @@ class AuthApiTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value(code))
                 .andExpect(jsonPath("$.requestId").value(headerId));
-    }
-
-    /** 인증을 통과했는지 보는 자리. 내 정보 API가 생기면 그것으로 바꾼다 */
-    @RestController
-    static class MeController {
-
-        @GetMapping("/me")
-        String me(@AuthenticationPrincipal UUID userPublicId) {
-            return userPublicId.toString();
-        }
     }
 }

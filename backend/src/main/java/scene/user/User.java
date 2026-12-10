@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
+import org.jspecify.annotations.Nullable;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -51,6 +52,9 @@ public class User {
 
     private Instant realNameVerifiedAt;
 
+    /** 붙인 공개 사진(photos.id). 비어 있으면 사진 없음 */
+    private Long profilePhotoId;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -63,14 +67,44 @@ public class User {
     protected User() {
     }
 
-    private User(String nickname) {
+    private User(String nickname, @Nullable String realName, @Nullable String bio) {
         this.status = UserStatus.ACTIVE;
         this.nickname = Objects.requireNonNull(nickname, "nickname");
+        this.realName = realName;
+        this.bio = bio;
     }
 
-    /** 가입 화면(프로필 입력)을 마친 회원. 닉네임 규칙 검사는 가입 서비스에서 한다 */
+    /**
+     * 가입 화면(약관 · 프로필 입력)을 마친 회원. 규칙 검사 · 정규화는 요청에서 끝난 값이다.
+     * 닉네임 변경 시각은 비워 둔다: 가입하자마자 오타를 고칠 수 있게 30일은 첫 변경부터 센다.
+     */
+    public static User signUp(String nickname, @Nullable String realName, @Nullable String bio) {
+        return new User(nickname, realName, bio);
+    }
+
     public static User signUp(String nickname) {
-        return new User(nickname);
+        return new User(nickname, null, null);
+    }
+
+    public void changeNickname(String nickname, Instant now) {
+        this.nickname = Objects.requireNonNull(nickname, "nickname");
+        this.nicknameChangedAt = now;
+    }
+
+    public void changeBio(@Nullable String bio) {
+        this.bio = bio;
+    }
+
+    public void changeProfilePhoto(@Nullable Long photoId) {
+        this.profilePhotoId = photoId;
+    }
+
+    /** 비어 있으면 넣고, 있으면 고친 시각을 남긴다 (한 번만 고칠 수 있는지는 서비스가 본다) */
+    public void enterRealName(String realName, Instant now) {
+        if (this.realName != null) {
+            this.realNameCorrectedAt = now;
+        }
+        this.realName = Objects.requireNonNull(realName, "realName");
     }
 
     public Long getId() {
@@ -107,6 +141,10 @@ public class User {
 
     public Instant getRealNameVerifiedAt() {
         return realNameVerifiedAt;
+    }
+
+    public @Nullable Long getProfilePhotoId() {
+        return profilePhotoId;
     }
 
     public Instant getCreatedAt() {

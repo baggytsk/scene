@@ -9,7 +9,7 @@ import org.springframework.boot.test.context.TestComponent;
 
 /** 테스트 저장소. {@link #failPutNumber}로 n번째 put을 실패시킨다 */
 @TestComponent
-class InMemoryPhotoStorage implements PhotoStorage {
+public class InMemoryPhotoStorage implements PhotoStorage {
 
     private final Map<String, byte[]> files = new ConcurrentHashMap<>();
     private final AtomicInteger puts = new AtomicInteger();
@@ -37,7 +37,7 @@ class InMemoryPhotoStorage implements PhotoStorage {
         files.remove(key);
     }
 
-    Set<String> keys() {
+    public Set<String> keys() {
         return new TreeSet<>(files.keySet());
     }
 
@@ -49,7 +49,7 @@ class InMemoryPhotoStorage implements PhotoStorage {
         failPutNumber = number;
     }
 
-    void reset() {
+    public void reset() {
         files.clear();
         puts.set(0);
         failPutNumber = -1;

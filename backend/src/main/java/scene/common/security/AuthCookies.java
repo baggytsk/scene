@@ -59,6 +59,10 @@ public final class AuthCookies {
         return cookie(SIGNUP, token, SIGNUP_PATH, maxAge);
     }
 
+    public static ResponseCookie clearSignup() {
+        return cookie(SIGNUP, "", SIGNUP_PATH, Duration.ZERO);
+    }
+
     private static ResponseCookie cookie(String name, String value, String path, Duration maxAge) {
         return ResponseCookie.from(name, value)
                 .httpOnly(true)

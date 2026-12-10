@@ -3,6 +3,7 @@ package scene.common.security;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -44,8 +45,12 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // local 프로필의 공개 사진 (운영은 CloudFront). 다른 프로필은 핸들러가 없어 404
                 .requestMatchers(GET, "/local-photos/**").permitAll()
+                // 약관 목록 (가입 화면)
+                .requestMatchers(GET, "/terms").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
+                // 내 정보 고치기: 활동 회원만
+                .requestMatchers(PUT, "/me/profile", "/me/real-name").hasAuthority(SceneAuthorities.ACTIVE)
                 // 탈퇴 복구: 탈퇴 대기 본인만
                 .requestMatchers(DELETE, "/me/withdrawal").hasAuthority(SceneAuthorities.WITHDRAWAL_PENDING)
                 // 사진 올리기: 활동 회원 (한도는 PhotoUploadFilter)

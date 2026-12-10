@@ -22,4 +22,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
             )
             """, nativeQuery = true)
     boolean existsByNicknameIgnoringCase(@Param("nickname") String nickname);
+
+    /** 닉네임을 바꿀 때: 나를 빼고 같은 닉네임(대소문자 무시)이 있나. 대소문자만 바꾸는 경우 내 행에 걸리지 않게 */
+    @Query(value = """
+            select exists (
+                select 1 from users
+                where lower(nickname collate "C") = lower(cast(:nickname as text) collate "C")
+                  and id <> :userId
+            )
+            """, nativeQuery = true)
+    boolean existsByNicknameIgnoringCaseExcept(@Param("nickname") String nickname, @Param("userId") long userId);
 }
