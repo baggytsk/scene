@@ -13,7 +13,7 @@ final class ClubTestSchools {
     }
 
     static UUID create(JdbcTemplate jdbc, String name) {
-        return jdbc.queryForObject("INSERT INTO schools (name) VALUES (?) RETURNING public_id", UUID.class, name);
+        return jdbc.queryForObject("INSERT INTO schools (name, region) VALUES (?, 'SEOUL') RETURNING public_id", UUID.class, name);
     }
 
     /** 테스트 학교를 가리키는 동아리부터 비운다 (TruncateTables는 이 뒤에 돈다) */
