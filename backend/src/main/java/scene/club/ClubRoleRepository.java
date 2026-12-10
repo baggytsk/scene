@@ -3,13 +3,23 @@ package scene.club;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 
 /**
- * 동아리 안 표라서 조회는 항상 동아리를 함께 받는다.
- * 동아리 서비스에서 findById를 쓰지 않는다 — ArchUnit 검사는 첫 동아리 API와 함께 넣는다.
+ * 동아리 안 표라서 조회는 항상 동아리를 함께 받는다. {@code JpaRepository}를 상속하지 않아
+ * {@code findById} · {@code findAll}이 없다 (ArchUnit이 확인). 쓰는 메서드만 선언한다.
  */
-public interface ClubRoleRepository extends JpaRepository<ClubRole, Long> {
+public interface ClubRoleRepository extends Repository<ClubRole, Long> {
+
+    ClubRole save(ClubRole role);
+
+    ClubRole saveAndFlush(ClubRole role);
+
+    <S extends ClubRole> List<S> saveAll(Iterable<S> roles);
+
+    void delete(ClubRole role);
+
+    void flush();
 
     Optional<ClubRole> findByClubIdAndPublicId(Long clubId, UUID publicId);
 

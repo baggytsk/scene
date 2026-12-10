@@ -13,6 +13,8 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.jspecify.annotations.Nullable;
+import scene.common.code.Region;
 
 /**
  * 동아리 · 크루 (ADR-002 · FN-2). 행은 지우지 않는다. 삭제하면 {@link #deletedAt}을 채우고 소유자를 비운다.
@@ -45,8 +47,9 @@ public class Club {
 
     private Long schoolId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String region;
+    private Region region;
 
     @Column(length = 500)
     private String intro;
@@ -66,6 +69,9 @@ public class Club {
     @Column(length = 10)
     private String ownerStatus;
 
+    /** 대표 사진 (공개 사진). 비어 있으면 없음 */
+    private Long coverPhotoId;
+
     private Instant deletedAt;
 
     @CreationTimestamp
@@ -79,7 +85,7 @@ public class Club {
     protected Club() {
     }
 
-    private Club(ClubType type, String name, Long schoolId, String region, Long ownerUserId) {
+    private Club(ClubType type, String name, Long schoolId, Region region, Long ownerUserId) {
         this.type = type;
         this.name = name;
         this.schoolId = schoolId;
@@ -91,8 +97,18 @@ public class Club {
     }
 
     /** 생성 1단계. 역할 · 소유자 멤버십 · 가입 기본 역할은 같은 트랜잭션에서 이어서 만든다 */
-    public static Club create(ClubType type, String name, Long schoolId, String region, Long ownerUserId) {
+    public static Club create(ClubType type, String name, Long schoolId, Region region, Long ownerUserId) {
         return new Club(type, name, schoolId, region, ownerUserId);
+    }
+
+    /** 소개 · 모집 여부 (만들 때는 선택 값) */
+    public void describe(@Nullable String intro, boolean recruiting) {
+        this.intro = intro;
+        this.recruiting = recruiting;
+    }
+
+    public void changeCoverPhoto(@Nullable Long photoId) {
+        this.coverPhotoId = photoId;
     }
 
     /** 생성 4단계 · 가입 기본 역할 바꾸기 */
@@ -120,7 +136,7 @@ public class Club {
         return schoolId;
     }
 
-    public String getRegion() {
+    public Region getRegion() {
         return region;
     }
 
@@ -142,6 +158,10 @@ public class Club {
 
     public Long getOwnerUserId() {
         return ownerUserId;
+    }
+
+    public Long getCoverPhotoId() {
+        return coverPhotoId;
     }
 
     public Instant getDeletedAt() {
