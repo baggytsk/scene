@@ -115,6 +115,15 @@ public class Club {
         this.coverPhotoId = photoId;
     }
 
+    public void changeJoinPolicy(JoinPolicy joinPolicy) {
+        this.joinPolicy = joinPolicy;
+    }
+
+    /** 소유자 넘기기. 받는 사람의 활동 멤버십은 지연 외래 키가 확인한다 */
+    public void transferOwner(Long userId) {
+        this.ownerUserId = userId;
+    }
+
     /** 생성 4단계 · 가입 기본 역할 바꾸기 */
     public void changeDefaultJoinRole(Long roleId) {
         this.defaultJoinRoleId = roleId;

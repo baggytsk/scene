@@ -10,5 +10,7 @@ public interface MembershipHistoryRepository extends Repository<MembershipHistor
 
     MembershipHistory saveAndFlush(MembershipHistory history);
 
+    <S extends MembershipHistory> List<S> saveAll(Iterable<S> histories);
+
     List<MembershipHistory> findByClubIdAndUserIdOrderByCreatedAtAsc(Long clubId, Long userId);
 }

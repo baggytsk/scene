@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,15 +117,32 @@ public class ClubQueryService {
     private ClubPreview.@Nullable MyMembership myMembership(long clubId, long userId) {
         Instant cutoff = clock.instant().minus(APPLICATION_TTL);
         return jdbc.sql("""
-                        SELECT status FROM club_memberships
-                        WHERE club_id = :club AND user_id = :user
-                          AND (status = 'ACTIVE'
-                               OR (status = 'PENDING' AND (applied_at IS NULL OR applied_at > :cutoff)))
+                        SELECT m.status, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
+                               r.name AS role_name,
+                               array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
+                                                     WHERE p.role_id = m.role_id), ',') AS permissions
+                        FROM club_memberships m
+                        JOIN clubs c ON c.id = m.club_id
+                        LEFT JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        WHERE m.club_id = :club AND m.user_id = :user
+                          AND (m.status = 'ACTIVE'
+                               OR (m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff)))
                         """)
                 .param("club", clubId)
                 .param("user", userId)
                 .param("cutoff", Timestamp.from(cutoff))
-                .query((rs, n) -> new ClubPreview.MyMembership(MembershipStatus.valueOf(rs.getString("status"))))
+                .query((rs, n) -> {
+                    MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
+                    if (status != MembershipStatus.ACTIVE) {
+                        return new ClubPreview.MyMembership(status, false, null, null);
+                    }
+                    boolean owner = rs.getBoolean("owner");
+                    return new ClubPreview.MyMembership(status, owner,
+                            new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
+                                    rs.getString("role_name")),
+                            owner ? List.copyOf(EnumSet.allOf(ClubPermission.class))
+                                    : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))));
+                })
                 .optional()
                 .orElse(null);
     }

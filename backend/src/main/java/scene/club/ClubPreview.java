@@ -16,6 +16,11 @@ public record ClubPreview(UUID clubId, ClubType type, String name, ClubView.@Nul
         ClubView.@Nullable Cover coverPhoto, Instant createdAt, int memberCount,
         @Nullable MyMembership myMembership) {
 
-    public record MyMembership(MembershipStatus status) {
+    /**
+     * 내 가입 상태. 활동일 때만 소유자 여부 · 역할 · 권한(소유자는 모두)을 싣는다 — 앱이 관리 버튼을 보일지 정하는 데 쓴다.
+     * 서버는 요청마다 따로 검사한다.
+     */
+    public record MyMembership(MembershipStatus status, boolean owner,
+            MembershipQueryService.@Nullable RoleRef role, @Nullable List<ClubPermission> permissions) {
     }
 }

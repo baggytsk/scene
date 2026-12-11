@@ -62,7 +62,7 @@ public class MembershipService {
     @NoClubPermission("아직 부원이 아닌 사람의 신청")
     @Transactional
     public MembershipStatus apply(UUID clubId, long userId, Application input) {
-        Club club = club(clubId);
+        Club club = clubForShare(clubId);
         if (!club.isRecruiting()) {
             throw new SceneException(ErrorCode.CLUB_NOT_RECRUITING);
         }
@@ -125,7 +125,7 @@ public class MembershipService {
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
     public void approve(UUID clubId, long actorId, UUID applicantId) {
-        Club club = club(clubId);
+        Club club = clubForShare(clubId);
         ClubMembership membership = pendingApplication(club, applicantId);
         Instant appliedAt = membership.getAppliedAt();
         ClubRole role = role(club, club.getDefaultJoinRoleId());
@@ -153,7 +153,7 @@ public class MembershipService {
     @RequiresClubMember
     @Transactional
     public void leave(UUID clubId, long userId) {
-        Club club = club(clubId);
+        Club club = clubForShare(clubId);
         if (club.getOwnerUserId() == userId) {
             throw new SceneException(ErrorCode.OWNER_PROTECTED);
         }
@@ -167,7 +167,7 @@ public class MembershipService {
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
     public void kick(UUID clubId, long actorId, UUID targetId) {
-        Club club = club(clubId);
+        Club club = clubForShare(clubId);
         Long targetUserId = users.findByPublicId(targetId).map(User::getId)
                 .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
         if (targetUserId == actorId) {
@@ -252,6 +252,12 @@ public class MembershipService {
 
     private Club club(UUID clubId) {
         return clubs.findByPublicIdAndDeletedAtIsNull(clubId)
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
+    /** 가입 기본 역할 · 소유자 값을 읽는 쓰기의 첫 읽기 (동아리 행 {@code FOR SHARE}, roles.md 잠금) */
+    private Club clubForShare(UUID clubId) {
+        return clubs.findForShareByPublicIdAndDeletedAtIsNull(clubId)
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
     }
 

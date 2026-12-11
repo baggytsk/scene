@@ -70,6 +70,14 @@ public final class SecurityRules {
                         "/clubs/{clubId}/applications/{userId}/reject").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/applications/me", "/clubs/{clubId}/members/{userId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 역할 · 가입 설정 · 역할 지정 · 소유자 넘기기 · 기록: 활동 회원 + 메서드의 동아리 권한 · 소유자 확인
+                .requestMatchers(GET, "/clubs/{clubId}/roles", "/clubs/{clubId}/history/members",
+                        "/clubs/{clubId}/history/roles").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/roles", "/clubs/{clubId}/owner-transfer")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/roles/{roleId}", "/clubs/{clubId}/join-settings",
+                        "/clubs/{clubId}/members/roles").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/roles/{roleId}").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }
