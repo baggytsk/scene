@@ -484,6 +484,145 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/clubs/{clubId}/history/members" : {
+      "get" : {
+        "operationId" : "memberHistory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "userId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageMemberRecord"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
+    "/clubs/{clubId}/history/roles" : {
+      "get" : {
+        "operationId" : "roleHistory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageRoleRecord"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
+    "/clubs/{clubId}/join-settings" : {
+      "put" : {
+        "operationId" : "joinSettings",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JoinSettingsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
     "/clubs/{clubId}/members/me" : {
       "delete" : {
         "operationId" : "leave",
@@ -502,6 +641,43 @@
           }
         },
         "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/members/roles" : {
+      "put" : {
+        "operationId" : "assign",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssignResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
       }
     },
     "/clubs/{clubId}/members/{userId}" : {
@@ -530,6 +706,36 @@
           }
         },
         "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/owner-transfer" : {
+      "post" : {
+        "operationId" : "transfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
       }
     },
     "/clubs/{clubId}/profile" : {
@@ -567,6 +773,139 @@
           }
         },
         "tags" : [ "club-controller" ]
+      }
+    },
+    "/clubs/{clubId}/roles" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsRoleItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
+    "/clubs/{clubId}/roles/{roleId}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "roleId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      },
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "roleId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
       }
     },
     "/error" : {
@@ -936,6 +1275,36 @@
         },
         "required" : [ "status" ]
       },
+      "AssignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 1,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "roleId", "userIds" ]
+      },
+      "AssignResponse" : {
+        "type" : "object",
+        "properties" : {
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "changed" ]
+      },
       "ClubPreview" : {
         "type" : "object",
         "properties" : {
@@ -1171,6 +1540,45 @@
           }
         }
       },
+      "ItemsRoleItem" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleItem"
+            }
+          }
+        }
+      },
+      "JoinSettings" : {
+        "type" : "object",
+        "properties" : {
+          "defaultJoinRoleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "joinPolicy" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          }
+        },
+        "required" : [ "defaultJoinRoleId", "joinPolicy" ]
+      },
+      "JoinSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "defaultJoinRoleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "joinPolicy" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          }
+        },
+        "required" : [ "defaultJoinRoleId", "joinPolicy" ]
+      },
       "Me" : {
         "type" : "object",
         "properties" : {
@@ -1207,6 +1615,35 @@
           }
         },
         "required" : [ "createdAt", "nickname", "publicId", "realNameEditable", "status" ]
+      },
+      "MemberRecord" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "CREATED", "APPLIED", "APPROVED", "AUTO_JOINED", "REJECTED", "CANCELED", "EXPIRED", "LEFT", "KICKED", "ROLE_CHANGED", "OWNER_TRANSFERRED", "WITHDRAWN", "CLUB_DELETED" ]
+          },
+          "actor" : {
+            "$ref" : "#/components/schemas/Person"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fromRole" : {
+            "$ref" : "#/components/schemas/RoleName"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "toRole" : {
+            "$ref" : "#/components/schemas/RoleName"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/Person"
+          }
+        },
+        "required" : [ "action", "createdAt", "user" ]
       },
       "MyClub" : {
         "type" : "object",
@@ -1248,12 +1685,25 @@
       "MyMembership" : {
         "type" : "object",
         "properties" : {
+          "owner" : {
+            "type" : "boolean"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            }
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/RoleRef"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "PENDING", "ACTIVE", "INACTIVE" ]
           }
         },
-        "required" : [ "status" ]
+        "required" : [ "owner", "status" ]
       },
       "Page" : {
         "type" : "object",
@@ -1269,6 +1719,47 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "PageMemberRecord" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MemberRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PageRoleRecord" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Person" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "userId" ]
       },
       "ProblemDetail" : {
         "type" : "object",
@@ -1358,6 +1849,72 @@
           }
         }
       },
+      "RoleItem" : {
+        "type" : "object",
+        "properties" : {
+          "defaultJoin" : {
+            "type" : "boolean"
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            }
+          },
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "defaultJoin", "memberCount", "name", "permissions", "roleId" ]
+      },
+      "RoleName" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "RoleRecord" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "$ref" : "#/components/schemas/Person"
+          },
+          "after" : {
+            "$ref" : "#/components/schemas/RoleState"
+          },
+          "before" : {
+            "$ref" : "#/components/schemas/RoleState"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "action", "actor", "createdAt", "roleId" ]
+      },
       "RoleRef" : {
         "type" : "object",
         "properties" : {
@@ -1370,6 +1927,40 @@
           }
         },
         "required" : [ "name", "roleId" ]
+      },
+      "RoleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,20}"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "name", "permissions" ]
+      },
+      "RoleState" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            }
+          }
+        },
+        "required" : [ "name", "permissions" ]
       },
       "SchoolItem" : {
         "type" : "object",
@@ -1494,6 +2085,20 @@
           }
         },
         "required" : [ "accessTokenExpiresAt", "refreshTokenExpiresAt" ]
+      },
+      "TransferRequest" : {
+        "type" : "object",
+        "properties" : {
+          "previousOwnerRoleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "userId" ]
       },
       "UpdateProfileRequest" : {
         "type" : "object",

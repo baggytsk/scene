@@ -196,6 +196,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/history/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["memberHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/history/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["roleHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/join-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["joinSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/members/me": {
         parameters: {
             query?: never;
@@ -207,6 +255,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["leave"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/members/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assign"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -228,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/owner-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/profile": {
         parameters: {
             query?: never;
@@ -239,6 +319,38 @@ export interface paths {
         put: operations["updateProfile_1"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update"];
+        post?: never;
+        delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -400,6 +512,15 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
+        AssignRequest: {
+            /** Format: uuid */
+            roleId: string;
+            userIds: string[];
+        };
+        AssignResponse: {
+            /** Format: int32 */
+            changed: number;
+        };
         ClubPreview: {
             /** Format: uuid */
             clubId: string;
@@ -484,6 +605,21 @@ export interface components {
         ItemsMyClub: {
             items?: components["schemas"]["MyClub"][];
         };
+        ItemsRoleItem: {
+            items?: components["schemas"]["RoleItem"][];
+        };
+        JoinSettings: {
+            /** Format: uuid */
+            defaultJoinRoleId: string;
+            /** @enum {string} */
+            joinPolicy: "APPROVAL" | "AUTO";
+        };
+        JoinSettingsRequest: {
+            /** Format: uuid */
+            defaultJoinRoleId: string;
+            /** @enum {string} */
+            joinPolicy: "APPROVAL" | "AUTO";
+        };
         Me: {
             bio?: string;
             /** Format: date-time */
@@ -498,6 +634,17 @@ export interface components {
             realNameEditable: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
+        };
+        MemberRecord: {
+            /** @enum {string} */
+            action: "CREATED" | "APPLIED" | "APPROVED" | "AUTO_JOINED" | "REJECTED" | "CANCELED" | "EXPIRED" | "LEFT" | "KICKED" | "ROLE_CHANGED" | "OWNER_TRANSFERRED" | "WITHDRAWN" | "CLUB_DELETED";
+            actor?: components["schemas"]["Person"];
+            /** Format: date-time */
+            createdAt: string;
+            fromRole?: components["schemas"]["RoleName"];
+            reason?: string;
+            toRole?: components["schemas"]["RoleName"];
+            user: components["schemas"]["Person"];
         };
         MyClub: {
             /** Format: date-time */
@@ -515,12 +662,28 @@ export interface components {
             type: "CLUB" | "CREW";
         };
         MyMembership: {
+            owner: boolean;
+            permissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            role?: components["schemas"]["RoleRef"];
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
         Page: {
             items: components["schemas"]["ClubSummary"][];
             nextCursor?: string;
+        };
+        PageMemberRecord: {
+            items?: components["schemas"]["MemberRecord"][];
+            nextCursor?: string;
+        };
+        PageRoleRecord: {
+            items?: components["schemas"]["RoleRecord"][];
+            nextCursor?: string;
+        };
+        Person: {
+            nickname?: string;
+            /** Format: uuid */
+            userId: string;
         };
         ProblemDetail: {
             detail?: string;
@@ -556,10 +719,42 @@ export interface components {
         RejectRequest: {
             reason?: string;
         };
+        RoleItem: {
+            defaultJoin: boolean;
+            /** Format: int32 */
+            memberCount: number;
+            name: string;
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            /** Format: uuid */
+            roleId: string;
+        };
+        RoleName: {
+            name: string;
+            /** Format: uuid */
+            roleId?: string;
+        };
+        RoleRecord: {
+            action: string;
+            actor: components["schemas"]["Person"];
+            after?: components["schemas"]["RoleState"];
+            before?: components["schemas"]["RoleState"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            roleId: string;
+        };
         RoleRef: {
             name: string;
             /** Format: uuid */
             roleId: string;
+        };
+        RoleRequest: {
+            name: string;
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+        };
+        RoleState: {
+            name: string;
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
         };
         SchoolItem: {
             name: string;
@@ -602,6 +797,12 @@ export interface components {
             refreshToken?: string;
             /** Format: date-time */
             refreshTokenExpiresAt: string;
+        };
+        TransferRequest: {
+            /** Format: uuid */
+            previousOwnerRoleId?: string;
+            /** Format: uuid */
+            userId: string;
         };
         UpdateProfileRequest: {
             /** Format: uuid */
@@ -958,6 +1159,83 @@ export interface operations {
             };
         };
     };
+    memberHistory: {
+        parameters: {
+            query?: {
+                userId?: string;
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageMemberRecord"];
+                };
+            };
+        };
+    };
+    roleHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageRoleRecord"];
+                };
+            };
+        };
+    };
+    joinSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinSettings"];
+                };
+            };
+        };
+    };
     leave: {
         parameters: {
             query?: never;
@@ -978,6 +1256,32 @@ export interface operations {
             };
         };
     };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignResponse"];
+                };
+            };
+        };
+    };
     kick: {
         parameters: {
             query?: never;
@@ -989,6 +1293,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -1022,6 +1350,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClubPreview"];
                 };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsRoleItem"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleItem"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleItem"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
