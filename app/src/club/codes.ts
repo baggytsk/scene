@@ -54,3 +54,4 @@ export const PERMISSIONS: Record<Permission, string> = {
 
 export const regionCodes = Object.keys(REGIONS) as Region[];
 export const genreCodes = Object.keys(GENRES) as Genre[];
+export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];

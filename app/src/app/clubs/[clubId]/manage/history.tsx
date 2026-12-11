@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { FlatList, View } from 'react-native';
+import { messageOf } from '../../../../api/errors';
+import { useMemberHistory, useRoleHistory, type MemberRecord, type RoleRecord } from '../../../../club/api';
+import { PERMISSIONS } from '../../../../club/codes';
+import { ManageScreen, useManaged } from '../../../../club/manage';
+import { Chip, Empty, ErrorText, Row, shortDate } from '../../../../ui/kit';
+
+const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
+  CREATED: '동아리 만듦',
+  APPLIED: '가입 신청',
+  APPROVED: '가입 승인',
+  AUTO_JOINED: '바로 가입',
+  REJECTED: '가입 거절',
+  CANCELED: '신청 취소',
+  EXPIRED: '신청 만료',
+  LEFT: '나감',
+  KICKED: '강퇴',
+  ROLE_CHANGED: '역할 바뀜',
+  OWNER_TRANSFERRED: '소유자 넘김',
+  WITHDRAWN: '회원 탈퇴',
+  CLUB_DELETED: '동아리 삭제',
+};
+
+const ROLE_ACTIONS: Record<string, string> = { CREATED: '만듦', UPDATED: '고침', DELETED: '지움' };
+
+const when = (iso: string) => shortDate(iso, true);
+
+function memberLine(r: MemberRecord) {
+  const role = r.fromRole && r.toRole ? ` ${r.fromRole.name} → ${r.toRole.name}` : r.toRole ? ` · ${r.toRole.name}` : '';
+  return {
+    title: `${r.user.nickname ?? '(탈퇴한 회원)'} · ${MEMBER_ACTIONS[r.action]}${role}`,
+    sub: [when(r.createdAt), r.actor && r.actor.userId !== r.user.userId ? `처리 ${r.actor.nickname ?? '(탈퇴한 회원)'}` : '', r.reason ?? '']
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+function roleLine(r: RoleRecord) {
+  const name = r.after?.name ?? r.before?.name ?? '';
+  const renamed = r.before && r.after && r.before.name !== r.after.name ? ` (${r.before.name} → ${r.after.name})` : '';
+  const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(' · ') || '보기만' : '';
+  return {
+    title: `${name} · ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
+    sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(' · '),
+  };
+}
+
+/** 기록: 가입 · 역할 지정 / 역할 변경. 끝까지 내리면 더 읽는다 */
+export default function History() {
+  const { clubId, club } = useManaged();
+  const [kind, setKind] = useState<'members' | 'roles'>('members');
+  const members = useMemberHistory(clubId);
+  const roles = useRoleHistory(clubId);
+  const query = kind === 'members' ? members : roles;
+  const lines =
+    kind === 'members'
+      ? (members.data?.pages ?? []).flatMap((p) => p.items ?? []).map((r, i) => ({ key: `m${i}`, ...memberLine(r) }))
+      : (roles.data?.pages ?? []).flatMap((p) => p.items ?? []).map((r, i) => ({ key: `r${i}`, ...roleLine(r) }));
+
+  return (
+    <ManageScreen title="기록" club={club} need="MEMBER_MANAGE">
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label="가입 · 역할 지정" on={kind === 'members'} onPress={() => setKind('members')} />
+        <Chip label="역할 변경" on={kind === 'roles'} onPress={() => setKind('roles')} />
+      </View>
+      <ErrorText>{query.error ? messageOf(query.error) : undefined}</ErrorText>
+      <FlatList
+        data={lines}
+        keyExtractor={(l) => l.key}
+        renderItem={({ item }) => <Row title={item.title} sub={item.sub} />}
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+        }}
+        ListEmptyComponent={query.isPending ? <Empty>불러오는 중…</Empty> : <Empty>기록이 없어요</Empty>}
+      />
+    </ManageScreen>
+  );
+}

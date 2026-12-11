@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { ClubFinder } from '../../club/ClubFinder';
-import { useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
+import { canManage, useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
 import { CLUB_TYPES } from '../../club/codes';
 import { Button, ErrorText, Loading, Row, Screen, Sub, Title, colors, confirm } from '../../ui/kit';
 
@@ -105,6 +105,7 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
         <Row title="부원" onPress={() => router.push(`/clubs/${id}/members`)} />
         <Row title="내 동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
         <Row title="동아리 소개 보기" onPress={() => router.push(`/clubs/${id}`)} />
+        {canManage(club.data) ? <Row title="관리" onPress={() => router.push(`/clubs/${id}/manage`)} /> : null}
         <ErrorText>{leave.error ? messageOf(leave.error) : undefined}</ErrorText>
         {current.owner ? (
           <Sub>소유자를 넘긴 뒤 나갈 수 있어요</Sub>
