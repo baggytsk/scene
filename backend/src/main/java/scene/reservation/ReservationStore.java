@@ -37,9 +37,10 @@ class ReservationStore {
     static final String VIEW_SELECT = """
             SELECT r.id, r.public_id, s.public_id AS resource_public_id, r.kind, r.status, r.starts_at, r.ends_at,
                    r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
-                   COALESCE(m.nickname, u.nickname) AS owner_nickname
+                   COALESCE(m.nickname, u.nickname) AS owner_nickname, rr.public_id AS recurrence_public_id
             FROM reservations r
             JOIN resources s ON s.id = r.resource_id
+            LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
             LEFT JOIN users u ON u.id = r.owner_user_id
             LEFT JOIN club_memberships m ON m.club_id = r.club_id AND m.user_id = r.owner_user_id
             """;
@@ -280,13 +281,20 @@ class ReservationStore {
     long insert(ClubRow club, long resourceId, ReservationKind kind, ReservationStatus status,
             @Nullable Long ownerUserId, long createdBy, Instant startsAt, Instant endsAt, @Nullable String memo,
             Instant now) {
+        return insert(club, resourceId, kind, status, ownerUserId, createdBy, startsAt, endsAt, memo, null, now);
+    }
+
+    /** {@code recurrenceId}가 있으면 정기 회차 */
+    long insert(ClubRow club, long resourceId, ReservationKind kind, ReservationStatus status,
+            @Nullable Long ownerUserId, long createdBy, Instant startsAt, Instant endsAt, @Nullable String memo,
+            @Nullable Long recurrenceId, Instant now) {
         boolean confirmed = status == ReservationStatus.CONFIRMED;
         return jdbc.sql("""
                         INSERT INTO reservations (club_id, resource_id, kind, status, owner_user_id, created_by_user_id,
-                                                  starts_at, ends_at, memo, decided_by_user_id, decided_at,
-                                                  created_at, updated_at)
+                                                  starts_at, ends_at, memo, recurrence_id, decided_by_user_id,
+                                                  decided_at, created_at, updated_at)
                         VALUES (:club, :resource, :kind, :status, :owner, :createdBy, :startsAt, :endsAt, :memo,
-                                :decidedBy, :decidedAt, :now, :now)
+                                :recurrence, :decidedBy, :decidedAt, :now, :now)
                         RETURNING id
                         """)
                 .param("club", club.id())
@@ -298,6 +306,7 @@ class ReservationStore {
                 .param("startsAt", utc(startsAt))
                 .param("endsAt", utc(endsAt))
                 .param("memo", memo)
+                .param("recurrence", recurrenceId)
                 .param("decidedBy", confirmed ? createdBy : null)
                 .param("decidedAt", confirmed ? utc(now) : null)
                 .param("now", utc(now))
@@ -509,6 +518,7 @@ class ReservationStore {
                 ownerPublicId == null ? null
                         : new ReservationView.ReservationOwner(ownerPublicId, rs.getString("owner_nickname")),
                 reason == null ? null : EndReason.valueOf(reason),
+                rs.getObject("recurrence_public_id", UUID.class),
                 List.of(),
                 owner != 0 && owner == viewerId);
         return new Row(rs.getLong("id"), owner, view);

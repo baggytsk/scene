@@ -21,5 +21,13 @@ public enum NotificationType {
     /** 다른 사람이 예약을 취소함(담당자 · 권한자 · 차단 · 공간 삭제 · 담당자 나감) → 담당자 · 함께하는 사람 */
     RESERVATION_CANCELED,
     /** 예약 담당자로 지정됨 → 새 담당자 */
-    RESERVATION_ASSIGNED
+    RESERVATION_ASSIGNED,
+    /** 정기 예약 담당자로 지정됨 → 새 담당자 */
+    RECURRING_RESERVATION_ASSIGNED,
+    /** 정기 예약 요일 · 시각 · 끝일이 바뀜 → 담당자 */
+    RECURRING_RESERVATION_CHANGED,
+    /** 정기 예약 남은 회차 취소 → 담당자 */
+    RECURRING_RESERVATION_CANCELED,
+    /** 정기 예약 담당자가 나가 동아리 소유자에게 넘어감 → 예약 승인 권한자 */
+    RECURRING_RESERVATION_OWNER_CHANGED
 }

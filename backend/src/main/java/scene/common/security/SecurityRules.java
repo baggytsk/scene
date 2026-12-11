@@ -96,6 +96,13 @@ public final class SecurityRules {
                         "/clubs/{clubId}/resources/{resourceId}/blocks/{reservationId}",
                         "/clubs/{clubId}/reservations/{reservationId}/participants/me")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 정기 예약: 활동 회원 + 메서드의 예약 승인 권한 확인
+                .requestMatchers(GET, "/clubs/{clubId}/recurring-reservations").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/recurring-reservations").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/recurring-reservations/{recurrenceId}")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/recurring-reservations/{recurrenceId}")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

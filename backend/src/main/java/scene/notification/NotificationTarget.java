@@ -5,7 +5,9 @@ public record NotificationTarget(Kind kind, long id) {
 
     public enum Kind {
         CLUB,
-        RESERVATION
+        RESERVATION,
+        /** 정기 예약 */
+        RECURRENCE
     }
 
     public static NotificationTarget club(long clubId) {
@@ -14,5 +16,9 @@ public record NotificationTarget(Kind kind, long id) {
 
     public static NotificationTarget reservation(long reservationId) {
         return new NotificationTarget(Kind.RESERVATION, reservationId);
+    }
+
+    public static NotificationTarget recurringReservation(long recurrenceId) {
+        return new NotificationTarget(Kind.RECURRENCE, recurrenceId);
     }
 }
