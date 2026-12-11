@@ -56,7 +56,19 @@ public enum ErrorCode {
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
     ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
     JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다."),
-    CLUB_HAS_MEMBERS(HttpStatus.CONFLICT, "부원이 남아 있는 동아리는 지울 수 없습니다. 부원을 내보내거나 소유자를 넘긴 뒤 지워 주세요.");
+    CLUB_HAS_MEMBERS(HttpStatus.CONFLICT, "부원이 남아 있는 동아리는 지울 수 없습니다. 부원을 내보내거나 소유자를 넘긴 뒤 지워 주세요."),
+
+    // 연습 공간 · 예약
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "공간을 찾을 수 없습니다."),
+    RESOURCE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 공간이 있습니다."),
+    RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
+    RESERVATION_CONFLICT(HttpStatus.CONFLICT, "이미 확정된 예약과 시간이 겹칩니다."),
+    RESERVATION_DUPLICATE_PENDING(HttpStatus.CONFLICT, "같은 시간에 이미 승인을 기다리는 예약이 있습니다."),
+    RESERVATION_STATE_CHANGED(HttpStatus.CONFLICT, "예약 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도해 주세요."),
+    RESERVATION_IN_PAST(HttpStatus.BAD_REQUEST, "지난 시간은 예약할 수 없습니다."),
+    RESERVATION_TOO_LONG(HttpStatus.BAD_REQUEST, "한 번에 예약할 수 있는 시간을 넘었습니다."),
+    OUTSIDE_BOOKING_WINDOW(HttpStatus.BAD_REQUEST, "아직 예약할 수 없는 날짜입니다."),
+    BLOCK_OVERLAPS(HttpStatus.CONFLICT, "차단할 시간에 확정된 예약이 있습니다. 목록을 확인하고 다시 보내면 그 예약을 취소하고 차단합니다.");
 
     private final HttpStatus status;
     private final String message;

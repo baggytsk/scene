@@ -48,7 +48,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         } else {
             log.debug("요청 거부 {}", code);
         }
-        return respond(Problems.of(code, request));
+        ProblemDetail problem = Problems.of(code, request);
+        ex.properties().forEach(problem::setProperty);
+        return respond(problem);
     }
 
     /**

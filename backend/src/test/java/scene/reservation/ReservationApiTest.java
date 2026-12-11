@@ -1,0 +1,411 @@
+package scene.reservation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import scene.TestcontainersConfiguration;
+import scene.auth.ClientType;
+import scene.common.time.SceneTime;
+import scene.support.MutableClock;
+import scene.support.TestClockConfiguration;
+import scene.support.TestTokens;
+import scene.support.TruncateTables;
+import scene.user.UserStatus;
+
+/** 연습 공간 · 예약 · 차단 시간. 진짜 토큰 · 필터 체인 · DB, 시계는 2026-12-01 09:00(서울) 고정 */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, TestTokens.class, TestClockConfiguration.class})
+@ExtendWith(MutableClock.Reset.class)
+@TruncateTables
+class ReservationApiTest {
+
+    /** 시계 기준 날짜 (서울) */
+    static final LocalDate TODAY = SceneTime.date(MutableClock.BASE);
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    TestTokens testTokens;
+
+    // ── 공간 ──
+
+    @Test
+    void 공간을_만들고_고치고_목록을_보며_이름은_동아리_안에서_겹치지_않는다() throws Exception {
+        Club c = club();
+        String resource = resource(c, "B연습실", "APPROVAL", null);
+        resource(c, "A연습실", "AUTO", 2);
+
+        authed(get(c.path("/resources")), c.member)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].name").value("A연습실"))
+                .andExpect(jsonPath("$.items[0].maxHours").value(2))
+                .andExpect(jsonPath("$.items[1].approvalMode").value("APPROVAL"))
+                .andExpect(jsonPath("$.items[1].bookingWindowDays").value(14));
+        expectProblem(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)
+                .content(resourceJson("a연습실", "AUTO", null)), c.owner), 409, "RESOURCE_NAME_TAKEN");
+        expectProblem(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)
+                .content(resourceJson("C연습실", "AUTO", null)), c.member), 403, "FORBIDDEN");
+
+        authed(put(c.path("/resources/" + resource)).contentType(MediaType.APPLICATION_JSON)
+                .content(resourceJson("큰 연습실", "AUTO", 3)), c.owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("큰 연습실"))
+                .andExpect(jsonPath("$.approvalMode").value("AUTO"))
+                .andExpect(jsonPath("$.maxHours").value(3));
+
+        TestTokens.Login stranger = login();
+        expectProblem(authed(get(c.path("/resources")), stranger), 403, "FORBIDDEN");
+        expectProblem(authed(get("/clubs/" + UUID.randomUUID() + "/resources"), stranger), 404, "CLUB_NOT_FOUND");
+    }
+
+    // ── 승인 필요 공간 ──
+
+    @Test
+    void 승인하면_확정되고_겹치는_대기는_자동_거절된다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "APPROVAL", null);
+        TestTokens.Login other = c.join("멤버");
+
+        String mine = reserve(c, c.member, room, at(1, 19), at(1, 21))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.mine").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String mineId = JsonPath.read(mine, "$.reservationId");
+        String otherId = id(reserve(c, other, room, at(1, 20), at(1, 22)).andExpect(status().isCreated()));
+        expectProblem(reserve(c, c.member, room, at(1, 20), at(1, 21)), 409, "RESERVATION_DUPLICATE_PENDING");
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_REQUESTED'")).isEqualTo(2);
+
+        authed(post(c.path("/reservations/" + mineId + "/approve")), c.owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.mine").value(false));
+        assertThat(jdbc.queryForObject("SELECT status || ':' || end_reason FROM reservations WHERE public_id = ?::uuid",
+                String.class, otherId)).isEqualTo("REJECTED:OVERLAPPED");
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_CONFIRMED'")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_REJECTED'")).isEqualTo(1);
+
+        expectProblem(authed(post(c.path("/reservations/" + mineId + "/approve")), c.owner), 409,
+                "RESERVATION_STATE_CHANGED");
+        expectProblem(authed(post(c.path("/reservations/" + otherId + "/approve")), c.owner), 409,
+                "RESERVATION_STATE_CHANGED");
+        expectProblem(reserve(c, other, room, at(1, 20), at(1, 21)), 409, "RESERVATION_CONFLICT");
+        expectProblem(authed(post(c.path("/reservations/" + mineId + "/approve")), c.member), 403, "FORBIDDEN");
+
+        // 반열린 구간: 확정 19~21 바로 뒤 21~22는 된다
+        reserve(c, other, room, at(1, 21), at(1, 22)).andExpect(status().isCreated());
+
+        authed(get(c.path("/resources/" + room + "/timetable?from=" + TODAY.plusDays(1) + "&to="
+                + TODAY.plusDays(1))), other)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.items[0].owner.userId").value(c.member.userPublicId().toString()))
+                .andExpect(jsonPath("$.items[0].startsAt").value(at(1, 19).toString()))
+                .andExpect(jsonPath("$.items[1].status").value("PENDING"));
+        expectProblem(authed(get(c.path("/resources/" + room + "/timetable?from=" + TODAY + "&to="
+                + TODAY.plusDays(31))), other), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void 거절_취소와_권한() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "APPROVAL", null);
+        TestTokens.Login other = c.join("멤버");
+        TestTokens.Login viewer = c.join("뷰어");
+
+        String first = id(reserve(c, c.member, room, at(1, 10), at(1, 11)));
+        authed(post(c.path("/reservations/" + first + "/reject")), c.owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.endReason").value("REJECTED_BY_APPROVER"));
+
+        String second = id(reserve(c, c.member, room, at(1, 12), at(1, 13)));
+        expectProblem(authed(post(c.path("/reservations/" + second + "/cancel")), other), 403, "FORBIDDEN");
+        authed(post(c.path("/reservations/" + second + "/cancel")), c.member)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endReason").value("CANCELED_BY_OWNER"));
+        expectProblem(authed(post(c.path("/reservations/" + second + "/cancel")), c.member), 409,
+                "RESERVATION_STATE_CHANGED");
+
+        String third = id(reserve(c, c.member, room, at(1, 14), at(1, 15)));
+        authed(post(c.path("/reservations/" + third + "/cancel")), c.owner)
+                .andExpect(jsonPath("$.endReason").value("CANCELED_BY_APPROVER"));
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_CANCELED'")).isEqualTo(1);
+
+        expectProblem(reserve(c, viewer, room, at(1, 16), at(1, 17)), 403, "FORBIDDEN");
+        expectProblem(authed(post(c.path("/reservations/" + UUID.randomUUID() + "/cancel")), c.member), 404,
+                "RESERVATION_NOT_FOUND");
+
+        // 시작이 지난 대기는 승인하지 못한다 (일괄 처리 전에도)
+        String late = id(reserve(c, c.member, room, at(0, 10), at(0, 11)));
+        jdbc.update("UPDATE reservations SET starts_at = ?::timestamptz - interval '1 hour', "
+                + "ends_at = ?::timestamptz WHERE public_id = ?::uuid",
+                MutableClock.BASE.toString(), MutableClock.BASE.toString(), late);
+        expectProblem(authed(post(c.path("/reservations/" + late + "/approve")), c.owner), 409,
+                "RESERVATION_STATE_CHANGED");
+    }
+
+    // ── 시간 규칙 ──
+
+    @Test
+    void 정시_칸_지난_시각_24시간_공간_최대_시간과_예약_기간() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", 2);
+
+        expectProblem(reserve(c, c.member, room, at(1, 10).plusSeconds(1800), at(1, 12)), 400, "VALIDATION_FAILED");
+        expectProblem(reserve(c, c.member, room, at(1, 12), at(1, 10)), 400, "VALIDATION_FAILED");
+        expectProblem(reserve(c, c.member, room, at(0, 8), at(0, 10)), 400, "RESERVATION_IN_PAST");
+        expectProblem(reserve(c, c.member, room, at(1, 10), at(1, 13)), 400, "RESERVATION_TOO_LONG");
+        expectProblem(reserve(c, c.member, room, at(15, 10), at(15, 11)), 400, "OUTSIDE_BOOKING_WINDOW");
+        reserve(c, c.member, room, at(14, 10), at(14, 11)).andExpect(status().isCreated());
+
+        // 예약 승인 권한자는 공간 최대 시간 · 예약 기간 예외, 24시간은 모두
+        reserve(c, c.owner, room, at(2, 10), at(2, 15)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        reserve(c, c.owner, room, at(30, 10), at(30, 11)).andExpect(status().isCreated());
+        expectProblem(reserve(c, c.owner, room, at(3, 0), at(4, 1)), 400, "RESERVATION_TOO_LONG");
+    }
+
+    @Test
+    void 대리_예약은_예약_승인_권한자만_하고_담당자에게_알린다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "APPROVAL", null);
+        TestTokens.Login other = c.join("멤버");
+
+        expectProblem(reserve(c, c.member, room, at(1, 10), at(1, 11), other.userPublicId()), 403, "FORBIDDEN");
+        expectProblem(reserve(c, c.owner, room, at(1, 10), at(1, 11), UUID.randomUUID()), 404, "MEMBER_NOT_FOUND");
+        reserve(c, c.owner, room, at(1, 10), at(1, 11), other.userPublicId())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.owner.userId").value(other.userPublicId().toString()));
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_CONFIRMED'")).isEqualTo(1);
+    }
+
+    @Test
+    void 바로_확정_공간은_권한자에게_알림만_간다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", null);
+        reserve(c, c.member, room, at(1, 10), at(1, 11))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_AUTO_CONFIRMED'"))
+                .isEqualTo(1);
+        expectProblem(reserve(c, c.join("멤버"), room, at(1, 10), at(1, 12)), 409, "RESERVATION_CONFLICT");
+    }
+
+    // ── 차단 시간 ──
+
+    @Test
+    void 차단은_겹치는_확정을_보여주고_확인하면_취소한_뒤_넣는다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "APPROVAL", null);
+        TestTokens.Login other = c.join("멤버");
+        String confirmed = id(reserve(c, c.owner, room, at(1, 10), at(1, 12), c.member.userPublicId()));
+        String pending = id(reserve(c, other, room, at(1, 12), at(1, 13)));
+
+        String body = blockJson(at(1, 9), at(1, 18), List.of());
+        expectProblem(authed(post(c.path("/resources/" + room + "/blocks")).contentType(MediaType.APPLICATION_JSON)
+                .content(body), c.owner), 409, "BLOCK_OVERLAPS")
+                .andExpect(jsonPath("$.reservations.length()").value(1))
+                .andExpect(jsonPath("$.reservations[0].reservationId").value(confirmed));
+
+        // 그사이 새 확정이 생기면 다시 409
+        String added = id(reserve(c, c.owner, room, at(1, 16), at(1, 17), other.userPublicId()));
+        expectProblem(authed(post(c.path("/resources/" + room + "/blocks")).contentType(MediaType.APPLICATION_JSON)
+                .content(blockJson(at(1, 9), at(1, 18), List.of(confirmed))), c.owner), 409, "BLOCK_OVERLAPS")
+                .andExpect(jsonPath("$.reservations.length()").value(2));
+
+        String block = id(authed(post(c.path("/resources/" + room + "/blocks")).contentType(MediaType.APPLICATION_JSON)
+                .content(blockJson(at(1, 9), at(1, 18), List.of(confirmed, added))), c.owner)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("BLOCK"))
+                .andExpect(jsonPath("$.owner").doesNotExist()));
+        assertThat(stateOf(confirmed)).isEqualTo("CANCELED:BLOCKED");
+        assertThat(stateOf(added)).isEqualTo("CANCELED:BLOCKED");
+        assertThat(stateOf(pending)).isEqualTo("REJECTED:OVERLAPPED");
+        expectProblem(reserve(c, other, room, at(1, 17), at(1, 18)), 409, "RESERVATION_CONFLICT");
+        expectProblem(authed(post(c.path("/reservations/" + block + "/cancel")), c.owner), 404,
+                "RESERVATION_NOT_FOUND");
+        expectProblem(authed(post(c.path("/resources/" + room + "/blocks")).contentType(MediaType.APPLICATION_JSON)
+                .content(blockJson(at(1, 9), at(1, 10), List.of())), c.member), 403, "FORBIDDEN");
+
+        authed(delete(c.path("/resources/" + room + "/blocks/" + block)), c.owner).andExpect(status().isNoContent());
+        reserve(c, other, room, at(1, 17), at(1, 18)).andExpect(status().isCreated());
+    }
+
+    // ── 공간 삭제 ──
+
+    @Test
+    void 공간을_지우면_시작_전_예약이_취소되고_담당자에게_알린다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", null);
+        String booked = id(reserve(c, c.member, room, at(1, 10), at(1, 11)));
+
+        authed(delete(c.path("/resources/" + room)), c.owner).andExpect(status().isNoContent());
+        assertThat(stateOf(booked)).isEqualTo("CANCELED:RESOURCE_DELETED");
+        assertThat(count("SELECT count(*) FROM notifications WHERE type = 'RESERVATION_CANCELED'")).isEqualTo(1);
+        expectProblem(authed(get(c.path("/resources/" + room + "/timetable?from=" + TODAY + "&to=" + TODAY)),
+                c.member), 404, "RESOURCE_NOT_FOUND");
+        // 지운 공간 이름은 다시 쓸 수 있다
+        resource(c, "연습실", "AUTO", null);
+    }
+
+    // ── 배타 제약 (마지막 방어선) ──
+
+    @Test
+    void DB는_같은_공간의_확정끼리_겹침을_거부하고_대기끼리는_허용한다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", null);
+        long resourceId = jdbc.queryForObject("SELECT id FROM resources WHERE public_id = ?::uuid", Long.class, room);
+        long clubId = jdbc.queryForObject("SELECT club_id FROM resources WHERE id = ?", Long.class, resourceId);
+        long owner = userId(c.owner);
+        String insert = "INSERT INTO reservations (club_id, resource_id, kind, status, owner_user_id, "
+                + "created_by_user_id, starts_at, ends_at) VALUES (?, ?, 'RESERVATION', ?, ?, ?, ?::timestamptz, "
+                + "?::timestamptz)";
+
+        jdbc.update(insert, clubId, resourceId, "PENDING", owner, owner, at(1, 10).toString(), at(1, 12).toString());
+        jdbc.update(insert, clubId, resourceId, "PENDING", owner, owner, at(1, 11).toString(), at(1, 13).toString());
+        jdbc.update(insert, clubId, resourceId, "CONFIRMED", owner, owner, at(1, 10).toString(),
+                at(1, 11).toString());
+        jdbc.update(insert, clubId, resourceId, "CONFIRMED", owner, owner, at(1, 11).toString(),
+                at(1, 12).toString());
+        assertThatThrownBy(() -> jdbc.update(insert, clubId, resourceId, "CONFIRMED", owner, owner,
+                at(1, 10).plusSeconds(1800).toString(), at(1, 11).plusSeconds(1800).toString()))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("reservations_no_overlap");
+    }
+
+    // ── 도우미 ──
+
+    /** 동아리 하나: 소유자 + 멤버 */
+    private Club club() throws Exception {
+        TestTokens.Login owner = login();
+        String location = authed(post("/clubs").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"CREW\",\"name\":\"크루" + UUID.randomUUID().toString().substring(0, 6)
+                        + "\",\"region\":\"SEOUL\"}"), owner)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        Club club = new Club(location.substring("/clubs/".length()), owner);
+        club.member = club.join("멤버");
+        return club;
+    }
+
+    final class Club {
+        final String id;
+        final TestTokens.Login owner;
+        TestTokens.Login member;
+
+        Club(String id, TestTokens.Login owner) {
+            this.id = id;
+            this.owner = owner;
+        }
+
+        String path(String rest) {
+            return "/clubs/" + id + rest;
+        }
+
+        TestTokens.Login join(String roleName) {
+            TestTokens.Login login = login();
+            jdbc.update("""
+                    INSERT INTO club_memberships (club_id, user_id, status, role_id, joined_at)
+                    SELECT c.id, ?, 'ACTIVE', r.id, now() FROM clubs c JOIN club_roles r ON r.club_id = c.id
+                    WHERE c.public_id = ?::uuid AND r.name = ?
+                    """, userId(login), id, roleName);
+            return login;
+        }
+    }
+
+    private String resource(Club c, String name, String mode, Integer maxHours) throws Exception {
+        return JsonPath.read(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)
+                .content(resourceJson(name, mode, maxHours)), c.owner)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.resourceId");
+    }
+
+    private static String resourceJson(String name, String mode, Integer maxHours) {
+        return "{\"name\":\"" + name + "\",\"approvalMode\":\"" + mode + "\",\"bookingWindowDays\":14"
+                + (maxHours == null ? "" : ",\"maxHours\":" + maxHours) + ",\"returnRecordEnabled\":false}";
+    }
+
+    private ResultActions reserve(Club c, TestTokens.Login login, String resource, Instant startsAt, Instant endsAt)
+            throws Exception {
+        return reserve(c, login, resource, startsAt, endsAt, null);
+    }
+
+    private ResultActions reserve(Club c, TestTokens.Login login, String resource, Instant startsAt, Instant endsAt,
+            UUID ownerId) throws Exception {
+        return authed(post(c.path("/reservations")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resourceId\":\"" + resource + "\",\"startsAt\":\"" + startsAt + "\",\"endsAt\":\""
+                        + endsAt + "\"" + (ownerId == null ? "" : ",\"ownerId\":\"" + ownerId + "\"") + "}"), login);
+    }
+
+    private static String blockJson(Instant startsAt, Instant endsAt, List<String> cancel) {
+        return "{\"startsAt\":\"" + startsAt + "\",\"endsAt\":\"" + endsAt + "\",\"cancelReservationIds\":["
+                + String.join(",", cancel.stream().map(s -> "\"" + s + "\"").toList()) + "]}";
+    }
+
+    /** 시계 기준 날짜에서 {@code days}일 뒤 서울 {@code hour}시 */
+    static Instant at(int days, int hour) {
+        return SceneTime.startOf(TODAY.plusDays(days)).plusSeconds(hour * 3600L);
+    }
+
+    private static String id(ResultActions result) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.reservationId");
+    }
+
+    private String stateOf(String reservationId) {
+        return jdbc.queryForObject("SELECT status || ':' || coalesce(end_reason, '') FROM reservations "
+                + "WHERE public_id = ?::uuid", String.class, reservationId);
+    }
+
+    private long count(String sql) {
+        return jdbc.queryForObject(sql, Long.class);
+    }
+
+    private TestTokens.Login login() {
+        return testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+    }
+
+    private long userId(TestTokens.Login login) {
+        return jdbc.queryForObject("SELECT id FROM users WHERE public_id = ?", Long.class, login.userPublicId());
+    }
+
+    private ResultActions authed(MockHttpServletRequestBuilder request, TestTokens.Login login) throws Exception {
+        return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + login.accessToken()));
+    }
+
+    private static ResultActions expectProblem(ResultActions result, int status, String code) throws Exception {
+        return result.andExpect(status().is(status)).andExpect(jsonPath("$.code").value(code));
+    }
+}
