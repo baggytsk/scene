@@ -1,0 +1,59 @@
+package scene.notification;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 알림함에 알림 행을 쓴다. 상태를 바꾸는 트랜잭션 안에서 부르므로, 그 일이 되돌려지면 알림도 남지 않는다.
+ * 같은 알림은 중복 방지 키로 한 번만 생긴다 (다시 시도 · 겹친 실행).
+ */
+@Service
+public class NotificationWriter {
+
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    NotificationWriter(JdbcClient jdbc, Clock clock) {
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /**
+     * @param subjectUserId 알림이 말하는 사람 (신청자 등). 같은 순간 여러 사람의 일이 하나로 묶이지 않게 키에 넣는다
+     * @param actorUserId   그 일을 한 사람. 시스템이면 빈 값
+     * @param basis         같은 일을 가르는 기준 시각 (예: 신청 시각)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void write(Collection<Long> recipients, NotificationType type, NotificationTarget target,
+            @Nullable Long subjectUserId, @Nullable Long actorUserId, Instant basis) {
+        Timestamp now = Timestamp.from(clock.instant());
+        for (Long recipient : recipients) {
+            jdbc.sql("""
+                            INSERT INTO notifications (user_id, type, target_type, target_id, actor_user_id, dedupe_key, created_at)
+                            VALUES (:user, :type, :targetType, :targetId, :actor, :key, :now)
+                            ON CONFLICT (dedupe_key) DO NOTHING
+                            """)
+                    .param("user", recipient)
+                    .param("type", type.name())
+                    .param("targetType", target.kind().name())
+                    .param("targetId", target.id())
+                    .param("actor", actorUserId)
+                    .param("key", dedupeKey(type, target, subjectUserId, recipient, basis))
+                    .param("now", now)
+                    .update();
+        }
+    }
+
+    static String dedupeKey(NotificationType type, NotificationTarget target, @Nullable Long subjectUserId,
+            long recipient, Instant basis) {
+        return type + ":" + target.kind() + ":" + target.id() + ":" + (subjectUserId == null ? "-" : subjectUserId)
+                + ":" + recipient + ":" + basis.getEpochSecond();
+    }
+}

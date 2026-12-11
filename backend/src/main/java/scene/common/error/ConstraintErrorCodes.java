@@ -41,6 +41,9 @@ public final class ConstraintErrorCodes {
             "login_sessions_pkey", "login_sessions_public_id_key", "login_sessions_public_id_v7_check",
             "oauth_exchange_codes_pkey", "oauth_exchange_codes_code_hash_key",
             "photos_pkey", "photos_public_id_key", "photos_public_id_v7_check",
+            "notifications_pkey", "notifications_public_id_key", "notifications_public_id_v7_check",
+            // 알림 중복 방지 키: ON CONFLICT DO NOTHING으로 쓰므로 위반이 터지지 않는다
+            "notifications_dedupe_key_key",
             "club_genres_pkey",
             // 복합 외래 키가 가리키려고 두는 유일 제약 (행마다 이미 유일한 열을 묶음)
             "club_roles_club_id_id_key", "club_memberships_club_user_status_key", "photos_club_id_id_key",
@@ -84,7 +87,8 @@ public final class ConstraintErrorCodes {
             "login_sessions_user_id_fkey",
             "photos_owner_user_id_fkey", "photos_club_id_fkey",
             "terms_agreements_user_id_fkey", "users_profile_photo_id_fkey",
-            "clubs_cover_photo_id_fkey", "club_genres_club_id_fkey");
+            "clubs_cover_photo_id_fkey", "club_genres_club_id_fkey",
+            "notifications_user_id_fkey", "notifications_actor_user_id_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");
