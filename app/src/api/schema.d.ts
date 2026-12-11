@@ -363,7 +363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listReservations"];
         put?: never;
         post: operations["reserve"];
         delete?: never;
@@ -399,6 +399,38 @@ export interface paths {
         put?: never;
         post: operations["cancelReservation"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeReservationOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/participants/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["leaveReservation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -605,6 +637,22 @@ export interface paths {
         };
         get?: never;
         put: operations["enterRealName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myReservations"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -873,6 +921,10 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
+        OwnerRequest: {
+            /** Format: uuid */
+            userId: string;
+        };
         Page: {
             items: components["schemas"]["ClubSummary"][];
             nextCursor?: string;
@@ -924,6 +976,9 @@ export interface components {
         RejectRequest: {
             reason?: string;
         };
+        ReservationList: {
+            items: components["schemas"]["ReservationView"][];
+        };
         ReservationOwner: {
             nickname?: string;
             /** Format: uuid */
@@ -935,6 +990,7 @@ export interface components {
             memo?: string;
             /** Format: uuid */
             ownerId?: string;
+            participantIds?: string[];
             /** Format: uuid */
             resourceId: string;
             /** Format: date-time */
@@ -950,6 +1006,7 @@ export interface components {
             memo?: string;
             mine: boolean;
             owner?: components["schemas"]["ReservationOwner"];
+            participants: components["schemas"]["ReservationOwner"][];
             /** Format: uuid */
             reservationId: string;
             /** Format: uuid */
@@ -1077,6 +1134,19 @@ export interface components {
             previousOwnerRoleId?: string;
             /** Format: uuid */
             userId: string;
+        };
+        UpcomingClub: {
+            /** Format: uuid */
+            clubId: string;
+            name: string;
+        };
+        UpcomingReservation: {
+            club: components["schemas"]["UpcomingClub"];
+            reservation: components["schemas"]["ReservationView"];
+            resourceName: string;
+        };
+        UpcomingReservations: {
+            items: components["schemas"]["UpcomingReservation"][];
         };
         UpdateProfileRequest: {
             /** Format: uuid */
@@ -1695,6 +1765,30 @@ export interface operations {
             };
         };
     };
+    listReservations: {
+        parameters: {
+            query: {
+                status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED";
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationList"];
+                };
+            };
+        };
+    };
     reserve: {
         parameters: {
             query?: never;
@@ -1764,6 +1858,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReservationView"];
                 };
+            };
+        };
+    };
+    changeReservationOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    leaveReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2281,6 +2423,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    myReservations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingReservations"];
                 };
             };
         };

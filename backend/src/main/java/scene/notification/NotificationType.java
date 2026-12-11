@@ -16,8 +16,10 @@ public enum NotificationType {
     RESERVATION_AUTO_CONFIRMED,
     /** 예약 확정(승인 · 대리 예약) → 담당자 */
     RESERVATION_CONFIRMED,
-    /** 예약 거절(직접 거절 · 다른 예약 확정) → 담당자 */
+    /** 예약 거절(직접 거절 · 다른 예약 확정 · 시작 지남) → 담당자 · 함께하는 사람 */
     RESERVATION_REJECTED,
-    /** 다른 사람이 예약을 취소함(권한자 · 차단 · 공간 삭제) → 담당자 */
-    RESERVATION_CANCELED
+    /** 다른 사람이 예약을 취소함(담당자 · 권한자 · 차단 · 공간 삭제 · 담당자 나감) → 담당자 · 함께하는 사람 */
+    RESERVATION_CANCELED,
+    /** 예약 담당자로 지정됨 → 새 담당자 */
+    RESERVATION_ASSIGNED
 }

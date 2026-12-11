@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -82,7 +84,8 @@ class ReservationController {
             @Valid @RequestBody ReservationRequest body) {
         ReservationView created = reservations.create(clubId, user.userId(),
                 new ReservationService.NewReservation(body.resourceId(), body.startsAt(), body.endsAt(),
-                        body.memo(), body.ownerId()));
+                        body.memo(), body.ownerId(),
+                        body.participantIds() == null ? Set.of() : body.participantIds()));
         return ResponseEntity.created(URI.create("/clubs/" + clubId + "/reservations/" + created.reservationId()))
                 .body(created);
     }
@@ -100,6 +103,36 @@ class ReservationController {
     @PostMapping("/clubs/{clubId}/reservations/{reservationId}/cancel")
     ReservationView cancelReservation(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId) {
         return reservations.cancel(clubId, user.userId(), reservationId);
+    }
+
+    /** 함께하는 사람에서 빠지기 */
+    @DeleteMapping("/clubs/{clubId}/reservations/{reservationId}/participants/me")
+    ResponseEntity<Void> leaveReservation(SceneAuthentication user, @PathVariable UUID clubId,
+            @PathVariable UUID reservationId) {
+        reservations.leaveReservation(clubId, user.userId(), reservationId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/clubs/{clubId}/reservations/{reservationId}/owner")
+    ReservationView changeReservationOwner(SceneAuthentication user, @PathVariable UUID clubId,
+            @PathVariable UUID reservationId, @Valid @RequestBody OwnerRequest body) {
+        return reservations.changeOwner(clubId, user.userId(), reservationId, body.userId());
+    }
+
+    /** 승인 대기 목록. {@code status}는 {@code PENDING}만 받는다 */
+    @GetMapping("/clubs/{clubId}/reservations")
+    ReservationList listReservations(SceneAuthentication user, @PathVariable UUID clubId,
+            @RequestParam ReservationStatus status) {
+        if (status != ReservationStatus.PENDING) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        return reservations.pendingReservations(clubId, user.userId());
+    }
+
+    /** 내 다가오는 일정 */
+    @GetMapping("/me/reservations")
+    UpcomingReservations myReservations(SceneAuthentication user) {
+        return reservations.upcoming(user.userId());
     }
 
     // ── 차단 시간 ──
@@ -143,11 +176,15 @@ class ReservationController {
 
     /** {@code ownerId}는 대리 예약(예약 승인 권한자만) */
     record ReservationRequest(@NotNull UUID resourceId, @NotNull Instant startsAt, @NotNull Instant endsAt,
-            @Nullable @Size(max = 100) String memo, @Nullable UUID ownerId) {
+            @Nullable @Size(max = 100) String memo, @Nullable UUID ownerId,
+            @Nullable @Size(max = 20) Set<UUID> participantIds) {
 
         ReservationRequest {
             memo = ProfileText.clean(memo);
         }
+    }
+
+    record OwnerRequest(@NotNull UUID userId) {
     }
 
     /** {@code cancelReservationIds}: 앞 409 응답에서 확인한 겹치는 예약 (취소된다) */
