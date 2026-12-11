@@ -704,7 +704,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ProfileRequest"
+                "$ref" : "#/components/schemas/ClubProfileRequest"
               }
             }
           },
@@ -1442,6 +1442,19 @@
         },
         "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "recruiting", "region", "type" ]
       },
+      "ClubProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        }
+      },
       "ClubSummary" : {
         "type" : "object",
         "properties" : {
@@ -1810,6 +1823,12 @@
       "MyMembership" : {
         "type" : "object",
         "properties" : {
+          "bio" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
           "owner" : {
             "type" : "boolean"
           },

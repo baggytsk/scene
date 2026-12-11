@@ -18,9 +18,11 @@ public record ClubPreview(UUID clubId, ClubType type, String name, ClubView.@Nul
 
     /**
      * 내 가입 상태. 활동일 때만 소유자 여부 · 역할 · 권한(소유자는 모두)을 싣는다 — 앱이 관리 버튼을 보일지 정하는 데 쓴다.
-     * 서버는 요청마다 따로 검사한다.
+     * 서버는 요청마다 따로 검사한다. {@code nickname} · {@code bio}는 이 동아리 칸 그대로(비었으면 없음, 전역 값을 합치지 않음) —
+     * 내 동아리 프로필 화면이 비워 둔 상태를 알 수 있게.
      */
     public record MyMembership(MembershipStatus status, boolean owner,
-            MembershipQueryService.@Nullable RoleRef role, @Nullable List<ClubPermission> permissions) {
+            MembershipQueryService.@Nullable RoleRef role, @Nullable List<ClubPermission> permissions,
+            @Nullable String nickname, @Nullable String bio) {
     }
 }

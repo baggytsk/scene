@@ -36,7 +36,7 @@ class ClubMemberController {
     /** 통째로 바꾼다. 비우면 전역 닉네임 · 소개를 쓴다 */
     @PutMapping("/clubs/{clubId}/members/me/profile")
     ClubMemberService.Member updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
-            @Valid @RequestBody ProfileRequest body) {
+            @Valid @RequestBody ClubProfileRequest body) {
         return members.updateMyProfile(clubId, user.userId(), body.nickname(), body.bio());
     }
 
@@ -47,9 +47,9 @@ class ClubMemberController {
         members.delete(clubId, user.userId());
     }
 
-    record ProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio) {
+    record ClubProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio) {
 
-        ProfileRequest {
+        ClubProfileRequest {
             nickname = ProfileText.clean(nickname);
             bio = ProfileText.clean(bio);
         }

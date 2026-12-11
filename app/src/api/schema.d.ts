@@ -574,6 +574,10 @@ export interface components {
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
+        ClubProfileRequest: {
+            bio?: string;
+            nickname?: string;
+        };
         ClubSummary: {
             /** Format: uuid */
             clubId: string;
@@ -709,6 +713,8 @@ export interface components {
             type: "CLUB" | "CREW";
         };
         MyMembership: {
+            bio?: string;
+            nickname?: string;
             owner: boolean;
             permissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
             role?: components["schemas"]["RoleRef"];
@@ -1356,7 +1362,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProfileRequest"];
+                "application/json": components["schemas"]["ClubProfileRequest"];
             };
         };
         responses: {

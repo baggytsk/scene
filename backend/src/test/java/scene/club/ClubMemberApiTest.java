@@ -112,9 +112,15 @@ class ClubMemberApiTest {
                 .andExpect(jsonPath("$.nickname").value("23기남진"))
                 .andExpect(jsonPath("$.bio").value("팝핀"))
                 .andExpect(jsonPath("$.role.name").value("멤버"));
+        authed(get("/clubs/" + club), member)
+                .andExpect(jsonPath("$.myMembership.nickname").value("23기남진"))
+                .andExpect(jsonPath("$.myMembership.bio").value("팝핀"));
         profile(member, club, Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value(global));
+        authed(get("/clubs/" + club), member)
+                .andExpect(jsonPath("$.myMembership.nickname").doesNotExist())
+                .andExpect(jsonPath("$.myMembership.bio").doesNotExist());
         assertThat(jdbc.queryForMap("SELECT nickname, bio FROM club_memberships WHERE user_id = ?", userId(member)))
                 .containsEntry("nickname", null).containsEntry("bio", null);
         expectProblem(profile(member, club, Map.of("nickname", "가")), 400, "VALIDATION_FAILED");
