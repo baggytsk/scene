@@ -1,6 +1,7 @@
 package scene.reservation;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -10,9 +11,14 @@ import org.jspecify.annotations.Nullable;
  */
 public record ReservationView(UUID reservationId, UUID resourceId, ReservationKind kind, ReservationStatus status,
         Instant startsAt, Instant endsAt, @Nullable String memo, @Nullable ReservationOwner owner,
-        @Nullable EndReason endReason, boolean mine) {
+        @Nullable EndReason endReason, List<ReservationOwner> participants, boolean mine) {
 
-    /** 담당자. 닉네임은 동아리 닉네임, 없으면 전역 닉네임 */
+    ReservationView withParticipants(List<ReservationOwner> people) {
+        return new ReservationView(reservationId, resourceId, kind, status, startsAt, endsAt, memo, owner, endReason,
+                List.copyOf(people), mine);
+    }
+
+    /** 담당자 · 함께하는 사람. 닉네임은 동아리 닉네임, 없으면 전역 닉네임 */
     public record ReservationOwner(UUID userId, @Nullable String nickname) {
     }
 }

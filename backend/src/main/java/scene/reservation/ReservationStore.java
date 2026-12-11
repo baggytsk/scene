@@ -5,10 +5,13 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,7 +26,8 @@ import scene.notification.NotificationWriter;
 
 /**
  * 공간 · 예약 서비스가 함께 쓰는 잠금 · 조회 · 상태 일괄 변경 (ADR-009, docs reservation 4).
- * 잠금 순서: 동아리 행 {@code FOR SHARE} → 공간 행 {@code FOR UPDATE} → 예약 행 {@code FOR UPDATE}.
+ * 잠금 순서: 동아리 행 {@code FOR SHARE} → 멤버십 행 {@code FOR SHARE} → 공간 행 {@code FOR UPDATE}
+ * → 예약 행 {@code FOR UPDATE}. 나가기 · 강퇴(동아리 → 멤버십 {@code FOR UPDATE} → 예약)와 같은 순서다.
  * 예약 상태는 JPA 엔티티 없이 SQL로만 바꾼다 (쓰기 순서가 코드 순서 그대로 나간다).
  */
 @Component
@@ -174,17 +178,64 @@ class ReservationStore {
                 .list();
     }
 
-    /** 활동 회원인 그 동아리 활동 부원의 내부 ID */
-    Optional<Long> activeMember(ClubRow club, UUID userPublicId) {
-        return jdbc.sql("""
-                        SELECT u.id FROM users u
-                        JOIN club_memberships m ON m.user_id = u.id AND m.club_id = :club AND m.status = 'ACTIVE'
-                        WHERE u.public_id = :user AND u.status = 'ACTIVE'
+    /** 회원 공개 ID → 내부 ID. 하나라도 없으면 404 {@code MEMBER_NOT_FOUND} */
+    Map<UUID, Long> userIds(Collection<UUID> publicIds) {
+        if (publicIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Long> ids = new HashMap<>();
+        jdbc.sql("SELECT public_id, id FROM users WHERE public_id IN (:ids)")
+                .param("ids", publicIds)
+                .query(rs -> {
+                    ids.put(rs.getObject("public_id", UUID.class), rs.getLong("id"));
+                });
+        if (ids.size() != new LinkedHashSet<>(publicIds).size()) {
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        return ids;
+    }
+
+    /**
+     * 멤버십 행을 {@code FOR SHARE}(user_id 순)로 잡고, 모두 활동 회원인 활동 부원인지 본다.
+     * 나가기 · 강퇴가 끝날 때까지 기다리므로, 나간 사람에게 새 예약이 붙지 않는다. 아니면 404 {@code MEMBER_NOT_FOUND}
+     */
+    void lockActiveMembers(ClubRow club, Collection<Long> userIds) {
+        List<Long> sorted = userIds.stream().distinct().sorted().toList();
+        if (sorted.isEmpty()) {
+            return;
+        }
+        // 잠금이 기다렸다가 풀리면 바뀐 행으로 조건을 다시 본다 (READ COMMITTED). 나간 멤버십은 빠진다
+        int active = jdbc.sql("""
+                        SELECT m.user_id FROM club_memberships m
+                        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+                        WHERE m.club_id = :club AND m.user_id IN (:users) AND m.status = 'ACTIVE'
+                        ORDER BY m.user_id
+                        FOR SHARE OF m
                         """)
                 .param("club", club.id())
-                .param("user", userPublicId)
+                .param("users", sorted)
                 .query(Long.class)
-                .optional();
+                .list()
+                .size();
+        if (active != sorted.size()) {
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+    }
+
+    /** 예약의 공간 공개 ID와 지금 상태 (잠그지 않고 읽음, 잠글 순서를 정할 때) */
+    record Peek(UUID resourceId, ReservationStatus status) {
+    }
+
+    Peek peek(ClubRow club, UUID reservationPublicId) {
+        return jdbc.sql("""
+                        SELECT s.public_id, r.status FROM reservations r JOIN resources s ON s.id = r.resource_id
+                        WHERE r.club_id = :club AND r.public_id = :reservation
+                        """)
+                .param("club", club.id())
+                .param("reservation", reservationPublicId)
+                .query((rs, n) -> new Peek(rs.getObject(1, UUID.class), ReservationStatus.valueOf(rs.getString(2))))
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.RESERVATION_NOT_FOUND));
     }
 
     // ── 겹침 ──
@@ -204,17 +255,20 @@ class ReservationStore {
                 .list();
     }
 
-    boolean ownerHasOverlappingPending(long resourceId, long ownerUserId, Instant startsAt, Instant endsAt) {
+    /** 같은 사람의 겹치는 시작 전 대기가 있는가 (시작이 지난 대기는 일괄 처리 전이라도 세지 않는다) */
+    boolean ownerHasOverlappingPending(long resourceId, long ownerUserId, Instant startsAt, Instant endsAt,
+            Instant now) {
         return jdbc.sql("""
                         SELECT EXISTS (SELECT 1 FROM reservations
                                        WHERE resource_id = :resource AND owner_user_id = :owner
-                                         AND status = 'PENDING'
+                                         AND status = 'PENDING' AND starts_at > :now
                                          AND tstzrange(starts_at, ends_at, '[)')
                                              && tstzrange(CAST(:startsAt AS timestamptz),
                                                           CAST(:endsAt AS timestamptz), '[)'))
                         """)
                 .param("resource", resourceId)
                 .param("owner", ownerUserId)
+                .param("now", utc(now))
                 .param("startsAt", utc(startsAt))
                 .param("endsAt", utc(endsAt))
                 .query(Boolean.class)
@@ -332,28 +386,100 @@ class ReservationStore {
                 .list();
     }
 
-    ReservationView view(long reservationId, long viewerId) {
-        return jdbc.sql(VIEW_SELECT + " WHERE r.id = :id")
+    void addParticipants(ClubRow club, long reservationId, Collection<Long> userIds) {
+        for (long user : userIds) {
+            jdbc.sql("""
+                            INSERT INTO reservation_participants (club_id, reservation_id, user_id)
+                            VALUES (:club, :reservation, :user) ON CONFLICT DO NOTHING
+                            """)
+                    .param("club", club.id())
+                    .param("reservation", reservationId)
+                    .param("user", user)
+                    .update();
+        }
+    }
+
+    boolean removeParticipant(long reservationId, long userId) {
+        return jdbc.sql("DELETE FROM reservation_participants WHERE reservation_id = :reservation AND user_id = :user")
+                .param("reservation", reservationId)
+                .param("user", userId)
+                .update() > 0;
+    }
+
+    void changeOwner(long reservationId, long ownerUserId, Instant now) {
+        jdbc.sql("UPDATE reservations SET owner_user_id = :owner, updated_at = :now WHERE id = :id")
+                .param("owner", ownerUserId)
+                .param("now", utc(now))
                 .param("id", reservationId)
-                .query((rs, n) -> row(rs, viewerId).view())
-                .single();
+                .update();
+    }
+
+    ReservationView view(long reservationId, long viewerId) {
+        return views(jdbc.sql(VIEW_SELECT + " WHERE r.id = :id")
+                .param("id", reservationId)
+                .query((rs, n) -> row(rs, viewerId))
+                .list()).getFirst();
+    }
+
+    /** 함께하는 사람을 채운 뷰 (예약 ID들로 한 번 더 읽는다) */
+    List<ReservationView> views(List<Row> rows) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<ReservationView.ReservationOwner>> people = new HashMap<>();
+        jdbc.sql("""
+                        SELECT p.reservation_id, u.public_id, COALESCE(m.nickname, u.nickname) AS nickname
+                        FROM reservation_participants p
+                        JOIN users u ON u.id = p.user_id
+                        LEFT JOIN club_memberships m ON m.club_id = p.club_id AND m.user_id = p.user_id
+                        WHERE p.reservation_id IN (:ids)
+                        ORDER BY p.reservation_id, p.created_at, p.user_id
+                        """)
+                .param("ids", rows.stream().map(Row::id).toList())
+                .query(rs -> {
+                    people.computeIfAbsent(rs.getLong("reservation_id"), k -> new ArrayList<>())
+                            .add(new ReservationView.ReservationOwner(rs.getObject("public_id", UUID.class),
+                                    rs.getString("nickname")));
+                });
+        return rows.stream().map(r -> r.view().withParticipants(people.getOrDefault(r.id(), List.of()))).toList();
+    }
+
+    /** 예약의 담당자 + 함께하는 사람 (탈퇴 회원 빼고) */
+    List<Long> people(long reservationId) {
+        return jdbc.sql("""
+                        SELECT u.id FROM reservations r JOIN users u ON u.id = r.owner_user_id
+                        WHERE r.id = :id AND u.status <> 'WITHDRAWN'
+                        UNION
+                        SELECT u.id FROM reservation_participants p JOIN users u ON u.id = p.user_id
+                        WHERE p.reservation_id = :id AND u.status <> 'WITHDRAWN'
+                        """)
+                .param("id", reservationId)
+                .query(Long.class)
+                .list();
     }
 
     // ── 알림 ──
 
     void notify(Collection<Long> recipients, NotificationType type, long reservationId, @Nullable Long subjectUserId,
-            long actorId, Instant now) {
-        List<Long> to = recipients.stream().filter(Objects::nonNull).distinct().toList();
+            @Nullable Long actorId, Instant now) {
+        List<Long> to = recipients.stream().filter(Objects::nonNull).filter(u -> !u.equals(actorId)).distinct()
+                .toList();
         if (!to.isEmpty()) {
             notifications.write(to, type, NotificationTarget.reservation(reservationId), subjectUserId, actorId, now);
         }
     }
 
-    /** 상태를 한꺼번에 바꾼 예약들의 담당자에게 (차단 · 나에게는 보내지 않는다) */
+    /** 담당자 · 함께하는 사람에게 (그 일을 한 사람은 빼고) */
+    void notifyPeople(long reservationId, NotificationType type, @Nullable Long subjectUserId, @Nullable Long actorId,
+            Instant now) {
+        notify(people(reservationId), type, reservationId, subjectUserId, actorId, now);
+    }
+
+    /** 상태를 한꺼번에 바꾼 예약들의 담당자 · 함께하는 사람에게 (차단 · 그 일을 한 사람에게는 보내지 않는다) */
     void notifyOwners(List<Changed> changed, NotificationType type, long actorId, Instant now) {
         for (Changed c : changed) {
-            if (c.kind() == ReservationKind.RESERVATION && c.ownerUserId() != null && c.ownerUserId() != actorId) {
-                notify(List.of(c.ownerUserId()), type, c.id(), c.ownerUserId(), actorId, now);
+            if (c.kind() == ReservationKind.RESERVATION) {
+                notifyPeople(c.id(), type, c.ownerUserId(), actorId, now);
             }
         }
     }
@@ -383,11 +509,12 @@ class ReservationStore {
                 ownerPublicId == null ? null
                         : new ReservationView.ReservationOwner(ownerPublicId, rs.getString("owner_nickname")),
                 reason == null ? null : EndReason.valueOf(reason),
+                List.of(),
                 owner != 0 && owner == viewerId);
         return new Row(rs.getLong("id"), owner, view);
     }
 
-    private static Changed changed(ResultSet rs) throws SQLException {
+    static Changed changed(ResultSet rs) throws SQLException {
         long owner = rs.getLong("owner_user_id");
         return new Changed(rs.getLong("id"), rs.wasNull() ? null : owner,
                 ReservationKind.valueOf(rs.getString("kind")));

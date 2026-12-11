@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,10 +33,11 @@ public class ClubMemberService {
     private final EntityManager em;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     ClubMemberService(ClubRepository clubs, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, PhotoService photos, PhotoUrls photoUrls, EntityManager em,
-            JdbcClient jdbc, Clock clock) {
+            JdbcClient jdbc, Clock clock, ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.memberships = memberships;
         this.history = history;
@@ -44,6 +46,7 @@ public class ClubMemberService {
         this.em = em;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.events = events;
     }
 
     /**
@@ -106,6 +109,7 @@ public class ClubMemberService {
         em.flush();
         jdbc.sql(CHECK_OWNER).update();
         jdbc.sql(DEFER_OWNER).update();
+        events.publishEvent(new ClubDeleted(club.getId(), actorId, clock.instant()));
     }
 
     private List<Member> query(UUID clubId, long viewerId, @Nullable Long onlyUserId) {

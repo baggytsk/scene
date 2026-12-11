@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,10 +40,11 @@ public class MembershipService {
     private final EntityManager em;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     MembershipService(ClubRepository clubs, ClubRoleRepository roles, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, UserRepository users, NotificationWriter notifications,
-            EntityManager em, JdbcClient jdbc, Clock clock) {
+            EntityManager em, JdbcClient jdbc, Clock clock, ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.roles = roles;
         this.memberships = memberships;
@@ -52,6 +54,7 @@ public class MembershipService {
         this.em = em;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.events = events;
     }
 
     /** 신청 양식. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
@@ -204,6 +207,7 @@ public class MembershipService {
         membership.end(reason, clock.instant());
         history.save(new MembershipHistory(club.getId(), membership.getUserId(), action, actorId, from, null, null));
         checkOwner();
+        events.publishEvent(new MembershipEnded(club.getId(), membership.getUserId(), actorId, clock.instant()));
     }
 
     /** 처리할 대기 신청: 대기 · 30일 안 · 신청자가 활동 회원 */
