@@ -356,6 +356,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reserve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listResources"];
+        put?: never;
+        post: operations["createResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/{resourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateResource"];
+        post?: never;
+        delete: operations["deleteResource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/{resourceId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blockTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/{resourceId}/blocks/{reservationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unblockTime"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/{resourceId}/timetable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["timetable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/roles": {
         parameters: {
             query?: never;
@@ -552,6 +696,14 @@ export interface components {
         AssignResponse: {
             /** Format: int32 */
             changed: number;
+        };
+        BlockRequest: {
+            cancelReservationIds?: string[];
+            /** Format: date-time */
+            endsAt: string;
+            memo?: string;
+            /** Format: date-time */
+            startsAt: string;
         };
         ClubPreview: {
             /** Format: uuid */
@@ -772,6 +924,72 @@ export interface components {
         RejectRequest: {
             reason?: string;
         };
+        ReservationOwner: {
+            nickname?: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        ReservationRequest: {
+            /** Format: date-time */
+            endsAt: string;
+            memo?: string;
+            /** Format: uuid */
+            ownerId?: string;
+            /** Format: uuid */
+            resourceId: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        ReservationView: {
+            /** @enum {string} */
+            endReason?: "REJECTED_BY_APPROVER" | "OVERLAPPED" | "EXPIRED" | "CANCELED_BY_OWNER" | "CANCELED_BY_APPROVER" | "BLOCKED" | "RESOURCE_DELETED" | "MEMBER_LEFT" | "CLUB_DELETED";
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            kind: "RESERVATION" | "BLOCK";
+            memo?: string;
+            mine: boolean;
+            owner?: components["schemas"]["ReservationOwner"];
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            resourceId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED";
+        };
+        ResourceList: {
+            items: components["schemas"]["ResourceView"][];
+        };
+        ResourceRequest: {
+            /** @enum {string} */
+            approvalMode: "APPROVAL" | "AUTO";
+            /** Format: int32 */
+            bookingWindowDays: number;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            maxHours?: number;
+            name: string;
+            notice?: string;
+            returnRecordEnabled: boolean;
+        };
+        ResourceView: {
+            /** @enum {string} */
+            approvalMode: "APPROVAL" | "AUTO";
+            /** Format: int32 */
+            bookingWindowDays: number;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            maxHours?: number;
+            name: string;
+            notice?: string;
+            /** Format: uuid */
+            resourceId: string;
+            returnRecordEnabled: boolean;
+        };
         RoleItem: {
             defaultJoin: boolean;
             /** Format: int32 */
@@ -842,6 +1060,9 @@ export interface components {
             type: string;
             url: string;
             version: string;
+        };
+        Timetable: {
+            items: components["schemas"]["ReservationView"][];
         };
         TokenResponse: {
             accessToken?: string;
@@ -1470,6 +1691,272 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClubPreview"];
+                };
+            };
+        };
+    };
+    reserve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    approveReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    cancelReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    rejectReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    listResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceList"];
+                };
+            };
+        };
+    };
+    createResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceView"];
+                };
+            };
+        };
+    };
+    updateResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceView"];
+                };
+            };
+        };
+    };
+    deleteResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    blockTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    unblockTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    timetable: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timetable"];
                 };
             };
         };
