@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 멤버십 (ADR-001). 회원 × 동아리 한 쌍에 한 행. 다시 가입하면 같은 행을 다시 쓴다.
@@ -83,6 +84,42 @@ public class ClubMembership {
         ClubMembership m = new ClubMembership(clubId, userId, MembershipStatus.PENDING, null);
         m.appliedAt = now;
         return m;
+    }
+
+    /** 끝난 멤버십(또는 만료된 신청)에서 다시 신청. 같은 행을 다시 쓴다 (ADR-001) */
+    public void reapply(Instant now) {
+        this.status = MembershipStatus.PENDING;
+        this.roleId = null;
+        this.endReason = null;
+        this.appliedAt = now;
+    }
+
+    /** 승인 · 바로 가입: 활동 + 가입 기본 역할 */
+    public void activate(Long roleId, Instant now) {
+        this.status = MembershipStatus.ACTIVE;
+        this.roleId = roleId;
+        this.endReason = null;
+        this.joinedAt = now;
+    }
+
+    /** 활동 아님으로. 역할은 비우고(이전 역할은 이력에), 강퇴면 그 시각을 남긴다 */
+    public void end(MembershipEndReason reason, Instant now) {
+        this.status = MembershipStatus.INACTIVE;
+        this.roleId = null;
+        this.endReason = reason;
+        if (reason == MembershipEndReason.KICKED) {
+            this.kickedAt = now;
+        }
+    }
+
+    /** 동아리 닉네임 · 소개. 비어 있는 값은 예전 값을 그대로 둔다 (재가입은 동아리 프로필 유지) */
+    public void fillProfile(@Nullable String nickname, @Nullable String bio) {
+        if (nickname != null) {
+            this.nickname = nickname;
+        }
+        if (bio != null) {
+            this.bio = bio;
+        }
     }
 
     public Long getId() {

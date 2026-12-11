@@ -1,0 +1,120 @@
+package scene.club;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+import scene.photo.PhotoKeys;
+import scene.photo.PhotoUrls;
+
+/** 내 동아리 목록 · 가입 신청 목록. 30일 지난 신청은 읽을 때 대기로 보지 않는다 */
+@Service
+public class MembershipQueryService {
+
+    private final JdbcClient jdbc;
+    private final PhotoUrls photoUrls;
+    private final Clock clock;
+
+    MembershipQueryService(JdbcClient jdbc, PhotoUrls photoUrls, Clock clock) {
+        this.jdbc = jdbc;
+        this.photoUrls = photoUrls;
+        this.clock = clock;
+    }
+
+    /** 내 동아리 한 줄. 역할은 활동일 때만, 신청 시각은 대기일 때만 */
+    public record MyClub(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
+            @Nullable String coverThumbUrl, MembershipStatus status, @Nullable RoleRef role, boolean owner,
+            @Nullable Instant appliedAt) {
+    }
+
+    public record RoleRef(UUID roleId, String name) {
+    }
+
+    public record Items<T>(List<T> items) {
+    }
+
+    /** 가입 신청 한 줄. 닉네임은 동아리 닉네임, 없으면 전역 닉네임 */
+    public record Applicant(UUID userId, String nickname, String realName, @Nullable String bio,
+            @Nullable String profilePhotoUrl, Instant appliedAt, boolean previouslyKicked) {
+    }
+
+    /** 활동 먼저(최근 가입순), 그 뒤 30일 안 대기(최근 신청순). 지운 동아리는 빠진다 */
+    @Transactional(readOnly = true)
+    public Items<MyClub> myClubs(long userId) {
+        List<MyClub> items = jdbc.sql("""
+                        SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
+                               p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
+                               r.name AS role_name, c.owner_user_id = m.user_id AS owner, m.applied_at
+                        FROM club_memberships m
+                        JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
+                        LEFT JOIN schools s ON s.id = c.school_id
+                        LEFT JOIN photos p ON p.id = c.cover_photo_id
+                        LEFT JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        WHERE m.user_id = :user
+                          AND (m.status = 'ACTIVE'
+                               OR (m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff)))
+                        ORDER BY m.status = 'ACTIVE' DESC, m.joined_at DESC NULLS LAST, m.applied_at DESC, c.id
+                        """)
+                .param("user", userId)
+                .param("cutoff", cutoff())
+                .query((rs, n) -> {
+                    UUID school = rs.getObject("school_public_id", UUID.class);
+                    UUID cover = rs.getObject("cover_public_id", UUID.class);
+                    UUID role = rs.getObject("role_public_id", UUID.class);
+                    MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
+                    Timestamp applied = rs.getTimestamp("applied_at");
+                    return new MyClub(rs.getObject("public_id", UUID.class), rs.getString("name"),
+                            ClubType.valueOf(rs.getString("type")),
+                            school == null ? null : new ClubView.SchoolRef(school, rs.getString("school_name")),
+                            cover == null ? null : photoUrls.published(cover, PhotoKeys.Variant.THUMB), status,
+                            role == null ? null : new RoleRef(role, rs.getString("role_name")),
+                            rs.getBoolean("owner"),
+                            status == MembershipStatus.PENDING && applied != null ? applied.toInstant() : null);
+                })
+                .list();
+        return new Items<>(items);
+    }
+
+    /** 처리할 신청: 대기 · 30일 안 · 신청자가 활동 회원. 오래된 순 */
+    @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
+    @Transactional(readOnly = true)
+    public Items<Applicant> applications(UUID clubId) {
+        Long club = jdbc.sql("SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL")
+                .param("club", clubId)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        List<Applicant> items = jdbc.sql("""
+                        SELECT u.public_id, coalesce(m.nickname, u.nickname) AS nickname, u.real_name,
+                               coalesce(m.bio, u.bio) AS bio, p.public_id AS photo_public_id, m.applied_at,
+                               m.kicked_at IS NOT NULL AS kicked
+                        FROM club_memberships m
+                        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+                        LEFT JOIN photos p ON p.id = u.profile_photo_id
+                        WHERE m.club_id = :club AND m.status = 'PENDING' AND m.applied_at > :cutoff
+                        ORDER BY m.applied_at, m.id
+                        """)
+                .param("club", club)
+                .param("cutoff", cutoff())
+                .query((rs, n) -> {
+                    UUID photo = rs.getObject("photo_public_id", UUID.class);
+                    return new Applicant(rs.getObject("public_id", UUID.class), rs.getString("nickname"),
+                            rs.getString("real_name"), rs.getString("bio"),
+                            photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
+                            rs.getTimestamp("applied_at").toInstant(), rs.getBoolean("kicked"));
+                })
+                .list();
+        return new Items<>(items);
+    }
+
+    private Timestamp cutoff() {
+        return Timestamp.from(clock.instant().minus(ClubQueryService.APPLICATION_TTL));
+    }
+}

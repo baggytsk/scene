@@ -36,6 +36,14 @@ public class TestTokens {
         return new Login(userPublicId, sessionPublicId, tokens.accessToken(), tokens.refreshToken());
     }
 
+    /** 같은 회원으로 새 토큰. 시계를 Access 수명보다 넘긴 테스트가 쓴다 */
+    public Login again(Login login, ClientType client) {
+        LoginSessionService.Tokens tokens = tx.execute(
+                s -> sessions.start(users.findByPublicId(login.userPublicId()).orElseThrow(), client));
+        UUID sessionPublicId = UUID.fromString(tokens.refreshToken().substring(0, tokens.refreshToken().indexOf('.')));
+        return new Login(login.userPublicId(), sessionPublicId, tokens.accessToken(), tokens.refreshToken());
+    }
+
     public record Login(UUID userPublicId, UUID sessionPublicId, String accessToken, String refreshToken) {
     }
 }

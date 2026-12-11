@@ -337,6 +337,201 @@
         "tags" : [ "club-controller" ]
       }
     },
+    "/clubs/{clubId}/applications" : {
+      "get" : {
+        "operationId" : "applications",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsApplicant"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      },
+      "post" : {
+        "operationId" : "apply",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplyResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/applications/me" : {
+      "delete" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/applications/{userId}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/applications/{userId}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/members/me" : {
+      "delete" : {
+        "operationId" : "leave",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/members/{userId}" : {
+      "delete" : {
+        "operationId" : "kick",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
     "/clubs/{clubId}/profile" : {
       "put" : {
         "operationId" : "updateProfile_1",
@@ -506,6 +701,24 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/me/clubs" : {
+      "get" : {
+        "operationId" : "myClubs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsMyClub"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
     "/me/profile" : {
       "put" : {
         "operationId" : "updateProfile",
@@ -667,6 +880,61 @@
             "type" : "string"
           }
         }
+      },
+      "Applicant" : {
+        "type" : "object",
+        "properties" : {
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "bio" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "previouslyKicked" : {
+            "type" : "boolean"
+          },
+          "profilePhotoUrl" : {
+            "type" : "string"
+          },
+          "realName" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "appliedAt", "nickname", "previouslyKicked", "realName", "userId" ]
+      },
+      "ApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "realName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApplyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "INACTIVE" ]
+          }
+        },
+        "required" : [ "status" ]
       },
       "ClubPreview" : {
         "type" : "object",
@@ -881,6 +1149,28 @@
           }
         }
       },
+      "ItemsApplicant" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Applicant"
+            }
+          }
+        }
+      },
+      "ItemsMyClub" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyClub"
+            }
+          }
+        }
+      },
       "Me" : {
         "type" : "object",
         "properties" : {
@@ -917,6 +1207,43 @@
           }
         },
         "required" : [ "createdAt", "nickname", "publicId", "realNameEditable", "status" ]
+      },
+      "MyClub" : {
+        "type" : "object",
+        "properties" : {
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "coverThumbUrl" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "boolean"
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/RoleRef"
+          },
+          "school" : {
+            "$ref" : "#/components/schemas/SchoolRef"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "ACTIVE", "INACTIVE" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "clubId", "name", "owner", "status", "type" ]
       },
       "MyMembership" : {
         "type" : "object",
@@ -1020,6 +1347,29 @@
             "type" : "string"
           }
         }
+      },
+      "RejectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }
+      },
+      "RoleRef" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "roleId" ]
       },
       "SchoolItem" : {
         "type" : "object",
