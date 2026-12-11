@@ -55,7 +55,8 @@ public enum ErrorCode {
     OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요."),
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
     ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
-    JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다.");
+    JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다."),
+    CLUB_HAS_MEMBERS(HttpStatus.CONFLICT, "부원이 남아 있는 동아리는 지울 수 없습니다. 부원을 내보내거나 소유자를 넘긴 뒤 지워 주세요.");
 
     private final HttpStatus status;
     private final String message;

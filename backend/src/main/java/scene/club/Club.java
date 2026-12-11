@@ -124,6 +124,17 @@ public class Club {
         this.ownerUserId = userId;
     }
 
+    /**
+     * 동아리 삭제 (소유자 혼자일 때). 소유자 칸을 비워 원래 소유자가 묶이지 않게 하고(원래 소유자는 이력에),
+     * 대표 사진 칸도 비운다(사진은 부르는 쪽이 먼저 지움 표시).
+     */
+    public void delete(Instant now) {
+        this.deletedAt = now;
+        this.ownerUserId = null;
+        this.ownerStatus = null;
+        this.coverPhotoId = null;
+    }
+
     /** 생성 4단계 · 가입 기본 역할 바꾸기 */
     public void changeDefaultJoinRole(Long roleId) {
         this.defaultJoinRoleId = roleId;
