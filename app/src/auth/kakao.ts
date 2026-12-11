@@ -6,7 +6,7 @@ import { api } from '../api/client';
 import { ApiError, apiError } from '../api/errors';
 import { API_URL, APP_REDIRECT } from '../config';
 import { queryClient } from '../queryClient';
-import { ME_KEY } from './session';
+import { takeReturn } from './returnTo';
 import { signupDraft } from './signupDraft';
 import { isWeb, saveTokens } from './tokens';
 
@@ -76,8 +76,10 @@ async function exchange(code: string): Promise<void> {
     return;
   }
   await saveTokens(data as Parameters<typeof saveTokens>[0]);
-  await queryClient.invalidateQueries({ queryKey: ME_KEY });
-  router.replace('/home');
+  // 앞 사람의 동아리 · 권한 캐시가 남지 않게 (질의 키에 회원 구분이 없다).
+  // clear()는 아래에 깔린 화면의 질의를 끊어 놓아 다시 읽지 않으므로, 비우고 다시 읽는 reset
+  void queryClient.resetQueries();
+  router.replace((takeReturn() ?? '/home') as '/home');
 }
 
 function base64url(bytes: Uint8Array): string {

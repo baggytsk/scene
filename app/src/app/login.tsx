@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { startKakaoLogin } from '../auth/kakao';
+import { forgetReturn } from '../auth/returnTo';
 import { Button, ErrorText, Screen, Sub, Title } from '../ui/kit';
 
 const ERRORS: Record<string, string> = {
@@ -36,7 +37,11 @@ export default function Login() {
       </View>
       <ErrorText>{message}</ErrorText>
       <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
-      <Button variant="plain" label="로그인 없이 둘러보기" onPress={() => router.replace('/home')} />
+      <Button variant="plain" label="로그인 없이 둘러보기" onPress={() => {
+          forgetReturn();
+          router.replace('/home');
+        }}
+      />
     </Screen>
   );
 }

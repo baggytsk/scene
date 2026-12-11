@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { api } from '../../api/client';
 import { apiError, messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
-import { Button, Check, ErrorText, Loading, Screen, Sub, Title, colors } from '../../ui/kit';
+import { Button, Check, ErrorText, Loading, Screen, Sub, Title, colors, confirm } from '../../ui/kit';
 
 /** S-03 약관 동의 (가입 1/2). 목록 · 버전은 서버가 정한다 */
 export default function Terms() {
+  useConfirmLeave();
   const terms = useQuery({
     queryKey: ['terms'],
     queryFn: async () => {
@@ -79,4 +80,25 @@ export default function Terms() {
       <Button label="다음" onPress={next} disabled={!requiredDone} />
     </Screen>
   );
+}
+
+/**
+ * 가입 첫 화면에서 뒤로 가면 아래에 깔린 탭(둘러보기)으로 가지 않고, 확인 뒤 가입 값을 지우고 로그인으로.
+ * 앞으로 가는 이동은 그대로 보낸다
+ */
+function useConfirmLeave() {
+  const navigation = useNavigation();
+  usePreventRemove(true, ({ data }) => {
+    const type = data.action.type;
+    if (type !== 'GO_BACK' && type !== 'POP') {
+      navigation.dispatch(data.action);
+      return;
+    }
+    void confirm('가입을 그만둘까요?', '동의한 내용은 저장되지 않아요.', '그만두기').then((ok) => {
+      if (ok) {
+        signupDraft.clear();
+        router.replace('/login');
+      }
+    });
+  });
 }
