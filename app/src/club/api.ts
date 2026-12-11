@@ -1,8 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { apiError } from '../api/errors';
+import { ApiError, apiError } from '../api/errors';
 import type { components } from '../api/schema';
-import type { Region } from './codes';
+import { permissionCodes, type Permission, type Region } from './codes';
 
 export type ClubPreview = components['schemas']['ClubPreview'];
 export type ClubSummary = components['schemas']['ClubSummary'];
@@ -11,6 +11,13 @@ export type Member = components['schemas']['Member'];
 export type School = components['schemas']['SchoolItem'];
 export type CreateClubRequest = components['schemas']['CreateClubRequest'];
 export type ApplyRequest = components['schemas']['ApplyRequest'];
+export type RoleItem = components['schemas']['RoleItem'];
+export type Applicant = components['schemas']['Applicant'];
+export type MemberRecord = components['schemas']['MemberRecord'];
+export type RoleRecord = components['schemas']['RoleRecord'];
+export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
+export type JoinSettingsRequest = components['schemas']['JoinSettingsRequest'];
+export type RoleRequest = components['schemas']['RoleRequest'];
 
 /**
  * 질의 키. 동아리 한 곳의 쓰기는 ['club', clubId] 앞머리 전체와 내 동아리 목록을 무효화한다
@@ -22,6 +29,9 @@ export const keys = {
   myClubs: ['me', 'clubs'] as const,
   club: (clubId: string) => ['club', clubId] as const,
   members: (clubId: string) => ['club', clubId, 'members'] as const,
+  roles: (clubId: string) => ['club', clubId, 'roles'] as const,
+  applications: (clubId: string) => ['club', clubId, 'applications'] as const,
+  history: (clubId: string, kind: 'members' | 'roles') => ['club', clubId, 'history', kind] as const,
 };
 
 export type SearchFilter = { q: string; school?: School; region?: Region };
@@ -152,4 +162,152 @@ export function canManage(club: ClubPreview | undefined): boolean {
   const my = club?.myMembership;
   if (my?.status !== 'ACTIVE') return false;
   return my.owner || !!my.permissions?.some((p) => p === 'MEMBER_MANAGE' || p === 'CLUB_MANAGE');
+}
+
+/** 내가 가진 권한. 소유자는 모든 권한 */
+export function myPermissions(club: ClubPreview | undefined): Set<Permission> {
+  const my = club?.myMembership;
+  if (my?.status !== 'ACTIVE') return new Set();
+  return new Set(my.owner ? permissionCodes : (my.permissions ?? []));
+}
+
+export function isOwner(club: ClubPreview | undefined): boolean {
+  return club?.myMembership?.status === 'ACTIVE' && club.myMembership.owner;
+}
+
+/** 이 권한들이 모두 내게 있는지 (서버 규칙 B~D와 같은 기준, 고르기 전에 흐리게 할 때만 쓴다) */
+export function covers(mine: Set<Permission>, wanted: readonly Permission[] | undefined): boolean {
+  return (wanted ?? []).every((p) => mine.has(p));
+}
+
+export function useRoles(clubId: string) {
+  return useQuery({
+    queryKey: keys.roles(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/roles', { params: { path: { clubId } } })),
+  });
+}
+
+export function useApplicants(clubId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.applications(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/applications', { params: { path: { clubId } } })),
+    enabled,
+  });
+}
+
+export function useMemberHistory(clubId: string) {
+  return useInfiniteQuery({
+    queryKey: keys.history(clubId, 'members'),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/clubs/{clubId}/history/members', { params: { path: { clubId }, query: { cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useRoleHistory(clubId: string) {
+  return useInfiniteQuery({
+    queryKey: keys.history(clubId, 'roles'),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/clubs/{clubId}/history/roles', { params: { path: { clubId }, query: { cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/**
+ * 동아리 안 쓰기 하나: 끝나면 그 동아리의 질의 전체와 내 동아리 목록을 다시 읽는다.
+ * 403 · 404도 다시 읽는다 (그 사이 권한이 바뀌었거나 부원 · 동아리가 사라짐)
+ */
+function useClubWrite<V, R>(clubId: string, fn: (vars: V) => Promise<R>) {
+  const invalidate = useInvalidateClub();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => invalidate(clubId),
+    onError: (e) => {
+      if (e instanceof ApiError && (e.problem.status === 403 || e.problem.status === 404)) {
+        void invalidate(clubId);
+      }
+    },
+  });
+}
+
+export function useApprove(clubId: string) {
+  return useClubWrite(clubId, (userId: string) =>
+    unwrap(api.POST('/clubs/{clubId}/applications/{userId}/approve', { params: { path: { clubId, userId } } })),
+  );
+}
+
+export function useReject(clubId: string) {
+  return useClubWrite(clubId, ({ userId, reason }: { userId: string; reason?: string }) =>
+    unwrap(
+      api.POST('/clubs/{clubId}/applications/{userId}/reject', {
+        params: { path: { clubId, userId } },
+        body: { reason: reason || undefined },
+      }),
+    ),
+  );
+}
+
+export function useAssignRoles(clubId: string) {
+  return useClubWrite(clubId, (body: { roleId: string; userIds: string[] }) =>
+    unwrap(api.PUT('/clubs/{clubId}/members/roles', { params: { path: { clubId } }, body })),
+  );
+}
+
+export function useKick(clubId: string) {
+  return useClubWrite(clubId, (userId: string) =>
+    unwrap(api.DELETE('/clubs/{clubId}/members/{userId}', { params: { path: { clubId, userId } } })),
+  );
+}
+
+export function useSaveRole(clubId: string) {
+  return useClubWrite(clubId, ({ roleId, body }: { roleId?: string; body: RoleRequest }) =>
+    roleId
+      ? unwrap(api.PUT('/clubs/{clubId}/roles/{roleId}', { params: { path: { clubId, roleId } }, body }))
+      : unwrap(api.POST('/clubs/{clubId}/roles', { params: { path: { clubId } }, body })),
+  );
+}
+
+export function useDeleteRole(clubId: string) {
+  return useClubWrite(clubId, (roleId: string) =>
+    unwrap(api.DELETE('/clubs/{clubId}/roles/{roleId}', { params: { path: { clubId, roleId } } })),
+  );
+}
+
+export function useJoinSettings(clubId: string) {
+  return useClubWrite(clubId, (body: JoinSettingsRequest) =>
+    unwrap(api.PUT('/clubs/{clubId}/join-settings', { params: { path: { clubId } }, body })),
+  );
+}
+
+export function useUpdateClubProfile(clubId: string) {
+  const client = useQueryClient();
+  const invalidate = useInvalidateClub();
+  return useMutation({
+    mutationFn: (body: UpdateProfileRequest) =>
+      unwrap(api.PUT('/clubs/{clubId}/profile', { params: { path: { clubId } }, body })),
+    onSuccess: () => Promise.all([invalidate(clubId), client.invalidateQueries({ queryKey: ['clubs'] })]),
+  });
+}
+
+export function useTransferOwner(clubId: string) {
+  return useClubWrite(clubId, (body: { userId: string; previousOwnerRoleId?: string }) =>
+    unwrap(api.POST('/clubs/{clubId}/owner-transfer', { params: { path: { clubId } }, body })),
+  );
+}
+
+/** 지운 뒤에는 그 동아리 질의를 버린다 (다시 읽으면 404) */
+export function useDeleteClub(clubId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/clubs/{clubId}', { params: { path: { clubId } } })),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: keys.club(clubId) });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: keys.myClubs }),
+        client.invalidateQueries({ queryKey: ['clubs'] }),
+      ]);
+    },
+  });
 }

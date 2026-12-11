@@ -209,3 +209,12 @@ const styles = StyleSheet.create({
   boxOn: { backgroundColor: colors.text },
   checkLabel: { fontSize: 15, color: colors.text, flexShrink: 1 },
 });
+
+/** 서버 시각(UTC)을 기기 시간대의 '12.11' · '12.11 20:41'로 */
+export function shortDate(iso: string, time = false): string {
+  const d = new Date(iso);
+  const date = `${d.getMonth() + 1}.${d.getDate()}`;
+  if (!time) return date;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
