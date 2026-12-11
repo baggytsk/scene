@@ -42,6 +42,7 @@ public final class ConstraintErrorCodes {
             "oauth_exchange_codes_pkey", "oauth_exchange_codes_code_hash_key",
             "photos_pkey", "photos_public_id_key", "photos_public_id_v7_check",
             "notifications_pkey", "notifications_public_id_key", "notifications_public_id_v7_check",
+            "club_role_history_pkey",
             // 알림 중복 방지 키: ON CONFLICT DO NOTHING으로 쓰므로 위반이 터지지 않는다
             "notifications_dedupe_key_key",
             // 일괄 처리: 서버(ShedLock · 실행 기록)만 쓴다
@@ -65,7 +66,7 @@ public final class ConstraintErrorCodes {
             "club_memberships_status_check", "club_memberships_role_by_status_check",
             "club_memberships_end_reason_check",
             "club_memberships_nickname_length_check", "club_memberships_nickname_nfc_check",
-            "membership_history_action_check",
+            "membership_history_action_check", "club_role_history_action_check",
             // 로그인 세션: 서버가 만든 값만 들어간다 (사용자 입력 없음)
             "login_sessions_client_check", "login_sessions_refresh_hash_length_check",
             "login_sessions_previous_refresh_hash_length_check", "login_sessions_revoke_reason_check",
@@ -90,7 +91,8 @@ public final class ConstraintErrorCodes {
             "photos_owner_user_id_fkey", "photos_club_id_fkey",
             "terms_agreements_user_id_fkey", "users_profile_photo_id_fkey",
             "clubs_cover_photo_id_fkey", "club_genres_club_id_fkey",
-            "notifications_user_id_fkey", "notifications_actor_user_id_fkey");
+            "notifications_user_id_fkey", "notifications_actor_user_id_fkey",
+            "club_role_history_club_id_fkey", "club_role_history_actor_user_id_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

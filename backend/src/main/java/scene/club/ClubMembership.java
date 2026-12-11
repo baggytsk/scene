@@ -112,6 +112,11 @@ public class ClubMembership {
         }
     }
 
+    /** 역할 지정 · 역할 지우기로 옮기기. 활동 부원만 */
+    public void changeRole(Long roleId) {
+        this.roleId = roleId;
+    }
+
     /** 동아리 닉네임 · 소개. 비어 있는 값은 예전 값을 그대로 둔다 (재가입은 동아리 프로필 유지) */
     public void fillProfile(@Nullable String nickname, @Nullable String bio) {
         if (nickname != null) {

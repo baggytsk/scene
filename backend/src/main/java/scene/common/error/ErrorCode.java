@@ -52,7 +52,10 @@ public enum ErrorCode {
     REAL_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "동아리에 가입하려면 실명을 입력해 주세요."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 가입 신청이 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리 부원이 아닙니다."),
-    OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요.");
+    OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요."),
+    ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
+    ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
+    JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

@@ -14,5 +14,7 @@ public enum MembershipAction {
     KICKED,
     ROLE_CHANGED,
     OWNER_TRANSFERRED,
-    WITHDRAWN
+    WITHDRAWN,
+    /** 동아리 삭제. 원래 소유자를 남긴다 */
+    CLUB_DELETED
 }
