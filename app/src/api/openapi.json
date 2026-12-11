@@ -311,6 +311,24 @@
       }
     },
     "/clubs/{clubId}" : {
+      "delete" : {
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-member-controller" ]
+      },
       "get" : {
         "operationId" : "preview",
         "parameters" : [ {
@@ -623,6 +641,33 @@
         "tags" : [ "club-role-controller" ]
       }
     },
+    "/clubs/{clubId}/members" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsMember"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-member-controller" ]
+      }
+    },
     "/clubs/{clubId}/members/me" : {
       "delete" : {
         "operationId" : "leave",
@@ -641,6 +686,43 @@
           }
         },
         "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/members/me/profile" : {
+      "put" : {
+        "operationId" : "updateProfile_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Member"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-member-controller" ]
       }
     },
     "/clubs/{clubId}/members/roles" : {
@@ -1529,6 +1611,17 @@
           }
         }
       },
+      "ItemsMember" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Member"
+            }
+          }
+        }
+      },
       "ItemsMyClub" : {
         "type" : "object",
         "properties" : {
@@ -1615,6 +1708,38 @@
           }
         },
         "required" : [ "createdAt", "nickname", "publicId", "realNameEditable", "status" ]
+      },
+      "Member" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string"
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "boolean"
+          },
+          "profilePhotoThumbUrl" : {
+            "type" : "string"
+          },
+          "realName" : {
+            "type" : "string"
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/RoleRef"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nickname", "owner", "role", "userId" ]
       },
       "MemberRecord" : {
         "type" : "object",
