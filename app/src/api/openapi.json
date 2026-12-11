@@ -857,6 +857,139 @@
         "tags" : [ "club-controller" ]
       }
     },
+    "/clubs/{clubId}/recurring-reservations" : {
+      "get" : {
+        "operationId" : "listRecurring",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringReservationList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-reservation-controller" ]
+      },
+      "post" : {
+        "operationId" : "createRecurring",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewRecurrenceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/recurring-reservations/{recurrenceId}" : {
+      "delete" : {
+        "operationId" : "cancelRecurring",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "recurrenceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "recurring-reservation-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateRecurring",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "recurrenceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurrenceUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "recurring-reservation-controller" ]
+      }
+    },
     "/clubs/{clubId}/reservations" : {
       "get" : {
         "operationId" : "listReservations",
@@ -2409,6 +2542,60 @@
         },
         "required" : [ "owner", "status" ]
       },
+      "NewRecurrenceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 1
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,30}"
+          },
+          "ownerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "skipDates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "maxItems" : 30,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "startHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 23,
+            "minimum" : 0
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 7,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "endHour", "endsOn", "name", "resourceId", "startHour", "startsOn", "weekday" ]
+      },
       "OwnerRequest" : {
         "type" : "object",
         "properties" : {
@@ -2545,6 +2732,114 @@
         },
         "required" : [ "realName" ]
       },
+      "RecurrenceUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 1
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,30}"
+          },
+          "ownerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "skipDates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "maxItems" : 30,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "startHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 23,
+            "minimum" : 0
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 7,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "endHour", "endsOn", "name", "ownerId", "startHour", "weekday" ]
+      },
+      "RecurringReservationList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecurringReservationView"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "RecurringReservationView" : {
+        "type" : "object",
+        "properties" : {
+          "endHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/ReservationOwner"
+          },
+          "recurrenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceName" : {
+            "type" : "string"
+          },
+          "skippedDates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          },
+          "startHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "endHour", "endsOn", "name", "owner", "recurrenceId", "resourceId", "resourceName", "skippedDates", "startHour", "startsOn", "weekday" ]
+      },
       "RefreshRequest" : {
         "type" : "object",
         "properties" : {
@@ -2630,7 +2925,7 @@
         "properties" : {
           "endReason" : {
             "type" : "string",
-            "enum" : [ "REJECTED_BY_APPROVER", "OVERLAPPED", "EXPIRED", "CANCELED_BY_OWNER", "CANCELED_BY_APPROVER", "BLOCKED", "RESOURCE_DELETED", "MEMBER_LEFT", "CLUB_DELETED" ]
+            "enum" : [ "REJECTED_BY_APPROVER", "OVERLAPPED", "EXPIRED", "CANCELED_BY_OWNER", "CANCELED_BY_APPROVER", "BLOCKED", "RESOURCE_DELETED", "MEMBER_LEFT", "CLUB_DELETED", "RECURRENCE_CHANGED" ]
           },
           "endsAt" : {
             "type" : "string",
@@ -2654,6 +2949,10 @@
             "items" : {
               "$ref" : "#/components/schemas/ReservationOwner"
             }
+          },
+          "recurrenceId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "reservationId" : {
             "type" : "string",

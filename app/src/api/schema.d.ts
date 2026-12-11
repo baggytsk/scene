@@ -356,6 +356,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/recurring-reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRecurring"];
+        put?: never;
+        post: operations["createRecurring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/recurring-reservations/{recurrenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateRecurring"];
+        post?: never;
+        delete: operations["cancelRecurring"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/reservations": {
         parameters: {
             query?: never;
@@ -921,6 +953,24 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
+        NewRecurrenceRequest: {
+            /** Format: int32 */
+            endHour: number;
+            /** Format: date */
+            endsOn: string;
+            name: string;
+            /** Format: uuid */
+            ownerId?: string;
+            /** Format: uuid */
+            resourceId: string;
+            skipDates?: string[];
+            /** Format: int32 */
+            startHour: number;
+            /** Format: date */
+            startsOn: string;
+            /** Format: int32 */
+            weekday: number;
+        };
         OwnerRequest: {
             /** Format: uuid */
             userId: string;
@@ -970,6 +1020,43 @@ export interface components {
         RealNameRequest: {
             realName: string;
         };
+        RecurrenceUpdateRequest: {
+            /** Format: int32 */
+            endHour: number;
+            /** Format: date */
+            endsOn: string;
+            name: string;
+            /** Format: uuid */
+            ownerId: string;
+            skipDates?: string[];
+            /** Format: int32 */
+            startHour: number;
+            /** Format: int32 */
+            weekday: number;
+        };
+        RecurringReservationList: {
+            items: components["schemas"]["RecurringReservationView"][];
+        };
+        RecurringReservationView: {
+            /** Format: int32 */
+            endHour: number;
+            /** Format: date */
+            endsOn: string;
+            name: string;
+            owner: components["schemas"]["ReservationOwner"];
+            /** Format: uuid */
+            recurrenceId: string;
+            /** Format: uuid */
+            resourceId: string;
+            resourceName: string;
+            skippedDates: string[];
+            /** Format: int32 */
+            startHour: number;
+            /** Format: date */
+            startsOn: string;
+            /** Format: int32 */
+            weekday: number;
+        };
         RefreshRequest: {
             refreshToken?: string;
         };
@@ -998,7 +1085,7 @@ export interface components {
         };
         ReservationView: {
             /** @enum {string} */
-            endReason?: "REJECTED_BY_APPROVER" | "OVERLAPPED" | "EXPIRED" | "CANCELED_BY_OWNER" | "CANCELED_BY_APPROVER" | "BLOCKED" | "RESOURCE_DELETED" | "MEMBER_LEFT" | "CLUB_DELETED";
+            endReason?: "REJECTED_BY_APPROVER" | "OVERLAPPED" | "EXPIRED" | "CANCELED_BY_OWNER" | "CANCELED_BY_APPROVER" | "BLOCKED" | "RESOURCE_DELETED" | "MEMBER_LEFT" | "CLUB_DELETED" | "RECURRENCE_CHANGED";
             /** Format: date-time */
             endsAt: string;
             /** @enum {string} */
@@ -1007,6 +1094,8 @@ export interface components {
             mine: boolean;
             owner?: components["schemas"]["ReservationOwner"];
             participants: components["schemas"]["ReservationOwner"][];
+            /** Format: uuid */
+            recurrenceId?: string;
             /** Format: uuid */
             reservationId: string;
             /** Format: uuid */
@@ -1762,6 +1851,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClubPreview"];
                 };
+            };
+        };
+    };
+    listRecurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringReservationList"];
+                };
+            };
+        };
+    };
+    createRecurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecurrenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringReservationView"];
+                };
+            };
+        };
+    };
+    updateRecurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                recurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurrenceUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringReservationView"];
+                };
+            };
+        };
+    };
+    cancelRecurring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                recurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
