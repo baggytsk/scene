@@ -4,10 +4,15 @@ package scene.notification;
 public record NotificationTarget(Kind kind, long id) {
 
     public enum Kind {
-        CLUB
+        CLUB,
+        RESERVATION
     }
 
     public static NotificationTarget club(long clubId) {
         return new NotificationTarget(Kind.CLUB, clubId);
+    }
+
+    public static NotificationTarget reservation(long reservationId) {
+        return new NotificationTarget(Kind.RESERVATION, reservationId);
     }
 }

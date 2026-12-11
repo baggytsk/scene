@@ -1,0 +1,6 @@
+package scene.reservation;
+
+/** 거절 · 취소 이유 */
+public enum EndReason {
+    REJECTED_BY_APPROVER, OVERLAPPED, EXPIRED, CANCELED_BY_OWNER, CANCELED_BY_APPROVER, BLOCKED, RESOURCE_DELETED, MEMBER_LEFT, CLUB_DELETED
+}

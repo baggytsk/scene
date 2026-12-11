@@ -9,5 +9,15 @@ public enum NotificationType {
     /** 가입 거절 → 신청자 */
     CLUB_REJECTED,
     /** 가입 신청이 30일 동안 처리되지 않아 끝남 → 신청자 */
-    CLUB_EXPIRED
+    CLUB_EXPIRED,
+    /** 승인이 필요한 예약 신청이 들어옴 → 예약 승인 권한자 */
+    RESERVATION_REQUESTED,
+    /** 바로 확정 공간에 예약이 들어옴 → 예약 승인 권한자 */
+    RESERVATION_AUTO_CONFIRMED,
+    /** 예약 확정(승인 · 대리 예약) → 담당자 */
+    RESERVATION_CONFIRMED,
+    /** 예약 거절(직접 거절 · 다른 예약 확정) → 담당자 */
+    RESERVATION_REJECTED,
+    /** 다른 사람이 예약을 취소함(권한자 · 차단 · 공간 삭제) → 담당자 */
+    RESERVATION_CANCELED
 }

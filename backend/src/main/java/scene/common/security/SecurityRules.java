@@ -82,6 +82,17 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/clubs/{clubId}/members").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/clubs/{clubId}/members/me/profile").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}").hasAuthority(SceneAuthorities.ACTIVE)
+                // 연습 공간 · 예약 · 차단 시간: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
+                .requestMatchers(GET, "/clubs/{clubId}/resources", "/clubs/{clubId}/resources/{resourceId}/timetable")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/resources", "/clubs/{clubId}/resources/{resourceId}/blocks",
+                        "/clubs/{clubId}/reservations", "/clubs/{clubId}/reservations/{reservationId}/approve",
+                        "/clubs/{clubId}/reservations/{reservationId}/reject",
+                        "/clubs/{clubId}/reservations/{reservationId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/resources/{resourceId}").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/resources/{resourceId}",
+                        "/clubs/{clubId}/resources/{resourceId}/blocks/{reservationId}")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }
