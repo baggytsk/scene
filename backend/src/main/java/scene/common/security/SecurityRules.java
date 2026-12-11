@@ -64,6 +64,12 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/schools", "/clubs", "/clubs/{clubId:" + UUID_PATTERN + "}").permitAll()
                 // 동아리 소개 고치기: 활동 회원 + 메서드의 CLUB_MANAGE
                 .requestMatchers(PUT, "/clubs/{clubId}/profile").hasAuthority(SceneAuthorities.ACTIVE)
+                // 내 동아리 · 가입 신청 · 취소 · 신청 목록 · 승인 · 거절 · 나가기 · 강퇴: 활동 회원 + 메서드의 동아리 권한
+                .requestMatchers(GET, "/me/clubs", "/clubs/{clubId}/applications").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/{userId}/approve",
+                        "/clubs/{clubId}/applications/{userId}/reject").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/applications/me", "/clubs/{clubId}/members/{userId}")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

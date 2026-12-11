@@ -47,7 +47,12 @@ public enum ErrorCode {
     CLUB_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리를 찾을 수 없습니다."),
     CLUB_NAME_TAKEN(HttpStatus.CONFLICT, "같은 학교에 같은 이름의 동아리가 있습니다."),
     ROLE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 역할이 있습니다."),
-    MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다.");
+    MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다."),
+    CLUB_NOT_RECRUITING(HttpStatus.CONFLICT, "지금은 부원을 모집하지 않는 동아리입니다."),
+    REAL_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "동아리에 가입하려면 실명을 입력해 주세요."),
+    APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 가입 신청이 없습니다."),
+    MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리 부원이 아닙니다."),
+    OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요.");
 
     private final HttpStatus status;
     private final String message;

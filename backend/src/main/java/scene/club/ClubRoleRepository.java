@@ -23,5 +23,7 @@ public interface ClubRoleRepository extends Repository<ClubRole, Long> {
 
     Optional<ClubRole> findByClubIdAndPublicId(Long clubId, UUID publicId);
 
+    Optional<ClubRole> findByClubIdAndId(Long clubId, Long id);
+
     List<ClubRole> findByClubId(Long clubId);
 }
