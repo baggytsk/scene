@@ -25,7 +25,9 @@ public final class ConstraintErrorCodes {
             "login_methods_provider_user_key", ErrorCode.ALREADY_SIGNED_UP,
             "clubs_school_name_key", ErrorCode.CLUB_NAME_TAKEN,
             "club_roles_club_name_key", ErrorCode.ROLE_NAME_TAKEN,
-            "club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS);
+            "club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS,
+            "resources_club_name_key", ErrorCode.RESOURCE_NAME_TAKEN,
+            "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT);
 
     /** 사용자 입력으로는 터지지 않는 제약 (서버가 만드는 값이거나 서비스가 먼저 막는다). 터지면 500 */
     static final Set<String> NOT_FROM_USER_INPUT = Set.of(
@@ -92,7 +94,19 @@ public final class ConstraintErrorCodes {
             "terms_agreements_user_id_fkey", "users_profile_photo_id_fkey",
             "clubs_cover_photo_id_fkey", "club_genres_club_id_fkey",
             "notifications_user_id_fkey", "notifications_actor_user_id_fkey",
-            "club_role_history_club_id_fkey", "club_role_history_actor_user_id_fkey");
+            "club_role_history_club_id_fkey", "club_role_history_actor_user_id_fkey",
+            // 연습 공간 · 예약: 키는 서버가 만들고, 값 범위는 입력 검증 · 서비스가 먼저 막는다
+            "resources_pkey", "resources_public_id_key", "resources_public_id_v7_check", "resources_club_id_id_key",
+            "resources_club_id_fkey", "resources_kind_check", "resources_name_length_check",
+            "resources_name_nfc_check", "resources_capacity_check", "resources_approval_mode_check",
+            "resources_booking_window_check", "resources_max_hours_check",
+            "reservations_pkey", "reservations_public_id_key", "reservations_public_id_v7_check",
+            "reservations_club_id_id_key", "reservations_resource_fkey", "reservations_owner_membership_fkey",
+            "reservations_created_by_fkey", "reservations_decided_by_fkey", "reservations_kind_check",
+            "reservations_status_check", "reservations_owner_by_kind_check", "reservations_block_status_check",
+            "reservations_period_check", "reservations_memo_length_check", "reservations_end_reason_check",
+            "reservation_participants_pkey", "reservation_participants_reservation_fkey",
+            "reservation_participants_membership_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");
