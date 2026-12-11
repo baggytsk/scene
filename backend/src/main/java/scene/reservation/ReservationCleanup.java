@@ -8,7 +8,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import scene.club.ClubDeleted;
 import scene.club.MembershipEnded;
+import scene.common.time.SceneTime;
+import scene.notification.NotificationTarget;
 import scene.notification.NotificationType;
+import scene.notification.NotificationWriter;
 
 /**
  * 동아리 쪽 상태가 바뀔 때 예약을 정리한다 (overview '상태가 바뀔 때 함께 하는 일').
@@ -20,15 +23,52 @@ class ReservationCleanup {
 
     private final ReservationStore store;
     private final JdbcClient jdbc;
+    private final NotificationWriter notifications;
 
-    ReservationCleanup(ReservationStore store, JdbcClient jdbc) {
+    ReservationCleanup(ReservationStore store, JdbcClient jdbc, NotificationWriter notifications) {
         this.store = store;
         this.jdbc = jdbc;
+        this.notifications = notifications;
     }
 
-    /** 그 사람이 담당자인 시작 전 일반 예약은 취소, 시작 전 예약의 함께하는 사람에서는 빠진다. 정기 회차는 9번 */
+    /**
+     * 그 사람이 담당자인 시작 전 일반 예약은 취소, 시작 전 예약의 함께하는 사람에서는 빠진다.
+     * 정기 예약과 그 회차는 취소하지 않고 동아리 소유자에게 넘긴다 (규칙 행을 회차보다 먼저 쓴다)
+     */
     @EventListener
     void memberLeft(MembershipEnded event) {
+        Timestamp now = Timestamp.from(event.at());
+        ReservationStore.ClubRow club = jdbc.sql("SELECT id, owner_user_id FROM clubs WHERE id = :club")
+                .param("club", event.clubId())
+                .query((rs, n) -> new ReservationStore.ClubRow(rs.getLong(1), rs.getLong(2)))
+                .single();
+        List<Long> rules = jdbc.sql("""
+                        UPDATE recurring_reservations SET owner_user_id = :newOwner, updated_at = :now
+                        WHERE club_id = :club AND owner_user_id = :user AND canceled_at IS NULL
+                          AND ends_on >= :today
+                        RETURNING id
+                        """)
+                .param("newOwner", club.ownerUserId())
+                .param("now", now)
+                .param("club", event.clubId())
+                .param("user", event.userId())
+                .param("today", SceneTime.date(event.at()))
+                .query(Long.class)
+                .list();
+        record Moved(long id, long recurrenceId) {
+        }
+        List<Moved> moved = jdbc.sql("""
+                        UPDATE reservations SET owner_user_id = :newOwner, updated_at = :now
+                        WHERE club_id = :club AND owner_user_id = :user AND recurrence_id IS NOT NULL
+                          AND status IN ('PENDING', 'CONFIRMED') AND starts_at > :now
+                        RETURNING id, recurrence_id
+                        """)
+                .param("newOwner", club.ownerUserId())
+                .param("now", now)
+                .param("club", event.clubId())
+                .param("user", event.userId())
+                .query((rs, n) -> new Moved(rs.getLong(1), rs.getLong(2)))
+                .list();
         List<ReservationStore.Changed> canceled = jdbc.sql("""
                         UPDATE reservations
                         SET status = 'CANCELED', end_reason = 'MEMBER_LEFT', decided_by_user_id = :actor,
@@ -38,7 +78,7 @@ class ReservationCleanup {
                         RETURNING id, owner_user_id, kind
                         """)
                 .param("actor", event.actorId())
-                .param("now", Timestamp.from(event.at()))
+                .param("now", now)
                 .param("club", event.clubId())
                 .param("user", event.userId())
                 .query((rs, n) -> ReservationStore.changed(rs))
@@ -50,15 +90,11 @@ class ReservationCleanup {
                         """)
                 .param("club", event.clubId())
                 .param("user", event.userId())
-                .param("now", Timestamp.from(event.at()))
+                .param("now", now)
                 .update();
-        if (canceled.isEmpty()) {
+        if (canceled.isEmpty() && rules.isEmpty() && moved.isEmpty()) {
             return;
         }
-        ReservationStore.ClubRow club = jdbc.sql("SELECT id, owner_user_id FROM clubs WHERE id = :club")
-                .param("club", event.clubId())
-                .query((rs, n) -> new ReservationStore.ClubRow(rs.getLong(1), rs.getLong(2)))
-                .single();
         List<Long> approvers = store.approvers(club);
         for (ReservationStore.Changed c : canceled) {
             // 함께하는 사람 + 예약 승인 권한자. 나간 사람 본인 · 강퇴한 사람은 뺀다
@@ -68,12 +104,33 @@ class ReservationCleanup {
             store.notify(to, NotificationType.RESERVATION_CANCELED, c.id(), event.userId(), event.actorId(),
                     event.at());
         }
+        List<Long> toApprovers = approvers.stream()
+                .filter(u -> u != event.userId() && u != event.actorId())
+                .toList();
+        for (long rule : rules) {
+            if (!toApprovers.isEmpty()) {
+                notifications.write(toApprovers, NotificationType.RECURRING_RESERVATION_OWNER_CHANGED,
+                        NotificationTarget.recurringReservation(rule), event.userId(), event.actorId(), event.at());
+            }
+        }
+        // 규칙은 그대로인데 회차 하나만 담당하던 경우: 넘겨받은 소유자에게 회차마다
+        for (Moved m : moved) {
+            if (!rules.contains(m.recurrenceId())) {
+                store.notify(List.of(club.ownerUserId()), NotificationType.RESERVATION_ASSIGNED, m.id(),
+                        club.ownerUserId(), event.actorId(), event.at());
+            }
+        }
     }
 
-    /** 시작 전 대기 · 확정 · 차단을 모두 취소하고 공간을 지운다 (알림 없음) */
+    /** 정기 예약 · 시작 전 대기 · 확정 · 차단을 모두 취소하고 공간을 지운다 (알림 없음) */
     @EventListener
     void clubDeleted(ClubDeleted event) {
         Timestamp now = Timestamp.from(event.at());
+        jdbc.sql("UPDATE recurring_reservations SET canceled_at = :now, updated_at = :now "
+                        + "WHERE club_id = :club AND canceled_at IS NULL")
+                .param("now", now)
+                .param("club", event.clubId())
+                .update();
         jdbc.sql("""
                         UPDATE reservations
                         SET status = 'CANCELED', end_reason = 'CLUB_DELETED', decided_by_user_id = :actor,

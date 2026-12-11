@@ -267,8 +267,10 @@ public class ReservationService {
                         SELECT r.id, r.public_id, s.public_id AS resource_public_id, r.kind, r.status, r.starts_at,
                                r.ends_at, r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
                                COALESCE(m.nickname, u.nickname) AS owner_nickname,
-                               c.public_id AS club_public_id, c.name AS club_name, s.name AS resource_name
+                               c.public_id AS club_public_id, c.name AS club_name, s.name AS resource_name,
+                               rr.public_id AS recurrence_public_id
                         FROM reservations r
+                        LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
                         JOIN resources s ON s.id = r.resource_id AND s.deleted_at IS NULL
                         JOIN clubs c ON c.id = r.club_id AND c.deleted_at IS NULL
                         JOIN club_memberships me ON me.club_id = r.club_id AND me.user_id = :me AND me.status = 'ACTIVE'

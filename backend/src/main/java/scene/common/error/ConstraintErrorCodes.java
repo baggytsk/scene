@@ -106,7 +106,14 @@ public final class ConstraintErrorCodes {
             "reservations_status_check", "reservations_owner_by_kind_check", "reservations_block_status_check",
             "reservations_period_check", "reservations_memo_length_check", "reservations_end_reason_check",
             "reservation_participants_pkey", "reservation_participants_reservation_fkey",
-            "reservation_participants_membership_fkey");
+            "reservation_participants_membership_fkey",
+            "reservations_recurrence_fkey", "reservations_recurrence_kind_check",
+            "recurring_reservations_pkey", "recurring_reservations_public_id_key",
+            "recurring_reservations_public_id_v7_check", "recurring_reservations_club_id_id_key",
+            "recurring_reservations_resource_fkey", "recurring_reservations_owner_membership_fkey",
+            "recurring_reservations_created_by_fkey", "recurring_reservations_name_length_check",
+            "recurring_reservations_name_nfc_check", "recurring_reservations_weekday_check",
+            "recurring_reservations_hours_check", "recurring_reservations_period_check");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

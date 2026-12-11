@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -97,6 +98,65 @@ class ConcurrentReservationTest {
                 .satisfies(r -> assertThat(r.body()).contains("\"code\":\"RESERVATION_STATE_CHANGED\""));
         assertThat(jdbc.queryForList("SELECT status || ':' || coalesce(end_reason, '') FROM reservations",
                 String.class)).containsExactlyInAnyOrder("CONFIRMED:", "REJECTED:OVERLAPPED");
+    }
+
+    @Test
+    void 정기_예약_만들기와_같은_칸_일반_신청이_동시에_오면_그_칸은_하나만_확정된다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = club(owner);
+        TestTokens.Login member = join(club, "멤버");
+        String room = resource(owner, club, "AUTO");
+        LocalDate today = ReservationApiTest.TODAY;
+
+        List<HttpResponse<String>> responses = race(
+                recur(owner, club, room, today, today.plusDays(14)),
+                reserve(member, club, room, ReservationApiTest.at(7, 19), ReservationApiTest.at(7, 20)));
+
+        assertThat(responses).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(201, 409);
+        assertThat(responses).filteredOn(r -> r.statusCode() == 409).singleElement()
+                .satisfies(r -> assertThat(r.body()).containsAnyOf("\"code\":\"RECURRENCE_OVERLAPS\"",
+                        "\"code\":\"RESERVATION_CONFLICT\""));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations WHERE status = 'CONFIRMED' "
+                + "AND starts_at < ? AND ends_at > ?", Long.class,
+                java.sql.Timestamp.from(ReservationApiTest.at(7, 20)),
+                java.sql.Timestamp.from(ReservationApiTest.at(7, 19)))).isEqualTo(1);
+    }
+
+    @Test
+    void 정기_예약_바꾸기와_담당자_나가기가_동시에_와도_멈추지_않고_소유자에게_넘어간다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = club(owner);
+        TestTokens.Login member = join(club, "멤버");
+        String room = resource(owner, club, "AUTO");
+        LocalDate today = ReservationApiTest.TODAY;
+        HttpResponse<String> created = http.send(request(owner, "POST", "/clubs/" + club + "/recurring-reservations",
+                recurJson(room, today, today.plusDays(28), member.userPublicId())), HttpResponse.BodyHandlers.ofString());
+        assertThat(created.statusCode()).isEqualTo(201);
+        String rule = JsonPath.read(created.body(), "$.recurrenceId");
+
+        List<HttpResponse<String>> responses = race(
+                request(owner, "PUT", "/clubs/" + club + "/recurring-reservations/" + rule,
+                        "{\"name\":\"새 이름\",\"weekday\":3,\"startHour\":19,\"endHour\":21,\"endsOn\":\""
+                                + today.plusDays(28) + "\",\"ownerId\":\"" + member.userPublicId() + "\"}"),
+                request(member, "DELETE", "/clubs/" + club + "/members/me", ""));
+
+        assertThat(responses.get(0).statusCode()).isIn(200, 404);
+        assertThat(responses.get(1).statusCode()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("SELECT u.public_id FROM recurring_reservations rr "
+                + "JOIN users u ON u.id = rr.owner_user_id", UUID.class)).isEqualTo(owner.userPublicId());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations r JOIN users u ON u.id = r.owner_user_id "
+                + "WHERE r.status = 'CONFIRMED' AND u.public_id <> ?", Long.class, owner.userPublicId())).isZero();
+    }
+
+    private HttpRequest recur(TestTokens.Login login, String club, String room, LocalDate startsOn, LocalDate endsOn) {
+        return request(login, "POST", "/clubs/" + club + "/recurring-reservations",
+                recurJson(room, startsOn, endsOn, null));
+    }
+
+    private static String recurJson(String room, LocalDate startsOn, LocalDate endsOn, UUID ownerId) {
+        return "{\"resourceId\":\"" + room + "\",\"name\":\"정기 연습\",\"weekday\":2,\"startHour\":19,"
+                + "\"endHour\":21,\"startsOn\":\"" + startsOn + "\",\"endsOn\":\"" + endsOn + "\""
+                + (ownerId == null ? "" : ",\"ownerId\":\"" + ownerId + "\"") + "}";
     }
 
     private List<HttpResponse<String>> race(HttpRequest one, HttpRequest two) {

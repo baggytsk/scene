@@ -101,6 +101,12 @@ public class ResourceService {
                 .param("now", ReservationStore.utc(now))
                 .param("id", resource.id())
                 .update();
+        // 정기 예약(규칙 행)을 회차보다 먼저 쓴다
+        jdbc.sql("UPDATE recurring_reservations SET canceled_at = :now, updated_at = :now "
+                        + "WHERE resource_id = :id AND canceled_at IS NULL")
+                .param("now", ReservationStore.utc(now))
+                .param("id", resource.id())
+                .update();
         store.notifyOwners(store.cancelFuture(resource.id(), EndReason.RESOURCE_DELETED, userId, now),
                 NotificationType.RESERVATION_CANCELED, userId, now);
     }
