@@ -1,0 +1,155 @@
+package scene.club;
+
+import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+import scene.photo.PhotoKeys;
+import scene.photo.PhotoService;
+import scene.photo.PhotoUrls;
+
+/** 부원 목록 · 내 동아리 프로필 (FN-2 · 1) · 동아리 삭제 (FN-2) */
+@Service
+public class ClubMemberService {
+
+    private static final String CHECK_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey IMMEDIATE";
+    private static final String DEFER_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey DEFERRED";
+
+    private final ClubRepository clubs;
+    private final ClubMembershipRepository memberships;
+    private final MembershipHistoryRepository history;
+    private final PhotoService photos;
+    private final PhotoUrls photoUrls;
+    private final EntityManager em;
+    private final JdbcClient jdbc;
+    private final Clock clock;
+
+    ClubMemberService(ClubRepository clubs, ClubMembershipRepository memberships,
+            MembershipHistoryRepository history, PhotoService photos, PhotoUrls photoUrls, EntityManager em,
+            JdbcClient jdbc, Clock clock) {
+        this.clubs = clubs;
+        this.memberships = memberships;
+        this.history = history;
+        this.photos = photos;
+        this.photoUrls = photoUrls;
+        this.em = em;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /**
+     * 부원 한 줄. 닉네임 · 소개는 동아리 값 → 전역 값, 사진은 전역 작은 주소.
+     * 실명은 보는 사람이 소유자이거나 '부원 · 역할 관리' 권한자일 때만 (아니면 필드째 빠진다, ADR-001).
+     */
+    public record Member(UUID userId, String nickname, @Nullable String profilePhotoThumbUrl, @Nullable String bio,
+            MembershipQueryService.RoleRef role, boolean owner, @Nullable Instant joinedAt,
+            @Nullable String realName) {
+    }
+
+    /** 활동 부원 전체: 소유자 먼저 → 역할 만든 순 → 닉네임. 페이지 · 서버 찾기 없음 (앱이 거른다) */
+    @RequiresClubMember
+    @Transactional(readOnly = true)
+    public MembershipQueryService.Items<Member> members(UUID clubId, long viewerId) {
+        return new MembershipQueryService.Items<>(query(clubId, viewerId, null));
+    }
+
+    /** 내 동아리 닉네임 · 소개를 통째로. 비우면 전역 값을 쓴다. 바뀐 내 줄을 돌려준다 */
+    @RequiresClubMember
+    @Transactional
+    public Member updateMyProfile(UUID clubId, long userId, @Nullable String nickname, @Nullable String bio) {
+        Club club = clubs.findByPublicIdAndDeletedAtIsNull(clubId)
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        ClubMembership mine = memberships.findForUpdateByClubIdAndUserId(club.getId(), userId)
+                .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
+                .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
+        mine.changeProfile(nickname, bio);
+        em.flush();
+        return query(clubId, userId, userId).getFirst();
+    }
+
+    /**
+     * 동아리 삭제: 소유자만, 소유자 말고 활동 부원이 없을 때만. 대표 사진 지움 표시 · 소유자 칸 비우기 · 이력.
+     * 소유자 멤버십은 그대로 둔다(지운 동아리는 읽는 쪽이 거르고, 서비스 관리자 복구 때 그대로 쓴다).
+     */
+    @RequiresClubMember
+    @Transactional
+    public void delete(UUID clubId, long actorId) {
+        Club club = clubs.findForUpdateByPublicIdAndDeletedAtIsNull(clubId)
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        if (club.getOwnerUserId() != actorId) {
+            throw new SceneException(ErrorCode.FORBIDDEN);
+        }
+        boolean othersLeft = jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM club_memberships
+                                       WHERE club_id = :club AND status = 'ACTIVE' AND user_id <> :owner)
+                        """)
+                .param("club", club.getId())
+                .param("owner", actorId)
+                .query(Boolean.class)
+                .single();
+        if (othersLeft) {
+            throw new SceneException(ErrorCode.CLUB_HAS_MEMBERS);
+        }
+        photos.discardClubCover(club.getId());
+        club.delete(clock.instant());
+        history.save(new MembershipHistory(club.getId(), actorId, MembershipAction.CLUB_DELETED, actorId, null, null,
+                null));
+        em.flush();
+        jdbc.sql(CHECK_OWNER).update();
+        jdbc.sql(DEFER_OWNER).update();
+    }
+
+    private List<Member> query(UUID clubId, long viewerId, @Nullable Long onlyUserId) {
+        boolean seesRealName = jdbc.sql("""
+                        SELECT c.owner_user_id = :viewer
+                               OR EXISTS (SELECT 1 FROM club_memberships m
+                                          JOIN club_role_permissions p ON p.role_id = m.role_id
+                                          WHERE m.club_id = c.id AND m.user_id = :viewer AND m.status = 'ACTIVE'
+                                            AND p.permission = 'MEMBER_MANAGE')
+                        FROM clubs c WHERE c.public_id = :club AND c.deleted_at IS NULL
+                        """)
+                .param("viewer", viewerId)
+                .param("club", clubId)
+                .query(Boolean.class)
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        return jdbc.sql("""
+                        SELECT u.public_id, coalesce(m.nickname, u.nickname) AS nickname,
+                               coalesce(m.bio, u.bio) AS bio, p.public_id AS photo_public_id,
+                               r.public_id AS role_public_id, r.name AS role_name,
+                               c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name
+                        FROM club_memberships m
+                        JOIN clubs c ON c.id = m.club_id
+                        JOIN users u ON u.id = m.user_id
+                        JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        LEFT JOIN photos p ON p.id = u.profile_photo_id
+                        WHERE c.public_id = :club AND c.deleted_at IS NULL AND m.status = 'ACTIVE'
+                        """ + (onlyUserId == null ? "" : " AND m.user_id = :only") + """
+
+                        ORDER BY owner DESC, r.id, nickname, m.user_id
+                        """)
+                .param("club", clubId)
+                .params(onlyUserId == null ? Map.of() : Map.of("only", onlyUserId))
+                .query((rs, n) -> {
+                    UUID photo = rs.getObject("photo_public_id", UUID.class);
+                    Timestamp joined = rs.getTimestamp("joined_at");
+                    return new Member(rs.getObject("public_id", UUID.class), rs.getString("nickname"),
+                            photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
+                            rs.getString("bio"),
+                            new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
+                                    rs.getString("role_name")),
+                            rs.getBoolean("owner"), joined == null ? null : joined.toInstant(),
+                            seesRealName ? rs.getString("real_name") : null);
+                })
+                .list();
+    }
+}

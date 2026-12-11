@@ -126,7 +126,7 @@ export interface paths {
         get: operations["preview"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/members/me": {
         parameters: {
             query?: never;
@@ -255,6 +271,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["leave"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/members/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateProfile_2"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -602,6 +634,9 @@ export interface components {
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
         };
+        ItemsMember: {
+            items?: components["schemas"]["Member"][];
+        };
         ItemsMyClub: {
             items?: components["schemas"]["MyClub"][];
         };
@@ -634,6 +669,18 @@ export interface components {
             realNameEditable: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
+        };
+        Member: {
+            bio?: string;
+            /** Format: date-time */
+            joinedAt?: string;
+            nickname: string;
+            owner: boolean;
+            profilePhotoThumbUrl?: string;
+            realName?: string;
+            role: components["schemas"]["RoleRef"];
+            /** Format: uuid */
+            userId: string;
         };
         MemberRecord: {
             /** @enum {string} */
@@ -1045,6 +1092,26 @@ export interface operations {
             };
         };
     };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     applications: {
         parameters: {
             query?: never;
@@ -1236,6 +1303,28 @@ export interface operations {
             };
         };
     };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsMember"];
+                };
+            };
+        };
+    };
     leave: {
         parameters: {
             query?: never;
@@ -1253,6 +1342,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    updateProfile_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
             };
         };
     };

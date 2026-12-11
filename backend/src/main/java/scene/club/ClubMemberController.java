@@ -1,0 +1,57 @@
+package scene.club;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import scene.common.security.SceneAuthentication;
+import scene.user.Nickname;
+import scene.user.ProfileText;
+
+/** 부원 목록 · 내 동아리 프로필 · 동아리 삭제 (FN-2) */
+@RestController
+class ClubMemberController {
+
+    private final ClubMemberService members;
+
+    ClubMemberController(ClubMemberService members) {
+        this.members = members;
+    }
+
+    /** 활동 부원 전체. 찾기 · 역할 거르기는 앱이 한다. 실명은 부원 · 역할 관리 권한자에게만 */
+    @GetMapping("/clubs/{clubId}/members")
+    MembershipQueryService.Items<ClubMemberService.Member> list(SceneAuthentication user,
+            @PathVariable UUID clubId) {
+        return members.members(clubId, user.userId());
+    }
+
+    /** 통째로 바꾼다. 비우면 전역 닉네임 · 소개를 쓴다 */
+    @PutMapping("/clubs/{clubId}/members/me/profile")
+    ClubMemberService.Member updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
+            @Valid @RequestBody ProfileRequest body) {
+        return members.updateMyProfile(clubId, user.userId(), body.nickname(), body.bio());
+    }
+
+    /** 소유자 혼자 남은 동아리만 */
+    @DeleteMapping("/clubs/{clubId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(SceneAuthentication user, @PathVariable UUID clubId) {
+        members.delete(clubId, user.userId());
+    }
+
+    record ProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio) {
+
+        ProfileRequest {
+            nickname = ProfileText.clean(nickname);
+            bio = ProfileText.clean(bio);
+        }
+    }
+}

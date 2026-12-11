@@ -112,6 +112,12 @@ public class ClubMembership {
         }
     }
 
+    /** 내 동아리 프로필 통째로. 비우면(null) 전역 값을 쓴다 */
+    public void changeProfile(@Nullable String nickname, @Nullable String bio) {
+        this.nickname = nickname;
+        this.bio = bio;
+    }
+
     /** 역할 지정 · 역할 지우기로 옮기기. 활동 부원만 */
     public void changeRole(Long roleId) {
         this.roleId = roleId;

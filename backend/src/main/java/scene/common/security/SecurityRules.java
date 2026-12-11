@@ -78,6 +78,10 @@ public final class SecurityRules {
                 .requestMatchers(PUT, "/clubs/{clubId}/roles/{roleId}", "/clubs/{clubId}/join-settings",
                         "/clubs/{clubId}/members/roles").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/roles/{roleId}").hasAuthority(SceneAuthorities.ACTIVE)
+                // 부원 목록 · 내 동아리 프로필 · 동아리 삭제: 활동 회원 + 메서드의 부원 확인 · 소유자 확인
+                .requestMatchers(GET, "/clubs/{clubId}/members").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/members/me/profile").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }
