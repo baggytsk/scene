@@ -185,8 +185,8 @@ public class MembershipService {
         endActive(club, target, MembershipEndReason.KICKED, MembershipAction.KICKED, actorId);
     }
 
-    /** 30일 지난 신청을 만료로 (이력, 알림 없음). 만료 일괄 처리도 이 판정 · 기록을 쓴다 */
-    void expire(ClubMembership membership, Instant now) {
+    /** 30일 지난 신청을 만료로 (이력, 알림 없음). 만료 일괄 처리도 이 기록을 쓴다. 부르는 쪽 트랜잭션 안에서 */
+    public void expire(ClubMembership membership, Instant now) {
         membership.end(MembershipEndReason.EXPIRED, now);
         history.save(new MembershipHistory(membership.getClubId(), membership.getUserId(), MembershipAction.EXPIRED,
                 null, null, null, null));
