@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import { ApiError, apiError, messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
 import { queryClient } from '../../queryClient';
-import { ME_KEY } from '../../auth/session';
+import { takeReturn } from '../../auth/returnTo';
 import { saveTokens } from '../../auth/tokens';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { Button, ErrorText, Field, Screen, Sub, Title, colors } from '../../ui/kit';
@@ -52,8 +52,9 @@ export default function Profile() {
       if (photo) {
         await attachPhoto(photo, nickname, bio);
       }
-      await queryClient.invalidateQueries({ queryKey: ME_KEY });
-      router.replace('/home');
+      void queryClient.resetQueries();
+      // 누르던 동작이 있으면 그리로, 없으면 동아리 연결(S-05)
+      router.replace((takeReturn() ?? '/signup/club') as '/home');
     } catch (e) {
       setErrors({ form: messageOf(e) });
     } finally {

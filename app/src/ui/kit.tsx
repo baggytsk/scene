@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /** 흑백 기본 부품. 색 · 글꼴은 디자인 방향(태경)이 나오면 여기서만 바꾼다 */
@@ -81,7 +82,109 @@ export function Loading() {
   );
 }
 
+/** 뒤로 가기. 주소로 바로 들어와 뒤가 없으면 홈으로 */
+export function goBack() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/home');
+  }
+}
+
+export function Header({ title, right, back = true }: { title: string; right?: ReactNode; back?: boolean }) {
+  return (
+    <View style={styles.header}>
+      {back ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={goBack} hitSlop={12}>
+          <Text style={styles.headerBack}>‹</Text>
+        </Pressable>
+      ) : null}
+      <Text style={styles.headerTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      {right}
+    </View>
+  );
+}
+
+/** 목록 한 줄 */
+export function Row({ title, sub, right, onPress }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} style={styles.row} disabled={!onPress}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {sub ? (
+          <Text style={styles.hint} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {right ?? (onPress ? <Text style={styles.sub}>›</Text> : null)}
+    </Pressable>
+  );
+}
+
+/** 고르기 칩 */
+export function Chip({ label, on, onPress, disabled }: { label: string; on?: boolean; onPress?: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on, disabled }}
+      onPress={disabled ? undefined : onPress}
+      style={[styles.chip, on && styles.chipOn, disabled && styles.off]}
+    >
+      <Text style={[styles.chipText, on && styles.onDark]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <Text style={[styles.sub, { textAlign: 'center', paddingVertical: 24 }]}>{children}</Text>;
+}
+
+/** 확인 창. 웹은 Alert가 아무것도 하지 않아 window.confirm */
+export function confirm(title: string, message: string, ok = '확인'): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+  }
+  return new Promise((resolve) =>
+    Alert.alert(title, message, [
+      { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+      { text: ok, style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
+/** 한 줄 알림 (웹은 window.alert) */
+export function notify(title: string, message?: string) {
+  if (Platform.OS === 'web') {
+    window.alert(message ? `${title}\n\n${message}` : title);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
+/** 입력이 멈춘 뒤 값 */
+export function useDebounced<T>(value: T, ms = 300): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  headerBack: { fontSize: 32, lineHeight: 34, color: colors.text, paddingRight: 4 },
+  headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
+  rowTitle: { fontSize: 16, color: colors.text },
+  chip: { paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
+  chipOn: { backgroundColor: colors.text, borderColor: colors.text },
+  chipText: { fontSize: 14, color: colors.text },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, padding: 24, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },

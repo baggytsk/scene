@@ -118,6 +118,7 @@ public class ClubQueryService {
         Instant cutoff = clock.instant().minus(APPLICATION_TTL);
         return jdbc.sql("""
                         SELECT m.status, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
+                               m.nickname, m.bio,
                                r.name AS role_name,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
                                                      WHERE p.role_id = m.role_id), ',') AS permissions
@@ -134,14 +135,15 @@ public class ClubQueryService {
                 .query((rs, n) -> {
                     MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
                     if (status != MembershipStatus.ACTIVE) {
-                        return new ClubPreview.MyMembership(status, false, null, null);
+                        return new ClubPreview.MyMembership(status, false, null, null, null, null);
                     }
                     boolean owner = rs.getBoolean("owner");
                     return new ClubPreview.MyMembership(status, owner,
                             new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
                                     rs.getString("role_name")),
                             owner ? List.copyOf(EnumSet.allOf(ClubPermission.class))
-                                    : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))));
+                                    : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))),
+                            rs.getString("nickname"), rs.getString("bio"));
                 })
                 .optional()
                 .orElse(null);

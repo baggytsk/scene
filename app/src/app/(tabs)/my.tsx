@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
-import { useMe, useRefreshMe } from '../../auth/session';
+import { useMe } from '../../auth/session';
 import { logout } from '../../auth/tokens';
+import { queryClient } from '../../queryClient';
 import { Button, Loading, Screen, Sub, Title } from '../../ui/kit';
 
 const STATUS: Record<string, string> = {
@@ -10,10 +11,9 @@ const STATUS: Record<string, string> = {
   SUSPENDED: '이용이 정지된 계정이에요',
 };
 
-/** 홈 자리 (S-10 본문은 뒤 묶음). 지금은 로그인 확인 · 로그아웃 */
-export default function Home() {
+/** 마이 탭 자리 (S-50 본문은 뒤 묶음). 지금은 내 정보 · 로그아웃 */
+export default function My() {
   const me = useMe();
-  const refreshMe = useRefreshMe();
   const [busy, setBusy] = useState(false);
 
   if (me.isPending) {
@@ -22,10 +22,10 @@ export default function Home() {
   if (!me.data) {
     return (
       <Screen>
-        <Title>SCENE</Title>
-        <Sub>로그인 없이 둘러보는 중이에요</Sub>
+        <Title>마이</Title>
+        <Sub>로그인하면 내 정보가 보여요</Sub>
         <View style={{ flex: 1 }} />
-        <Button label="로그인" onPress={() => router.replace('/login')} />
+        <Button label="로그인" onPress={() => router.push('/login')} />
       </Screen>
     );
   }
@@ -33,19 +33,19 @@ export default function Home() {
   const signOut = async () => {
     setBusy(true);
     await logout();
-    await refreshMe();
-    setBusy(false);
+    // 화면을 먼저 옮긴 뒤 비운다: 떠 있는 탭이 토큰 없이 다시 읽지 않게
     router.replace('/login');
+    queryClient.clear();
   };
 
   const photo = me.data.profilePhoto;
   return (
     <Screen>
-      <Title>SCENE</Title>
+      <Title>마이</Title>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {photo ? <Image source={{ uri: photo.thumbUrl }} style={{ width: 48, height: 48, borderRadius: 24 }} /> : null}
         <View>
-          <Sub>{me.data.nickname}님, 반가워요</Sub>
+          <Sub>{me.data.nickname}</Sub>
           {STATUS[me.data.status] ? <Sub>{STATUS[me.data.status]}</Sub> : null}
         </View>
       </View>

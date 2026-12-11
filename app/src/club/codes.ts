@@ -1,0 +1,56 @@
+import type { components } from '../api/schema';
+
+export type Region = components['schemas']['ClubPreview']['region'];
+export type Genre = components['schemas']['ClubPreview']['genres'][number];
+export type ClubType = components['schemas']['ClubPreview']['type'];
+export type Permission = NonNullable<components['schemas']['MyMembership']['permissions']>[number];
+
+/** 서버 코드 → 화면 이름. 행정구역 이름이 바뀌어도 코드는 그대로다 */
+export const REGIONS: Record<Region, string> = {
+  SEOUL: '서울',
+  BUSAN: '부산',
+  DAEGU: '대구',
+  INCHEON: '인천',
+  GWANGJU: '광주',
+  DAEJEON: '대전',
+  ULSAN: '울산',
+  SEJONG: '세종',
+  GYEONGGI: '경기',
+  GANGWON: '강원',
+  CHUNGBUK: '충북',
+  CHUNGNAM: '충남',
+  JEONBUK: '전북',
+  JEONNAM: '전남',
+  GYEONGBUK: '경북',
+  GYEONGNAM: '경남',
+  JEJU: '제주',
+};
+
+export const GENRES: Record<Genre, string> = {
+  BREAKING: '브레이킹',
+  POPPING: '팝핑',
+  LOCKING: '락킹',
+  HIPHOP: '힙합',
+  HOUSE: '하우스',
+  KRUMP: '크럼프',
+  WAACKING: '왁킹',
+  VOGUING: '보깅',
+  CHOREOGRAPHY: '코레오',
+  KPOP_COVER: 'K-POP 커버',
+  ETC: '기타',
+};
+
+export const CLUB_TYPES: Record<ClubType, string> = { CLUB: '동아리', CREW: '크루' };
+
+export const PERMISSIONS: Record<Permission, string> = {
+  POST_WRITE: '글쓰기',
+  RESERVATION_CREATE: '예약하기',
+  NOTICE_MANAGE: '공지 작성',
+  RESERVATION_APPROVE: '예약 승인',
+  RESOURCE_MANAGE: '공간 · 물품 관리',
+  MEMBER_MANAGE: '부원 · 역할 관리',
+  CLUB_MANAGE: '동아리 정보 · 행사',
+};
+
+export const regionCodes = Object.keys(REGIONS) as Region[];
+export const genreCodes = Object.keys(GENRES) as Genre[];
