@@ -31,6 +31,9 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	// 위반한 DB 제약 이름을 읽으려고 드라이버 API(PSQLException)를 코드에서 쓴다
 	implementation 'org.postgresql:postgresql'
+	// 일괄 처리: 서버가 여러 대여도 작업마다 한 번만 돌게 DB 잠금
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
 	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
