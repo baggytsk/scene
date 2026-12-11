@@ -7,5 +7,7 @@ public enum NotificationType {
     /** 가입 승인 → 신청자 */
     CLUB_APPROVED,
     /** 가입 거절 → 신청자 */
-    CLUB_REJECTED
+    CLUB_REJECTED,
+    /** 가입 신청이 30일 동안 처리되지 않아 끝남 → 신청자 */
+    CLUB_EXPIRED
 }
