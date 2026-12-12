@@ -1,0 +1,44 @@
+import { useQueryClient } from '@tanstack/react-query';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { useMe } from '../auth/session';
+import { notificationKeys } from './api';
+import { hrefOf, targetOfPush } from './links';
+import { registerIfPermitted, setUpForeground } from './push';
+
+setUpForeground();
+
+/**
+ * 앱(웹 아님)에서만 둔다. 로그인돼 있으면 이 기기를 등록하고, 푸시를 누르면(앱이 꺼져 있었어도) 그 화면으로 간다.
+ * 앞에 떠 있을 때 온 푸시는 알림함 · 안 읽은 수를 다시 읽게 한다.
+ */
+export function PushBridge() {
+  const me = useMe();
+  const client = useQueryClient();
+  const active = me.data?.status === 'ACTIVE';
+  const last = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    if (active) {
+      void registerIfPermitted();
+    }
+  }, [active]);
+
+  useEffect(() => {
+    if (last && last.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+      void client.invalidateQueries({ queryKey: notificationKeys.list });
+      router.push(hrefOf(targetOfPush(last.notification.request.content.data)));
+      void Notifications.clearLastNotificationResponseAsync();
+    }
+  }, [last, client]);
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener(() => {
+      void client.invalidateQueries({ queryKey: notificationKeys.list });
+    });
+    return () => sub.remove();
+  }, [client]);
+
+  return null;
+}
