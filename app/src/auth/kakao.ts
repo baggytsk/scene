@@ -39,9 +39,9 @@ export async function startKakaoLogin(): Promise<void> {
 
 let handling: { code: string; done: Promise<void> } | null = null;
 
-/** scene://auth?code=… 또는 ?error=… 를 처리한다. 같은 code는 한 번만 */
+/** scene://auth?code=…(개발 빌드는 scene-dev://) 또는 ?error=… 를 처리한다. 같은 code는 한 번만 */
 export function handleAppRedirect(url: string): Promise<void> {
-  const params = new URL(url.replace(/^scene:\/\//, 'https://app/')).searchParams;
+  const params = new URL(url.replace(/^[a-z][a-z0-9+.-]*:\/\//, 'https://app/')).searchParams;
   const code = params.get('code');
   if (!code) {
     router.replace({ pathname: '/login', params: { error: params.get('error') ?? 'LOGIN_FAILED' } });
