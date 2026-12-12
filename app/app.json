@@ -35,7 +35,20 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#181818",
+          "defaultChannel": "default"
+        }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "730136bc-3f6e-4a26-aef8-605b0f62bc85"
+      }
+    },
+    "owner": "baggy_tsket"
   }
 }
