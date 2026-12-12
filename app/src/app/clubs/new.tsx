@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
+import { askAfterAction } from '../../notification/push';
 import { CLUB_TYPES, GENRES, REGIONS, genreCodes, regionCodes, type ClubType, type Genre, type Region } from '../../club/codes';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
@@ -52,6 +53,7 @@ export default function NewClub() {
         coverPhotoId,
       });
       router.replace(`/club?clubId=${club.clubId}`);
+      void askAfterAction();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'CLUB_NAME_TAKEN') {
         setErrors({ name: e.message });

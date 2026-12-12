@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useMe, useRefreshMe } from '../../../auth/session';
 import { useApply, useClub } from '../../../club/api';
+import { askAfterAction } from '../../../notification/push';
 import { Button, ErrorText, Field, Header, Loading, Screen, Sub, notify } from '../../../ui/kit';
 
 type Errors = Partial<Record<'realName' | 'nickname' | 'bio' | 'form', string>>;
@@ -36,6 +37,7 @@ export default function Apply() {
       if (needsRealName) {
         await refreshMe();
       }
+      void askAfterAction();
       if (result.status === 'ACTIVE') {
         notify('가입됐어요', `${club.data?.name ?? '동아리'} 부원이 됐어요.`);
         router.dismissTo(`/club?clubId=${clubId}`);

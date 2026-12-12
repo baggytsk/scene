@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Switch, Text, View } from 'react-native';
 import { useMe } from '../../auth/session';
-import { logout } from '../../auth/tokens';
+import { isWeb, logout } from '../../auth/tokens';
+import { usePushSetting } from '../../notification/api';
+import { enableOnDevice } from '../../notification/push';
 import { queryClient } from '../../queryClient';
-import { Button, Loading, Screen, Sub, Title } from '../../ui/kit';
+import { Button, ErrorText, Loading, Screen, Sub, Title } from '../../ui/kit';
+import { messageOf } from '../../api/errors';
 
 const STATUS: Record<string, string> = {
   WITHDRAWAL_PENDING: '탈퇴 대기 중인 계정이에요',
@@ -15,6 +18,7 @@ const STATUS: Record<string, string> = {
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
+  const pushSetting = usePushSetting();
 
   if (me.isPending) {
     return <Loading />;
@@ -38,6 +42,14 @@ export default function My() {
     queryClient.clear();
   };
 
+  // 켤 때는 폰 권한부터 받는다 (거절하면 설정으로 안내하고 서버 값은 그대로)
+  const togglePush = async (on: boolean) => {
+    if (on && !(await enableOnDevice())) {
+      return;
+    }
+    pushSetting.mutate(on);
+  };
+
   const photo = me.data.profilePhoto;
   return (
     <Screen>
@@ -49,6 +61,13 @@ export default function My() {
           {STATUS[me.data.status] ? <Sub>{STATUS[me.data.status]}</Sub> : null}
         </View>
       </View>
+      {isWeb ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+          <Text style={{ fontSize: 16 }}>알림 받기</Text>
+          <Switch value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onValueChange={togglePush} />
+        </View>
+      )}
+      {pushSetting.isError ? <ErrorText>{messageOf(pushSetting.error)}</ErrorText> : null}
       <View style={{ flex: 1 }} />
       <Button variant="plain" label="로그아웃" onPress={signOut} busy={busy} />
     </Screen>
