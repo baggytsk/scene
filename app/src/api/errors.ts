@@ -1,3 +1,5 @@
+import type { components } from './schema';
+
 /** 서버 에러 본문 (RFC 9457 + code). 화면 문구는 서버 detail을 그대로 쓴다 */
 export type Problem = {
   status: number;
@@ -48,4 +50,24 @@ export function apiError(error: unknown, response: Response): ApiError {
     return new ApiError({ ...body, code: body.code, status: response.status });
   }
   return new ApiError({ status: response.status, code: response.status >= 500 ? 'INTERNAL_ERROR' : 'MALFORMED_REQUEST' });
+}
+
+type Overlap = components['schemas']['ReservationView'];
+
+/** 409 BLOCK_OVERLAPS의 겹치는 예약 (런타임엔 본문 그대로 남지만 Problem 타입에 없다) */
+export function overlapsOf(error: unknown): Overlap[] {
+  if (error instanceof ApiError && error.code === 'BLOCK_OVERLAPS') {
+    const list = (error.problem as { reservations?: unknown }).reservations;
+    return Array.isArray(list) ? (list as Overlap[]) : [];
+  }
+  return [];
+}
+
+/** 409 RECURRENCE_OVERLAPS의 겹치는 날 */
+export function occurrencesOf(error: unknown): { date: string; reservations: Overlap[] }[] {
+  if (error instanceof ApiError && error.code === 'RECURRENCE_OVERLAPS') {
+    const list = (error.problem as { occurrences?: unknown }).occurrences;
+    return Array.isArray(list) ? (list as { date: string; reservations: Overlap[] }[]) : [];
+  }
+  return [];
 }

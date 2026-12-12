@@ -22,8 +22,9 @@ export function hrefOf(target: Target | null | undefined): Href {
       return target.reservationId
         ? `/clubs/${target.clubId}/reservations/${target.reservationId}`
         : `/clubs/${target.clubId}/reservations`;
-    // 승인 대기 화면은 다음 묶음. 정기 예약은 담당자가 승인 권한이 없을 수 있어 예약 홈
     case 'RESERVATION_REQUESTS':
+      return `/clubs/${target.clubId}/reservations/requests`;
+    // 정기 예약 담당자는 승인 권한이 없을 수 있어(목록은 권한자 전용) 예약 홈
     case 'RECURRENCE':
       return `/clubs/${target.clubId}/reservations`;
     default:
