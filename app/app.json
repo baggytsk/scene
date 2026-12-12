@@ -8,8 +8,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.baggytsk.scene.dev"
+      "supportsTablet": false,
+      "bundleIdentifier": "kr.co.thescene.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +22,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.baggytsk.scene.dev"
+      "package": "kr.co.thescene.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
