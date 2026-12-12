@@ -70,7 +70,10 @@ public enum ErrorCode {
     OUTSIDE_BOOKING_WINDOW(HttpStatus.BAD_REQUEST, "아직 예약할 수 없는 날짜입니다."),
     BLOCK_OVERLAPS(HttpStatus.CONFLICT, "차단할 시간에 확정된 예약이 있습니다. 목록을 확인하고 다시 보내면 그 예약을 취소하고 차단합니다."),
     RECURRENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "정기 예약을 찾을 수 없습니다."),
-    RECURRENCE_OVERLAPS(HttpStatus.CONFLICT, "이미 확정된 예약과 겹치는 회차가 있습니다. 목록을 확인하고 다시 보내면 그 회차를 건너뜁니다.");
+    RECURRENCE_OVERLAPS(HttpStatus.CONFLICT, "이미 확정된 예약과 겹치는 회차가 있습니다. 목록을 확인하고 다시 보내면 그 회차를 건너뜁니다."),
+
+    // 알림
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

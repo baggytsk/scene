@@ -22,6 +22,10 @@ public enum NotificationType {
     RESERVATION_CANCELED,
     /** 예약 담당자로 지정됨 → 새 담당자 */
     RESERVATION_ASSIGNED,
+    /** 확정 예약 시작 10분 전 → 담당자 · 함께하는 사람. 푸시로 알리는 것이 목적이라 읽음으로 만든다 */
+    RESERVATION_STARTING,
+    /** 확정 예약 종료 10분 전 → 담당자 · 함께하는 사람. 읽음으로 만든다 */
+    RESERVATION_ENDING,
     /** 정기 예약 담당자로 지정됨 → 새 담당자 */
     RECURRING_RESERVATION_ASSIGNED,
     /** 정기 예약 요일 · 시각 · 끝일이 바뀜 → 담당자 */

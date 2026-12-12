@@ -103,6 +103,11 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/recurring-reservations/{recurrenceId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 알림함 · 이 기기의 푸시 · 알림 설정: 활동 회원 (정지 · 탈퇴 대기에는 푸시가 가지 않는다)
+                .requestMatchers(GET, "/me/notifications").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/me/notifications/read").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/me/push-device", "/me/settings").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/me/push-device").hasAuthority(SceneAuthorities.ACTIVE)
                 .anyRequest().denyAll();
     }
 }

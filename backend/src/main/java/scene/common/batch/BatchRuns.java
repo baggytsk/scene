@@ -53,6 +53,42 @@ public class BatchRuns {
         }
     }
 
+    /**
+     * 짧은 주기로 자주 도는 작업(푸시 발송 · 예약 10분 전 알림)용. 처리한 건이 있거나 터졌을 때만 행을 남긴다
+     * (몇 초마다 빈 행이 쌓이지 않게). 작업이 끝난 뒤 시작 · 끝 시각을 함께 쓴다.
+     */
+    public void runIfAny(String job, IntSupplier work) {
+        MDC.put(RequestIdFilter.MDC_KEY, "batch-" + UUID.randomUUID().toString().substring(0, 8));
+        Timestamp started = Timestamp.from(clock.instant());
+        try {
+            int processed = work.getAsInt();
+            if (processed > 0) {
+                record(job, started, processed, "SUCCESS", null);
+                log.info("일괄 처리 {} 끝: {}건", job, processed);
+            }
+        } catch (RuntimeException e) {
+            String error = e.getClass().getName() + ": " + e.getMessage();
+            record(job, started, null, "FAILED", error.length() > ERROR_LENGTH ? error.substring(0, ERROR_LENGTH) : error);
+            log.error("일괄 처리 {} 실패", job, e);
+        } finally {
+            MDC.remove(RequestIdFilter.MDC_KEY);
+        }
+    }
+
+    private void record(String job, Timestamp started, Integer processed, String result, String error) {
+        jdbc.sql("""
+                        INSERT INTO batch_runs (job, started_at, finished_at, processed, result, error)
+                        VALUES (:job, :started, :now, :processed, :result, :error)
+                        """)
+                .param("job", job)
+                .param("started", started)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("processed", processed)
+                .param("result", result)
+                .param("error", error)
+                .update();
+    }
+
     private void finish(long id, Integer processed, String result, String error) {
         jdbc.sql("""
                         UPDATE batch_runs SET finished_at = :now, processed = :processed, result = :result, error = :error

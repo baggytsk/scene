@@ -14,12 +14,14 @@ public final class SceneAuthentication extends AbstractAuthenticationToken {
     private final long userId;
     private final UUID userPublicId;
     private final UserStatus status;
+    private final long sessionId;
 
-    SceneAuthentication(long userId, UUID userPublicId, UserStatus status) {
+    SceneAuthentication(long userId, UUID userPublicId, UserStatus status, long sessionId) {
         super(List.of(SceneAuthorities.of(status)));
         this.userId = userId;
         this.userPublicId = userPublicId;
         this.status = status;
+        this.sessionId = sessionId;
         setAuthenticated(true);
     }
 
@@ -29,6 +31,11 @@ public final class SceneAuthentication extends AbstractAuthenticationToken {
 
     public UUID userPublicId() {
         return userPublicId;
+    }
+
+    /** 이 요청의 로그인 세션 (login_sessions.id). 기기마다 하나라 푸시 기기를 가리킨다 */
+    public long sessionId() {
+        return sessionId;
     }
 
     public UserStatus status() {

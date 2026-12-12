@@ -113,7 +113,12 @@ public final class ConstraintErrorCodes {
             "recurring_reservations_resource_fkey", "recurring_reservations_owner_membership_fkey",
             "recurring_reservations_created_by_fkey", "recurring_reservations_name_length_check",
             "recurring_reservations_name_nfc_check", "recurring_reservations_weekday_check",
-            "recurring_reservations_hours_check", "recurring_reservations_period_check");
+            "recurring_reservations_hours_check", "recurring_reservations_period_check",
+            // 알림 발송 상태 · 푸시 기기: 서버가 정한 값, 토큰 형식은 입력 검증이 먼저 막는다.
+            // 같은 토큰은 한 기기에서만 오므로 두 세션이 같은 토큰을 동시에 등록하는 일은 없다
+            "notifications_push_status_check",
+            "push_devices_pkey", "push_devices_session_id_key", "push_devices_token_key",
+            "push_devices_session_id_fkey", "push_devices_token_check", "push_devices_platform_check");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

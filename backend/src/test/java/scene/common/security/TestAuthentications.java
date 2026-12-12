@@ -10,6 +10,6 @@ public final class TestAuthentications {
     }
 
     public static SceneAuthentication of(long userId, UUID userPublicId, UserStatus status) {
-        return new SceneAuthentication(userId, userPublicId, status);
+        return new SceneAuthentication(userId, userPublicId, status, 0L);
     }
 }

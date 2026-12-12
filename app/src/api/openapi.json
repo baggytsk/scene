@@ -643,7 +643,7 @@
     },
     "/clubs/{clubId}/members" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -1786,6 +1786,53 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/me/notifications" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      }
+    },
+    "/me/notifications/read" : {
+      "post" : {
+        "operationId" : "read",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotificationReadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      }
+    },
     "/me/profile" : {
       "put" : {
         "operationId" : "updateProfile",
@@ -1812,6 +1859,36 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/me/push-device" : {
+      "delete" : {
+        "operationId" : "unregister",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
+      },
+      "put" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushDeviceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "notification-controller" ]
       }
     },
     "/me/real-name" : {
@@ -1858,6 +1935,34 @@
           }
         },
         "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/me/settings" : {
+      "put" : {
+        "operationId" : "updateSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MeSettingsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "me-controller" ]
       }
     },
     "/photos" : {
@@ -2402,6 +2507,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "pushEnabled" : {
+            "type" : "boolean"
+          },
           "realName" : {
             "type" : "string"
           },
@@ -2413,7 +2521,16 @@
             "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
           }
         },
-        "required" : [ "createdAt", "nickname", "publicId", "realNameEditable", "status" ]
+        "required" : [ "createdAt", "nickname", "publicId", "pushEnabled", "realNameEditable", "status" ]
+      },
+      "MeSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pushEnabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "pushEnabled" ]
       },
       "Member" : {
         "type" : "object",
@@ -2596,6 +2713,103 @@
         },
         "required" : [ "endHour", "endsOn", "name", "resourceId", "startHour", "startsOn", "weekday" ]
       },
+      "NotificationClub" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "NotificationItem" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "club" : {
+            "$ref" : "#/components/schemas/NotificationClub"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "read" : {
+            "type" : "boolean"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/NotificationLink"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED" ]
+          }
+        },
+        "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
+      },
+      "NotificationLink" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE" ]
+          },
+          "recurrenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reservationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "clubId", "kind" ]
+      },
+      "NotificationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "unreadCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "unreadCount" ]
+      },
+      "NotificationReadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "upTo" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "upTo" ]
+      },
       "OwnerRequest" : {
         "type" : "object",
         "properties" : {
@@ -2722,6 +2936,22 @@
           }
         },
         "required" : [ "nickname" ]
+      },
+      "PushDeviceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "platform" : {
+            "type" : "string",
+            "enum" : [ "IOS", "ANDROID" ]
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "ExponentPushToken\\[[A-Za-z0-9_-]+\\]"
+          }
+        },
+        "required" : [ "platform", "token" ]
       },
       "RealNameRequest" : {
         "type" : "object",

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.common.web.IdCursor;
 
 /**
  * 운영진이 보는 기록 두 가지 (FN-2: 누가 · 언제 · 무엇): 가입 · 역할 지정 기록(멤버십 이력)과 역할 변경 기록.
