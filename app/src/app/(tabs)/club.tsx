@@ -100,7 +100,7 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
           {current.owner ? '소유자' : (current.role?.name ?? '')}
           {club.data ? ` · 부원 ${club.data.memberCount}명` : ''}
         </Sub>
-        <Row title="연습실 · 예약" sub="준비 중이에요" />
+        <Row title="연습실 · 예약" onPress={() => router.push(`/clubs/${id}/reservations`)} />
         <Row title="공지 · 게시판" sub="준비 중이에요" />
         <Row title="부원" onPress={() => router.push(`/clubs/${id}/members`)} />
         <Row title="내 동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />

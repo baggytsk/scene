@@ -18,11 +18,14 @@ export function hrefOf(target: Target | null | undefined): Href {
       return `/clubs/${target.clubId}`;
     case 'CLUB_APPLICATIONS':
       return `/clubs/${target.clubId}/manage/applications`;
-    // 예약 화면은 예약 묶음에서. 그 전에는 동아리 화면
     case 'RESERVATION':
+      return target.reservationId
+        ? `/clubs/${target.clubId}/reservations/${target.reservationId}`
+        : `/clubs/${target.clubId}/reservations`;
+    // 승인 대기 화면은 다음 묶음. 정기 예약은 담당자가 승인 권한이 없을 수 있어 예약 홈
     case 'RESERVATION_REQUESTS':
     case 'RECURRENCE':
-      return `/club?clubId=${target.clubId}`;
+      return `/clubs/${target.clubId}/reservations`;
     default:
       return '/notifications';
   }

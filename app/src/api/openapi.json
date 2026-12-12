@@ -1060,6 +1060,41 @@
         "tags" : [ "reservation-controller" ]
       }
     },
+    "/clubs/{clubId}/reservations/{reservationId}" : {
+      "get" : {
+        "operationId" : "reservation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservationDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
     "/clubs/{clubId}/reservations/{reservationId}/approve" : {
       "post" : {
         "operationId" : "approveReservation",
@@ -3087,6 +3122,18 @@
             "minLength" : 0
           }
         }
+      },
+      "ReservationDetail" : {
+        "type" : "object",
+        "properties" : {
+          "reservation" : {
+            "$ref" : "#/components/schemas/ReservationView"
+          },
+          "resourceName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "reservation", "resourceName" ]
       },
       "ReservationList" : {
         "type" : "object",

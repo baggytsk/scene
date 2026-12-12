@@ -84,7 +84,8 @@ public final class SecurityRules {
                 .requestMatchers(DELETE, "/clubs/{clubId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 연습 공간 · 예약 · 차단 시간: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/resources", "/clubs/{clubId}/resources/{resourceId}/timetable",
-                        "/clubs/{clubId}/reservations", "/me/reservations").hasAuthority(SceneAuthorities.ACTIVE)
+                        "/clubs/{clubId}/reservations", "/clubs/{clubId}/reservations/{reservationId}",
+                        "/me/reservations").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/clubs/{clubId}/reservations/{reservationId}/owner")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/resources", "/clubs/{clubId}/resources/{resourceId}/blocks",

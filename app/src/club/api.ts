@@ -27,6 +27,7 @@ export const keys = {
   search: (filter: SearchFilter) => ['clubs', filter] as const,
   schools: (q: string) => ['schools', q] as const,
   myClubs: ['me', 'clubs'] as const,
+  myReservations: ['me', 'reservations'] as const,
   club: (clubId: string) => ['club', clubId] as const,
   members: (clubId: string) => ['club', clubId, 'members'] as const,
   roles: (clubId: string) => ['club', clubId, 'roles'] as const,
@@ -37,7 +38,7 @@ export const keys = {
 export type SearchFilter = { q: string; school?: School; region?: Region };
 
 /** openapi-fetch 결과에서 본문을 꺼내고, 실패면 ApiError로 던진다 */
-async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await call;
   if (!response.ok) {
     throw apiError(error, response);
@@ -100,13 +101,16 @@ export function useMembers(clubId: string) {
   });
 }
 
-/** 동아리 한 곳을 바꾼 뒤 */
+/**
+ * 동아리 한 곳을 바꾼 뒤. 나가기 · 강퇴 · 동아리 삭제도 서버가 예약을 정리하므로 내 다가오는 일정도 다시 읽는다
+ */
 export function useInvalidateClub() {
   const client = useQueryClient();
   return (clubId: string) =>
     Promise.all([
       client.invalidateQueries({ queryKey: keys.club(clubId) }),
       client.invalidateQueries({ queryKey: keys.myClubs }),
+      client.invalidateQueries({ queryKey: keys.myReservations }),
     ]);
 }
 
@@ -219,7 +223,7 @@ export function useRoleHistory(clubId: string) {
  * 동아리 안 쓰기 하나: 끝나면 그 동아리의 질의 전체와 내 동아리 목록을 다시 읽는다.
  * 403 · 404도 다시 읽는다 (그 사이 권한이 바뀌었거나 부원 · 동아리가 사라짐)
  */
-function useClubWrite<V, R>(clubId: string, fn: (vars: V) => Promise<R>) {
+export function useClubWrite<V, R>(clubId: string, fn: (vars: V) => Promise<R>) {
   const invalidate = useInvalidateClub();
   return useMutation({
     mutationFn: fn,
