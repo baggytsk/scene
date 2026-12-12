@@ -10,6 +10,8 @@ scene:
     # SCENE_AUTH_TOKEN_SECRET이 없으면 시작할 때마다 무작위 키 (재시작하면 로그인이 풀린다)
     generate-dev-secret: true
     web-url: http://localhost:8081
+    # 개발 빌드 앱(com.baggytsk.scene.dev)은 주소 이름이 scene-dev. 정식 앱은 기본값 scene://auth
+    app-redirect-uri: scene-dev://auth
   # 키(SCENE_KAKAO_CLIENT_ID · SCENE_KAKAO_CLIENT_SECRET)는 환경 변수로. 콜백 주소는 카카오 콘솔에도 같은 값을 등록
   kakao:
     redirect-uri: http://localhost:8080/auth/kakao/callback
