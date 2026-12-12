@@ -91,6 +91,7 @@ export default function Timetable() {
         clubId={clubId}
         resourceId={resourceId}
         canCreate={perms.has('RESERVATION_CREATE')}
+        canBlock={approver && !!slot && !isPast(slot.date, slot.hour)}
         dimmed={slot ? dimmed(slot.date, slot.hour) : false}
         onClose={() => setSlot(null)}
       />
@@ -98,13 +99,14 @@ export default function Timetable() {
   );
 }
 
-/** 칸 하나: 그 칸에 걸친 예약(내 것 먼저) + '이 시간 신청' */
+/** 칸 하나: 그 칸에 걸친 예약(내 것 먼저) + '이 시간 신청' · (승인 권한자) '이 시간 막기' */
 function SlotSheet({
   slot,
   items,
   clubId,
   resourceId,
   canCreate,
+  canBlock,
   dimmed,
   onClose,
 }: {
@@ -113,6 +115,7 @@ function SlotSheet({
   clubId: string;
   resourceId: string;
   canCreate: boolean;
+  canBlock: boolean;
   dimmed: boolean;
   onClose: () => void;
 }) {
@@ -161,6 +164,13 @@ function SlotSheet({
               onPress={() => go(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${slot.date}&hour=${slot.hour}`)}
             />
           )}
+          {canBlock ? (
+            <Button
+              variant="plain"
+              label="이 시간 막기"
+              onPress={() => go(`/clubs/${clubId}/reservations/spaces/${resourceId}/block?date=${slot.date}&hour=${slot.hour}`)}
+            />
+          ) : null}
           <Button variant="plain" label="닫기" onPress={onClose} />
         </View>
       </View>
