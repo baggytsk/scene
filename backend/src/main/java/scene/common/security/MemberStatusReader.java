@@ -25,11 +25,11 @@ public class MemberStatusReader {
 
     public Optional<Member> read(UUID userPublicId, UUID sessionPublicId) {
         return jdbc.query("""
-                        SELECT u.id, u.status, s.revoked_at, s.expires_at
+                        SELECT u.id, u.status, s.id AS session_id, s.revoked_at, s.expires_at
                         FROM users u JOIN login_sessions s ON s.user_id = u.id
                         WHERE u.public_id = ? AND s.public_id = ?
                         """,
-                (rs, row) -> new Member(rs.getLong("id"), UserStatus.valueOf(rs.getString("status")),
+                (rs, row) -> new Member(rs.getLong("id"), UserStatus.valueOf(rs.getString("status")), rs.getLong("session_id"),
                         instant(rs.getTimestamp("revoked_at")), instant(rs.getTimestamp("expires_at"))),
                 userPublicId, sessionPublicId).stream().findFirst();
     }
@@ -39,7 +39,7 @@ public class MemberStatusReader {
     }
 
     /** 시각 비교는 SQL now()가 아니라 주입받은 Clock으로 한다 (테스트 시계) */
-    public record Member(long id, UserStatus status, @Nullable Instant sessionRevokedAt, Instant sessionExpiresAt) {
+    public record Member(long id, UserStatus status, long sessionId, @Nullable Instant sessionRevokedAt, Instant sessionExpiresAt) {
 
         public boolean sessionOpen(Instant now) {
             return sessionRevokedAt == null && now.isBefore(sessionExpiresAt);
