@@ -119,6 +119,12 @@ class ReservationController {
         return reservations.changeOwner(clubId, user.userId(), reservationId, body.userId());
     }
 
+    /** 예약 한 건 (부원) */
+    @GetMapping("/clubs/{clubId}/reservations/{reservationId}")
+    ReservationDetail reservation(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId) {
+        return reservations.detail(clubId, user.userId(), reservationId);
+    }
+
     /** 승인 대기 목록. {@code status}는 {@code PENDING}만 받는다 */
     @GetMapping("/clubs/{clubId}/reservations")
     ReservationList listReservations(SceneAuthentication user, @PathVariable UUID clubId,

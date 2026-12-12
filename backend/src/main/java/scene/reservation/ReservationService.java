@@ -258,7 +258,30 @@ public class ReservationService {
         return store.view(target.id(), userId);
     }
 
-    /** 내 다가오는 일정 (활동 부원인 살아 있는 동아리 · 공간만) */
+    /**
+     * 예약 한 건 (대기 · 확정 · 거절 · 취소 · 차단). 알림을 눌러 열 때 쓴다.
+     * 공간은 지웠어도 찾는다 ({@code resources.deleted_at} 조건 없음, 다가오는 일정과 다른 점)
+     */
+    @RequiresClubMember
+    @Transactional(readOnly = true)
+    public ReservationDetail detail(UUID clubId, long userId, UUID reservationId) {
+        ReservationStore.Row row = jdbc.sql(ReservationStore.VIEW_SELECT + """
+                         WHERE r.club_id = (SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL)
+                           AND r.public_id = :id
+                        """)
+                .param("club", clubId)
+                .param("id", reservationId)
+                .query((rs, n) -> ReservationStore.row(rs, userId))
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.RESERVATION_NOT_FOUND));
+        String resourceName = jdbc.sql("SELECT name FROM resources WHERE public_id = :id")
+                .param("id", row.view().resourceId())
+                .query(String.class)
+                .single();
+        return new ReservationDetail(store.views(List.of(row)).getFirst(), resourceName);
+    }
+
+    /** 내 다가오는 일정: 끝나지 않은 확정 + 시작 전 대기 (활동 부원인 살아 있는 동아리 · 공간만) */
     @Transactional(readOnly = true)
     public UpcomingReservations upcoming(long userId) {
         record Item(ReservationStore.Row row, UUID clubId, String clubName, String resourceName) {
@@ -276,7 +299,8 @@ public class ReservationService {
                         JOIN club_memberships me ON me.club_id = r.club_id AND me.user_id = :me AND me.status = 'ACTIVE'
                         LEFT JOIN users u ON u.id = r.owner_user_id
                         LEFT JOIN club_memberships m ON m.club_id = r.club_id AND m.user_id = r.owner_user_id
-                        WHERE r.kind = 'RESERVATION' AND r.status = 'CONFIRMED' AND r.ends_at > :now
+                        WHERE r.kind = 'RESERVATION'
+                          AND ((r.status = 'CONFIRMED' AND r.ends_at > :now) OR (r.status = 'PENDING' AND r.starts_at > :now))
                           AND (r.owner_user_id = :me OR EXISTS (SELECT 1 FROM reservation_participants p
                                                                 WHERE p.reservation_id = r.id AND p.user_id = :me))
                         ORDER BY r.starts_at, r.id

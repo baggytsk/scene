@@ -367,14 +367,54 @@ class ReservationApiTest {
 
         reserveWith(c, c.owner, room, at(2, 10), at(2, 11), List.of(c.member.userPublicId()))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        // 멤버: 내 대기(1일 19시) + 함께하는 확정(2일 10시)
         authed(get("/me/reservations"), c.member)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].resourceName").value("연습실"))
-                .andExpect(jsonPath("$.items[0].club.clubId").value(c.id))
-                .andExpect(jsonPath("$.items[0].reservation.mine").value(false));
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].reservation.status").value("PENDING"))
+                .andExpect(jsonPath("$.items[0].reservation.mine").value(true))
+                .andExpect(jsonPath("$.items[1].reservation.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.items[1].resourceName").value("연습실"))
+                .andExpect(jsonPath("$.items[1].club.clubId").value(c.id))
+                .andExpect(jsonPath("$.items[1].reservation.mine").value(false));
         authed(get("/me/reservations"), c.owner)
                 .andExpect(jsonPath("$.items[0].reservation.mine").value(true));
+
+        // 시작이 지난 대기는 (일괄 처리 전이라도) 다가오는 일정에 없다
+        clock.advance(java.time.Duration.ofDays(1).plusHours(20));
+        authed(get("/me/reservations"), testTokens.again(c.member, ClientType.APP))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].reservation.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void 예약_한_건은_부원이_읽고_지운_공간도_이름이_나온다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "APPROVAL", null);
+        String reservation = id(reserveWith(c, c.owner, room, at(1, 19), at(1, 21), List.of(c.member.userPublicId())));
+
+        authed(get(c.path("/reservations/" + reservation)), c.member)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceName").value("연습실"))
+                .andExpect(jsonPath("$.reservation.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.reservation.participants[0].userId").value(c.member.userPublicId().toString()))
+                .andExpect(jsonPath("$.reservation.mine").value(false));
+
+        // 공간을 지우면 예약은 취소되지만 이름과 이유는 그대로 읽힌다
+        authed(delete(c.path("/resources/" + room)), c.owner).andExpect(status().isNoContent());
+        authed(get(c.path("/reservations/" + reservation)), c.member)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceName").value("연습실"))
+                .andExpect(jsonPath("$.reservation.status").value("CANCELED"))
+                .andExpect(jsonPath("$.reservation.endReason").value("RESOURCE_DELETED"));
+
+        // 비부원은 403, 다른 동아리 주소 · 없는 ID는 404
+        expectProblem(authed(get(c.path("/reservations/" + reservation)), login()), 403, "FORBIDDEN");
+        Club other = club();
+        expectProblem(authed(get(other.path("/reservations/" + reservation)), other.owner), 404,
+                "RESERVATION_NOT_FOUND");
+        expectProblem(authed(get(c.path("/reservations/" + UUID.randomUUID())), c.member), 404,
+                "RESERVATION_NOT_FOUND");
     }
 
     @Test
