@@ -165,7 +165,12 @@ export function useUpdateMyClubProfile(clubId: string) {
 export function canManage(club: ClubPreview | undefined): boolean {
   const my = club?.myMembership;
   if (my?.status !== 'ACTIVE') return false;
-  return my.owner || !!my.permissions?.some((p) => p === 'MEMBER_MANAGE' || p === 'CLUB_MANAGE');
+  return (
+    my.owner ||
+    !!my.permissions?.some(
+      (p) => p === 'MEMBER_MANAGE' || p === 'CLUB_MANAGE' || p === 'RESERVATION_APPROVE' || p === 'RESOURCE_MANAGE',
+    )
+  );
 }
 
 /** 내가 가진 권한. 소유자는 모든 권한 */
