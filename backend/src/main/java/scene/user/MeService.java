@@ -86,6 +86,14 @@ public class MeService {
         return toMe(user);
     }
 
+    /** 알림 설정을 통째로 바꾼다 (지금 칸은 푸시 켜기 · 끄기 하나) */
+    @Transactional
+    public Me updateSettings(long userId, boolean pushEnabled) {
+        User user = user(userId);
+        user.changePushEnabled(pushEnabled);
+        return toMe(user);
+    }
+
     private User user(long userId) {
         // 회원 상태 필터가 이 요청에서 이미 읽은 회원이다
         return users.findById(userId).orElseThrow(() -> new SceneException(ErrorCode.UNAUTHORIZED));
@@ -108,13 +116,13 @@ public class MeService {
         }
         return new Me(user.getPublicId(), user.getStatus(), user.getNickname(), user.getBio(), user.getRealName(),
                 user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
-                nicknameChangeableAt(user, clock.instant()), user.getCreatedAt());
+                nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), user.getCreatedAt());
     }
 
     /** 내 정보. 실명은 본인에게만 이렇게 나간다 */
     public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
             @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
-            @Nullable Instant nicknameChangeableAt, Instant createdAt) {
+            @Nullable Instant nicknameChangeableAt, boolean pushEnabled, Instant createdAt) {
     }
 
     public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {

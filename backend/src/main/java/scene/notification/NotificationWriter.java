@@ -33,11 +33,27 @@ public class NotificationWriter {
     @Transactional(propagation = Propagation.MANDATORY)
     public void write(Collection<Long> recipients, NotificationType type, NotificationTarget target,
             @Nullable Long subjectUserId, @Nullable Long actorUserId, Instant basis) {
+        insert(recipients, type, target, subjectUserId, actorUserId, basis, false);
+    }
+
+    /**
+     * 읽음으로 쓴다. 제때 푸시로 알리는 것이 목적인 알림(예약 10분 전)이 알림함의 안 읽은 수를 덮지 않게.
+     * 푸시는 똑같이 간다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeAsRead(Collection<Long> recipients, NotificationType type, NotificationTarget target,
+            Instant basis) {
+        insert(recipients, type, target, null, null, basis, true);
+    }
+
+    private void insert(Collection<Long> recipients, NotificationType type, NotificationTarget target,
+            @Nullable Long subjectUserId, @Nullable Long actorUserId, Instant basis, boolean read) {
         Timestamp now = Timestamp.from(clock.instant());
         for (Long recipient : recipients) {
             jdbc.sql("""
-                            INSERT INTO notifications (user_id, type, target_type, target_id, actor_user_id, dedupe_key, created_at)
-                            VALUES (:user, :type, :targetType, :targetId, :actor, :key, :now)
+                            INSERT INTO notifications (user_id, type, target_type, target_id, actor_user_id, dedupe_key,
+                                                       read_at, created_at)
+                            VALUES (:user, :type, :targetType, :targetId, :actor, :key, :readAt, :now)
                             ON CONFLICT (dedupe_key) DO NOTHING
                             """)
                     .param("user", recipient)
@@ -46,6 +62,7 @@ public class NotificationWriter {
                     .param("targetId", target.id())
                     .param("actor", actorUserId)
                     .param("key", dedupeKey(type, target, subjectUserId, recipient, basis))
+                    .param("readAt", read ? now : null)
                     .param("now", now)
                     .update();
         }

@@ -55,6 +55,10 @@ public class User {
     /** 붙인 공개 사진(photos.id). 비어 있으면 사진 없음 */
     private Long profilePhotoId;
 
+    /** 알림 설정 (FN-34). 끄면 푸시만 가지 않는다 */
+    @Column(nullable = false)
+    private boolean pushEnabled = true;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -89,6 +93,10 @@ public class User {
     public void changeNickname(String nickname, Instant now) {
         this.nickname = Objects.requireNonNull(nickname, "nickname");
         this.nicknameChangedAt = now;
+    }
+
+    public void changePushEnabled(boolean pushEnabled) {
+        this.pushEnabled = pushEnabled;
     }
 
     public void changeBio(@Nullable String bio) {
@@ -153,5 +161,9 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public boolean isPushEnabled() {
+        return pushEnabled;
     }
 }

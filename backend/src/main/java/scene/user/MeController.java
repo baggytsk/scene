@@ -39,6 +39,15 @@ class MeController {
         return me.enterRealName(user.userId(), body.realName());
     }
 
+    @PutMapping("/me/settings")
+    MeService.Me updateSettings(SceneAuthentication user, @Valid @RequestBody MeSettingsRequest body) {
+        return me.updateSettings(user.userId(), body.pushEnabled());
+    }
+
+    /** 앱의 알림 설정 (웹은 푸시가 없어 이 칸을 쓰지 않는다) */
+    record MeSettingsRequest(@NotNull Boolean pushEnabled) {
+    }
+
     record ProfileRequest(@NotNull @Nickname String nickname, @Nullable @Size(max = 30) String bio,
             @Nullable UUID photoId) {
 

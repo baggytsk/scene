@@ -74,6 +74,10 @@ scene:
   # 약관 글이 있는 웹 주소 앞부분 (비우면 경로만: 웹과 같은 도메인). 글은 배포 전에 웹에 올린다
   terms:
     base-url: ${SCENE_TERMS_BASE_URL:}
+  # 푸시. 켜면 Expo Push 서비스로 보내고, 끄면 로그만 (local 기본). 접근 토큰은 환경 변수로만
+  push:
+    expo-enabled: ${SCENE_PUSH_EXPO_ENABLED:false}
+    expo-access-token: ${SCENE_PUSH_EXPO_ACCESS_TOKEN:}
   web:
     # CORS 허용 출처 = CSRF(Origin 검사) 허용 목록. 운영 주소는 배포 때, 개발 주소는 application-local.yml
     allowed-origins: []
