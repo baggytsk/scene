@@ -35,7 +35,11 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export --platform web",
-    "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
+    "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
+    "build:ios": "npx -y eas-cli@latest build -p ios --profile production",
+    "build:android": "npx -y eas-cli@latest build -p android --profile production",
+    "submit:ios": "APP_VARIANT=production npx -y eas-cli@latest submit -p ios --profile production --latest",
+    "submit:android": "APP_VARIANT=production npx -y eas-cli@latest submit -p android --profile production --latest"
   },
   "private": true,
   "overrides": {
