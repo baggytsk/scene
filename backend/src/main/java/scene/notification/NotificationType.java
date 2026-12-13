@@ -33,5 +33,15 @@ public enum NotificationType {
     /** 정기 예약 남은 회차 취소 → 담당자 */
     RECURRING_RESERVATION_CANCELED,
     /** 정기 예약 담당자가 나가 동아리 소유자에게 넘어감 → 예약 승인 권한자 */
-    RECURRING_RESERVATION_OWNER_CHANGED
+    RECURRING_RESERVATION_OWNER_CHANGED,
+    /** 공지가 올라옴 → 작성자 뺀 활동 부원 */
+    NOTICE_POSTED,
+    /** 공지 일정이 새로 생기거나 바뀜 → 고친 사람 뺀 활동 부원 */
+    NOTICE_SCHEDULE_CHANGED,
+    /** 내 글에 댓글 → 글 작성자 */
+    POST_COMMENTED,
+    /** 내 댓글에 답글 → 부모 댓글 작성자 */
+    COMMENT_REPLIED,
+    /** 다른 사람(공지 관리 권한자)이 내 글을 지움 → 글 작성자. 이동은 동아리 게시판 */
+    POST_REMOVED
 }

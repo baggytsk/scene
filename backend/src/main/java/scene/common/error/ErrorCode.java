@@ -72,6 +72,13 @@ public enum ErrorCode {
     RECURRENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "정기 예약을 찾을 수 없습니다."),
     RECURRENCE_OVERLAPS(HttpStatus.CONFLICT, "이미 확정된 예약과 겹치는 회차가 있습니다. 목록을 확인하고 다시 보내면 그 회차를 건너뜁니다."),
 
+    // 게시판
+    POST_NOT_FOUND(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
+    COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+    POST_NOT_NOTICE(HttpStatus.CONFLICT, "공지만 고정할 수 있습니다."),
+    PIN_LIMIT(HttpStatus.CONFLICT, "고정 공지는 3개까지입니다. 하나를 풀고 다시 고정해 주세요."),
+    REPLY_DEPTH(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없습니다."),
+
     // 알림
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다.");
 

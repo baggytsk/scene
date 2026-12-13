@@ -7,7 +7,9 @@ public record NotificationTarget(Kind kind, long id) {
         CLUB,
         RESERVATION,
         /** 정기 예약 */
-        RECURRENCE
+        RECURRENCE,
+        /** 게시판 글 */
+        POST
     }
 
     public static NotificationTarget club(long clubId) {
@@ -16,6 +18,10 @@ public record NotificationTarget(Kind kind, long id) {
 
     public static NotificationTarget reservation(long reservationId) {
         return new NotificationTarget(Kind.RESERVATION, reservationId);
+    }
+
+    public static NotificationTarget post(long postId) {
+        return new NotificationTarget(Kind.POST, postId);
     }
 
     public static NotificationTarget recurringReservation(long recurrenceId) {

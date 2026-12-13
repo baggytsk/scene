@@ -118,7 +118,20 @@ public final class ConstraintErrorCodes {
             // 같은 토큰은 한 기기에서만 오므로 두 세션이 같은 토큰을 동시에 등록하는 일은 없다
             "notifications_push_status_check",
             "push_devices_pkey", "push_devices_session_id_key", "push_devices_token_key",
-            "push_devices_session_id_fkey", "push_devices_token_check", "push_devices_platform_check");
+            "push_devices_session_id_fkey", "push_devices_token_check", "push_devices_platform_check",
+            // 게시판: 키는 서버가 만들고, 작성자 · 글 · 댓글은 서비스가 잠근 뒤 확인하며, 값은 입력 검증이 먼저 막는다.
+            // 좋아요 기본 키는 ON CONFLICT DO NOTHING으로 쓴다
+            "posts_pkey", "posts_public_id_key", "posts_public_id_v7_check", "posts_club_id_id_key",
+            "posts_author_membership_fkey", "posts_deleted_by_fkey", "posts_kind_check",
+            "posts_title_length_check", "posts_title_nfc_check", "posts_body_length_check", "posts_body_nfc_check",
+            "posts_place_length_check", "posts_notice_only_check", "posts_schedule_check",
+            "posts_deleted_unpinned_check", "posts_deleted_by_check",
+            "post_comments_pkey", "post_comments_public_id_key", "post_comments_public_id_v7_check",
+            "post_comments_post_id_id_key", "post_comments_club_id_id_key", "post_comments_post_fkey",
+            "post_comments_parent_fkey", "post_comments_author_membership_fkey", "post_comments_deleted_by_fkey",
+            "post_comments_body_length_check", "post_comments_body_nfc_check", "post_comments_deleted_by_check",
+            "post_likes_pkey", "post_likes_post_fkey", "post_likes_membership_fkey",
+            "post_comment_likes_pkey", "post_comment_likes_comment_fkey", "post_comment_likes_membership_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

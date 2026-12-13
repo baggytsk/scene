@@ -104,6 +104,19 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/recurring-reservations/{recurrenceId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 게시판 · 공지 · 일정 · 내 글 활동: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
+                .requestMatchers(GET, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}",
+                        "/clubs/{clubId}/posts/{postId}/comments", "/clubs/{clubId}/schedule", "/me/posts")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}/comments")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/posts/{postId}/pin",
+                        "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/posts/{postId}/pin",
+                        "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}",
+                        "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 // 알림함 · 이 기기의 푸시 · 알림 설정: 활동 회원 (정지 · 탈퇴 대기에는 푸시가 가지 않는다)
                 .requestMatchers(GET, "/me/notifications").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/me/notifications/read").hasAuthority(SceneAuthorities.ACTIVE)
