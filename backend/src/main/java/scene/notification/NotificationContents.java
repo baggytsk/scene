@@ -41,7 +41,8 @@ public class NotificationContents {
     }
 
     /** 누르면 갈 곳. 앱이 종류에 맞는 화면 경로를 만든다 */
-    public record NotificationLink(Kind kind, UUID clubId, @Nullable UUID reservationId, @Nullable UUID recurrenceId) {
+    public record NotificationLink(Kind kind, UUID clubId, @Nullable UUID reservationId, @Nullable UUID recurrenceId,
+            @Nullable UUID postId) {
 
         public enum Kind {
             /** 동아리 화면 (가입 결과) */
@@ -53,7 +54,11 @@ public class NotificationContents {
             /** 예약 승인 대기 목록 */
             RESERVATION_REQUESTS,
             /** 그 정기 예약 */
-            RECURRENCE
+            RECURRENCE,
+            /** 게시판 글 하나 */
+            POST,
+            /** 동아리 게시판 (지운 글 알림) */
+            CLUB_BOARD
         }
     }
 
@@ -69,8 +74,10 @@ public class NotificationContents {
         Map<Long, ClubRow> clubs = clubs(ids(sources, NotificationTarget.Kind.CLUB));
         Map<Long, ReservationRow> reservations = reservations(ids(sources, NotificationTarget.Kind.RESERVATION));
         Map<Long, RecurrenceRow> recurrences = recurrences(ids(sources, NotificationTarget.Kind.RECURRENCE));
+        Map<Long, PostRow> posts = posts(ids(sources, NotificationTarget.Kind.POST));
         Map<Long, String> actors = nicknames(sources.stream().map(Source::actorUserId)
                 .filter(id -> id != null).toList());
+        Map<String, String> clubNicknames = clubNicknames(sources, posts);
 
         Map<Long, Content> result = new HashMap<>();
         for (Source source : sources) {
@@ -78,6 +85,7 @@ public class NotificationContents {
                 case CLUB -> club(source, clubs.get(source.targetId()), actors);
                 case RESERVATION -> reservation(source, reservations.get(source.targetId()));
                 case RECURRENCE -> recurrence(source, recurrences.get(source.targetId()));
+                case POST -> post(source, posts.get(source.targetId()), actors, clubNicknames);
             });
         }
         return result;
@@ -96,7 +104,7 @@ public class NotificationContents {
         }
         NotificationLink.Kind kind = source.type() == NotificationType.CLUB_APPLIED
                 ? NotificationLink.Kind.CLUB_APPLICATIONS : NotificationLink.Kind.CLUB;
-        return new Content(club.name(), body, club.ref(), new NotificationLink(kind, club.publicId(), null, null));
+        return new Content(club.name(), body, club.ref(), new NotificationLink(kind, club.publicId(), null, null, null));
     }
 
     private static Content reservation(Source source, @Nullable ReservationRow r) {
@@ -121,7 +129,7 @@ public class NotificationContents {
         NotificationLink.Kind kind = source.type() == NotificationType.RESERVATION_REQUESTED
                 ? NotificationLink.Kind.RESERVATION_REQUESTS : NotificationLink.Kind.RESERVATION;
         return new Content(r.club().name(), body, r.club().ref(),
-                new NotificationLink(kind, r.club().publicId(), r.publicId(), null));
+                new NotificationLink(kind, r.club().publicId(), r.publicId(), null, null));
     }
 
     private static Content recurrence(Source source, @Nullable RecurrenceRow r) {
@@ -140,7 +148,47 @@ public class NotificationContents {
             return new Content(SERVICE_TITLE, body, null, null);
         }
         return new Content(r.club().name(), body, r.club().ref(),
-                new NotificationLink(NotificationLink.Kind.RECURRENCE, r.club().publicId(), null, r.publicId()));
+                new NotificationLink(NotificationLink.Kind.RECURRENCE, r.club().publicId(), null, r.publicId(), null));
+    }
+
+    /**
+     * 게시판 글. 문구는 지금 글 행으로 만든다 (일정 알림에 시각을 넣지 않는 이유: 일정을 떼거나 다시 바꾸면 달라짐).
+     * 지운 글이면 이동을 비운다. 단 지움 알림은 동아리 게시판으로 보낸다 (비우면 푸시가 건너뛴다)
+     */
+    private static Content post(Source source, @Nullable PostRow p, Map<Long, String> actors,
+            Map<String, String> clubNicknames) {
+        if (p == null) {
+            return new Content(SERVICE_TITLE, "삭제된 글이에요", null, null);
+        }
+        String title = shortTitle(p.title());
+        String actor = source.actorUserId() == null ? null
+                : clubNicknames.getOrDefault(p.clubId() + ":" + source.actorUserId(), actors.get(source.actorUserId()));
+        String body = switch (source.type()) {
+            case NOTICE_POSTED -> "새 공지: " + title;
+            case NOTICE_SCHEDULE_CHANGED -> "공지 '" + title + "' 일정이 바뀌었어요";
+            case POST_COMMENTED -> nickname(actor) + "님이 '" + title + "'에 댓글을 달았어요";
+            case COMMENT_REPLIED -> nickname(actor) + "님이 내 댓글에 답글을 달았어요";
+            case POST_REMOVED -> "내 글 '" + title + "'이 운영진에 의해 삭제됐어요";
+            default -> throw unexpected(source);
+        };
+        if (p.club().deleted()) {
+            return new Content(SERVICE_TITLE, body, null, null);
+        }
+        NotificationLink link;
+        if (source.type() == NotificationType.POST_REMOVED) {
+            link = new NotificationLink(NotificationLink.Kind.CLUB_BOARD, p.club().publicId(), null, null, null);
+        } else if (p.deleted()) {
+            link = null;
+        } else {
+            link = new NotificationLink(NotificationLink.Kind.POST, p.club().publicId(), null, null, p.publicId());
+        }
+        return new Content(p.club().name(), body, p.club().ref(), link);
+    }
+
+    /** 제목은 20자까지 (넘으면 뒤에 …) */
+    static String shortTitle(String title) {
+        return title.codePointCount(0, title.length()) <= 20 ? title
+                : title.substring(0, title.offsetByCodePoints(0, 20)) + "…";
     }
 
     /** 서울 시각 "12/14(일) 19:00" */
@@ -222,6 +270,52 @@ public class NotificationContents {
         return result;
     }
 
+    private Map<Long, PostRow> posts(Set<Long> ids) {
+        Map<Long, PostRow> result = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("""
+                            SELECT p.id, p.public_id, p.club_id, p.title, p.deleted_at IS NOT NULL AS post_deleted,
+                                   c.public_id AS club_public_id, c.name AS club_name, c.deleted_at IS NOT NULL AS deleted
+                            FROM posts p
+                            JOIN clubs c ON c.id = p.club_id
+                            WHERE p.id IN (:ids)
+                            """)
+                    .param("ids", ids)
+                    .query((rs, n) -> result.put(rs.getLong("id"), new PostRow(
+                            rs.getObject("public_id", UUID.class), rs.getLong("club_id"), rs.getString("title"),
+                            rs.getBoolean("post_deleted"), new ClubRow(rs.getObject("club_public_id", UUID.class),
+                            rs.getString("club_name"), rs.getBoolean("deleted")))))
+                    .list();
+        }
+        return result;
+    }
+
+    /** 글 알림의 행위자 동아리 닉네임. 키 "{동아리 내부 ID}:{회원 내부 ID}", 동아리 닉네임이 없으면 빠진다 (→ 전역) */
+    private Map<String, String> clubNicknames(Collection<Source> sources, Map<Long, PostRow> posts) {
+        Set<Long> clubs = new HashSet<>();
+        Set<Long> users = new HashSet<>();
+        for (Source source : sources) {
+            PostRow p = source.targetKind() == NotificationTarget.Kind.POST ? posts.get(source.targetId()) : null;
+            if (p != null && source.actorUserId() != null) {
+                clubs.add(p.clubId());
+                users.add(source.actorUserId());
+            }
+        }
+        Map<String, String> result = new HashMap<>();
+        if (!clubs.isEmpty()) {
+            jdbc.sql("""
+                            SELECT club_id, user_id, nickname FROM club_memberships
+                            WHERE club_id IN (:clubs) AND user_id IN (:users) AND nickname IS NOT NULL
+                            """)
+                    .param("clubs", clubs)
+                    .param("users", users)
+                    .query((rs, n) -> result.put(rs.getLong("club_id") + ":" + rs.getLong("user_id"),
+                            rs.getString("nickname")))
+                    .list();
+        }
+        return result;
+    }
+
     private Map<Long, String> nicknames(List<Long> ids) {
         Map<Long, String> result = new HashMap<>();
         if (!ids.isEmpty()) {
@@ -250,5 +344,8 @@ public class NotificationContents {
     }
 
     private record RecurrenceRow(UUID publicId, String name, ClubRow club) {
+    }
+
+    private record PostRow(UUID publicId, long clubId, String title, boolean deleted, ClubRow club) {
     }
 }

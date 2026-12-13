@@ -185,6 +185,9 @@ public class PushSendJob {
         if (target.recurrenceId() != null) {
             t.put("recurrenceId", target.recurrenceId().toString());
         }
+        if (target.postId() != null) {
+            t.put("postId", target.postId().toString());
+        }
         data.put("target", t);
         return data;
     }
