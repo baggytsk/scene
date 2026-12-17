@@ -174,7 +174,7 @@ export interface paths {
         get: operations["preview"];
         put?: never;
         post?: never;
-        delete: operations["delete_2"];
+        delete: operations["delete_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -206,7 +206,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["cancel"];
+        delete: operations["cancel_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -238,6 +238,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clubEvents"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -414,7 +430,7 @@ export interface paths {
         get: operations["detail_1"];
         put: operations["update_2"];
         post?: never;
-        delete: operations["delete_1"];
+        delete: operations["delete_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -766,7 +782,7 @@ export interface paths {
         get?: never;
         put: operations["update_1"];
         post?: never;
-        delete: operations["delete"];
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -830,6 +846,22 @@ export interface paths {
         get: operations["detail"];
         put: operations["update"];
         post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -860,6 +892,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["myClubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/events/hosted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hosted"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1257,6 +1305,20 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        EventFields: {
+            address: string;
+            /** @enum {string} */
+            applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
+            /** Format: date-time */
+            endsAt: string;
+            externalUrl?: string;
+            onsiteAlso: boolean;
+            placeName: string;
+            /** @enum {string} */
+            region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            /** Format: date-time */
+            startsAt: string;
+        };
         ExchangeRequest: {
             code?: string;
             codeVerifier?: string;
@@ -1295,10 +1357,35 @@ export interface components {
             joinPolicy: "APPROVAL" | "AUTO";
         };
         Manage: {
+            form: components["schemas"]["EventFields"];
             manageable: boolean;
             review?: components["schemas"]["Review"];
             /** Format: int32 */
             version: number;
+        };
+        ManagedEvent: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            eventId: string;
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            posterThumbnailUrl?: string;
+            review?: components["schemas"]["ManagedReview"];
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
+            title: string;
+        };
+        ManagedEvents: {
+            items: components["schemas"]["ManagedEvent"][];
+        };
+        ManagedReview: {
+            /** @enum {string} */
+            kind: "NEW" | "CHANGE";
+            /** @enum {string} */
+            status: "REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
         };
         Me: {
             bio?: string;
@@ -2140,7 +2227,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    delete_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2208,7 +2295,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
+    cancel_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2271,6 +2358,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    clubEvents: {
+        parameters: {
+            query?: {
+                when?: "UPCOMING" | "PAST";
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedEvents"];
+                };
             };
         };
     };
@@ -2591,7 +2702,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    delete_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3370,7 +3481,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    delete_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3625,6 +3736,46 @@ export interface operations {
             };
         };
     };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -3661,6 +3812,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemsMyClub"];
+                };
+            };
+        };
+    };
+    hosted: {
+        parameters: {
+            query?: {
+                when?: "UPCOMING" | "PAST";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedEvents"];
                 };
             };
         };
