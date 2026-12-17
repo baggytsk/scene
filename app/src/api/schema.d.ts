@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -157,7 +157,7 @@ export interface paths {
         };
         get: operations["search"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -315,7 +315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -411,9 +411,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_3"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -476,9 +476,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["likeComment"];
+        put: operations["likeComment_1"];
         post?: never;
-        delete: operations["unlikeComment"];
+        delete: operations["unlikeComment_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -492,9 +492,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["like"];
+        put: operations["like_1"];
         post?: never;
-        delete: operations["unlike"];
+        delete: operations["unlike_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -763,9 +763,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_2"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,7 +827,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["list"];
         put?: never;
         post: operations["create"];
         delete?: never;
@@ -863,6 +863,70 @@ export interface paths {
         put?: never;
         post: operations["cancel"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_4"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/comments/{commentId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["likeComment"];
+        post?: never;
+        delete: operations["unlikeComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["like"];
+        post?: never;
+        delete: operations["unlike"];
         options?: never;
         head?: never;
         patch?: never;
@@ -923,7 +987,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1133,6 +1197,12 @@ export interface components {
             /** Format: int32 */
             changed: number;
         };
+        Author: {
+            host: boolean;
+            nickname?: string;
+            /** Format: uuid */
+            userId?: string;
+        };
         BlockRequest: {
             cancelReservationIds?: string[];
             /** Format: date-time */
@@ -1218,7 +1288,7 @@ export interface components {
             replies: components["schemas"]["CommentView"][];
         };
         Comments: {
-            items: components["schemas"]["CommentView"][];
+            items: components["schemas"]["EventCommentView"][];
         };
         Cover: {
             /** Format: uuid */
@@ -1265,12 +1335,47 @@ export interface components {
             startsAt: string;
             title: string;
         };
+        EventCard: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            eventId: string;
+            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            host: components["schemas"]["Host"];
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            paid: boolean;
+            placeName: string;
+            posterThumbnailUrl?: string;
+            /** @enum {string} */
+            region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
+            title: string;
+        };
+        EventCommentView: {
+            author?: components["schemas"]["Author"];
+            body?: string;
+            /** Format: uuid */
+            commentId: string;
+            /** Format: date-time */
+            createdAt: string;
+            deleted: boolean;
+            /** Format: int64 */
+            likeCount: number;
+            likedByMe: boolean;
+            replies: components["schemas"]["EventCommentView"][];
+        };
         EventDetail: {
             address: string;
             /** @enum {string} */
             applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
             /** Format: date-time */
             canceledAt?: string;
+            /** Format: int64 */
+            commentCount: number;
             description?: string;
             eligibility?: string;
             /** Format: date-time */
@@ -1283,6 +1388,9 @@ export interface components {
             instagramUrl?: string;
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            /** Format: int64 */
+            likeCount: number;
+            likedByMe: boolean;
             lineup?: string;
             manage?: components["schemas"]["Manage"];
             notes?: string;
@@ -1318,6 +1426,12 @@ export interface components {
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             /** Format: date-time */
             startsAt: string;
+        };
+        EventList: {
+            items: components["schemas"]["EventCard"][];
+            /** Format: date */
+            nextDate?: string;
+            truncated: boolean;
         };
         ExchangeRequest: {
             code?: string;
@@ -1508,7 +1622,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED";
+            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -1937,7 +2051,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_4: {
+    list_6: {
         parameters: {
             query: {
                 status: "PENDING" | "DONE";
@@ -2181,7 +2295,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2462,7 +2576,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -2601,7 +2715,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_3: {
         parameters: {
             query?: {
                 kind?: "POST" | "NOTICE";
@@ -2626,7 +2740,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -2795,7 +2909,7 @@ export interface operations {
             };
         };
     };
-    likeComment: {
+    likeComment_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2817,7 +2931,7 @@ export interface operations {
             };
         };
     };
-    unlikeComment: {
+    unlikeComment_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2839,7 +2953,7 @@ export interface operations {
             };
         };
     };
-    like: {
+    like_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2860,7 +2974,7 @@ export interface operations {
             };
         };
     };
-    unlike: {
+    unlike_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3406,7 +3520,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3428,7 +3542,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3664,6 +3778,31 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                kind?: ("WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP")[];
+                genre?: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventList"];
+                };
+            };
+        };
+    };
     create: {
         parameters: {
             query?: never;
@@ -3776,6 +3915,157 @@ export interface operations {
             };
         };
     };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comments"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCommentView"];
+                };
+            };
+        };
+    };
+    delete_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    likeComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlikeComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    like: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlike: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -3838,7 +4128,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_4: {
         parameters: {
             query?: {
                 cursor?: string;
