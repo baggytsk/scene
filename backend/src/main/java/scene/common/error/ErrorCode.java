@@ -80,7 +80,16 @@ public enum ErrorCode {
     REPLY_DEPTH(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없습니다."),
 
     // 알림
-    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다.");
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
+
+    // 행사 · 검수 (FN-9 · FN-51)
+    EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "행사를 찾을 수 없습니다."),
+    EVENT_STALE(HttpStatus.CONFLICT, "다른 사람이 먼저 행사를 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요."),
+    EVENT_CANCELED(HttpStatus.CONFLICT, "취소된 행사입니다."),
+    EVENT_ENDED(HttpStatus.CONFLICT, "이미 끝난 행사입니다."),
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "검수 요청을 찾을 수 없습니다."),
+    REVIEW_ALREADY_DONE(HttpStatus.CONFLICT, "이미 처리된 검수 요청입니다."),
+    REVIEW_STALE(HttpStatus.CONFLICT, "내용이 바뀌었습니다. 새로 고친 뒤 다시 확인해 주세요.");
 
     private final HttpStatus status;
     private final String message;

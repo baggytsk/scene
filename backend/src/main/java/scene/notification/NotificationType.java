@@ -43,5 +43,11 @@ public enum NotificationType {
     /** 내 댓글에 답글 → 부모 댓글 작성자 */
     COMMENT_REPLIED,
     /** 다른 사람(공지 관리 권한자)이 내 글을 지움 → 글 작성자. 이동은 동아리 게시판 */
-    POST_REMOVED
+    POST_REMOVED,
+    /** 행사 검수 요청 (새 행사 · 다시 내기 · 수정본) → 서비스 관리자 전원 (낸 사람 빼고) */
+    EVENT_REVIEW_REQUESTED,
+    /** 검수 승인 → 등록한 사람 · 낸 사람 */
+    EVENT_APPROVED,
+    /** 검수 반려 (사유) → 등록한 사람 · 낸 사람 */
+    EVENT_REJECTED
 }

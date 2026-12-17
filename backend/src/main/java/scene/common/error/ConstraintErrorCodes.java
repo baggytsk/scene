@@ -27,7 +27,9 @@ public final class ConstraintErrorCodes {
             "club_roles_club_name_key", ErrorCode.ROLE_NAME_TAKEN,
             "club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS,
             "resources_club_name_key", ErrorCode.RESOURCE_NAME_TAKEN,
-            "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT);
+            "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT,
+            // 다른 행사의 포스터: 서비스가 이 행사의 사진만 다시 쓰게 막지만, 혹시 터지면 쓸 수 없는 사진으로
+            "event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE);
 
     /** 사용자 입력으로는 터지지 않는 제약 (서버가 만드는 값이거나 서비스가 먼저 막는다). 터지면 500 */
     static final Set<String> NOT_FROM_USER_INPUT = Set.of(
@@ -131,7 +133,24 @@ public final class ConstraintErrorCodes {
             "post_comments_parent_fkey", "post_comments_author_membership_fkey", "post_comments_deleted_by_fkey",
             "post_comments_body_length_check", "post_comments_body_nfc_check", "post_comments_deleted_by_check",
             "post_likes_pkey", "post_likes_post_fkey", "post_likes_membership_fkey",
-            "post_comment_likes_pkey", "post_comment_likes_comment_fkey", "post_comment_likes_membership_fkey");
+            "post_comment_likes_pkey", "post_comment_likes_comment_fkey", "post_comment_likes_membership_fkey",
+            // 서비스 관리자: 운영 절차로만 넣는다
+            "service_admins_pkey", "service_admins_user_id_fkey", "service_admins_granted_by_fkey",
+            // 행사 · 검수: 키는 서버가 만들고, 행사 행을 잠근 뒤 확인하며, 값은 입력 검증 · 서비스가 먼저 막는다.
+            // 검수 대기는 행사 행 잠금 안에서 하나만 만든다
+            "events_pkey", "events_public_id_key", "events_public_id_v7_check", "events_created_by_fkey",
+            "events_host_club_fkey", "events_status_check", "events_canceled_check", "events_published_check",
+            "events_version_check", "events_kind_check", "events_title_length_check", "events_period_check",
+            "events_region_check", "events_place_length_check", "events_apply_method_check", "events_apply_check",
+            "events_text_nfc_check", "events_description_length_check",
+            "event_revisions_pkey", "event_revisions_public_id_key", "event_revisions_public_id_v7_check",
+            "event_revisions_event_id_fkey", "event_revisions_submitted_by_fkey", "event_revisions_reviewed_by_fkey",
+            "event_revisions_kind_check", "event_revisions_status_check", "event_revisions_version_check",
+            "event_revisions_fields_check", "event_revisions_reviewed_check", "event_revisions_reject_reason_check",
+            "event_revisions_one_review_idx",
+            "event_genres_pkey", "event_genres_event_id_fkey", "event_genres_genre_check",
+            "event_photos_pkey", "event_photos_position_key", "event_photos_event_id_fkey",
+            "event_photos_photo_id_fkey", "event_photos_position_check");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

@@ -1,0 +1,112 @@
+package scene.event;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import scene.common.code.Genre;
+import scene.common.code.Region;
+import scene.common.security.SceneAuthentication;
+import scene.user.ProfileText;
+
+/** 행사 만들기 · 상세 · 고치기 (FN-9) */
+@RestController
+class EventController {
+
+    /** http · https 주소 (공백 없이) */
+    static final String URL = "https?://\\S+";
+    /** 한 줄 글자 (줄바꿈 같은 제어 문자 없음) */
+    static final String LINE = "[^\\p{Cntrl}]*";
+
+    private final EventService events;
+    private final EventQueryService queries;
+
+    EventController(EventService events, EventQueryService queries) {
+        this.events = events;
+        this.queries = queries;
+    }
+
+    /** 회원이 만들면 검수 대기, 서비스 관리자가 만들면 바로 공개 */
+    @PostMapping("/events")
+    ResponseEntity<EventDetail> create(SceneAuthentication user, @Valid @RequestBody NewEventRequest body) {
+        EventDetail created = events.create(user, body.hostClubId(), body.event().toInput());
+        return ResponseEntity.created(URI.create("/events/" + created.eventId())).body(created);
+    }
+
+    /** 공개 행사는 누구나. 보는 사람에 따라 달라 공유 캐시에 두지 않는다 */
+    @GetMapping("/events/{eventId}")
+    ResponseEntity<EventDetail> detail(@Nullable SceneAuthentication user, @PathVariable UUID eventId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(queries.detail(eventId, user));
+    }
+
+    /** 통째로. {@code version}은 상세의 {@code manage.version} */
+    @PutMapping("/events/{eventId}")
+    EventDetail update(SceneAuthentication user, @PathVariable UUID eventId,
+            @Valid @RequestBody EventEditRequest body) {
+        return events.update(eventId, user, body.version(), body.event().toInput());
+    }
+
+    // ── 요청 ──
+
+    /** 만들기: 주최 동아리는 만들 때만 고른다 */
+    record NewEventRequest(@Nullable UUID hostClubId, @NotNull @Valid EventBody event) {
+    }
+
+    record EventEditRequest(@NotNull Integer version, @NotNull @Valid EventBody event) {
+    }
+
+    /**
+     * 행사 칸. 글자는 NFC · 앞뒤 공백 정리 뒤 검사하고 빈 문자열은 없음으로 본다.
+     * 시각은 분 단위 · 끝 > 시작 · 7일까지, 외부 링크는 외부 신청일 때만 (서비스가 확인)
+     */
+    record EventBody(@NotNull EventKind kind,
+            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) String title,
+            @NotNull Instant startsAt, @NotNull Instant endsAt, @NotNull Region region,
+            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) String placeName,
+            @NotBlank @Size(max = 200) @Pattern(regexp = LINE) String address,
+            @NotNull Boolean paid, @NotNull ApplyMethod applyMethod, @Nullable Boolean onsiteAlso,
+            @Nullable @Size(max = 500) @Pattern(regexp = URL) String externalUrl,
+            @Nullable @Size(max = 11) List<@NotNull Genre> genres,
+            @Nullable @Size(max = 10) List<@NotNull UUID> posterIds,
+            @Nullable @Size(max = 5000) String description,
+            @Nullable @Size(max = 1000) String eligibility,
+            @Nullable @Size(max = 1000) String notes,
+            @Nullable @Size(max = 300) @Pattern(regexp = URL) String instagramUrl,
+            @Nullable @Size(max = 1000) String lineup) {
+
+        EventBody {
+            title = ProfileText.clean(title);
+            placeName = ProfileText.clean(placeName);
+            address = ProfileText.clean(address);
+            externalUrl = ProfileText.clean(externalUrl);
+            description = ProfileText.clean(description);
+            eligibility = ProfileText.clean(eligibility);
+            notes = ProfileText.clean(notes);
+            instagramUrl = ProfileText.clean(instagramUrl);
+            lineup = ProfileText.clean(lineup);
+        }
+
+        EventInput toInput() {
+            return new EventInput(kind, title, new EventFields(startsAt, endsAt, region, placeName, address,
+                    applyMethod, Boolean.TRUE.equals(onsiteAlso), externalUrl), paid,
+                    genres == null ? List.of() : genres, posterIds == null ? List.of() : posterIds,
+                    description, eligibility, notes, instagramUrl, lineup);
+        }
+    }
+}

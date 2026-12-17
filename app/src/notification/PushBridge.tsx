@@ -29,7 +29,7 @@ export function PushBridge() {
 
   const refresh = (target: Target | null) => {
     void client.invalidateQueries({ queryKey: notificationKeys.list });
-    if (target && (target.kind.startsWith('RESERVATION') || target.kind === 'RECURRENCE')) {
+    if (target?.clubId && (target.kind.startsWith('RESERVATION') || target.kind === 'RECURRENCE')) {
       void client.invalidateQueries({ queryKey: clubKeys.club(target.clubId) });
       void client.invalidateQueries({ queryKey: clubKeys.myReservations });
     }

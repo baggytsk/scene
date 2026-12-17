@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reviews/{reviewId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reviews/{reviewId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/app/exchange": {
         parameters: {
             query?: never;
@@ -109,7 +157,7 @@ export interface paths {
         };
         get: operations["search"];
         put?: never;
-        post: operations["create"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -349,7 +397,7 @@ export interface paths {
         };
         get: operations["list_1"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -363,8 +411,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail"];
-        put: operations["update_1"];
+        get: operations["detail_1"];
+        put: operations["update_2"];
         post?: never;
         delete: operations["delete_1"];
         options?: never;
@@ -701,7 +749,7 @@ export interface paths {
         };
         get: operations["list"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -716,7 +764,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update"];
+        put: operations["update_1"];
         post?: never;
         delete: operations["delete"];
         options?: never;
@@ -754,6 +802,38 @@ export interface paths {
         options: operations["error_6"];
         head: operations["error_5"];
         patch: operations["error_4"];
+        trace?: never;
+    };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail"];
+        put: operations["update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me": {
@@ -992,6 +1072,10 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
+        ApproveRequest: {
+            /** Format: int32 */
+            version: number;
+        };
         AssignRequest: {
             /** Format: uuid */
             roleId: string;
@@ -1108,9 +1192,83 @@ export interface components {
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
+        EventBody: {
+            address: string;
+            /** @enum {string} */
+            applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
+            description?: string;
+            eligibility?: string;
+            /** Format: date-time */
+            endsAt: string;
+            externalUrl?: string;
+            genres?: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            instagramUrl?: string;
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            lineup?: string;
+            notes?: string;
+            onsiteAlso?: boolean;
+            paid: boolean;
+            placeName: string;
+            posterIds?: string[];
+            /** @enum {string} */
+            region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
+        };
+        EventDetail: {
+            address: string;
+            /** @enum {string} */
+            applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
+            /** Format: date-time */
+            canceledAt?: string;
+            description?: string;
+            eligibility?: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            eventId: string;
+            externalUrl?: string;
+            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            host: components["schemas"]["Host"];
+            instagramUrl?: string;
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            lineup?: string;
+            manage?: components["schemas"]["Manage"];
+            notes?: string;
+            onsiteAlso: boolean;
+            paid: boolean;
+            placeName: string;
+            posters: components["schemas"]["Poster"][];
+            /** Format: date-time */
+            publishedAt?: string;
+            /** @enum {string} */
+            region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
+            title: string;
+        };
+        EventEditRequest: {
+            event: components["schemas"]["EventBody"];
+            /** Format: int32 */
+            version: number;
+        };
         ExchangeRequest: {
             code?: string;
             codeVerifier?: string;
+        };
+        Host: {
+            club?: components["schemas"]["HostClub"];
+            nickname?: string;
+        };
+        HostClub: {
+            /** Format: uuid */
+            clubId: string;
+            name: string;
         };
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
@@ -1135,6 +1293,12 @@ export interface components {
             defaultJoinRoleId: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
+        };
+        Manage: {
+            manageable: boolean;
+            review?: components["schemas"]["Review"];
+            /** Format: int32 */
+            version: number;
         };
         Me: {
             bio?: string;
@@ -1210,6 +1374,11 @@ export interface components {
             items: components["schemas"]["MyPost"][];
             nextCursor?: string;
         };
+        NewEventRequest: {
+            event: components["schemas"]["EventBody"];
+            /** Format: uuid */
+            hostClubId?: string;
+        };
         NewPostRequest: {
             body: string;
             /** @enum {string} */
@@ -1252,13 +1421,15 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED";
+            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED";
         };
         NotificationLink: {
             /** Format: uuid */
-            clubId: string;
+            clubId?: string;
+            /** Format: uuid */
+            eventId?: string;
             /** @enum {string} */
-            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD";
+            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS";
             /** Format: uuid */
             postId?: string;
             /** Format: uuid */
@@ -1366,6 +1537,12 @@ export interface components {
             postId: string;
             schedule?: components["schemas"]["PostSchedule"];
             title: string;
+        };
+        Poster: {
+            /** Format: uuid */
+            photoId: string;
+            thumbnailUrl: string;
+            url: string;
         };
         ProblemDetail: {
             detail?: string;
@@ -1520,6 +1697,19 @@ export interface components {
             resourceId: string;
             returnRecordEnabled: boolean;
         };
+        Review: {
+            /** @enum {string} */
+            kind: "NEW" | "CHANGE";
+            rejectReason?: string;
+            /** Format: uuid */
+            reviewId: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** @enum {string} */
+            status: "REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+            /** Format: int32 */
+            version: number;
+        };
         RoleItem: {
             defaultJoin: boolean;
             /** Format: int32 */
@@ -1660,6 +1850,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_4: {
+        parameters: {
+            query: {
+                status: "PENDING" | "DONE";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+        };
+    };
+    approve_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reject_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     exchange: {
         parameters: {
             query?: never;
@@ -1833,7 +2094,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2254,7 +2515,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2280,7 +2541,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    detail_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2303,7 +2564,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3056,7 +3317,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3082,7 +3343,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3288,6 +3549,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEventRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetail"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetail"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetail"];
                 };
             };
         };

@@ -117,6 +117,15 @@ public final class SecurityRules {
                         "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}",
                         "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 행사 상세: 공개 (검수 대기 · 반려는 서비스가 행사 관리자 · 서비스 관리자에게만). 공개 ID 모양만
+                .requestMatchers(GET, "/events/{eventId:" + UUID_PATTERN + "}").permitAll()
+                // 행사 만들기 · 고치기: 활동 회원 + 메서드의 행사 관리자 확인
+                .requestMatchers(POST, "/events").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
+                // 행사 검수: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
+                .requestMatchers(GET, "/admin/reviews").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(POST, "/admin/reviews/{reviewId}/approve", "/admin/reviews/{reviewId}/reject")
+                        .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 알림함 · 이 기기의 푸시 · 알림 설정: 활동 회원 (정지 · 탈퇴 대기에는 푸시가 가지 않는다)
                 .requestMatchers(GET, "/me/notifications").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/me/notifications/read").hasAuthority(SceneAuthorities.ACTIVE)

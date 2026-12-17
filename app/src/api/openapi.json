@@ -9,6 +9,102 @@
     "description" : "Generated server url"
   } ],
   "paths" : {
+    "/admin/reviews" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "DONE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Page"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-review-controller" ]
+      }
+    },
+    "/admin/reviews/{reviewId}/approve" : {
+      "post" : {
+        "operationId" : "approve_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reviewId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApproveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-review-controller" ]
+      }
+    },
+    "/admin/reviews/{reviewId}/reject" : {
+      "post" : {
+        "operationId" : "reject_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reviewId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-review-controller" ]
+      }
+    },
     "/auth/app/exchange" : {
       "post" : {
         "operationId" : "exchange",
@@ -284,7 +380,7 @@
         "tags" : [ "club-controller" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -864,7 +960,7 @@
         "tags" : [ "board-controller" ]
       },
       "post" : {
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -927,7 +1023,7 @@
         "tags" : [ "board-controller" ]
       },
       "get" : {
-        "operationId" : "detail",
+        "operationId" : "detail_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -960,7 +1056,7 @@
         "tags" : [ "board-controller" ]
       },
       "put" : {
-        "operationId" : "update_1",
+        "operationId" : "update_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2040,7 +2136,7 @@
         "tags" : [ "club-role-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2103,7 +2199,7 @@
         "tags" : [ "club-role-controller" ]
       },
       "put" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2285,6 +2381,96 @@
           }
         },
         "tags" : [ "scene-error-controller" ]
+      }
+    },
+    "/events" : {
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewEventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/events/{eventId}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      },
+      "put" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventEditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
       }
     },
     "/me" : {
@@ -2699,6 +2885,16 @@
         },
         "required" : [ "status" ]
       },
+      "ApproveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "version" ]
+      },
       "AssignRequest" : {
         "type" : "object",
         "properties" : {
@@ -3036,6 +3232,213 @@
         },
         "required" : [ "name", "region", "type" ]
       },
+      "EventBody" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "applyMethod" : {
+            "type" : "string",
+            "enum" : [ "IN_APP", "EXTERNAL", "ONSITE" ]
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "eligibility" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "externalUrl" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "https?://\\S+"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            },
+            "maxItems" : 11,
+            "minItems" : 0
+          },
+          "instagramUrl" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "pattern" : "https?://\\S+"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+          },
+          "lineup" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "notes" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "onsiteAlso" : {
+            "type" : "boolean"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "placeName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "posterIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          }
+        },
+        "required" : [ "address", "applyMethod", "endsAt", "kind", "paid", "placeName", "region", "startsAt", "title" ]
+      },
+      "EventDetail" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "applyMethod" : {
+            "type" : "string",
+            "enum" : [ "IN_APP", "EXTERNAL", "ONSITE" ]
+          },
+          "canceledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "eligibility" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "externalUrl" : {
+            "type" : "string"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+            }
+          },
+          "host" : {
+            "$ref" : "#/components/schemas/Host"
+          },
+          "instagramUrl" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+          },
+          "lineup" : {
+            "type" : "string"
+          },
+          "manage" : {
+            "$ref" : "#/components/schemas/Manage"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "onsiteAlso" : {
+            "type" : "boolean"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "posters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Poster"
+            }
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "PUBLISHED", "REJECTED", "CANCELED" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "onsiteAlso", "paid", "placeName", "posters", "region", "startsAt", "status", "title" ]
+      },
+      "EventEditRequest" : {
+        "type" : "object",
+        "properties" : {
+          "event" : {
+            "$ref" : "#/components/schemas/EventBody"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "event", "version" ]
+      },
       "ExchangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -3046,6 +3449,30 @@
             "type" : "string"
           }
         }
+      },
+      "Host" : {
+        "type" : "object",
+        "properties" : {
+          "club" : {
+            "$ref" : "#/components/schemas/HostClub"
+          },
+          "nickname" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HostClub" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "clubId", "name" ]
       },
       "ItemsApplicant" : {
         "type" : "object",
@@ -3118,6 +3545,22 @@
           }
         },
         "required" : [ "defaultJoinRoleId", "joinPolicy" ]
+      },
+      "Manage" : {
+        "type" : "object",
+        "properties" : {
+          "manageable" : {
+            "type" : "boolean"
+          },
+          "review" : {
+            "$ref" : "#/components/schemas/Review"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "manageable", "version" ]
       },
       "Me" : {
         "type" : "object",
@@ -3322,6 +3765,19 @@
         },
         "required" : [ "items" ]
       },
+      "NewEventRequest" : {
+        "type" : "object",
+        "properties" : {
+          "event" : {
+            "$ref" : "#/components/schemas/EventBody"
+          },
+          "hostClubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "event" ]
+      },
       "NewPostRequest" : {
         "type" : "object",
         "properties" : {
@@ -3442,7 +3898,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED" ]
+            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -3454,9 +3910,13 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD" ]
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS" ]
           },
           "postId" : {
             "type" : "string",
@@ -3471,7 +3931,7 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "clubId", "kind" ]
+        "required" : [ "kind" ]
       },
       "NotificationPage" : {
         "type" : "object",
@@ -3754,6 +4214,22 @@
           }
         },
         "required" : [ "author", "bodyPreview", "commentCount", "createdAt", "kind", "likeCount", "likedByMe", "pinned", "postId", "title" ]
+      },
+      "Poster" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "photoId", "thumbnailUrl", "url" ]
       },
       "ProblemDetail" : {
         "type" : "object",
@@ -4180,6 +4656,35 @@
           }
         },
         "required" : [ "approvalMode", "bookingWindowDays", "name", "resourceId", "returnRecordEnabled" ]
+      },
+      "Review" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "NEW", "CHANGE" ]
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "reviewId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "APPROVED", "REJECTED", "WITHDRAWN" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "kind", "reviewId", "status", "version" ]
       },
       "RoleItem" : {
         "type" : "object",

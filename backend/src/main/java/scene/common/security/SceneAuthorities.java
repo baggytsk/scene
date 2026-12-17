@@ -15,6 +15,8 @@ public final class SceneAuthorities {
     public static final String WITHDRAWAL_PENDING = "STATUS_WITHDRAWAL_PENDING";
     /** 이용 정지. 로그아웃 · 내 정보 보기(정지 사유 · 기간)만 */
     public static final String SUSPENDED = "STATUS_SUSPENDED";
+    /** 서비스 관리자 (FN-51). 활동 회원이고 service_admins에 있을 때만. {@code /admin/**}과 {@link RequiresServiceAdmin} */
+    public static final String SERVICE_ADMIN = "SERVICE_ADMIN";
 
     private SceneAuthorities() {
     }
