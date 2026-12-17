@@ -501,6 +501,176 @@ class EventApplicationApiTest {
         expectProblem(edit(author, eventId, version(author, eventId), onsite), 409, "EVENT_HAS_APPLICANTS");
     }
 
+    // ── 명단 · 내보내기 (16-2) ──
+
+    @Test
+    void 명단은_취소한_신청도_신청_순으로_보이고_권한을_잃은_운영진은_못_본다() throws Exception {
+        TestTokens.Login admin = admin();
+        Club c = club(admin);
+        TestTokens.Login manager = c.joinWithRole("행사담당", "CLUB_MANAGE");
+        TestTokens.Login fan = login();
+        TestTokens.Login other = login();
+        String eventId = publish(admin, event(false), c.id);
+        Map<String, Object> form = form(List.of(ticket(null, "일반", 0, 10)),
+                List.of(choice(null, "포지션", true, "댄서", "관객")), false);
+        form.put("collectContact", true);
+        saveForm(admin, eventId, version(admin, eventId), form).andExpect(status().isOk());
+        String general = ticketId(admin, eventId, 0);
+        String position = questionId(admin, eventId, 0);
+        Map<String, Object> body = applyBody(general, Map.of(position, "댄서"));
+        body.put("contact", "010-1111-2222");
+        apply(fan, eventId, body).andExpect(status().isCreated());
+        authed(delete("/events/" + eventId + "/applications/me"), fan).andExpect(status().isNoContent());
+        apply(other, eventId, body).andExpect(status().isCreated());
+
+        authed(get("/events/" + eventId + "/applications"), manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tickets[0].appliedCount").value(1))
+                .andExpect(jsonPath("$.questions[0].label").value("포지션"))
+                .andExpect(jsonPath("$.purged").value(false))
+                .andExpect(jsonPath("$.applicants.length()").value(2))
+                .andExpect(jsonPath("$.applicants[0].status").value("CANCELED"))
+                .andExpect(jsonPath("$.applicants[0].cancelReason").value("SELF"))
+                .andExpect(jsonPath("$.applicants[1].status").value("APPLIED"))
+                .andExpect(jsonPath("$.applicants[1].realName").value("홍길동"))
+                .andExpect(jsonPath("$.applicants[1].contact").value("010-1111-2222"))
+                .andExpect(jsonPath("$.applicants[1].answers['" + position + "']").value("댄서"));
+        expectProblem(authed(get("/events/" + eventId + "/applications"), fan), 403, "FORBIDDEN");
+        jdbc.update("DELETE FROM club_role_permissions WHERE permission = 'CLUB_MANAGE'");
+        expectProblem(authed(get("/events/" + eventId + "/applications"), manager), 403, "FORBIDDEN");
+        expectProblem(authed(post("/events/" + eventId + "/applications/exports"), manager), 403, "FORBIDDEN");
+    }
+
+    @Test
+    void 행사가_끝나고_30일이_지나면_명단과_CSV에서_개인_정보가_빠진다() throws Exception {
+        TestTokens.Login admin = admin();
+        String eventId = publish(admin, event(false));
+        saveForm(admin, eventId, version(admin, eventId),
+                form(List.of(ticket(null, "일반", 0, null)), List.of(shortQ(null, "말", true)), false));
+        String q = questionId(admin, eventId, 0);
+        apply(login(), eventId, applyBody(ticketId(admin, eventId, 0), Map.of(q, "비밀 답"))).andExpect(status().isCreated());
+
+        admin = moveTo(instant(1, 22).plus(Duration.ofDays(30)).minusSeconds(60), admin);
+        authed(get("/events/" + eventId + "/applications"), admin)
+                .andExpect(jsonPath("$.purged").value(false))
+                .andExpect(jsonPath("$.applicants[0].realName").value("홍길동"));
+        admin = moveTo(instant(1, 22).plus(Duration.ofDays(30)), admin);
+        authed(get("/events/" + eventId + "/applications"), admin)
+                .andExpect(jsonPath("$.purged").value(true))
+                .andExpect(jsonPath("$.applicants[0].nickname").isNotEmpty())
+                .andExpect(jsonPath("$.applicants[0].realName").doesNotExist())
+                .andExpect(jsonPath("$.applicants[0].answers").isEmpty());
+        String csv = authed(post("/events/" + eventId + "/applications/exports"), admin).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).doesNotContain("홍길동").doesNotContain("비밀 답");
+    }
+
+    @Test
+    void CSV는_BOM_머리_수식_주입_막기_이스케이프와_내보내기_기록() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login fan = login();
+        String eventId = publish(admin, event(true));
+        Map<String, Object> form = form(List.of(ticket(null, "후원", 5000, null)),
+                List.of(shortQ(null, "하고 싶은 말", false)), true);
+        form.put("collectAffiliation", true);
+        saveForm(admin, eventId, version(admin, eventId), form).andExpect(status().isOk());
+        String q = questionId(admin, eventId, 0);
+        Map<String, Object> body = applyBody(ticketId(admin, eventId, 0), Map.of(q, "안녕, \"반가워\"\n또 봐"));
+        body.put("affiliation", "=HYPERLINK(\"x\")");
+        body.put("depositorName", "@입금자");
+        body.put("depositConfirmed", true);
+        apply(fan, eventId, body).andExpect(status().isCreated());
+
+        byte[] bytes = authed(post("/events/" + eventId + "/applications/exports"), admin)
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.CONTENT_DISPOSITION, Matchers.containsString(
+                                "scene-applicants-" + eventId.substring(0, 8) + "-" + TODAY.toString().replace("-", "")
+                                        + ".csv")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(bytes[0]).isEqualTo((byte) 0xEF);
+        String csv = new String(bytes, java.nio.charset.StandardCharsets.UTF_8).substring(1);
+        String[] lines = csv.split("\r\n");
+        assertThat(lines[0]).isEqualTo("닉네임,실명,종류,가격,상태,신청 시각,취소 시각,소속,입금자명,하고 싶은 말");
+        assertThat(csv).contains(",홍길동,후원,5000,신청,")
+                .contains(",\"'=HYPERLINK(\"\"x\"\")\",'@입금자,\"안녕, \"\"반가워\"\"\n또 봐\"");
+        assertThat(jdbc.queryForMap("SELECT exported_by_user_id, row_count FROM event_roster_exports"))
+                .containsEntry("exported_by_user_id", userId(admin)).containsEntry("row_count", 1);
+    }
+
+    @Test
+    void 셀_수식_주입_막기와_이스케이프() {
+        assertThat(EventRosterService.cell("+82 10")).isEqualTo("'+82 10");
+        assertThat(EventRosterService.cell("-1")).isEqualTo("'-1");
+        assertThat(EventRosterService.cell("\tx")).isEqualTo("'\tx");
+        assertThat(EventRosterService.cell("a\rb")).isEqualTo("\"a\rb\"");
+        assertThat(EventRosterService.cell("평범")).isEqualTo("평범");
+    }
+
+    // ── 행사 취소 · 일시 변경 알림 (16-2) ──
+
+    @Test
+    void 행사를_취소하면_신청_중인_사람에게만_알림() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login fan = login();
+        TestTokens.Login gone = login();
+        String eventId = publish(admin, event(false));
+        saveForm(admin, eventId, version(admin, eventId), form(List.of(ticket(null, "일반", 0, null)), List.of(), false));
+        String t = ticketId(admin, eventId, 0);
+        apply(fan, eventId, applyBody(t, Map.of())).andExpect(status().isCreated());
+        apply(gone, eventId, applyBody(t, Map.of())).andExpect(status().isCreated());
+        authed(delete("/events/" + eventId + "/applications/me"), gone).andExpect(status().isNoContent());
+
+        authed(post("/events/" + eventId + "/cancel"), admin).andExpect(status().isNoContent());
+        assertThat(recipients("EVENT_CANCELED")).containsExactly(userId(fan));
+        authed(get("/me/notifications"), fan)
+                .andExpect(jsonPath("$.items[0].body").value("'신청 행사' 행사가 취소됐어요"))
+                .andExpect(jsonPath("$.items[0].target.eventId").value(eventId));
+        // 신청 행은 그대로
+        assertThat(count("SELECT count(*) FROM event_applications WHERE status = 'APPLIED'")).isEqualTo(1);
+    }
+
+    @Test
+    void 일시_장소가_바뀌면_신청_중인_사람에게_바뀔_때마다_알림() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login author = login();
+        TestTokens.Login fan = login();
+        String direct = publish(admin, event(false));
+        saveForm(admin, direct, version(admin, direct), form(List.of(ticket(null, "일반", 0, null)), List.of(), false));
+        apply(fan, direct, applyBody(ticketId(admin, direct, 0), Map.of())).andExpect(status().isCreated());
+
+        // 설명만 바뀌면 없음
+        Map<String, Object> described = event(false);
+        described.put("description", "라인업");
+        edit(admin, direct, version(admin, direct), described).andExpect(status().isOk());
+        assertThat(recipients("EVENT_CHANGED")).isEmpty();
+        // 서비스 관리자 직접 수정: 장소 · 일시 각각 알림
+        Map<String, Object> moved = new LinkedHashMap<>(described);
+        moved.put("placeName", "다른 연습실");
+        edit(admin, direct, version(admin, direct), moved).andExpect(status().isOk());
+        clock.advance(Duration.ofMinutes(1));
+        moved.put("startsAt", at(1, 18));
+        edit(testTokens.again(admin, ClientType.APP), direct, version(admin, direct), moved)
+                .andExpect(status().isOk());
+        assertThat(recipients("EVENT_CHANGED")).containsExactly(userId(fan), userId(fan));
+        authed(get("/me/notifications"), fan)
+                .andExpect(jsonPath("$.items[0].body").value("'신청 행사' 일시 · 장소가 바뀌었어요"));
+
+        // 수정본 승인
+        jdbc.update("DELETE FROM notifications");
+        String reviewed = id(create(author, event(false)).andExpect(status().isCreated()));
+        approve(admin, pending(admin)).andExpect(status().isNoContent());
+        saveForm(author, reviewed, version(author, reviewed),
+                form(List.of(ticket(null, "일반", 0, null)), List.of(), false));
+        apply(fan, reviewed, applyBody(ticketId(author, reviewed, 0), Map.of())).andExpect(status().isCreated());
+        Map<String, Object> later = event(false);
+        later.put("startsAt", at(2, 19));
+        later.put("endsAt", at(2, 22));
+        edit(author, reviewed, version(author, reviewed), later).andExpect(status().isOk());
+        assertThat(recipients("EVENT_CHANGED")).isEmpty();
+        approve(admin, pending(admin)).andExpect(status().isNoContent());
+        assertThat(recipients("EVENT_CHANGED")).containsExactly(userId(fan));
+    }
+
     // ── 내가 신청한 행사 ──
 
     @Test
@@ -766,7 +936,8 @@ class EventApplicationApiTest {
         if (value instanceof Boolean || value instanceof Number) {
             return value.toString();
         }
-        return "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+                + "\"";
     }
 
     private Club club(TestTokens.Login owner) throws Exception {

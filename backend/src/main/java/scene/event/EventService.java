@@ -120,6 +120,7 @@ public class EventService {
         if (user.serviceAdmin()) {
             store.update(row.id(), input, input.fields(), EventStatus.PUBLISHED, now);
             store.withdrawPending(row.id(), now);
+            notifyChanged(row.id(), row.fields(), input.fields(), applications, notifications, now);
             return;
         }
         store.update(row.id(), input, null, EventStatus.PUBLISHED, now);
@@ -151,6 +152,8 @@ public class EventService {
         }
         store.cancel(row.id(), now);
         store.withdrawPending(row.id(), now);
+        notifications.write(applications.applicants(row.id()), NotificationType.EVENT_CANCELED,
+                NotificationTarget.event(row.id()), null, null, now);
     }
 
     /**
@@ -188,6 +191,18 @@ public class EventService {
             throw invalid("paid", "유료 신청 종류가 있어 무료로 바꿀 수 없습니다");
         }
         leavesInApp(row.fields(), input.fields(), row.id(), applications);
+    }
+
+    /** 일시 · 장소가 바뀌었으면 신청 중인 사람에게 (바뀔 때마다 하나) */
+    static void notifyChanged(long eventId, EventFields before, EventFields after,
+            EventApplicationStore applications, NotificationWriter notifications, Instant now) {
+        boolean changed = !before.startsAt().equals(after.startsAt()) || !before.endsAt().equals(after.endsAt())
+                || before.region() != after.region() || !before.placeName().equals(after.placeName())
+                || !before.address().equals(after.address());
+        if (changed) {
+            notifications.write(applications.applicants(eventId), NotificationType.EVENT_CHANGED,
+                    NotificationTarget.event(eventId), null, null, now);
+        }
     }
 
     /** 신청 중인 사람이 있는 앱 안 신청 행사를 다른 신청 방식으로 바꾸려 하면 409 */
