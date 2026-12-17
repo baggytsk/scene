@@ -178,7 +178,9 @@ public class PushSendJob {
         NotificationContents.NotificationLink target = o.content().target();
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("kind", target.kind().name());
-        t.put("clubId", target.clubId().toString());
+        if (target.clubId() != null) {
+            t.put("clubId", target.clubId().toString());
+        }
         if (target.reservationId() != null) {
             t.put("reservationId", target.reservationId().toString());
         }
@@ -187,6 +189,9 @@ public class PushSendJob {
         }
         if (target.postId() != null) {
             t.put("postId", target.postId().toString());
+        }
+        if (target.eventId() != null) {
+            t.put("eventId", target.eventId().toString());
         }
         data.put("target", t);
         return data;

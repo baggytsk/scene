@@ -40,9 +40,12 @@ public class NotificationContents {
             @Nullable Long actorUserId) {
     }
 
-    /** 누르면 갈 곳. 앱이 종류에 맞는 화면 경로를 만든다 */
-    public record NotificationLink(Kind kind, UUID clubId, @Nullable UUID reservationId, @Nullable UUID recurrenceId,
-            @Nullable UUID postId) {
+    /**
+     * 누르면 갈 곳. 앱이 종류에 맞는 화면 경로를 만든다.
+     * {@code clubId}는 동아리 안 대상에만 있다 (개인 행사 · 검수 목록은 동아리가 없다)
+     */
+    public record NotificationLink(Kind kind, @Nullable UUID clubId, @Nullable UUID reservationId,
+            @Nullable UUID recurrenceId, @Nullable UUID postId, @Nullable UUID eventId) {
 
         public enum Kind {
             /** 동아리 화면 (가입 결과) */
@@ -58,7 +61,11 @@ public class NotificationContents {
             /** 게시판 글 하나 */
             POST,
             /** 동아리 게시판 (지운 글 알림) */
-            CLUB_BOARD
+            CLUB_BOARD,
+            /** 행사 하나 */
+            EVENT,
+            /** 서비스 관리자의 검수 대기 목록 */
+            ADMIN_REVIEWS
         }
     }
 
@@ -75,6 +82,7 @@ public class NotificationContents {
         Map<Long, ReservationRow> reservations = reservations(ids(sources, NotificationTarget.Kind.RESERVATION));
         Map<Long, RecurrenceRow> recurrences = recurrences(ids(sources, NotificationTarget.Kind.RECURRENCE));
         Map<Long, PostRow> posts = posts(ids(sources, NotificationTarget.Kind.POST));
+        Map<Long, ReviewRow> reviews = reviews(ids(sources, NotificationTarget.Kind.EVENT_REVIEW));
         Map<Long, String> actors = nicknames(sources.stream().map(Source::actorUserId)
                 .filter(id -> id != null).toList());
         Map<String, String> clubNicknames = clubNicknames(sources, posts);
@@ -86,6 +94,7 @@ public class NotificationContents {
                 case RESERVATION -> reservation(source, reservations.get(source.targetId()));
                 case RECURRENCE -> recurrence(source, recurrences.get(source.targetId()));
                 case POST -> post(source, posts.get(source.targetId()), actors, clubNicknames);
+                case EVENT_REVIEW -> eventReview(source, reviews.get(source.targetId()));
             });
         }
         return result;
@@ -104,7 +113,7 @@ public class NotificationContents {
         }
         NotificationLink.Kind kind = source.type() == NotificationType.CLUB_APPLIED
                 ? NotificationLink.Kind.CLUB_APPLICATIONS : NotificationLink.Kind.CLUB;
-        return new Content(club.name(), body, club.ref(), new NotificationLink(kind, club.publicId(), null, null, null));
+        return new Content(club.name(), body, club.ref(), new NotificationLink(kind, club.publicId(), null, null, null, null));
     }
 
     private static Content reservation(Source source, @Nullable ReservationRow r) {
@@ -129,7 +138,7 @@ public class NotificationContents {
         NotificationLink.Kind kind = source.type() == NotificationType.RESERVATION_REQUESTED
                 ? NotificationLink.Kind.RESERVATION_REQUESTS : NotificationLink.Kind.RESERVATION;
         return new Content(r.club().name(), body, r.club().ref(),
-                new NotificationLink(kind, r.club().publicId(), r.publicId(), null, null));
+                new NotificationLink(kind, r.club().publicId(), r.publicId(), null, null, null));
     }
 
     private static Content recurrence(Source source, @Nullable RecurrenceRow r) {
@@ -148,7 +157,7 @@ public class NotificationContents {
             return new Content(SERVICE_TITLE, body, null, null);
         }
         return new Content(r.club().name(), body, r.club().ref(),
-                new NotificationLink(NotificationLink.Kind.RECURRENCE, r.club().publicId(), null, r.publicId(), null));
+                new NotificationLink(NotificationLink.Kind.RECURRENCE, r.club().publicId(), null, r.publicId(), null, null));
     }
 
     /**
@@ -176,19 +185,50 @@ public class NotificationContents {
         }
         NotificationLink link;
         if (source.type() == NotificationType.POST_REMOVED) {
-            link = new NotificationLink(NotificationLink.Kind.CLUB_BOARD, p.club().publicId(), null, null, null);
+            link = new NotificationLink(NotificationLink.Kind.CLUB_BOARD, p.club().publicId(), null, null, null, null);
         } else if (p.deleted()) {
             link = null;
         } else {
-            link = new NotificationLink(NotificationLink.Kind.POST, p.club().publicId(), null, null, p.publicId());
+            link = new NotificationLink(NotificationLink.Kind.POST, p.club().publicId(), null, null, p.publicId(), null);
         }
         return new Content(p.club().name(), body, p.club().ref(), link);
     }
 
+    /**
+     * 행사 검수. 문구는 회차 종류(새 행사 · 수정본)로 갈리고 반려 사유는 회차에서 읽는다.
+     * 검수 요청은 서비스 관리자의 검수 목록으로, 결과는 그 행사로 간다. 지운 행사면 이동을 비운다
+     */
+    private static Content eventReview(Source source, @Nullable ReviewRow r) {
+        if (r == null) {
+            return new Content(SERVICE_TITLE, "삭제된 행사예요", null, null);
+        }
+        String title = shortTitle(r.title());
+        boolean change = r.change();
+        String body = switch (source.type()) {
+            case EVENT_REVIEW_REQUESTED -> (change ? "행사 수정 검수 요청: " : "새 행사 검수 요청: ") + title;
+            case EVENT_APPROVED -> change ? "행사 '" + title + "' 수정이 반영됐어요" : "행사 '" + title + "'이 공개됐어요";
+            case EVENT_REJECTED -> (change ? "행사 '" + title + "' 수정이 반려됐어요: " : "행사 '" + title + "'이 반려됐어요: ")
+                    + shorten(r.rejectReason() == null ? "" : r.rejectReason(), 40);
+            default -> throw unexpected(source);
+        };
+        NotificationClub club = r.club() == null || r.club().deleted() ? null : r.club().ref();
+        NotificationLink link = null;
+        if (!r.deleted()) {
+            link = source.type() == NotificationType.EVENT_REVIEW_REQUESTED
+                    ? new NotificationLink(NotificationLink.Kind.ADMIN_REVIEWS, null, null, null, null, null)
+                    : new NotificationLink(NotificationLink.Kind.EVENT, null, null, null, null, r.eventPublicId());
+        }
+        return new Content(SERVICE_TITLE, body, club, link);
+    }
+
     /** 제목은 20자까지 (넘으면 뒤에 …) */
     static String shortTitle(String title) {
-        return title.codePointCount(0, title.length()) <= 20 ? title
-                : title.substring(0, title.offsetByCodePoints(0, 20)) + "…";
+        return shorten(title, 20);
+    }
+
+    private static String shorten(String text, int max) {
+        return text.codePointCount(0, text.length()) <= max ? text
+                : text.substring(0, text.offsetByCodePoints(0, max)) + "…";
     }
 
     /** 서울 시각 "12/14(일) 19:00" */
@@ -290,6 +330,32 @@ public class NotificationContents {
         return result;
     }
 
+    private Map<Long, ReviewRow> reviews(Set<Long> ids) {
+        Map<Long, ReviewRow> result = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("""
+                            SELECT r.id, r.kind, r.reject_reason, e.public_id AS event_public_id, e.title,
+                                   e.deleted_at IS NOT NULL AS event_deleted,
+                                   c.public_id AS club_public_id, c.name AS club_name, c.deleted_at IS NOT NULL AS deleted
+                            FROM event_revisions r
+                            JOIN events e ON e.id = r.event_id
+                            LEFT JOIN clubs c ON c.id = e.host_club_id
+                            WHERE r.id IN (:ids)
+                            """)
+                    .param("ids", ids)
+                    .query((rs, n) -> {
+                        UUID clubId = rs.getObject("club_public_id", UUID.class);
+                        return result.put(rs.getLong("id"), new ReviewRow(rs.getObject("event_public_id", UUID.class),
+                                rs.getString("title"), "CHANGE".equals(rs.getString("kind")),
+                                rs.getString("reject_reason"), rs.getBoolean("event_deleted"),
+                                clubId == null ? null : new ClubRow(clubId, rs.getString("club_name"),
+                                        rs.getBoolean("deleted"))));
+                    })
+                    .list();
+        }
+        return result;
+    }
+
     /** 글 알림의 행위자 동아리 닉네임. 키 "{동아리 내부 ID}:{회원 내부 ID}", 동아리 닉네임이 없으면 빠진다 (→ 전역) */
     private Map<String, String> clubNicknames(Collection<Source> sources, Map<Long, PostRow> posts) {
         Set<Long> clubs = new HashSet<>();
@@ -344,6 +410,10 @@ public class NotificationContents {
     }
 
     private record RecurrenceRow(UUID publicId, String name, ClubRow club) {
+    }
+
+    private record ReviewRow(UUID eventPublicId, String title, boolean change, @Nullable String rejectReason,
+            boolean deleted, @Nullable ClubRow club) {
     }
 
     private record PostRow(UUID publicId, long clubId, String title, boolean deleted, ClubRow club) {

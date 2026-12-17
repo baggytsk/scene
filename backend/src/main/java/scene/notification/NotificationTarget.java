@@ -9,7 +9,9 @@ public record NotificationTarget(Kind kind, long id) {
         /** 정기 예약 */
         RECURRENCE,
         /** 게시판 글 */
-        POST
+        POST,
+        /** 행사 검수 회차 (새 행사 · 수정본) */
+        EVENT_REVIEW
     }
 
     public static NotificationTarget club(long clubId) {
@@ -22,6 +24,10 @@ public record NotificationTarget(Kind kind, long id) {
 
     public static NotificationTarget post(long postId) {
         return new NotificationTarget(Kind.POST, postId);
+    }
+
+    public static NotificationTarget eventReview(long revisionId) {
+        return new NotificationTarget(Kind.EVENT_REVIEW, revisionId);
     }
 
     public static NotificationTarget recurringReservation(long recurrenceId) {

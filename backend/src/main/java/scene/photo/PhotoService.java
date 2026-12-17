@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -110,6 +111,25 @@ public class PhotoService {
                           AND purpose = 'CLUB_COVER' AND status = 'IN_USE'
                         """)
                 .param("club", clubId)
+                .update();
+    }
+
+    /**
+     * 행사에서 빠진 포스터를 뗀다. 지울 사진은 그 행사의 {@code event_photos}에 있는 것만 (요청 값을 믿지 않는다).
+     * 올린 사람을 보지 않는다: 동아리 행사는 고치는 운영진이 처음 올린 사람과 다를 수 있다. 권한은 부르는 쪽이 봤다.
+     * {@code event_photos} 행을 지우기 전에 부른다.
+     */
+    public void discardEventPhotos(long eventId, Collection<Long> photoIds) {
+        if (photoIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE id IN (SELECT photo_id FROM event_photos WHERE event_id = :event AND photo_id IN (:ids))
+                          AND purpose = 'EVENT' AND status = 'IN_USE'
+                        """)
+                .param("event", eventId)
+                .param("ids", photoIds)
                 .update();
     }
 

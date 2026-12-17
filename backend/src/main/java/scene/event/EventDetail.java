@@ -1,0 +1,47 @@
+package scene.event;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import scene.common.code.Genre;
+import scene.common.code.Region;
+
+/**
+ * 행사 상세 (FN-69 · FN-9). 실명 · 계좌는 싣지 않는다.
+ * {@code manage}는 행사 관리자 · 서비스 관리자에게만 (검수 상태 · 고칠 때 보낼 판)
+ */
+public record EventDetail(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
+        Instant endsAt, Region region, String placeName, String address, boolean paid, ApplyMethod applyMethod,
+        boolean onsiteAlso, @Nullable String externalUrl, List<Genre> genres, List<Poster> posters,
+        @Nullable String description, @Nullable String eligibility, @Nullable String notes,
+        @Nullable String instagramUrl, @Nullable String lineup, Host host, @Nullable Instant publishedAt,
+        @Nullable Instant canceledAt, @Nullable Manage manage) {
+
+    /** 포스터 한 장 (공개 사진, 순서대로) */
+    public record Poster(UUID photoId, String url, String thumbnailUrl) {
+    }
+
+    /**
+     * 주최. 동아리 행사 = {@code club}, 개인 행사 = 등록한 사람의 전역 닉네임
+     * (탈퇴 등으로 닉네임이 없으면 둘 다 비고, 앱은 "(탈퇴한 회원)")
+     */
+    public record Host(@Nullable HostClub club, @Nullable String nickname) {
+    }
+
+    public record HostClub(UUID clubId, String name) {
+    }
+
+    /**
+     * @param manageable 지금 이 행사를 고칠 수 있나 (서비스 관리자는 볼 수만 있다)
+     * @param version    고치기 요청에 보낼 판
+     * @param review     마지막 검수 회차
+     */
+    public record Manage(boolean manageable, int version, @Nullable Review review) {
+    }
+
+    /** @param version 승인 · 반려에 보낼 판 (서비스 관리자가 본 내용) */
+    public record Review(UUID reviewId, RevisionKind kind, RevisionStatus status, int version,
+            @Nullable String rejectReason, @Nullable Instant reviewedAt) {
+    }
+}
