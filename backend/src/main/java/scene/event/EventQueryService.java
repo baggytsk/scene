@@ -31,16 +31,19 @@ public class EventQueryService {
     private final EventStore store;
     private final EventAccess access;
     private final PhotoUrls photoUrls;
+    private final EventApplicationService applications;
     private final Clock clock;
 
     /** 한 사람 · 한 동아리의 행사는 수십 개라 커서 없이 */
     static final int MANAGED_LIMIT = 50;
 
-    EventQueryService(JdbcClient jdbc, EventStore store, EventAccess access, PhotoUrls photoUrls, Clock clock) {
+    EventQueryService(JdbcClient jdbc, EventStore store, EventAccess access, PhotoUrls photoUrls,
+            EventApplicationService applications, Clock clock) {
         this.jdbc = jdbc;
         this.store = store;
         this.access = access;
         this.photoUrls = photoUrls;
+        this.applications = applications;
         this.clock = clock;
     }
 
@@ -84,7 +87,8 @@ public class EventQueryService {
                 f.region(), f.placeName(), f.address(), row.paid(), f.applyMethod(), f.onsiteAlso(), f.externalUrl(),
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
                 row.lineup(), host(row), row.publishedAt(), row.canceledAt(), count("event_likes", row.id()),
-                count("event_comments", row.id()), user != null && liked(row.id(), user.userId()), manage);
+                count("event_comments", row.id()), user != null && liked(row.id(), user.userId()),
+                applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage);
     }
 
     private long count(String table, long eventId) {

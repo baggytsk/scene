@@ -189,7 +189,7 @@ export interface paths {
         };
         get: operations["applications"];
         put?: never;
-        post: operations["apply"];
+        post: operations["apply_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -206,7 +206,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["cancel_1"];
+        delete: operations["cancel_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -852,6 +852,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events/{eventId}/application-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["form"];
+        put: operations["saveForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/applications/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["cancel_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events/{eventId}/cancel": {
         parameters: {
             query?: never;
@@ -940,6 +988,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1175,6 +1239,43 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        ApplicationCreated: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: date-time */
+            appliedAt: string;
+            /** Format: uuid */
+            ticketId: string;
+        };
+        ApplicationFormManage: {
+            hasApplicants: boolean;
+            /** Format: int32 */
+            version: number;
+        };
+        ApplicationFormView: {
+            bankAccount?: components["schemas"]["BankAccount"];
+            /** Format: date-time */
+            closesAt?: string;
+            collectAffiliation: boolean;
+            collectContact: boolean;
+            consentVersion: string;
+            manage?: components["schemas"]["ApplicationFormManage"];
+            questions: components["schemas"]["Question"][];
+            tickets: components["schemas"]["ApplicationTicket"][];
+        };
+        ApplicationTicket: {
+            /** Format: int32 */
+            appliedCount?: number;
+            /** Format: int32 */
+            capacity?: number;
+            name: string;
+            /** Format: int32 */
+            price: number;
+            /** Format: int32 */
+            remaining?: number;
+            /** Format: uuid */
+            ticketId: string;
+        };
         ApplyRequest: {
             bio?: string;
             nickname?: string;
@@ -1202,6 +1303,16 @@ export interface components {
             nickname?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        BankAccount: {
+            accountHolder: string;
+            accountNumber: string;
+            bankName: string;
+        };
+        BankAccountRequest: {
+            accountHolder: string;
+            accountNumber: string;
+            bankName: string;
         };
         BlockRequest: {
             cancelReservationIds?: string[];
@@ -1310,6 +1421,27 @@ export interface components {
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
+        EventApply: {
+            /** Format: date-time */
+            closesAt?: string;
+            mine?: components["schemas"]["MyApplicationRef"];
+            /** @enum {string} */
+            state: "PREPARING" | "OPEN" | "CLOSED" | "FULL";
+            tickets: components["schemas"]["ApplicationTicket"][];
+        };
+        EventApplyRequest: {
+            affiliation?: string;
+            agreed: boolean;
+            answers?: {
+                [key: string]: string;
+            };
+            contact?: string;
+            depositConfirmed?: boolean;
+            depositorName?: string;
+            realName?: string;
+            /** Format: uuid */
+            ticketId: string;
+        };
         EventBody: {
             address: string;
             /** @enum {string} */
@@ -1370,6 +1502,7 @@ export interface components {
         };
         EventDetail: {
             address: string;
+            apply?: components["schemas"]["EventApply"];
             /** @enum {string} */
             applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
             /** Format: date-time */
@@ -1436,6 +1569,17 @@ export interface components {
         ExchangeRequest: {
             code?: string;
             codeVerifier?: string;
+        };
+        FormRequest: {
+            bankAccount?: components["schemas"]["BankAccountRequest"];
+            /** Format: date-time */
+            closesAt?: string;
+            collectAffiliation: boolean;
+            collectContact: boolean;
+            questions: components["schemas"]["QuestionRequest"][];
+            tickets: components["schemas"]["TicketRequest"][];
+            /** Format: int32 */
+            version: number;
         };
         Host: {
             club?: components["schemas"]["HostClub"];
@@ -1543,6 +1687,34 @@ export interface components {
             toRole?: components["schemas"]["RoleName"];
             user: components["schemas"]["Person"];
         };
+        MyApplication: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: date-time */
+            appliedAt: string;
+            /** @enum {string} */
+            cancelReason?: "SELF" | "WITHDRAWAL" | "SUSPENSION";
+            /** Format: date-time */
+            canceledAt?: string;
+            event: components["schemas"]["MyEvent"];
+            /** Format: int32 */
+            price: number;
+            /** @enum {string} */
+            status: "APPLIED" | "CANCELED";
+            /** Format: uuid */
+            ticketId: string;
+            ticketName: string;
+        };
+        MyApplicationRef: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            ticketId: string;
+        };
+        MyApplications: {
+            items: components["schemas"]["MyApplication"][];
+            nextCursor?: string;
+        };
         MyClub: {
             /** Format: date-time */
             appliedAt?: string;
@@ -1557,6 +1729,21 @@ export interface components {
             status: "PENDING" | "ACTIVE" | "INACTIVE";
             /** @enum {string} */
             type: "CLUB" | "CREW";
+        };
+        MyEvent: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            eventId: string;
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            placeName: string;
+            posterThumbnailUrl?: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
+            title: string;
         };
         MyMembership: {
             bio?: string;
@@ -1622,7 +1809,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED";
+            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -1774,6 +1961,24 @@ export interface components {
             /** @enum {string} */
             platform: "IOS" | "ANDROID";
             token: string;
+        };
+        Question: {
+            /** @enum {string} */
+            kind: "SHORT" | "CHOICE";
+            label: string;
+            options: string[];
+            /** Format: uuid */
+            questionId: string;
+            required: boolean;
+        };
+        QuestionRequest: {
+            /** @enum {string} */
+            kind: "SHORT" | "CHOICE";
+            label: string;
+            options?: string[];
+            /** Format: uuid */
+            questionId?: string;
+            required: boolean;
         };
         RealNameRequest: {
             realName: string;
@@ -1998,6 +2203,15 @@ export interface components {
             type: string;
             url: string;
             version: string;
+        };
+        TicketRequest: {
+            /** Format: int32 */
+            capacity?: number;
+            name: string;
+            /** Format: int32 */
+            price: number;
+            /** Format: uuid */
+            ticketId?: string;
         };
         Timetable: {
             items: components["schemas"]["ReservationView"][];
@@ -2383,7 +2597,7 @@ export interface operations {
             };
         };
     };
-    apply: {
+    apply_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2409,7 +2623,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3895,6 +4109,100 @@ export interface operations {
             };
         };
     };
+    form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormView"];
+                };
+            };
+        };
+    };
+    saveForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationFormView"];
+                };
+            };
+        };
+    };
+    apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreated"];
+                };
+            };
+        };
+    };
+    cancel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -4082,6 +4390,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    mine: {
+        parameters: {
+            query?: {
+                scope?: "UPCOMING" | "PAST";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplications"];
                 };
             };
         };

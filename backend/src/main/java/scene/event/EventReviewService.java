@@ -31,9 +31,12 @@ public class EventReviewService {
     private final JdbcClient jdbc;
     private final EventStore store;
     private final NotificationWriter notifications;
+    private final EventApplicationStore applications;
     private final Clock clock;
 
-    EventReviewService(JdbcClient jdbc, EventStore store, NotificationWriter notifications, Clock clock) {
+    EventReviewService(JdbcClient jdbc, EventStore store, NotificationWriter notifications,
+            EventApplicationStore applications, Clock clock) {
+        this.applications = applications;
         this.jdbc = jdbc;
         this.store = store;
         this.notifications = notifications;
@@ -190,6 +193,10 @@ public class EventReviewService {
         if (approve && revision.fields() != null && !revision.fields().startsAt().isAfter(now)) {
             // 수정본의 새 일시가 그새 지남: 지난 일시로 바꾸지 않는다 (FN-9). 반려로 닫는다
             throw EventService.invalid("startsAt", "수정본의 일시가 이미 지났습니다. 반려해 주세요");
+        }
+        if (approve && revision.fields() != null) {
+            // 수정본을 낸 뒤 신청이 생겼을 수 있다
+            EventService.leavesInApp(event.fields(), revision.fields(), eventId, applications);
         }
         int updated = jdbc.sql("""
                         UPDATE event_revisions

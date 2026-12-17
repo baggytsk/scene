@@ -49,7 +49,7 @@ public enum ErrorCode {
     ROLE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 역할이 있습니다."),
     MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다."),
     CLUB_NOT_RECRUITING(HttpStatus.CONFLICT, "지금은 부원을 모집하지 않는 동아리입니다."),
-    REAL_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "동아리에 가입하려면 실명을 입력해 주세요."),
+    REAL_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "실명을 입력해 주세요."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 가입 신청이 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리 부원이 아닙니다."),
     OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요."),
@@ -90,7 +90,17 @@ public enum ErrorCode {
     EVENT_NOT_PUBLISHED(HttpStatus.CONFLICT, "공개된 행사만 취소할 수 있습니다."),
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "검수 요청을 찾을 수 없습니다."),
     REVIEW_ALREADY_DONE(HttpStatus.CONFLICT, "이미 처리된 검수 요청입니다."),
-    REVIEW_STALE(HttpStatus.CONFLICT, "내용이 바뀌었습니다. 새로 고친 뒤 다시 확인해 주세요.");
+    REVIEW_STALE(HttpStatus.CONFLICT, "내용이 바뀌었습니다. 새로 고친 뒤 다시 확인해 주세요."),
+    EVENT_HAS_APPLICANTS(HttpStatus.CONFLICT, "신청한 사람이 있는 행사입니다. 먼저 행사를 취소해 주세요."),
+
+    // 행사 신청 (FN-10 · FN-49)
+    EVENT_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "신청 내역을 찾을 수 없습니다."),
+    APPLICATION_EXISTS(HttpStatus.CONFLICT, "이미 신청한 행사입니다."),
+    APPLY_CLOSED(HttpStatus.CONFLICT, "신청을 받지 않는 행사입니다."),
+    APPLY_LIMIT(HttpStatus.CONFLICT, "이 행사에는 더 신청할 수 없습니다."),
+    TICKET_FULL(HttpStatus.CONFLICT, "정원이 찼습니다."),
+    FORM_LOCKED(HttpStatus.CONFLICT, "신청한 사람이 있어 바꿀 수 없는 내용입니다."),
+    ACCOUNT_LOCKED(HttpStatus.CONFLICT, "공개된 행사의 입금 계좌는 서비스 관리자에게 바꿔 달라고 요청해 주세요.");
 
     private final HttpStatus status;
     private final String message;

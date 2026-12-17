@@ -232,6 +232,7 @@ public class NotificationContents {
         String body = switch (source.type()) {
             case EVENT_COMMENTED -> actor + "님이 '" + shortTitle(e.title()) + "'에 댓글을 달았어요";
             case EVENT_COMMENT_REPLIED -> actor + "님이 내 댓글에 답글을 달았어요";
+            case EVENT_APPLICATION_CANCELED -> actor + "님이 '" + shortTitle(e.title()) + "' 유료 신청을 취소했어요 (환불 대상)";
             default -> throw unexpected(source);
         };
         NotificationClub club = e.club() == null || e.club().deleted() ? null : e.club().ref();

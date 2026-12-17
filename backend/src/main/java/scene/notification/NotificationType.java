@@ -53,5 +53,7 @@ public enum NotificationType {
     /** 행사에 댓글 → 행사 관리자 (쓴 사람이 행사 관리자면 없음) */
     EVENT_COMMENTED,
     /** 행사 댓글에 답글 → 부모 댓글 작성자 */
-    EVENT_COMMENT_REPLIED
+    EVENT_COMMENT_REPLIED,
+    /** 유료 신청을 본인이 취소함 (환불 대상) → 행사 관리자 (취소한 사람 빼고) */
+    EVENT_APPLICATION_CANCELED
 }

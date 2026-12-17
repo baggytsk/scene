@@ -32,12 +32,15 @@ public class EventService {
 
     private final EventStore store;
     private final EventQueryService queries;
+    private final EventApplicationStore applications;
     private final NotificationWriter notifications;
     private final Clock clock;
 
-    EventService(EventStore store, EventQueryService queries, NotificationWriter notifications, Clock clock) {
+    EventService(EventStore store, EventQueryService queries, EventApplicationStore applications,
+            NotificationWriter notifications, Clock clock) {
         this.store = store;
         this.queries = queries;
+        this.applications = applications;
         this.notifications = notifications;
         this.clock = clock;
     }
@@ -79,6 +82,7 @@ public class EventService {
             throw new SceneException(ErrorCode.EVENT_STALE);
         }
         check(input, now);
+        checkApplications(row, input);
         boolean fieldsChanged = !input.fields().equals(row.fields());
         switch (row.status()) {
             case REVIEW -> {
@@ -149,12 +153,18 @@ public class EventService {
         store.withdrawPending(row.id(), now);
     }
 
-    /** 지우기: 어느 상태든. 대기 회차는 닫고 포스터는 지운 사진으로 (신청자가 있으면 거부는 신청 작업에서) */
+    /**
+     * 지우기: 어느 상태든. 신청 중인 사람이 있으면 409 {@code EVENT_HAS_APPLICANTS} (서비스 관리자도: 취소하면 신청 기록이
+     * '취소됨'으로 남는다). 대기 회차는 닫고 포스터는 지운 사진으로
+     */
     @RequiresEventManager
     @Transactional
     public void delete(UUID eventId) {
         Instant now = clock.instant();
         EventStore.Row row = store.lock(eventId).row();
+        if (applications.hasApplicants(row.id())) {
+            throw new SceneException(ErrorCode.EVENT_HAS_APPLICANTS);
+        }
         store.withdrawPending(row.id(), now);
         store.delete(row.id(), now);
     }
@@ -167,6 +177,25 @@ public class EventService {
     private void notifyAdmins(long revision, long userId, Instant now) {
         notifications.write(store.serviceAdminsExcept(userId), NotificationType.EVENT_REVIEW_REQUESTED,
                 NotificationTarget.eventReview(revision), null, userId, now);
+    }
+
+    /**
+     * 신청과 맞물린 칸: 유료 종류가 있으면 '유료'를 끌 수 없고, 신청 중인 사람이 있으면 앱 안 신청을 다른 방식으로 바꿀 수 없다
+     * (수정본도 낼 수 없고, 승인 때 다시 본다 {@link EventReviewService})
+     */
+    private void checkApplications(EventStore.Row row, EventInput input) {
+        if (row.paid() && !input.paid() && applications.hasPaidTicket(row.id())) {
+            throw invalid("paid", "유료 신청 종류가 있어 무료로 바꿀 수 없습니다");
+        }
+        leavesInApp(row.fields(), input.fields(), row.id(), applications);
+    }
+
+    /** 신청 중인 사람이 있는 앱 안 신청 행사를 다른 신청 방식으로 바꾸려 하면 409 */
+    static void leavesInApp(EventFields current, EventFields next, long eventId, EventApplicationStore applications) {
+        if (current.applyMethod() == ApplyMethod.IN_APP && next.applyMethod() != ApplyMethod.IN_APP
+                && applications.hasApplicants(eventId)) {
+            throw new SceneException(ErrorCode.EVENT_HAS_APPLICANTS);
+        }
     }
 
     /** 요청 모양 검사로 못 보는 것: 시각 단위 · 길이 · 신청 방식과 링크 · 장르 · 포스터 중복 */
