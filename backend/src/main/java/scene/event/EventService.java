@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ import scene.notification.NotificationWriter;
 /**
  * 행사 만들기 · 고치기 (FN-9). 회원이 만들면 검수 대기, 서비스 관리자가 만들면 바로 공개 (FN-51).
  * 고치기는 행사 행을 잠근 뒤 상태에 따라: 검수 대기는 바로 고치고 회차 판을 올림 · 반려는 고치면 다시 검수 ·
- * 공개 행사는 검수 대상 아닌 칸만 바로 (검수 대상 8칸의 수정본은 다음 작업).
+ * 공개 행사는 검수 대상 아닌 칸만 바로, 8칸은 수정본 검수.
  */
 @Service
 public class EventService {
@@ -95,12 +96,7 @@ public class EventService {
                 store.update(row.id(), input, input.fields(), EventStatus.REVIEW, now);
                 submit(row.id(), user.userId(), now);
             }
-            case PUBLISHED -> {
-                if (fieldsChanged) {
-                    throw invalid("fields", "승인된 행사의 일시 · 장소 · 신청 방식은 아직 바꿀 수 없습니다");
-                }
-                store.update(row.id(), input, null, EventStatus.PUBLISHED, now);
-            }
+            case PUBLISHED -> updatePublished(row, user, input, fieldsChanged, now);
             case CANCELED -> throw new IllegalStateException();
         }
         store.replaceGenres(row.id(), input.genres());
@@ -108,9 +104,67 @@ public class EventService {
         return queries.detail(row.id(), user);
     }
 
+    /**
+     * 승인된 행사: 검수 대상 아닌 칸은 바로. 8칸은 공개본과 견줘 다르면 수정본 회차(만들거나 고침), 같으면 대기 수정본을 되돌린다.
+     * 서비스 관리자는 검수 없이 바로 반영하고 대기 수정본을 닫는다 (방금 반영한 공개본과 다른 옛 수정본이 나중에 승인되지 않게)
+     */
+    private void updatePublished(EventStore.Row row, SceneAuthentication user, EventInput input, boolean fieldsChanged,
+            Instant now) {
+        if (fieldsChanged) {
+            requireFuture(input.fields(), now);
+        }
+        if (user.serviceAdmin()) {
+            store.update(row.id(), input, input.fields(), EventStatus.PUBLISHED, now);
+            store.withdrawPending(row.id(), now);
+            return;
+        }
+        store.update(row.id(), input, null, EventStatus.PUBLISHED, now);
+        Optional<EventStore.Change> pending = store.pendingChange(row.id());
+        if (!fieldsChanged) {
+            pending.ifPresent(change -> store.withdrawPending(row.id(), now));
+        } else if (pending.isEmpty()) {
+            long revision = store.insertChange(row.id(), user.userId(), input.fields(), now);
+            notifyAdmins(revision, user.userId(), now);
+        } else if (!pending.get().fields().equals(input.fields())) {
+            store.updateChange(pending.get().id(), user.userId(), input.fields(), now);
+        }
+    }
+
+    /** 취소: 공개된, 아직 끝나지 않은 행사만 (FN-9 '다시 열 수 없다'). 대기 수정본은 닫는다 */
+    @RequiresEventManager
+    @Transactional
+    public void cancel(UUID eventId) {
+        Instant now = clock.instant();
+        EventStore.Row row = store.lock(eventId).row();
+        if (row.status() == EventStatus.CANCELED) {
+            throw new SceneException(ErrorCode.EVENT_CANCELED);
+        }
+        if (row.status() != EventStatus.PUBLISHED) {
+            throw new SceneException(ErrorCode.EVENT_NOT_PUBLISHED);
+        }
+        if (!row.fields().endsAt().isAfter(now)) {
+            throw new SceneException(ErrorCode.EVENT_ENDED);
+        }
+        store.cancel(row.id(), now);
+        store.withdrawPending(row.id(), now);
+    }
+
+    /** 지우기: 어느 상태든. 대기 회차는 닫고 포스터는 지운 사진으로 (신청자가 있으면 거부는 신청 작업에서) */
+    @RequiresEventManager
+    @Transactional
+    public void delete(UUID eventId) {
+        Instant now = clock.instant();
+        EventStore.Row row = store.lock(eventId).row();
+        store.withdrawPending(row.id(), now);
+        store.delete(row.id(), now);
+    }
+
     /** 새 행사 검수 회차 + 서비스 관리자 알림 */
     private void submit(long eventId, long userId, Instant now) {
-        long revision = store.insertNewRevision(eventId, userId, now);
+        notifyAdmins(store.insertNewRevision(eventId, userId, now), userId, now);
+    }
+
+    private void notifyAdmins(long revision, long userId, Instant now) {
         notifications.write(store.serviceAdminsExcept(userId), NotificationType.EVENT_REVIEW_REQUESTED,
                 NotificationTarget.eventReview(revision), null, userId, now);
     }

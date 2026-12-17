@@ -12,11 +12,13 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.code.Region;
@@ -60,6 +62,33 @@ class EventController {
     EventDetail update(SceneAuthentication user, @PathVariable UUID eventId,
             @Valid @RequestBody EventEditRequest body) {
         return events.update(eventId, user, body.version(), body.event().toInput());
+    }
+
+    /** 취소: 공개된, 안 끝난 행사만. 되돌릴 수 없다 */
+    @PostMapping("/events/{eventId}/cancel")
+    ResponseEntity<Void> cancel(@PathVariable UUID eventId) {
+        events.cancel(eventId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/events/{eventId}")
+    ResponseEntity<Void> delete(@PathVariable UUID eventId) {
+        events.delete(eventId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 내가 연 개인 행사. {@code when} 기본은 다가오는 */
+    @GetMapping("/me/events/hosted")
+    EventQueryService.ManagedEvents hosted(SceneAuthentication user,
+            @RequestParam(defaultValue = "UPCOMING") EventQueryService.When when) {
+        return queries.hosted(user, when);
+    }
+
+    /** 동아리 명의 행사 (동아리 관리 권한) */
+    @GetMapping("/clubs/{clubId}/events")
+    EventQueryService.ManagedEvents clubEvents(@PathVariable UUID clubId,
+            @RequestParam(defaultValue = "UPCOMING") EventQueryService.When when) {
+        return queries.clubEvents(clubId, when);
     }
 
     // ── 요청 ──

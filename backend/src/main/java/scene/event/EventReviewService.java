@@ -52,8 +52,12 @@ public class EventReviewService {
      * @param ended 행사가 끝나 승인할 수 없음 (반려로 닫는다)
      */
     public record Item(UUID reviewId, RevisionKind kind, RevisionStatus status, int version, Instant submittedAt,
-            boolean ended, ReviewEvent event, @Nullable Reviewer reviewer, @Nullable Instant reviewedAt,
-            @Nullable String rejectReason) {
+            boolean ended, ReviewEvent event, @Nullable Change change, @Nullable Reviewer reviewer,
+            @Nullable Instant reviewedAt, @Nullable String rejectReason) {
+    }
+
+    /** 수정본의 바뀌기 전(지금 공개본) · 뒤. 검수 대기 수정본에만 싣는다 (처리 뒤에는 공개본이 이미 바뀌어 '전'이 없음) */
+    public record Change(EventFields before, EventFields after) {
     }
 
     public record ReviewEvent(UUID eventId, String title, EventKind kind, Instant startsAt, EventDetail.Host host) {
@@ -77,9 +81,15 @@ public class EventReviewService {
         JdbcClient.StatementSpec statement = jdbc.sql("""
                         SELECT r.id, r.public_id, r.kind, r.status, r.version, r.created_at, r.reviewed_at,
                                r.reject_reason, rv.nickname AS reviewer_nickname, r.reviewed_by_user_id,
-                               e.public_id AS event_public_id, e.title, e.kind AS event_kind, e.starts_at, e.ends_at,
+                               e.public_id AS event_public_id, e.title, e.kind AS event_kind,
                                c.public_id AS club_public_id, c.name AS club_name, cu.nickname AS creator_nickname,
-                               cu.status AS creator_status
+                               cu.status AS creator_status,
+                               e.starts_at AS e_starts_at, e.ends_at AS e_ends_at, e.region AS e_region,
+                               e.place_name AS e_place_name, e.address AS e_address, e.apply_method AS e_apply_method,
+                               e.onsite_also AS e_onsite_also, e.external_url AS e_external_url,
+                               r.starts_at AS c_starts_at, r.ends_at AS c_ends_at, r.region AS c_region,
+                               r.place_name AS c_place_name, r.address AS c_address, r.apply_method AS c_apply_method,
+                               r.onsite_also AS c_onsite_also, r.external_url AS c_external_url
                         FROM event_revisions r
                         JOIN events e ON e.id = r.event_id
                         JOIN users cu ON cu.id = e.created_by_user_id
@@ -105,12 +115,16 @@ public class EventReviewService {
             Reviewer reviewer = rs.wasNull() ? null : new Reviewer(rs.getString("reviewer_nickname"));
             UUID reviewId = rs.getObject("public_id", UUID.class);
             ids.put(reviewId, rs.getLong("id"));
-            return new Item(reviewId, RevisionKind.valueOf(rs.getString("kind")),
-                    RevisionStatus.valueOf(rs.getString("status")), rs.getInt("version"),
-                    EventStore.instant(rs, "created_at"), !EventStore.instant(rs, "ends_at").isAfter(now),
+            RevisionKind kind = RevisionKind.valueOf(rs.getString("kind"));
+            RevisionStatus status = RevisionStatus.valueOf(rs.getString("status"));
+            EventFields published = EventStore.fields(rs, "e_");
+            Change change = kind == RevisionKind.CHANGE && status == RevisionStatus.REVIEW
+                    ? new Change(published, EventStore.fields(rs, "c_")) : null;
+            return new Item(reviewId, kind, status, rs.getInt("version"),
+                    EventStore.instant(rs, "created_at"), !published.endsAt().isAfter(now),
                     new ReviewEvent(rs.getObject("event_public_id", UUID.class), rs.getString("title"),
-                            EventKind.valueOf(rs.getString("event_kind")), EventStore.instant(rs, "starts_at"), host),
-                    reviewer, EventStore.nullableInstant(rs, "reviewed_at"), rs.getString("reject_reason"));
+                            EventKind.valueOf(rs.getString("event_kind")), published.startsAt(), host),
+                    change, reviewer, EventStore.nullableInstant(rs, "reviewed_at"), rs.getString("reject_reason"));
         }).list();
         if (items.size() <= PAGE) {
             return new Page(items, null);
@@ -119,7 +133,7 @@ public class EventReviewService {
         return new Page(List.copyOf(page), IdCursor.encode(ids.get(page.getLast().reviewId())));
     }
 
-    /** 승인: 새 행사는 공개, 수정본은 다음 작업. {@code version}은 관리자가 본 회차 판 */
+    /** 승인: 새 행사는 공개, 수정본은 8칸을 공개본에 덮어씀. {@code version}은 관리자가 본 회차 판 */
     @RequiresServiceAdmin
     @Transactional
     public void approve(UUID reviewId, long adminId, int version) {
@@ -143,15 +157,19 @@ public class EventReviewService {
         EventStore.Row event = store.lock(eventId);
         Revision revision = jdbc.sql("""
                         SELECT r.id, r.kind, r.status, r.version, r.submitted_by_user_id, r.reviewed_at,
-                               r.reviewed_by_user_id, u.nickname AS reviewer_nickname
+                               r.reviewed_by_user_id, u.nickname AS reviewer_nickname, %s
                         FROM event_revisions r LEFT JOIN users u ON u.id = r.reviewed_by_user_id
                         WHERE r.public_id = :review
-                        """)
+                        """.formatted(EventStore.CHANGE_COLUMNS))
                 .param("review", reviewId)
-                .query((rs, n) -> new Revision(rs.getLong("id"), RevisionKind.valueOf(rs.getString("kind")),
-                        RevisionStatus.valueOf(rs.getString("status")), rs.getInt("version"),
-                        rs.getLong("submitted_by_user_id"), EventStore.nullableInstant(rs, "reviewed_at"),
-                        rs.getObject("reviewed_by_user_id") == null ? null : rs.getString("reviewer_nickname")))
+                .query((rs, n) -> {
+                    RevisionKind kind = RevisionKind.valueOf(rs.getString("kind"));
+                    return new Revision(rs.getLong("id"), kind, RevisionStatus.valueOf(rs.getString("status")),
+                            rs.getInt("version"), rs.getLong("submitted_by_user_id"),
+                            EventStore.nullableInstant(rs, "reviewed_at"),
+                            rs.getObject("reviewed_by_user_id") == null ? null : rs.getString("reviewer_nickname"),
+                            kind == RevisionKind.CHANGE ? EventStore.changeFields(rs) : null);
+                })
                 .single();
         if (revision.status() != RevisionStatus.REVIEW) {
             Map<String, Object> done = new HashMap<>();
@@ -168,6 +186,10 @@ public class EventReviewService {
         boolean approve = rejectReason == null;
         if (approve && !event.fields().endsAt().isAfter(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
+        }
+        if (approve && revision.fields() != null && !revision.fields().startsAt().isAfter(now)) {
+            // 수정본의 새 일시가 그새 지남: 지난 일시로 바꾸지 않는다 (FN-9). 반려로 닫는다
+            throw EventService.invalid("startsAt", "수정본의 일시가 이미 지났습니다. 반려해 주세요");
         }
         int updated = jdbc.sql("""
                         UPDATE event_revisions
@@ -198,8 +220,9 @@ public class EventReviewService {
                     .param("now", Timestamp.from(now))
                     .param("id", eventId)
                     .update();
-        } else {
-            throw new IllegalStateException("수정본 회차는 아직 만들지 않는다");
+        } else if (approve) {
+            // 행사 행을 잠갔고, 대기 수정본이 있는 동안 8칸을 바꾸는 다른 길(관리자 직접 수정)은 회차를 닫는다
+            store.applyFields(eventId, revision.fields(), now);
         }
         notifications.write(store.activeUsers(List.of(event.createdBy(), revision.submittedBy()), adminId),
                 approve ? NotificationType.EVENT_APPROVED : NotificationType.EVENT_REJECTED,
@@ -207,6 +230,6 @@ public class EventReviewService {
     }
 
     private record Revision(long id, RevisionKind kind, RevisionStatus status, int version, long submittedBy,
-            @Nullable Instant reviewedAt, @Nullable String reviewerNickname) {
+            @Nullable Instant reviewedAt, @Nullable String reviewerNickname, @Nullable EventFields fields) {
     }
 }

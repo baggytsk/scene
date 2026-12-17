@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -226,15 +227,7 @@ class EventStore {
                 .param("now", Timestamp.from(now))
                 .param("id", eventId);
         if (fields != null) {
-            statement = statement
-                    .param("startsAt", Timestamp.from(fields.startsAt()))
-                    .param("endsAt", Timestamp.from(fields.endsAt()))
-                    .param("region", fields.region().name())
-                    .param("placeName", fields.placeName())
-                    .param("address", fields.address())
-                    .param("applyMethod", fields.applyMethod().name())
-                    .param("onsiteAlso", fields.onsiteAlso())
-                    .param("externalUrl", fields.externalUrl());
+            statement = bindFields(statement, fields);
         }
         statement.update();
     }
@@ -300,6 +293,124 @@ class EventStore {
                 .param("user", userId)
                 .param("now", Timestamp.from(now))
                 .update();
+    }
+
+    /** 승인된 행사의 검수 대기 수정본 */
+    record Change(long id, int version, EventFields fields) {
+    }
+
+    static final String CHANGE_COLUMNS = """
+            r.starts_at, r.ends_at, r.region, r.place_name, r.address, r.apply_method, r.onsite_also, r.external_url
+            """;
+
+    /** 수정본 8칸 (열 이름은 행사와 같다) */
+    static EventFields changeFields(ResultSet rs) throws SQLException {
+        return fields(rs, "");
+    }
+
+    /** 8칸을 {@code prefix}가 붙은 열 이름으로 읽는다 (한 질의에 행사 · 수정본을 함께 읽을 때) */
+    static EventFields fields(ResultSet rs, String prefix) throws SQLException {
+        return new EventFields(instant(rs, prefix + "starts_at"), instant(rs, prefix + "ends_at"),
+                Region.valueOf(rs.getString(prefix + "region")), rs.getString(prefix + "place_name"),
+                rs.getString(prefix + "address"), ApplyMethod.valueOf(rs.getString(prefix + "apply_method")),
+                rs.getBoolean(prefix + "onsite_also"), rs.getString(prefix + "external_url"));
+    }
+
+    Optional<Change> pendingChange(long eventId) {
+        return jdbc.sql("SELECT r.id, r.version, " + CHANGE_COLUMNS
+                        + " FROM event_revisions r WHERE r.event_id = :event AND r.status = 'REVIEW' AND r.kind = 'CHANGE'")
+                .param("event", eventId)
+                .query((rs, n) -> new Change(rs.getLong("id"), rs.getInt("version"), changeFields(rs)))
+                .optional();
+    }
+
+    /** 수정본 회차를 만든다. 회차 내부 ID */
+    long insertChange(long eventId, long submittedBy, EventFields f, Instant now) {
+        return bindFields(jdbc.sql("""
+                        INSERT INTO event_revisions (event_id, kind, submitted_by_user_id, starts_at, ends_at, region,
+                                                     place_name, address, apply_method, onsite_also, external_url,
+                                                     created_at, updated_at)
+                        VALUES (:event, 'CHANGE', :user, :startsAt, :endsAt, :region, :placeName, :address,
+                                :applyMethod, :onsiteAlso, :externalUrl, :now, :now)
+                        RETURNING id
+                        """), f)
+                .param("event", eventId)
+                .param("user", submittedBy)
+                .param("now", Timestamp.from(now))
+                .query(Long.class)
+                .single();
+    }
+
+    /** 대기 중인 수정본을 고친다: 판 +1, 낸 사람은 마지막으로 고친 사람 (관리자 알림은 다시 보내지 않음) */
+    void updateChange(long revisionId, long submittedBy, EventFields f, Instant now) {
+        bindFields(jdbc.sql("""
+                        UPDATE event_revisions
+                        SET starts_at = :startsAt, ends_at = :endsAt, region = :region, place_name = :placeName,
+                            address = :address, apply_method = :applyMethod, onsite_also = :onsiteAlso,
+                            external_url = :externalUrl, version = version + 1, submitted_by_user_id = :user,
+                            updated_at = :now
+                        WHERE id = :id AND status = 'REVIEW'
+                        """), f)
+                .param("user", submittedBy)
+                .param("now", Timestamp.from(now))
+                .param("id", revisionId)
+                .update();
+    }
+
+    /** 검수 대기 회차를 닫는다 (수정본 되돌림 · 관리자 직접 수정 · 취소 · 지우기) */
+    void withdrawPending(long eventId, Instant now) {
+        jdbc.sql("""
+                        UPDATE event_revisions SET status = 'WITHDRAWN', updated_at = :now
+                        WHERE event_id = :event AND status = 'REVIEW'
+                        """)
+                .param("event", eventId)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** 승인된 수정본의 8칸으로 공개본을 덮어쓴다 */
+    void applyFields(long eventId, EventFields f, Instant now) {
+        bindFields(jdbc.sql("""
+                        UPDATE events
+                        SET starts_at = :startsAt, ends_at = :endsAt, region = :region, place_name = :placeName,
+                            address = :address, apply_method = :applyMethod, onsite_also = :onsiteAlso,
+                            external_url = :externalUrl, version = version + 1, updated_at = :now
+                        WHERE id = :id
+                        """), f)
+                .param("now", Timestamp.from(now))
+                .param("id", eventId)
+                .update();
+    }
+
+    void cancel(long eventId, Instant now) {
+        jdbc.sql("""
+                        UPDATE events SET status = 'CANCELED', canceled_at = :now, version = version + 1, updated_at = :now
+                        WHERE id = :id
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("id", eventId)
+                .update();
+    }
+
+    /** 지운 표시. 포스터는 공개 주소가 남지 않게 지운 사진으로 (행은 기록으로 남김) */
+    void delete(long eventId, Instant now) {
+        photos.discardEventPhotos(eventId, posters(eventId).stream().map(Poster::id).toList());
+        jdbc.sql("UPDATE events SET deleted_at = :now, version = version + 1, updated_at = :now WHERE id = :id")
+                .param("now", Timestamp.from(now))
+                .param("id", eventId)
+                .update();
+    }
+
+    private static JdbcClient.StatementSpec bindFields(JdbcClient.StatementSpec statement, EventFields f) {
+        return statement
+                .param("startsAt", Timestamp.from(f.startsAt()))
+                .param("endsAt", Timestamp.from(f.endsAt()))
+                .param("region", f.region().name())
+                .param("placeName", f.placeName())
+                .param("address", f.address())
+                .param("applyMethod", f.applyMethod().name())
+                .param("onsiteAlso", f.onsiteAlso())
+                .param("externalUrl", f.externalUrl());
     }
 
     /** 검수 요청을 받을 서비스 관리자 (활동 회원, 낸 사람 빼고) */

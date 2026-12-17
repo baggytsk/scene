@@ -87,6 +87,7 @@ public enum ErrorCode {
     EVENT_STALE(HttpStatus.CONFLICT, "다른 사람이 먼저 행사를 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요."),
     EVENT_CANCELED(HttpStatus.CONFLICT, "취소된 행사입니다."),
     EVENT_ENDED(HttpStatus.CONFLICT, "이미 끝난 행사입니다."),
+    EVENT_NOT_PUBLISHED(HttpStatus.CONFLICT, "공개된 행사만 취소할 수 있습니다."),
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "검수 요청을 찾을 수 없습니다."),
     REVIEW_ALREADY_DONE(HttpStatus.CONFLICT, "이미 처리된 검수 요청입니다."),
     REVIEW_STALE(HttpStatus.CONFLICT, "내용이 바뀌었습니다. 새로 고친 뒤 다시 확인해 주세요.");

@@ -36,8 +36,10 @@ public record EventDetail(UUID eventId, EventStatus status, EventKind kind, Stri
      * @param manageable 지금 이 행사를 고칠 수 있나 (서비스 관리자는 볼 수만 있다)
      * @param version    고치기 요청에 보낼 판
      * @param review     마지막 검수 회차
+     * @param form       수정 화면에 채울 검수 대상 8칸: 대기 중인 수정본이 있으면 그 값, 없으면 지금 값.
+     *                   공개본으로 채워 그대로 보내면 대기 수정본이 되돌려진다
      */
-    public record Manage(boolean manageable, int version, @Nullable Review review) {
+    public record Manage(boolean manageable, int version, @Nullable Review review, EventFields form) {
     }
 
     /** @param version 승인 · 반려에 보낼 판 (서비스 관리자가 본 내용) */

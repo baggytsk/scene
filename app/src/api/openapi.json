@@ -408,7 +408,7 @@
     },
     "/clubs/{clubId}" : {
       "delete" : {
-        "operationId" : "delete_2",
+        "operationId" : "delete_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -515,7 +515,7 @@
     },
     "/clubs/{clubId}/applications/me" : {
       "delete" : {
-        "operationId" : "cancel",
+        "operationId" : "cancel_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -596,6 +596,42 @@
           }
         },
         "tags" : [ "membership-controller" ]
+      }
+    },
+    "/clubs/{clubId}/events" : {
+      "get" : {
+        "operationId" : "clubEvents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "when",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "UPCOMING",
+            "enum" : [ "UPCOMING", "PAST" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManagedEvents"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
       }
     },
     "/clubs/{clubId}/history/members" : {
@@ -997,7 +1033,7 @@
     },
     "/clubs/{clubId}/posts/{postId}" : {
       "delete" : {
-        "operationId" : "delete_1",
+        "operationId" : "delete_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2173,7 +2209,7 @@
     },
     "/clubs/{clubId}/roles/{roleId}" : {
       "delete" : {
-        "operationId" : "delete",
+        "operationId" : "delete_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2412,6 +2448,24 @@
       }
     },
     "/events/{eventId}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      },
       "get" : {
         "operationId" : "detail",
         "parameters" : [ {
@@ -2473,6 +2527,26 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/events/{eventId}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/me" : {
       "get" : {
         "operationId" : "me",
@@ -2507,6 +2581,34 @@
           }
         },
         "tags" : [ "membership-controller" ]
+      }
+    },
+    "/me/events/hosted" : {
+      "get" : {
+        "operationId" : "hosted",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "when",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "UPCOMING",
+            "enum" : [ "UPCOMING", "PAST" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManagedEvents"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
       }
     },
     "/me/notifications" : {
@@ -3439,6 +3541,40 @@
         },
         "required" : [ "event", "version" ]
       },
+      "EventFields" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "applyMethod" : {
+            "type" : "string",
+            "enum" : [ "IN_APP", "EXTERNAL", "ONSITE" ]
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "externalUrl" : {
+            "type" : "string"
+          },
+          "onsiteAlso" : {
+            "type" : "boolean"
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "address", "applyMethod", "endsAt", "onsiteAlso", "placeName", "region", "startsAt" ]
+      },
       "ExchangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -3549,6 +3685,9 @@
       "Manage" : {
         "type" : "object",
         "properties" : {
+          "form" : {
+            "$ref" : "#/components/schemas/EventFields"
+          },
           "manageable" : {
             "type" : "boolean"
           },
@@ -3560,7 +3699,68 @@
             "format" : "int32"
           }
         },
-        "required" : [ "manageable", "version" ]
+        "required" : [ "form", "manageable", "version" ]
+      },
+      "ManagedEvent" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+          },
+          "posterThumbnailUrl" : {
+            "type" : "string"
+          },
+          "review" : {
+            "$ref" : "#/components/schemas/ManagedReview"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "PUBLISHED", "REJECTED", "CANCELED" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "eventId", "kind", "startsAt", "status", "title" ]
+      },
+      "ManagedEvents" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ManagedEvent"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ManagedReview" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "NEW", "CHANGE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "APPROVED", "REJECTED", "WITHDRAWN" ]
+          }
+        },
+        "required" : [ "kind", "status" ]
       },
       "Me" : {
         "type" : "object",
