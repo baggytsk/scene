@@ -49,5 +49,9 @@ public enum NotificationType {
     /** 검수 승인 → 등록한 사람 · 낸 사람 */
     EVENT_APPROVED,
     /** 검수 반려 (사유) → 등록한 사람 · 낸 사람 */
-    EVENT_REJECTED
+    EVENT_REJECTED,
+    /** 행사에 댓글 → 행사 관리자 (쓴 사람이 행사 관리자면 없음) */
+    EVENT_COMMENTED,
+    /** 행사 댓글에 답글 → 부모 댓글 작성자 */
+    EVENT_COMMENT_REPLIED
 }

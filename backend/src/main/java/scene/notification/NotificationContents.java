@@ -83,6 +83,7 @@ public class NotificationContents {
         Map<Long, RecurrenceRow> recurrences = recurrences(ids(sources, NotificationTarget.Kind.RECURRENCE));
         Map<Long, PostRow> posts = posts(ids(sources, NotificationTarget.Kind.POST));
         Map<Long, ReviewRow> reviews = reviews(ids(sources, NotificationTarget.Kind.EVENT_REVIEW));
+        Map<Long, EventRow> events = events(ids(sources, NotificationTarget.Kind.EVENT));
         Map<Long, String> actors = nicknames(sources.stream().map(Source::actorUserId)
                 .filter(id -> id != null).toList());
         Map<String, String> clubNicknames = clubNicknames(sources, posts);
@@ -95,6 +96,7 @@ public class NotificationContents {
                 case RECURRENCE -> recurrence(source, recurrences.get(source.targetId()));
                 case POST -> post(source, posts.get(source.targetId()), actors, clubNicknames);
                 case EVENT_REVIEW -> eventReview(source, reviews.get(source.targetId()));
+                case EVENT -> event(source, events.get(source.targetId()), actors);
             });
         }
         return result;
@@ -222,6 +224,22 @@ public class NotificationContents {
     }
 
     /** 제목은 20자까지 (넘으면 뒤에 …) */
+    private static Content event(Source source, @Nullable EventRow e, Map<Long, String> actors) {
+        if (e == null) {
+            return new Content(SERVICE_TITLE, "삭제된 행사예요", null, null);
+        }
+        String actor = nickname(source.actorUserId() == null ? null : actors.get(source.actorUserId()));
+        String body = switch (source.type()) {
+            case EVENT_COMMENTED -> actor + "님이 '" + shortTitle(e.title()) + "'에 댓글을 달았어요";
+            case EVENT_COMMENT_REPLIED -> actor + "님이 내 댓글에 답글을 달았어요";
+            default -> throw unexpected(source);
+        };
+        NotificationClub club = e.club() == null || e.club().deleted() ? null : e.club().ref();
+        NotificationLink link = e.deleted() ? null
+                : new NotificationLink(NotificationLink.Kind.EVENT, null, null, null, null, e.publicId());
+        return new Content(SERVICE_TITLE, body, club, link);
+    }
+
     static String shortTitle(String title) {
         return shorten(title, 20);
     }
@@ -356,6 +374,29 @@ public class NotificationContents {
         return result;
     }
 
+    private Map<Long, EventRow> events(Set<Long> ids) {
+        Map<Long, EventRow> result = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("""
+                            SELECT e.id, e.public_id, e.title, e.deleted_at IS NOT NULL AS event_deleted,
+                                   c.public_id AS club_public_id, c.name AS club_name, c.deleted_at IS NOT NULL AS deleted
+                            FROM events e
+                            LEFT JOIN clubs c ON c.id = e.host_club_id
+                            WHERE e.id IN (:ids)
+                            """)
+                    .param("ids", ids)
+                    .query((rs, n) -> {
+                        UUID clubId = rs.getObject("club_public_id", UUID.class);
+                        return result.put(rs.getLong("id"), new EventRow(rs.getObject("public_id", UUID.class),
+                                rs.getString("title"), rs.getBoolean("event_deleted"),
+                                clubId == null ? null : new ClubRow(clubId, rs.getString("club_name"),
+                                        rs.getBoolean("deleted"))));
+                    })
+                    .list();
+        }
+        return result;
+    }
+
     /** 글 알림의 행위자 동아리 닉네임. 키 "{동아리 내부 ID}:{회원 내부 ID}", 동아리 닉네임이 없으면 빠진다 (→ 전역) */
     private Map<String, String> clubNicknames(Collection<Source> sources, Map<Long, PostRow> posts) {
         Set<Long> clubs = new HashSet<>();
@@ -414,6 +455,9 @@ public class NotificationContents {
 
     private record ReviewRow(UUID eventPublicId, String title, boolean change, @Nullable String rejectReason,
             boolean deleted, @Nullable ClubRow club) {
+    }
+
+    private record EventRow(UUID publicId, String title, boolean deleted, @Nullable ClubRow club) {
     }
 
     private record PostRow(UUID publicId, long clubId, String title, boolean deleted, ClubRow club) {
