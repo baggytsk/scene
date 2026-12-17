@@ -478,7 +478,7 @@
         "tags" : [ "membership-controller" ]
       },
       "post" : {
-        "operationId" : "apply",
+        "operationId" : "apply_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -515,7 +515,7 @@
     },
     "/clubs/{clubId}/applications/me" : {
       "delete" : {
-        "operationId" : "cancel_1",
+        "operationId" : "cancel_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -2582,6 +2582,125 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/events/{eventId}/application-form" : {
+      "get" : {
+        "operationId" : "form",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationFormView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-application-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveForm",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FormRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationFormView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-application-controller" ]
+      }
+    },
+    "/events/{eventId}/applications" : {
+      "post" : {
+        "operationId" : "apply",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventApplyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-application-controller" ]
+      }
+    },
+    "/events/{eventId}/applications/me" : {
+      "delete" : {
+        "operationId" : "cancel_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-application-controller" ]
+      }
+    },
     "/events/{eventId}/cancel" : {
       "post" : {
         "operationId" : "cancel",
@@ -2800,6 +2919,41 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/me/applications" : {
+      "get" : {
+        "operationId" : "mine",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "scope",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "UPCOMING",
+            "enum" : [ "UPCOMING", "PAST" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyApplications"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-application-controller" ]
       }
     },
     "/me/clubs" : {
@@ -3198,6 +3352,103 @@
         },
         "required" : [ "appliedAt", "nickname", "previouslyKicked", "realName", "userId" ]
       },
+      "ApplicationCreated" : {
+        "type" : "object",
+        "properties" : {
+          "applicationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "applicationId", "appliedAt", "ticketId" ]
+      },
+      "ApplicationFormManage" : {
+        "type" : "object",
+        "properties" : {
+          "hasApplicants" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "hasApplicants", "version" ]
+      },
+      "ApplicationFormView" : {
+        "type" : "object",
+        "properties" : {
+          "bankAccount" : {
+            "$ref" : "#/components/schemas/BankAccount"
+          },
+          "closesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "collectAffiliation" : {
+            "type" : "boolean"
+          },
+          "collectContact" : {
+            "type" : "boolean"
+          },
+          "consentVersion" : {
+            "type" : "string"
+          },
+          "manage" : {
+            "$ref" : "#/components/schemas/ApplicationFormManage"
+          },
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Question"
+            }
+          },
+          "tickets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApplicationTicket"
+            }
+          }
+        },
+        "required" : [ "collectAffiliation", "collectContact", "consentVersion", "questions", "tickets" ]
+      },
+      "ApplicationTicket" : {
+        "type" : "object",
+        "properties" : {
+          "appliedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remaining" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "price", "ticketId" ]
+      },
       "ApplyRequest" : {
         "type" : "object",
         "properties" : {
@@ -3279,6 +3530,45 @@
           }
         },
         "required" : [ "host" ]
+      },
+      "BankAccount" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "bankName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountHolder", "accountNumber", "bankName" ]
+      },
+      "BankAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountHolder" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "accountNumber" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "[0-9-]+"
+          },
+          "bankName" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          }
+        },
+        "required" : [ "accountHolder", "accountNumber", "bankName" ]
       },
       "BlockRequest" : {
         "type" : "object",
@@ -3587,6 +3877,72 @@
         },
         "required" : [ "name", "region", "type" ]
       },
+      "EventApply" : {
+        "type" : "object",
+        "properties" : {
+          "closesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "mine" : {
+            "$ref" : "#/components/schemas/MyApplicationRef"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PREPARING", "OPEN", "CLOSED", "FULL" ]
+          },
+          "tickets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApplicationTicket"
+            }
+          }
+        },
+        "required" : [ "state", "tickets" ]
+      },
+      "EventApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "affiliation" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "agreed" : {
+            "type" : "boolean"
+          },
+          "answers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "contact" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "[0-9+\\- ]+"
+          },
+          "depositConfirmed" : {
+            "type" : "boolean"
+          },
+          "depositorName" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "realName" : {
+            "type" : "string"
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "agreed", "ticketId" ]
+      },
       "EventBody" : {
         "type" : "object",
         "properties" : {
@@ -3781,6 +4137,9 @@
           "address" : {
             "type" : "string"
           },
+          "apply" : {
+            "$ref" : "#/components/schemas/EventApply"
+          },
           "applyMethod" : {
             "type" : "string",
             "enum" : [ "IN_APP", "EXTERNAL", "ONSITE" ]
@@ -3956,6 +4315,45 @@
             "type" : "string"
           }
         }
+      },
+      "FormRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bankAccount" : {
+            "$ref" : "#/components/schemas/BankAccountRequest"
+          },
+          "closesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "collectAffiliation" : {
+            "type" : "boolean"
+          },
+          "collectContact" : {
+            "type" : "boolean"
+          },
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuestionRequest"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          },
+          "tickets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TicketRequest"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "collectAffiliation", "collectContact", "questions", "tickets", "version" ]
       },
       "Host" : {
         "type" : "object",
@@ -4243,6 +4641,75 @@
         },
         "required" : [ "action", "createdAt", "user" ]
       },
+      "MyApplication" : {
+        "type" : "object",
+        "properties" : {
+          "applicationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cancelReason" : {
+            "type" : "string",
+            "enum" : [ "SELF", "WITHDRAWAL", "SUSPENSION" ]
+          },
+          "canceledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "event" : {
+            "$ref" : "#/components/schemas/MyEvent"
+          },
+          "price" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "APPLIED", "CANCELED" ]
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ticketName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "applicationId", "appliedAt", "event", "price", "status", "ticketId", "ticketName" ]
+      },
+      "MyApplicationRef" : {
+        "type" : "object",
+        "properties" : {
+          "applicationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "applicationId", "ticketId" ]
+      },
+      "MyApplications" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyApplication"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
       "MyClub" : {
         "type" : "object",
         "properties" : {
@@ -4279,6 +4746,41 @@
           }
         },
         "required" : [ "clubId", "name", "owner", "status", "type" ]
+      },
+      "MyEvent" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "posterThumbnailUrl" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "PUBLISHED", "REJECTED", "CANCELED" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "eventId", "kind", "placeName", "startsAt", "status", "title" ]
       },
       "MyMembership" : {
         "type" : "object",
@@ -4469,7 +4971,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED" ]
+            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -4878,6 +5380,64 @@
           }
         },
         "required" : [ "platform", "token" ]
+      },
+      "Question" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SHORT", "CHOICE" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "questionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kind", "label", "options", "questionId", "required" ]
+      },
+      "QuestionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SHORT", "CHOICE" ]
+          },
+          "label" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 50,
+              "minLength" : 0,
+              "pattern" : "[^\\p{Cntrl}]*"
+            }
+          },
+          "questionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kind", "label", "required" ]
       },
       "RealNameRequest" : {
         "type" : "object",
@@ -5523,6 +6083,34 @@
           }
         },
         "required" : [ "required", "title", "type", "url", "version" ]
+      },
+      "TicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : 1
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "price" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000000,
+            "minimum" : 0
+          },
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "name", "price" ]
       },
       "Timetable" : {
         "type" : "object",

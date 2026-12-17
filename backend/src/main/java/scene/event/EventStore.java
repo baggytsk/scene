@@ -80,6 +80,44 @@ class EventStore {
         return new Locked(row, content(row));
     }
 
+    /** 잠그지 않고 읽는다. 없거나 지웠으면 404 */
+    Row find(UUID eventId) {
+        return jdbc.sql("SELECT " + EVENT_COLUMNS + " FROM events e WHERE e.public_id = :event")
+                .param("event", eventId)
+                .query((rs, n) -> row(rs))
+                .optional()
+                .filter(r -> !r.deleted())
+                .orElseThrow(() -> new SceneException(ErrorCode.EVENT_NOT_FOUND));
+    }
+
+    Row find(long eventId) {
+        return jdbc.sql("SELECT " + EVENT_COLUMNS + " FROM events e WHERE e.id = :event")
+                .param("event", eventId)
+                .query((rs, n) -> row(rs))
+                .single();
+    }
+
+    /**
+     * 행사 행을 {@code FOR SHARE}로 (신청 · 본인 취소: 서로는 막지 않고 양식 저장 · 취소 · 지우기의 {@code FOR UPDATE}와 겹친다).
+     * 없거나 지웠으면 404
+     */
+    Row lockShared(UUID eventId) {
+        return jdbc.sql("SELECT " + EVENT_COLUMNS + " FROM events e WHERE e.public_id = :event FOR SHARE")
+                .param("event", eventId)
+                .query((rs, n) -> row(rs))
+                .optional()
+                .filter(r -> !r.deleted())
+                .orElseThrow(() -> new SceneException(ErrorCode.EVENT_NOT_FOUND));
+    }
+
+    /** 편집 판만 올린다 (신청 양식 저장: 같은 판을 본 다른 운영진의 저장을 거부하게) */
+    void touch(long eventId, Instant now) {
+        jdbc.sql("UPDATE events SET version = version + 1, updated_at = :now WHERE id = :id")
+                .param("now", Timestamp.from(now))
+                .param("id", eventId)
+                .update();
+    }
+
     /** 내부 ID로 잠근다 (검수 처리: 회차에서 행사로) */
     Row lock(long eventId) {
         return jdbc.sql("SELECT " + EVENT_COLUMNS + " FROM events e WHERE e.id = :event FOR UPDATE")

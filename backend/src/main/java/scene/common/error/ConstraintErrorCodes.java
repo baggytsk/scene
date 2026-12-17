@@ -29,7 +29,9 @@ public final class ConstraintErrorCodes {
             "resources_club_name_key", ErrorCode.RESOURCE_NAME_TAKEN,
             "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT,
             // 다른 행사의 포스터: 서비스가 이 행사의 사진만 다시 쓰게 막지만, 혹시 터지면 쓸 수 없는 사진으로
-            "event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE);
+            "event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE,
+            // 같은 사람이 동시에 두 번 신청
+            "event_applications_one_applied_idx", ErrorCode.APPLICATION_EXISTS);
 
     /** 사용자 입력으로는 터지지 않는 제약 (서버가 만드는 값이거나 서비스가 먼저 막는다). 터지면 500 */
     static final Set<String> NOT_FROM_USER_INPUT = Set.of(
@@ -157,7 +159,20 @@ public final class ConstraintErrorCodes {
             "event_comments_public_id_key", "event_comments_public_id_v7_check", "event_comments_event_id_id_key",
             "event_comments_event_fkey", "event_comments_parent_fkey", "event_comments_author_fkey",
             "event_comments_body_length_check", "event_comments_body_nfc_check", "event_comments_pkey",
-            "event_comment_likes_pkey", "event_comment_likes_comment_fkey", "event_comment_likes_user_fkey");
+            "event_comment_likes_pkey", "event_comment_likes_comment_fkey", "event_comment_likes_user_fkey",
+            // 행사 신청 (V18): 키는 서버가 만들고, 행사 행을 잠근 뒤 확인하며, 값은 입력 검증 · 서비스가 먼저 막는다.
+            // 정원은 조건부 UPDATE가 지키고 count CHECK는 마지막 안전판
+            "event_application_forms_pkey", "event_application_forms_event_fkey",
+            "event_application_forms_questions_check", "event_application_forms_account_check",
+            "event_ticket_types_pkey", "event_ticket_types_public_id_key", "event_ticket_types_public_id_v7_check",
+            "event_ticket_types_event_id_id_key", "event_ticket_types_event_fkey", "event_ticket_types_position_check",
+            "event_ticket_types_name_check", "event_ticket_types_price_check", "event_ticket_types_capacity_check",
+            "event_ticket_types_count_check",
+            "event_applications_pkey", "event_applications_public_id_key", "event_applications_public_id_v7_check",
+            "event_applications_event_fkey", "event_applications_ticket_fkey", "event_applications_user_fkey",
+            "event_applications_status_check", "event_applications_cancel_check", "event_applications_price_check",
+            "event_applications_answers_check",
+            "event_roster_exports_pkey", "event_roster_exports_event_fkey", "event_roster_exports_user_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

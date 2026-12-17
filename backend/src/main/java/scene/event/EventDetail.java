@@ -10,7 +10,8 @@ import scene.common.code.Region;
 /**
  * 행사 상세 (FN-69 · FN-9). 실명 · 계좌는 싣지 않는다.
  * {@code manage}는 행사 관리자 · 서비스 관리자에게만 (검수 상태 · 고칠 때 보낼 판).
- * {@code commentCount}는 살아 있는 댓글 · 답글 수, {@code likedByMe}는 비로그인이면 거짓
+ * {@code commentCount}는 살아 있는 댓글 · 답글 수, {@code likedByMe}는 비로그인이면 거짓.
+ * {@code apply}는 앱 안 신청 행사의 신청 칸 (아니면 비움)
  */
 public record EventDetail(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
         Instant endsAt, Region region, String placeName, String address, boolean paid, ApplyMethod applyMethod,
@@ -18,7 +19,7 @@ public record EventDetail(UUID eventId, EventStatus status, EventKind kind, Stri
         @Nullable String description, @Nullable String eligibility, @Nullable String notes,
         @Nullable String instagramUrl, @Nullable String lineup, Host host, @Nullable Instant publishedAt,
         @Nullable Instant canceledAt, long likeCount, long commentCount, boolean likedByMe,
-        @Nullable Manage manage) {
+        ApplicationView.@Nullable EventApply apply, @Nullable Manage manage) {
 
     /** 포스터 한 장 (공개 사진, 순서대로) */
     public record Poster(UUID photoId, String url, String thumbnailUrl) {
