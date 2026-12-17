@@ -122,6 +122,10 @@ public final class SecurityRules {
                 // 행사 만들기 · 고치기: 활동 회원 + 메서드의 행사 관리자 확인
                 .requestMatchers(POST, "/events").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
+                // 행사 취소 · 지우기 · 내가 연 행사 · 동아리 행사: 활동 회원 + 메서드의 행사 관리자 · 동아리 권한 확인
+                .requestMatchers(POST, "/events/{eventId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(GET, "/me/events/hosted", "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 검수: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
                 .requestMatchers(GET, "/admin/reviews").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(POST, "/admin/reviews/{reviewId}/approve", "/admin/reviews/{reviewId}/reject")
