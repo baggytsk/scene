@@ -1,0 +1,427 @@
+package scene.event;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import scene.TestcontainersConfiguration;
+import scene.auth.ClientType;
+import scene.common.time.SceneTime;
+import scene.photo.InMemoryPhotoStorage;
+import scene.support.MutableClock;
+import scene.support.TestClockConfiguration;
+import scene.support.TestTokens;
+import scene.support.TruncateTables;
+import scene.user.UserStatus;
+
+/** 행사 목록 · 캘린더 · 좋아요 · 댓글 (FN-69 · FN-26). 행사는 서비스 관리자가 만들어 바로 공개한다 */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, TestTokens.class, TestClockConfiguration.class,
+        InMemoryPhotoStorage.class})
+@ExtendWith(MutableClock.Reset.class)
+@TruncateTables
+class EventBrowseApiTest {
+
+    static final LocalDate TODAY = SceneTime.date(MutableClock.BASE);
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    TestTokens testTokens;
+
+    // ── 목록 · 캘린더 ──
+
+    @Test
+    void 기간과_겹치는_공개_행사만_시작순으로_다음_창_날짜와_함께() throws Exception {
+        TestTokens.Login admin = admin();
+        String a = publish(admin, event("BATTLE", "A", at(1, 19), at(1, 22), "LOCKING"));
+        String c = publish(admin, event("WORKSHOP", "C", at(2, 20), at(4, 0), "POPPING"));
+        String f = publish(admin, event("PARTY", "F", at(2, 21), at(2, 23)));
+        String b = publish(admin, event("JAM", "B", at(3, 22), at(4, 2)));
+        publish(admin, event("BATTLE", "E", at(10, 19), at(10, 22)));
+        authed(post("/events/" + f + "/cancel"), admin).andExpect(status().isNoContent());
+        // 검수 대기 · 지운 행사는 안 나온다
+        create(login(), event("BATTLE", "검수 대기", at(2, 19), at(2, 20))).andExpect(status().isCreated());
+        String gone = publish(admin, event("BATTLE", "지움", at(2, 19), at(2, 20)));
+        authed(delete("/events/" + gone), admin).andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(4))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(a, c, f, b)))
+                .andExpect(jsonPath("$.items[2].status").value("CANCELED"))
+                .andExpect(jsonPath("$.items[0].genres[0]").value("LOCKING"))
+                .andExpect(jsonPath("$.items[0].host.nickname").isNotEmpty())
+                .andExpect(jsonPath("$.truncated").value(false))
+                .andExpect(jsonPath("$.nextDate").value(day(10)));
+        // 앞 창에서 시작해 걸친 행사는 나오고, 끝이 창 시작(0시)과 같은 행사는 빠진다
+        mockMvc.perform(get("/events?from=" + day(4) + "&to=" + day(5)))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(b)));
+        // 형태끼리는 '또는', 형태와 장르는 '그리고'
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(5) + "&kind=BATTLE&kind=JAM"))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(a, b)));
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(5) + "&kind=BATTLE&genre=LOCKING&genre=HIPHOP"))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(a)));
+        // 다음 창도 필터를 따른다 · 뒤에 없으면 비움
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(5) + "&kind=JAM"))
+                .andExpect(jsonPath("$.nextDate").doesNotExist());
+        mockMvc.perform(get("/events?from=" + day(11) + "&to=" + day(12)))
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.nextDate").doesNotExist());
+
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(44))).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(1))).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/events?from=" + day(1))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 행사_길이_7일은_DB도_지킨다() {
+        login();
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO events (created_by_user_id, status, kind, title, starts_at, ends_at, region, place_name,
+                                    address, paid, apply_method, published_at)
+                SELECT id, 'PUBLISHED', 'JAM', '길다', now(), now() + interval '169 hours', 'SEOUL', '곳', '주소',
+                       false, 'ONSITE', now() FROM users LIMIT 1
+                """, new Object[0])).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // ── 좋아요 ──
+
+    @Test
+    void 좋아요는_멱등이고_상세에_수와_내_좋아요가_보이며_취소된_행사엔_새로_못_누른다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login fan = login();
+        String eventId = publish(admin, event("BATTLE", "행사", at(1, 19), at(1, 22)));
+
+        authed(put("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
+        authed(put("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
+        authed(get("/events/" + eventId), fan)
+                .andExpect(jsonPath("$.likeCount").value(1))
+                .andExpect(jsonPath("$.likedByMe").value(true))
+                .andExpect(jsonPath("$.commentCount").value(0));
+        mockMvc.perform(get("/events/" + eventId))
+                .andExpect(jsonPath("$.likeCount").value(1))
+                .andExpect(jsonPath("$.likedByMe").value(false));
+        mockMvc.perform(put("/events/" + eventId + "/like")).andExpect(status().isUnauthorized());
+
+        authed(post("/events/" + eventId + "/cancel"), admin).andExpect(status().isNoContent());
+        expectProblem(authed(put("/events/" + eventId + "/like"), login()), 409, "EVENT_CANCELED");
+        authed(delete("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
+        mockMvc.perform(get("/events/" + eventId)).andExpect(jsonPath("$.likeCount").value(0));
+
+        String review = id(create(login(), event("BATTLE", "검수 대기", at(1, 19), at(1, 22))));
+        expectProblem(authed(put("/events/" + review + "/like"), fan), 404, "EVENT_NOT_FOUND");
+        expectProblem(mockMvc.perform(get("/events/" + review + "/comments")), 404, "EVENT_NOT_FOUND");
+    }
+
+    // ── 댓글 ──
+
+    @Test
+    void 댓글은_누구나_보고_회원이_쓰며_답글은_한_단계() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login fan = login();
+        TestTokens.Login other = login();
+        String eventId = publish(admin, event("BATTLE", "행사", at(1, 19), at(1, 22)));
+        String otherEvent = publish(admin, event("JAM", "다른 행사", at(2, 19), at(2, 22)));
+
+        expectStatus(mockMvc.perform(post("/events/" + eventId + "/comments").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"질문\"}")), 401);
+        String question = commentId(comment(fan, eventId, "  참가 자격이 있나요?  ", null)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.body").value("참가 자격이 있나요?"))
+                .andExpect(jsonPath("$.author.host").value(false)));
+        String answer = commentId(comment(admin, eventId, "누구나요", question).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.author.host").value(true)));
+        expectProblem(comment(other, eventId, "답글의 답글", answer), 400, "REPLY_DEPTH");
+        String elsewhere = commentId(comment(fan, otherEvent, "다른 곳", null));
+        expectProblem(comment(other, eventId, "다른 행사 부모", elsewhere), 404, "COMMENT_NOT_FOUND");
+        expectProblem(comment(other, eventId, " ", null), 400, "VALIDATION_FAILED");
+
+        authed(put("/events/" + eventId + "/comments/" + answer + "/like"), other).andExpect(status().isNoContent());
+        mockMvc.perform(get("/events/" + eventId + "/comments")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].replies[0].body").value("누구나요"))
+                .andExpect(jsonPath("$.items[0].replies[0].likeCount").value(1))
+                .andExpect(jsonPath("$.items[0].replies[0].likedByMe").value(false))
+                .andExpect(jsonPath("$.items[0].replies[0].author.host").value(true));
+        mockMvc.perform(get("/events/" + eventId)).andExpect(jsonPath("$.commentCount").value(2));
+
+        // 남의 댓글은 못 지우고, 답글이 있는 댓글은 지워도 자리가 남는다
+        expectProblem(authed(delete("/events/" + eventId + "/comments/" + question), other), 403, "FORBIDDEN");
+        authed(delete("/events/" + eventId + "/comments/" + question), fan).andExpect(status().isNoContent());
+        mockMvc.perform(get("/events/" + eventId + "/comments"))
+                .andExpect(jsonPath("$.items[0].deleted").value(true))
+                .andExpect(jsonPath("$.items[0].body").doesNotExist())
+                .andExpect(jsonPath("$.items[0].author").doesNotExist())
+                .andExpect(jsonPath("$.items[0].replies.length()").value(1));
+        mockMvc.perform(get("/events/" + eventId)).andExpect(jsonPath("$.commentCount").value(1));
+        expectProblem(authed(delete("/events/" + eventId + "/comments/" + question), fan), 404, "COMMENT_NOT_FOUND");
+
+        // 취소된 행사: 댓글은 보이고 새로 못 쓰며, 내 댓글은 지울 수 있다
+        authed(post("/events/" + eventId + "/cancel"), admin).andExpect(status().isNoContent());
+        mockMvc.perform(get("/events/" + eventId + "/comments")).andExpect(status().isOk());
+        expectProblem(comment(fan, eventId, "또 질문", null), 409, "EVENT_CANCELED");
+        authed(delete("/events/" + eventId + "/comments/" + answer), admin).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 주최_표시는_쓸_때_정해져_권한을_잃어도_남는다() throws Exception {
+        TestTokens.Login owner = admin();
+        Club c = club(owner);
+        TestTokens.Login manager = c.joinWithRole("행사담당", "CLUB_MANAGE");
+        String eventId = publish(owner, event("BATTLE", "동아리 행사", at(1, 19), at(1, 22)), c.id);
+        comment(manager, eventId, "운영진 답", null).andExpect(jsonPath("$.author.host").value(true));
+
+        jdbc.update("DELETE FROM club_role_permissions WHERE permission = 'CLUB_MANAGE'");
+        comment(manager, eventId, "이제 일반 부원", null).andExpect(jsonPath("$.author.host").value(false));
+        mockMvc.perform(get("/events/" + eventId + "/comments"))
+                .andExpect(jsonPath("$.items[0].author.host").value(true))
+                .andExpect(jsonPath("$.items[1].author.host").value(false));
+    }
+
+    // ── 알림 ──
+
+    @Test
+    void 댓글은_행사_관리자에게_답글은_부모_작성자에게_한_번만() throws Exception {
+        TestTokens.Login owner = admin();
+        Club c = club(owner);
+        TestTokens.Login manager = c.joinWithRole("행사담당", "CLUB_MANAGE");
+        TestTokens.Login member = c.join("부원");
+        TestTokens.Login fan = login();
+        TestTokens.Login fan2 = login();
+        String eventId = publish(owner, event("BATTLE", "동아리 행사", at(1, 19), at(1, 22)), c.id);
+
+        String question = commentId(comment(fan, eventId, "질문", null));
+        assertThat(recipients("EVENT_COMMENTED")).containsExactlyInAnyOrder(userId(owner), userId(manager));
+        authed(get("/me/notifications"), manager).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].body").value(Matchers.endsWith("님이 '동아리 행사'에 댓글을 달았어요")))
+                .andExpect(jsonPath("$.items[0].target.kind").value("EVENT"))
+                .andExpect(jsonPath("$.items[0].target.eventId").value(eventId))
+                .andExpect(jsonPath("$.items[0].target.clubId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].club.name").value(c.name));
+        assertThat(recipients("EVENT_COMMENTED")).doesNotContain(userId(member));
+
+        // 주최자 쪽 답글: 질문한 사람에게 답글 알림만, 운영진끼리는 없음
+        clearNotifications();
+        comment(manager, eventId, "답", question);
+        assertThat(recipients("EVENT_COMMENT_REPLIED")).containsExactly(userId(fan));
+        assertThat(recipients("EVENT_COMMENTED")).isEmpty();
+
+        // 다른 회원의 답글: 부모 작성자에게 답글, 운영진에게 댓글
+        clearNotifications();
+        comment(fan2, eventId, "저도요", question);
+        assertThat(recipients("EVENT_COMMENT_REPLIED")).containsExactly(userId(fan));
+        assertThat(recipients("EVENT_COMMENTED")).containsExactlyInAnyOrder(userId(owner), userId(manager));
+
+        // 운영진의 댓글에 운영진이 아닌 회원이 답하면 그 운영진은 답글 알림 하나만
+        clearNotifications();
+        String notice = commentId(comment(manager, eventId, "공지", null));
+        comment(fan, eventId, "넵", notice);
+        assertThat(recipients("EVENT_COMMENT_REPLIED")).containsExactly(userId(manager));
+        assertThat(recipients("EVENT_COMMENTED")).containsExactly(userId(owner));
+
+        // 행사를 지우면 알림의 이동이 빈다
+        authed(delete("/events/" + eventId), owner).andExpect(status().isNoContent());
+        authed(get("/me/notifications"), owner)
+                .andExpect(jsonPath("$.items[0].target").doesNotExist());
+    }
+
+    @Test
+    void 개인_행사는_등록자에게_지운_동아리_행사는_받는_사람이_없다() throws Exception {
+        TestTokens.Login host = admin();
+        String personal = publish(host, event("JAM", "개인 잼", at(1, 19), at(1, 22)));
+        comment(login(), personal, "질문", null);
+        assertThat(recipients("EVENT_COMMENTED")).containsExactly(userId(host));
+        comment(host, personal, "제 행사에 제가", null);
+        assertThat(recipients("EVENT_COMMENTED")).containsExactly(userId(host));
+
+        clearNotifications();
+        TestTokens.Login owner = admin();
+        Club c = club(owner);
+        String clubEvent = publish(owner, event("JAM", "동아리 잼", at(1, 19), at(1, 22)), c.id);
+        jdbc.update("UPDATE clubs SET deleted_at = now(), owner_user_id = NULL, owner_status = NULL WHERE public_id = ?::uuid", c.id);
+        comment(login(), clubEvent, "질문", null).andExpect(status().isCreated());
+        assertThat(recipients("EVENT_COMMENTED")).isEmpty();
+    }
+
+    // ── 도우미 ──
+
+    private static String day(int days) {
+        return TODAY.plusDays(days).toString();
+    }
+
+    private static String at(int days, int hour) {
+        return SceneTime.startOf(TODAY.plusDays(days)).plusSeconds(hour * 3600L).toString();
+    }
+
+    private static Map<String, Object> event(String kind, String title, String startsAt, String endsAt,
+            String... genres) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("kind", kind);
+        body.put("title", title);
+        body.put("startsAt", startsAt);
+        body.put("endsAt", endsAt);
+        body.put("region", "SEOUL");
+        body.put("placeName", "연습실");
+        body.put("address", "서울 마포구 어딘가 1");
+        body.put("paid", false);
+        body.put("applyMethod", "IN_APP");
+        body.put("genres", List.of(genres));
+        return body;
+    }
+
+    private String publish(TestTokens.Login admin, Map<String, Object> event) throws Exception {
+        return publish(admin, event, null);
+    }
+
+    private String publish(TestTokens.Login admin, Map<String, Object> event, String hostClubId) throws Exception {
+        return id(create(admin, event, hostClubId).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PUBLISHED")));
+    }
+
+    private ResultActions create(TestTokens.Login login, Map<String, Object> event) throws Exception {
+        return create(login, event, null);
+    }
+
+    private ResultActions create(TestTokens.Login login, Map<String, Object> event, String hostClubId)
+            throws Exception {
+        String body = "{" + (hostClubId == null ? "" : "\"hostClubId\":\"" + hostClubId + "\",")
+                + "\"event\":" + json(event) + "}";
+        return authed(post("/events").contentType(MediaType.APPLICATION_JSON).content(body), login);
+    }
+
+    private ResultActions comment(TestTokens.Login login, String eventId, String body, String parentId)
+            throws Exception {
+        String json = "{\"body\":" + json(body) + (parentId == null ? "" : ",\"parentId\":\"" + parentId + "\"") + "}";
+        return authed(post("/events/" + eventId + "/comments").contentType(MediaType.APPLICATION_JSON).content(json),
+                login);
+    }
+
+    private static String commentId(ResultActions result) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.commentId");
+    }
+
+    private static String id(ResultActions result) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.eventId");
+    }
+
+    private List<Long> recipients(String type) {
+        return jdbc.queryForList("SELECT user_id FROM notifications WHERE type = ?", Long.class, type);
+    }
+
+    private void clearNotifications() {
+        jdbc.update("DELETE FROM notifications");
+    }
+
+    private static String json(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return map.entrySet().stream()
+                    .map(e -> "\"" + e.getKey() + "\":" + json(e.getValue()))
+                    .collect(Collectors.joining(",", "{", "}"));
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(EventBrowseApiTest::json).collect(Collectors.joining(",", "[", "]"));
+        }
+        if (value instanceof Boolean || value instanceof Number) {
+            return value.toString();
+        }
+        return "\"" + value.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private Club club(TestTokens.Login owner) throws Exception {
+        String name = "크루" + UUID.randomUUID().toString().substring(0, 6);
+        String location = authed(post("/clubs").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"CREW\",\"name\":\"" + name + "\",\"region\":\"SEOUL\"}"), owner)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        return new Club(location.substring("/clubs/".length()), name);
+    }
+
+    final class Club {
+        final String id;
+        final String name;
+
+        Club(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        TestTokens.Login join(String roleName) {
+            TestTokens.Login login = login();
+            jdbc.update("""
+                    INSERT INTO club_memberships (club_id, user_id, status, role_id, joined_at)
+                    SELECT c.id, ?, 'ACTIVE', r.id, now() FROM clubs c JOIN club_roles r ON r.club_id = c.id
+                    WHERE c.public_id = ?::uuid AND r.name = ?
+                    """, userId(login), id, roleName);
+            return login;
+        }
+
+        TestTokens.Login joinWithRole(String roleName, String permission) {
+            jdbc.update("INSERT INTO club_roles (club_id, name) SELECT id, ? FROM clubs WHERE public_id = ?::uuid",
+                    roleName, id);
+            jdbc.update("""
+                    INSERT INTO club_role_permissions (role_id, permission)
+                    SELECT r.id, ? FROM club_roles r JOIN clubs c ON c.id = r.club_id
+                    WHERE c.public_id = ?::uuid AND r.name = ?
+                    """, permission, id, roleName);
+            return join(roleName);
+        }
+    }
+
+    /** 서비스 관리자: 만든 행사가 검수 없이 공개된다 */
+    private TestTokens.Login admin() {
+        TestTokens.Login login = login();
+        jdbc.update("INSERT INTO service_admins (user_id) SELECT id FROM users WHERE public_id = ?",
+                login.userPublicId());
+        return login;
+    }
+
+    private TestTokens.Login login() {
+        return testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+    }
+
+    private long userId(TestTokens.Login login) {
+        return jdbc.queryForObject("SELECT id FROM users WHERE public_id = ?", Long.class, login.userPublicId());
+    }
+
+    private ResultActions authed(MockHttpServletRequestBuilder request, TestTokens.Login login) throws Exception {
+        return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + login.accessToken()));
+    }
+
+    private static void expectStatus(ResultActions result, int status) throws Exception {
+        result.andExpect(status().is(status));
+    }
+
+    private static ResultActions expectProblem(ResultActions result, int status, String code) throws Exception {
+        return result.andExpect(status().is(status)).andExpect(jsonPath("$.code").value(code));
+    }
+}

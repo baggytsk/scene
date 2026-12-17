@@ -1,6 +1,8 @@
 package scene.event;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,6 +40,31 @@ class EventAccess {
     /** 상세의 '행사 관리' 표시용. 내부 ID로 (지운 행사는 거짓) */
     boolean manages(long eventId, long userId) {
         return find("e.id = :event", eventId, userId).orElse(false);
+    }
+
+    /**
+     * 지금 이 행사를 관리하는 활동 회원 (댓글 알림 · '주최' 표시). 개인 행사 = 등록한 사람,
+     * 동아리 행사 = 지우지 않은 주최 동아리의 활동 부원 중 소유자 · {@code CLUB_MANAGE}. 지운 동아리 행사는 없음
+     */
+    Set<Long> managers(long eventId) {
+        return new HashSet<>(jdbc.sql("""
+                        SELECT e.created_by_user_id AS user_id
+                        FROM events e JOIN users u ON u.id = e.created_by_user_id AND u.status = 'ACTIVE'
+                        WHERE e.id = :event AND e.host_club_id IS NULL
+                        UNION
+                        SELECT m.user_id
+                        FROM events e
+                        JOIN clubs c ON c.id = e.host_club_id AND c.deleted_at IS NULL
+                        JOIN club_memberships m ON m.club_id = c.id AND m.status = 'ACTIVE'
+                        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+                        WHERE e.id = :event
+                          AND (c.owner_user_id = m.user_id
+                               OR EXISTS (SELECT 1 FROM club_role_permissions p
+                                          WHERE p.role_id = m.role_id AND p.permission = 'CLUB_MANAGE'))
+                        """)
+                .param("event", eventId)
+                .query(Long.class)
+                .list());
     }
 
     private Optional<Boolean> find(String condition, Object eventId, long userId) {

@@ -150,7 +150,14 @@ public final class ConstraintErrorCodes {
             "event_revisions_one_review_idx",
             "event_genres_pkey", "event_genres_event_id_fkey", "event_genres_genre_check",
             "event_photos_pkey", "event_photos_position_key", "event_photos_event_id_fkey",
-            "event_photos_photo_id_fkey", "event_photos_position_check");
+            "event_photos_photo_id_fkey", "event_photos_position_check",
+            // 행사 목록 · 좋아요 · 댓글 (V17): 길이는 서비스가 먼저 400, 부모 댓글은 서비스가 먼저 본다
+            "events_length_check",
+            "event_likes_pkey", "event_likes_event_fkey", "event_likes_user_fkey",
+            "event_comments_public_id_key", "event_comments_public_id_v7_check", "event_comments_event_id_id_key",
+            "event_comments_event_fkey", "event_comments_parent_fkey", "event_comments_author_fkey",
+            "event_comments_body_length_check", "event_comments_body_nfc_check", "event_comments_pkey",
+            "event_comment_likes_pkey", "event_comment_likes_comment_fkey", "event_comment_likes_user_fkey");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

@@ -3,7 +3,10 @@ package scene.event;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,9 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubPermission;
+import scene.common.code.Genre;
+import scene.common.code.Region;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
+import scene.common.time.SceneTime;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoUrls;
 
@@ -77,7 +83,129 @@ public class EventQueryService {
         return new EventDetail(row.publicId(), row.status(), row.kind(), row.title(), f.startsAt(), f.endsAt(),
                 f.region(), f.placeName(), f.address(), row.paid(), f.applyMethod(), f.onsiteAlso(), f.externalUrl(),
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
-                row.lineup(), host(row), row.publishedAt(), row.canceledAt(), manage);
+                row.lineup(), host(row), row.publishedAt(), row.canceledAt(), count("event_likes", row.id()),
+                count("event_comments", row.id()), user != null && liked(row.id(), user.userId()), manage);
+    }
+
+    private long count(String table, long eventId) {
+        String live = table.equals("event_comments") ? " AND deleted_at IS NULL" : "";
+        return jdbc.sql("SELECT count(*) FROM " + table + " WHERE event_id = :event" + live)
+                .param("event", eventId)
+                .query(Long.class)
+                .single();
+    }
+
+    private boolean liked(long eventId, long userId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM event_likes WHERE event_id = :event AND user_id = :user)")
+                .param("event", eventId)
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    // ── 목록 · 캘린더 (FN-69 · FN-26) ──
+
+    /** 한 번에 고를 수 있는 기간 (월간 6주 칸) */
+    static final int MAX_WINDOW_DAYS = 42;
+    /** 정상이면 닿지 않는 안전 칸 */
+    static final int LIST_LIMIT = 300;
+
+    /** 목록 카드 */
+    public record EventCard(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
+            Instant endsAt, Region region, String placeName, boolean paid, List<Genre> genres,
+            @Nullable String posterThumbnailUrl, EventDetail.Host host) {
+    }
+
+    /**
+     * @param truncated 300개를 넘어 잘렸다 (앱: 기간을 좁혀 다시)
+     * @param nextDate  다음 창을 부를 서울 날짜: {@code to} 뒤에 시작하는 첫 행사의 시작일(같은 필터), 없으면 비움.
+     *                  잘렸으면 마지막 항목의 시작일
+     */
+    public record EventList(List<EventCard> items, boolean truncated, @Nullable LocalDate nextDate) {
+    }
+
+    /** 공개 행사 필터 (질의에 글자 그대로 있어야 부분 인덱스 events_public_idx를 쓴다) */
+    private static final String PUBLIC_FILTER = """
+            e.deleted_at IS NULL AND e.status IN ('PUBLISHED', 'CANCELED')
+              AND (:anyKind OR e.kind IN (:kinds))
+              AND (:anyGenre OR EXISTS (SELECT 1 FROM event_genres g WHERE g.event_id = e.id AND g.genre IN (:genres)))
+            """;
+
+    /**
+     * 서울 날짜 {@code [from, to)}와 겹치는 공개 · 취소 행사, 시작순. 형태끼리 · 장르끼리는 '또는', 형태와 장르는 '그리고'.
+     * 행사 길이가 7일까지라 {@code from − 7일} 전에 시작한 행사는 볼 필요가 없다 (V17 events_length_check)
+     */
+    @Transactional(readOnly = true)
+    public EventList list(LocalDate from, LocalDate to, List<EventKind> kinds, List<Genre> genres) {
+        if (!to.isAfter(from) || ChronoUnit.DAYS.between(from, to) > MAX_WINDOW_DAYS) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        Instant start = SceneTime.startOf(from);
+        Instant end = SceneTime.startOf(to);
+        record Card(long id, EventCard card) {
+        }
+        List<Card> rows = filtered(jdbc.sql("""
+                        SELECT e.id, e.public_id, e.status, e.kind, e.title, e.starts_at, e.ends_at, e.region,
+                               e.place_name, e.paid, c.public_id AS club_public_id, c.name AS club_name,
+                               u.nickname AS creator_nickname,
+                               (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
+                                WHERE ep.event_id = e.id ORDER BY ep.position LIMIT 1) AS poster
+                        FROM events e
+                        LEFT JOIN clubs c ON c.id = e.host_club_id
+                        LEFT JOIN users u ON u.id = e.created_by_user_id AND e.host_club_id IS NULL
+                                         AND u.status IN ('ACTIVE', 'SUSPENDED')
+                        """ + "WHERE " + PUBLIC_FILTER + """
+                          AND e.starts_at >= :earliest AND e.starts_at < :to AND e.ends_at > :from
+                        ORDER BY e.starts_at, e.id
+                        LIMIT :limit
+                        """), kinds, genres)
+                .param("earliest", Timestamp.from(start.minus(EventService.MAX_LENGTH)))
+                .param("from", Timestamp.from(start))
+                .param("to", Timestamp.from(end))
+                .param("limit", LIST_LIMIT + 1)
+                .query((rs, n) -> {
+                    UUID poster = rs.getObject("poster", UUID.class);
+                    UUID club = rs.getObject("club_public_id", UUID.class);
+                    EventDetail.Host host = club != null
+                            ? new EventDetail.Host(new EventDetail.HostClub(club, rs.getString("club_name")), null)
+                            : new EventDetail.Host(null, rs.getString("creator_nickname"));
+                    return new Card(rs.getLong("id"), new EventCard(rs.getObject("public_id", UUID.class),
+                            EventStatus.valueOf(rs.getString("status")), EventKind.valueOf(rs.getString("kind")),
+                            rs.getString("title"), EventStore.instant(rs, "starts_at"),
+                            EventStore.instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
+                            rs.getString("place_name"), rs.getBoolean("paid"), List.of(),
+                            poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host));
+                })
+                .list();
+        boolean truncated = rows.size() > LIST_LIMIT;
+        List<Card> page = truncated ? rows.subList(0, LIST_LIMIT) : rows;
+        Map<Long, List<Genre>> genreMap = store.genres(page.stream().map(Card::id).toList());
+        List<EventCard> items = page.stream()
+                .map(c -> {
+                    EventCard e = c.card();
+                    return new EventCard(e.eventId(), e.status(), e.kind(), e.title(), e.startsAt(), e.endsAt(),
+                            e.region(), e.placeName(), e.paid(), genreMap.getOrDefault(c.id(), List.of()),
+                            e.posterThumbnailUrl(), e.host());
+                })
+                .toList();
+        LocalDate nextDate = truncated ? SceneTime.date(items.getLast().startsAt())
+                : filtered(jdbc.sql("SELECT min(e.starts_at) FROM events e WHERE " + PUBLIC_FILTER
+                                + " AND e.starts_at >= :to"), kinds, genres)
+                        .param("to", Timestamp.from(end))
+                        .query((rs, n) -> EventStore.nullableInstant(rs, "min"))
+                        .optional()
+                        .map(SceneTime::date)
+                        .orElse(null);
+        return new EventList(items, truncated, nextDate);
+    }
+
+    /** 비어 있는 IN 목록은 SQL이 깨지므로 자리 값을 넣고 '모두' 칸을 켠다 */
+    private static JdbcClient.StatementSpec filtered(JdbcClient.StatementSpec spec, List<EventKind> kinds,
+            List<Genre> genres) {
+        return spec.param("anyKind", kinds.isEmpty())
+                .param("kinds", kinds.isEmpty() ? List.of("") : kinds.stream().map(Enum::name).toList())
+                .param("anyGenre", genres.isEmpty())
+                .param("genres", genres.isEmpty() ? List.of("") : genres.stream().map(Enum::name).toList());
     }
 
     public enum When {

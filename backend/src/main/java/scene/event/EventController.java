@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -47,6 +48,19 @@ class EventController {
     ResponseEntity<EventDetail> create(SceneAuthentication user, @Valid @RequestBody NewEventRequest body) {
         EventDetail created = events.create(user, body.hostClubId(), body.event().toInput());
         return ResponseEntity.created(URI.create("/events/" + created.eventId())).body(created);
+    }
+
+    /**
+     * 목록 · 캘린더: 서울 날짜 {@code [from, to)}(최대 42일)와 겹치는 공개 · 취소 행사, 시작순.
+     * {@code kind} · {@code genre}는 여러 번 줄 수 있다 (같은 칸끼리 '또는', 형태와 장르는 '그리고')
+     */
+    @GetMapping("/events")
+    ResponseEntity<EventQueryService.EventList> list(@RequestParam LocalDate from, @RequestParam LocalDate to,
+            @RequestParam(name = "kind", required = false) @Nullable List<EventKind> kinds,
+            @RequestParam(name = "genre", required = false) @Nullable List<Genre> genres) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(queries.list(from, to, kinds == null ? List.of() : kinds, genres == null ? List.of() : genres));
     }
 
     /** 공개 행사는 누구나. 보는 사람에 따라 달라 공유 캐시에 두지 않는다 */
