@@ -25,12 +25,14 @@ public class MemberStatusReader {
 
     public Optional<Member> read(UUID userPublicId, UUID sessionPublicId) {
         return jdbc.query("""
-                        SELECT u.id, u.status, s.id AS session_id, s.revoked_at, s.expires_at
+                        SELECT u.id, u.status, s.id AS session_id, s.revoked_at, s.expires_at,
+                               EXISTS (SELECT 1 FROM service_admins a WHERE a.user_id = u.id) AS service_admin
                         FROM users u JOIN login_sessions s ON s.user_id = u.id
                         WHERE u.public_id = ? AND s.public_id = ?
                         """,
                 (rs, row) -> new Member(rs.getLong("id"), UserStatus.valueOf(rs.getString("status")), rs.getLong("session_id"),
-                        instant(rs.getTimestamp("revoked_at")), instant(rs.getTimestamp("expires_at"))),
+                        instant(rs.getTimestamp("revoked_at")), instant(rs.getTimestamp("expires_at")),
+                        rs.getBoolean("service_admin")),
                 userPublicId, sessionPublicId).stream().findFirst();
     }
 
@@ -38,8 +40,12 @@ public class MemberStatusReader {
         return timestamp == null ? null : timestamp.toInstant();
     }
 
-    /** 시각 비교는 SQL now()가 아니라 주입받은 Clock으로 한다 (테스트 시계) */
-    public record Member(long id, UserStatus status, long sessionId, @Nullable Instant sessionRevokedAt, Instant sessionExpiresAt) {
+    /**
+     * 시각 비교는 SQL now()가 아니라 주입받은 Clock으로 한다 (테스트 시계).
+     * {@code serviceAdmin}은 표에 있는지만 본다. 권한은 활동 회원일 때만 붙인다 ({@link SceneAuthentication})
+     */
+    public record Member(long id, UserStatus status, long sessionId, @Nullable Instant sessionRevokedAt, Instant sessionExpiresAt,
+            boolean serviceAdmin) {
 
         public boolean sessionOpen(Instant now) {
             return sessionRevokedAt == null && now.isBefore(sessionExpiresAt);

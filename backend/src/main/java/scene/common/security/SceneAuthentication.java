@@ -1,8 +1,11 @@
 package scene.common.security;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import scene.user.UserStatus;
 
 /**
@@ -15,14 +18,31 @@ public final class SceneAuthentication extends AbstractAuthenticationToken {
     private final UUID userPublicId;
     private final UserStatus status;
     private final long sessionId;
+    private final boolean serviceAdmin;
 
-    SceneAuthentication(long userId, UUID userPublicId, UserStatus status, long sessionId) {
-        super(List.of(SceneAuthorities.of(status)));
+    SceneAuthentication(long userId, UUID userPublicId, UserStatus status, long sessionId, boolean serviceAdmin) {
+        super(authorities(status, serviceAdmin));
         this.userId = userId;
         this.userPublicId = userPublicId;
         this.status = status;
         this.sessionId = sessionId;
+        this.serviceAdmin = serviceAdmin && status == UserStatus.ACTIVE;
         setAuthenticated(true);
+    }
+
+    /** 서비스 관리자 권한은 활동 회원일 때만 (정지 · 탈퇴 대기 관리자는 일반 회원과 같다) */
+    private static List<GrantedAuthority> authorities(UserStatus status, boolean serviceAdmin) {
+        List<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(SceneAuthorities.of(status));
+        if (serviceAdmin && status == UserStatus.ACTIVE) {
+            authorities.add(new SimpleGrantedAuthority(SceneAuthorities.SERVICE_ADMIN));
+        }
+        return authorities;
+    }
+
+    /** 활동 회원인 서비스 관리자 */
+    public boolean serviceAdmin() {
+        return serviceAdmin;
     }
 
     public long userId() {

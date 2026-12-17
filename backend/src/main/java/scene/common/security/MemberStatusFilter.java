@@ -47,7 +47,7 @@ final class MemberStatusFilter extends OncePerRequestFilter {
             }
             SceneAuthentication authentication =
                     new SceneAuthentication(member.get().id(), holder.userPublicId(), member.get().status(),
-                            member.get().sessionId());
+                            member.get().sessionId(), member.get().serviceAdmin());
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
         chain.doFilter(request, response);
