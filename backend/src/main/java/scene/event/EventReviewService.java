@@ -230,6 +230,7 @@ public class EventReviewService {
         } else if (approve) {
             // 행사 행을 잠갔고, 대기 수정본이 있는 동안 8칸을 바꾸는 다른 길(관리자 직접 수정)은 회차를 닫는다
             store.applyFields(eventId, revision.fields(), now);
+            EventService.notifyChanged(eventId, event.fields(), revision.fields(), applications, notifications, now);
         }
         notifications.write(store.activeUsers(List.of(event.createdBy(), revision.submittedBy()), adminId),
                 approve ? NotificationType.EVENT_APPROVED : NotificationType.EVENT_REJECTED,

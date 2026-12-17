@@ -184,6 +184,17 @@ class EventApplicationStore {
                 .single();
     }
 
+    /** 신청 중인 활동 회원 (행사 취소 · 일시 변경 알림) */
+    List<Long> applicants(long eventId) {
+        return jdbc.sql("""
+                        SELECT a.user_id FROM event_applications a JOIN users u ON u.id = a.user_id
+                        WHERE a.event_id = :event AND a.status = 'APPLIED' AND u.status = 'ACTIVE'
+                        """)
+                .param("event", eventId)
+                .query(Long.class)
+                .list();
+    }
+
     /** 유료 종류가 있나 (행사 '유료'를 끌 수 없게) */
     boolean hasPaidTicket(long eventId) {
         return jdbc.sql("""
