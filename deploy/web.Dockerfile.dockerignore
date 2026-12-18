@@ -1,0 +1,5 @@
+# 빌드 맥락은 레포 루트. 필요한 것만 넣는다 (node_modules 등 제외)
+*
+!app/dist
+!deploy/Caddyfile
+!deploy/web-extra

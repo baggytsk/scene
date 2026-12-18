@@ -1,0 +1,8 @@
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #111; line-height: 1.65; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.1rem; margin-top: 2em; }
+.meta { color: #666; font-size: .9rem; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+th { background: #f6f6f6; }
