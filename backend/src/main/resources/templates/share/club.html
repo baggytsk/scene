@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head th:replace="~{share/parts :: head(${page.meta()})}"></head>
+<body>
+<main>
+  <header th:replace="~{share/parts :: top(${page.meta()})}"></header>
+  <img class="cover" th:if="${page.cover() != null}" th:src="${page.cover()}" alt="대표 사진">
+  <p class="badge" th:text="${page.recruiting()} ? '모집 중' : '지금은 모집하지 않아요'">모집 중</p>
+  <h1 th:text="${page.name()}">동아리 이름</h1>
+  <p class="line" th:text="${page.line()}">지역 · 학교 · 구분</p>
+  <div class="chips" th:unless="${page.genres().isEmpty()}">
+    <span class="chip" th:each="genre, s : ${page.genres()}" th:classappend="${s.first} ? 'tint'" th:text="${genre}">장르</span>
+  </div>
+  <p class="note">공개 정보만 보입니다. 가입하면 공지 · 시간표가 보여요.</p>
+  <p class="intro" th:if="${page.intro() != null}" th:text="${page.intro()}">소개</p>
+  <div class="card events" th:unless="${page.events().isEmpty()}">
+    <h2>공개 행사</h2>
+    <div class="event" th:each="event : ${page.events()}">
+      <span th:text="|${event.title()} · ${event.day()}|">행사 · 날짜</span>
+      <a class="see" th:href="${event.url()}">보기</a>
+    </div>
+  </div>
+</main>
+<div th:replace="~{share/parts :: bottom(${page.meta()})}"></div>
+</body>
+</html>

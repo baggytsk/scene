@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import scene.club.ClubPermission;
+import scene.club.NoClubPermission;
 import scene.club.RequiresClubPermission;
 import scene.common.code.Genre;
 import scene.common.code.Region;
@@ -20,6 +21,7 @@ import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
 import scene.common.time.SceneTime;
+import scene.common.web.ShareLinks;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoUrls;
 
@@ -32,18 +34,20 @@ public class EventQueryService {
     private final EventAccess access;
     private final PhotoUrls photoUrls;
     private final EventApplicationService applications;
+    private final ShareLinks shareLinks;
     private final Clock clock;
 
     /** 한 사람 · 한 동아리의 행사는 수십 개라 커서 없이 */
     static final int MANAGED_LIMIT = 50;
 
     EventQueryService(JdbcClient jdbc, EventStore store, EventAccess access, PhotoUrls photoUrls,
-            EventApplicationService applications, Clock clock) {
+            EventApplicationService applications, ShareLinks shareLinks, Clock clock) {
         this.jdbc = jdbc;
         this.store = store;
         this.access = access;
         this.photoUrls = photoUrls;
         this.applications = applications;
+        this.shareLinks = shareLinks;
         this.clock = clock;
     }
 
@@ -88,7 +92,8 @@ public class EventQueryService {
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
                 row.lineup(), host(row), row.publishedAt(), row.canceledAt(), count("event_likes", row.id()),
                 count("event_comments", row.id()), user != null && liked(row.id(), user.userId()),
-                applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage);
+                applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
+                shareLinks.event(row.publicId()));
     }
 
     private long count(String table, long eventId) {
@@ -246,6 +251,30 @@ public class EventQueryService {
                 .query(Long.class)
                 .single();
         return managed("e.host_club_id = :owner", club, when);
+    }
+
+    /** 동아리 공유 페이지의 공개 행사 한 줄 */
+    public record ShareClubEvent(UUID eventId, String title, Instant startsAt) {
+    }
+
+    /** 그 동아리 명의의 공개 · 아직 안 끝난 행사, 시작순 {@code limit}개 (동아리 공유 페이지) */
+    @NoEventManager("공개 행사만")
+    @NoClubPermission("공개 행사만 (동아리 공유 페이지)")
+    @Transactional(readOnly = true)
+    public List<ShareClubEvent> clubUpcoming(UUID clubId, int limit) {
+        return jdbc.sql("""
+                        SELECT e.public_id, e.title, e.starts_at FROM events e JOIN clubs c ON c.id = e.host_club_id
+                        WHERE c.public_id = :club AND e.status = 'PUBLISHED' AND e.deleted_at IS NULL
+                          AND e.ends_at > :now
+                        ORDER BY e.starts_at, e.id
+                        LIMIT :limit
+                        """)
+                .param("club", clubId)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("limit", limit)
+                .query((rs, n) -> new ShareClubEvent(rs.getObject("public_id", UUID.class), rs.getString("title"),
+                        EventStore.instant(rs, "starts_at")))
+                .list();
     }
 
     private ManagedEvents managed(String owner, long ownerId, When when) {

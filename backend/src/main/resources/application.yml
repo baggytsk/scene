@@ -74,6 +74,17 @@ scene:
   # 약관 글이 있는 웹 주소 앞부분 (비우면 경로만: 웹과 같은 도메인). 글은 배포 전에 웹에 올린다
   terms:
     base-url: ${SCENE_TERMS_BASE_URL:}
+  # 공유 링크 (행사 · 동아리 공유 페이지 · 앱 링크). base-url이 비면 응답의 shareUrl이 비고 페이지만 뜬다
+  share:
+    base-url: ${SCENE_SHARE_BASE_URL:}
+    # 앱 주소 이름 · 패키지 · iOS 앱 ID (팀 ID + 번들 ID). 정식 앱 값이 기본
+    app-scheme: scene
+    android-package: kr.co.thescene.app
+    ios-app-ids: G62WS9665S.kr.co.thescene.app
+    # Android 서명 지문(SHA-256, 쉼표로 여럿): 업로드 키 + Play 앱 서명 키
+    android-cert-sha256: ${SCENE_SHARE_ANDROID_CERT_SHA256:}
+    app-store-url: ${SCENE_SHARE_APP_STORE_URL:}
+    play-store-url: ${SCENE_SHARE_PLAY_STORE_URL:}
   # 푸시. 켜면 Expo Push 서비스로 보내고, 끄면 로그만 (local 기본). 접근 토큰은 환경 변수로만
   push:
     expo-enabled: ${SCENE_PUSH_EXPO_ENABLED:false}

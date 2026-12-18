@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<!--/* 공유 페이지 공통 조각. 디자인 v9(Quiet Daily, Warm Event) 토큰. 자바스크립트 · 외부 파일 없음 */-->
+<head th:fragment="head(meta)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${meta.title()}">SCENE</title>
+  <meta name="description" th:content="${meta.ogDescription()}">
+  <link rel="canonical" th:href="${meta.url()}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SCENE">
+  <meta property="og:title" th:content="${meta.ogTitle()}">
+  <meta property="og:description" th:content="${meta.ogDescription()}">
+  <meta property="og:url" th:content="${meta.url()}">
+  <meta property="og:image" th:if="${meta.ogImage() != null}" th:content="${meta.ogImage()}">
+  <meta name="twitter:card" th:content="${meta.ogImage() != null} ? 'summary_large_image' : 'summary'">
+  <style th:replace="~{share/parts :: css}"></style>
+</head>
+<style th:fragment="css">
+  :root { --ink:#2E2A26; --paper:#FBF7F0; --card:#FFFFFF; --line:#EFE7DA; --muted:#7A7264; --faint:#ABA193;
+    --tint:#F6E3C8; --deep:#8A5A24; --chip:#F4EEE3; --chip-ink:#6B6252; --photo:#E9C9A8; --danger:#B85C4C; --danger-tint:#F9E8E3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  main { max-width: 375px; margin: 0 auto; padding: 18px 20px 150px; }
+  a { color: inherit; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .logo { font-size: 21px; font-weight: 900; text-decoration: none; }
+  .open { font-size: 13.5px; font-weight: 750; color: var(--muted); text-decoration: none; }
+  .photos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin-bottom: 12px; }
+  .photos img { flex: 0 0 100%; width: 100%; aspect-ratio: 335 / 230; object-fit: cover; border-radius: 24px;
+    background: var(--photo); scroll-snap-align: start; }
+  .cover { width: 100%; aspect-ratio: 335 / 210; object-fit: cover; border-radius: 24px; background: var(--photo);
+    display: block; margin-bottom: 12px; }
+  .band { border-radius: 14px; padding: 10px 14px; font-size: 13.5px; font-weight: 800; margin-bottom: 10px;
+    background: var(--chip); color: var(--chip-ink); }
+  .band.canceled { background: var(--danger-tint); color: var(--danger); }
+  .badge { font-size: 12px; font-weight: 850; color: var(--deep); margin: 0 0 4px; }
+  h1 { font-size: 27px; font-weight: 900; line-height: 1.25; margin: 0 0 6px; white-space: pre-line; word-break: keep-all; }
+  .line { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 780; background: var(--chip); color: var(--chip-ink); }
+  .chip.strong { background: var(--ink); color: #FFFFFF; }
+  .chip.tint { background: var(--tint); color: var(--deep); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 6px 17px; margin-bottom: 12px; }
+  .row { font-size: 15px; font-weight: 750; padding: 12px 0; border-top: 1px solid var(--chip); }
+  .row:first-child { border-top: 0; }
+  .note { font-size: 12.5px; font-weight: 600; color: var(--faint); margin: 0 0 12px; }
+  .intro { font-size: 14.5px; line-height: 1.6; white-space: pre-line; margin: 0 0 12px; word-break: keep-all; }
+  .events { padding: 14px 16px; }
+  .events h2 { font-size: 15.5px; font-weight: 830; margin: 0 0 6px; }
+  .event { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0;
+    font-size: 13px; font-weight: 600; color: var(--muted); }
+  .see { flex: none; padding: 5px 12px; border-radius: 999px; background: var(--tint); color: var(--deep);
+    font-size: 12px; font-weight: 850; text-decoration: none; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--paper) 24%);
+    padding: 28px 20px 24px; }
+  .bottom > div { max-width: 335px; margin: 0 auto; }
+  .install { font-size: 12px; font-weight: 600; color: var(--faint); text-align: center; margin: 0 0 10px; }
+  .install a { color: var(--muted); }
+  .cta { display: block; text-align: center; padding: 17px; border-radius: 17px; background: var(--ink); color: #FFFFFF;
+    font-size: 15.5px; font-weight: 850; text-decoration: none; }
+  .empty { text-align: center; padding-top: 120px; }
+  .empty p { color: var(--muted); font-size: 14px; }
+</style>
+<body>
+<header th:fragment="top(meta)" class="top">
+  <span class="logo">SCENE.</span>
+  <a class="open" th:href="${meta.openApp()}">앱에서 열기</a>
+</header>
+<div th:fragment="bottom(meta)" class="bottom">
+  <div>
+    <p class="install">앱이 없나요? 설치한 뒤 링크를 다시 눌러 주세요<th:block th:if="${meta.appStore() != null}">
+      · <a th:href="${meta.appStore()}">App Store</a></th:block><th:block th:if="${meta.playStore() != null}">
+      · <a th:href="${meta.playStore()}">Google Play</a></th:block></p>
+    <a class="cta" th:if="${meta.web() != null}" th:href="${meta.web()}" th:text="${meta.cta()}">웹에서 보기</a>
+  </div>
+</div>
+</body>
+</html>

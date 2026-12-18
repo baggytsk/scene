@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<!--/* 없음 · 비공개 · 지움을 구별하지 않는다. OG 없음. Boot 기본 오류 화면이 집어 가지 않게 error 이름을 쓰지 않는다 */-->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>볼 수 없는 내용입니다 · SCENE</title>
+  <style th:replace="~{share/parts :: css}"></style>
+</head>
+<body>
+<main class="empty">
+  <p class="logo">SCENE.</p>
+  <h1>볼 수 없는 내용입니다</h1>
+  <p>지워졌거나 아직 공개되지 않은 내용이에요.</p>
+  <a class="cta" th:if="${web != null}" th:href="${web}">SCENE 둘러보기</a>
+</main>
+</body>
+</html>
