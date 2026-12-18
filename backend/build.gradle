@@ -36,6 +36,11 @@ dependencies {
 	// 일괄 처리: 서버가 여러 대여도 작업마다 한 번만 돌게 DB 잠금
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
 	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
+	// 사진 저장소 S3 (운영). 동기 클라이언트만 쓰므로 비동기용 Netty는 빼고, HTTP는 SDK 기본 Apache 클라이언트
+	implementation platform('software.amazon.awssdk:bom:2.61.3')
+	implementation('software.amazon.awssdk:s3') {
+		exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+	}
 	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
