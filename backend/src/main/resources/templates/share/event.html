@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head th:replace="~{share/parts :: head(${page.meta()})}"></head>
+<body>
+<main>
+  <header th:replace="~{share/parts :: top(${page.meta()})}"></header>
+  <div class="photos" th:unless="${page.posters().isEmpty()}">
+    <img th:each="poster, s : ${page.posters()}" th:src="${poster}" th:alt="|포스터 ${s.count}|">
+  </div>
+  <p class="band canceled" th:if="${page.canceled()}">취소된 행사예요</p>
+  <p class="band" th:if="${page.ended()}">끝난 행사예요</p>
+  <h1 th:text="${page.title()}">행사명</h1>
+  <p class="line" th:text="|${page.when()} · ${page.place()}|">일시 · 장소</p>
+  <div class="chips">
+    <span class="chip strong" th:text="${page.kind()}">배틀</span>
+    <span class="chip" th:each="genre : ${page.genres()}" th:text="${genre}">장르</span>
+  </div>
+  <div class="card">
+    <div class="row" th:text="|주최 · ${page.host()}|">주최</div>
+    <div class="row" th:text="${page.price()}">가격</div>
+    <div class="row" th:if="${page.applyLine() != null}" th:text="${page.applyLine()}">신청</div>
+  </div>
+  <p class="intro" th:if="${page.description() != null}" th:text="${page.description()}">소개</p>
+</main>
+<div th:replace="~{share/parts :: bottom(${page.meta()})}"></div>
+</body>
+</html>

@@ -19,6 +19,13 @@ scene:
   photos:
     cdn-url: http://localhost:8080/local-photos
     local-dir: build/local-photos
+  # 공유 페이지는 API와 같은 주소에서 (공유 전용 호스트 나누기 끔). 개발 앱 주소 이름은 scene-dev
+  share:
+    base-url: http://localhost:8080
+    separate-host: false
+    app-scheme: scene-dev
+    android-package: com.baggytsk.scene.dev
+    ios-app-ids: G62WS9665S.com.baggytsk.scene.dev
   web:
     # Expo 웹 개발 서버
     allowed-origins:

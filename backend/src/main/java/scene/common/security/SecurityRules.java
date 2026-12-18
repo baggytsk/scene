@@ -2,6 +2,7 @@ package scene.common.security;
 
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
@@ -22,11 +23,19 @@ public final class SecurityRules {
 
     /**
      * Access 토큰을 읽지 않는 경로. 만료된 뒤에 부르는 refresh · 로그아웃 · 로그인(OAuth · 토큰 교환),
-     * local 사진(이미지 요청엔 토큰이 없고, 만료 쿠키가 붙어도 401이 되지 않게)
+     * local 사진(이미지 요청엔 토큰이 없고, 만료 쿠키가 붙어도 401이 되지 않게),
+     * 공유 페이지 · 앱 링크 확인 파일(비로그인 시선으로 그리고, 만료 쿠키가 붙어 와도 페이지가 떠야 한다)
      */
     static final RequestMatcher SKIP_ACCESS_TOKEN = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults().matcher("/auth/**"),
-            PathPatternRequestMatcher.withDefaults().matcher(GET, "/local-photos/**"));
+            PathPatternRequestMatcher.withDefaults().matcher(GET, "/local-photos/**"),
+            PathPatternRequestMatcher.withDefaults().matcher("/e/*"),
+            PathPatternRequestMatcher.withDefaults().matcher("/c/*"),
+            PathPatternRequestMatcher.withDefaults().matcher("/.well-known/*"));
+
+    /** 공유 페이지 · 앱 링크 확인 파일. 미리보기 봇 · 링크 검사기가 HEAD를 먼저 보내므로 GET · HEAD */
+    private static final String[] SHARE_PATHS = {"/e/*", "/c/*", "/.well-known/apple-app-site-association",
+            "/.well-known/assetlinks.json"};
 
     /** 경로의 공개 ID (UUID 문자열) */
     private static final String UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -48,6 +57,9 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 // local 프로필의 공개 사진 (운영은 CloudFront). 다른 프로필은 핸들러가 없어 404
                 .requestMatchers(GET, "/local-photos/**").permitAll()
+                // 공유 페이지(행사 · 동아리) · 앱 링크 확인 파일: 공개. ID 모양은 컨트롤러가 보고 아니면 '볼 수 없는 내용' 404
+                .requestMatchers(GET, SHARE_PATHS).permitAll()
+                .requestMatchers(HEAD, SHARE_PATHS).permitAll()
                 // 약관 목록 (가입 화면)
                 .requestMatchers(GET, "/terms").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)

@@ -3700,6 +3700,9 @@
           "school" : {
             "$ref" : "#/components/schemas/SchoolRef"
           },
+          "shareUrl" : {
+            "type" : "string"
+          },
           "type" : {
             "type" : "string",
             "enum" : [ "CLUB", "CREW" ]
@@ -4335,6 +4338,9 @@
           "region" : {
             "type" : "string",
             "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "shareUrl" : {
+            "type" : "string"
           },
           "startsAt" : {
             "type" : "string",

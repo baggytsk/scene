@@ -22,6 +22,7 @@ import scene.common.code.Region;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.sql.Like;
+import scene.common.web.ShareLinks;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoUrls;
 
@@ -43,11 +44,13 @@ public class ClubQueryService {
 
     private final JdbcClient jdbc;
     private final PhotoUrls photoUrls;
+    private final ShareLinks shareLinks;
     private final Clock clock;
 
-    ClubQueryService(JdbcClient jdbc, PhotoUrls photoUrls, Clock clock) {
+    ClubQueryService(JdbcClient jdbc, PhotoUrls photoUrls, ShareLinks shareLinks, Clock clock) {
         this.jdbc = jdbc;
         this.photoUrls = photoUrls;
+        this.shareLinks = shareLinks;
         this.clock = clock;
     }
 
@@ -110,7 +113,7 @@ public class ClubQueryService {
         return new ClubPreview(r.publicId(), r.type(), r.name(), r.school(), r.region(),
                 genres(ids).getOrDefault(r.id(), List.of()), r.intro(), r.recruiting(), r.joinPolicy(),
                 cover(r.coverPublicId()), r.createdAt(), memberCounts(ids).getOrDefault(r.id(), 0),
-                userId == null ? null : myMembership(r.id(), userId));
+                userId == null ? null : myMembership(r.id(), userId), shareLinks.club(r.publicId()));
     }
 
     /** 신청 대기(30일 안) · 활동만. 끝난 멤버십 · 지난 신청은 없음 */

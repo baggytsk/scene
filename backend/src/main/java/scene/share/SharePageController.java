@@ -1,0 +1,229 @@
+package scene.share;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.servlet.ModelAndView;
+import scene.auth.AuthProperties;
+import scene.club.ClubPreview;
+import scene.club.ClubQueryService;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
+import scene.common.web.ShareLinks;
+import scene.common.web.ShareProperties;
+import scene.event.ApplicationView;
+import scene.event.EventDetail;
+import scene.event.EventQueryService;
+import scene.event.EventStatus;
+import scene.photo.PhotoProperties;
+
+/**
+ * 행사 · 동아리 공유 페이지 (FN-30 · FN-63). 미리보기 봇은 자바스크립트를 실행하지 않으므로 OG 태그가 든 HTML을
+ * 서버가 그린다 (ADR-005). 보기 전용이고 행동은 앱 · 웹 앱에서 한다.
+ *
+ * <p>비로그인 시선으로 읽는다(Access 토큰을 읽지 않는 경로). 검수 대기 · 반려 · 지운 행사, 지운 동아리, 없는 ID는
+ * 모두 같은 '볼 수 없는 내용' 404 — 없음과 비공개를 구별하지 않는다.
+ */
+@Controller
+class SharePageController {
+
+    static final int INTRO_MAX = 300;
+    static final int OG_DESCRIPTION_MAX = 100;
+    static final int CLUB_EVENTS = 3;
+    /** 취소 표시가 5분 안에 반영되게. 카톡 말풍선 카드는 카카오가 따로 캐시한다 */
+    static final String CACHE = "public, max-age=300";
+
+    private final EventQueryService events;
+    private final ClubQueryService clubs;
+    private final ShareLinks links;
+    private final ShareProperties share;
+    private final @Nullable String webUrl;
+    private final String imageOrigin;
+    private final Clock clock;
+
+    SharePageController(EventQueryService events, ClubQueryService clubs, ShareLinks links, ShareProperties share,
+            AuthProperties auth, PhotoProperties photos, Clock clock) {
+        this.events = events;
+        this.clubs = clubs;
+        this.links = links;
+        this.share = share;
+        this.webUrl = auth.webUrl() == null || auth.webUrl().isBlank() ? null : auth.webUrl();
+        this.imageOrigin = origin(photos.cdnUrl());
+        this.clock = clock;
+    }
+
+    @GetMapping(ShareLinks.EVENT_PATH + "{id}")
+    ModelAndView event(@PathVariable String id, HttpServletRequest request, HttpServletResponse response) {
+        UUID eventId = uuid(id);
+        if (eventId == null) {
+            return notFound(response);
+        }
+        EventDetail e;
+        try {
+            e = events.detail(eventId, null);
+        } catch (SceneException ex) {
+            return notFound(ex, ErrorCode.EVENT_NOT_FOUND, response);
+        }
+        boolean canceled = e.status() == EventStatus.CANCELED;
+        boolean ended = !canceled && !e.endsAt().isAfter(clock.instant());
+        ApplicationView.EventApply apply = e.apply();
+        boolean open = !canceled && apply != null && apply.state() == ApplicationView.ApplyState.OPEN;
+        String when = ShareLabels.startsAt(e.startsAt());
+        String url = pageUrl(links.event(e.eventId()), request);
+        String web = webUrl == null ? null : webUrl + "/events/" + e.eventId();
+        List<String> posters = e.posters().stream().map(p -> absolute(p.url())).filter(p -> p != null).toList();
+        SharePage.Meta meta = new SharePage.Meta(e.title() + " · SCENE",
+                canceled ? "[취소] " + e.title() : e.title(),
+                ShareLabels.cut(when + " · " + e.placeName(), OG_DESCRIPTION_MAX), posters.isEmpty() ? null : posters.getFirst(),
+                url, openApp("e", e.eventId(), web, request), web, open ? "로그인하고 신청하기" : "웹에서 보기",
+                share.appStoreUrl(), share.playStoreUrl());
+        SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + " · " + e.address(),
+                ShareLabels.kind(e.kind()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
+                price(e, apply), canceled || ended ? null : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
+                posters, canceled, ended);
+        headers(response, CACHE);
+        return new ModelAndView("share/event", "page", page);
+    }
+
+    @GetMapping(ShareLinks.CLUB_PATH + "{id}")
+    ModelAndView club(@PathVariable String id, HttpServletRequest request, HttpServletResponse response) {
+        UUID clubId = uuid(id);
+        if (clubId == null) {
+            return notFound(response);
+        }
+        ClubPreview c;
+        try {
+            c = clubs.preview(clubId, null);
+        } catch (SceneException ex) {
+            return notFound(ex, ErrorCode.CLUB_NOT_FOUND, response);
+        }
+        String line = String.join(" · ", c.school() == null
+                ? List.of(ShareLabels.region(c.region()), ShareLabels.type(c.type()))
+                : List.of(ShareLabels.region(c.region()), c.school().name(), ShareLabels.type(c.type())));
+        List<String> genres = c.genres().stream().map(ShareLabels::genre).toList();
+        String url = pageUrl(links.club(c.clubId()), request);
+        String web = webUrl == null ? null : webUrl + "/clubs/" + c.clubId();
+        String cover = c.coverPhoto() == null ? null : absolute(c.coverPhoto().url());
+        List<SharePage.ClubEvent> upcoming = events.clubUpcoming(c.clubId(), CLUB_EVENTS).stream()
+                .map(ev -> new SharePage.ClubEvent(ev.title(), ShareLabels.day(ev.startsAt()),
+                        pageUrl(links.event(ev.eventId()), ShareLinks.EVENT_PATH + ev.eventId())))
+                .toList();
+        SharePage.Meta meta = new SharePage.Meta(c.name() + " · SCENE", c.name(),
+                ShareLabels.cut(genres.isEmpty() ? line : line + " · " + String.join(" · ", genres), OG_DESCRIPTION_MAX),
+                cover, url, openApp("c", c.clubId(), web, request), web,
+                c.recruiting() ? "로그인하고 가입 신청" : "웹에서 보기", share.appStoreUrl(), share.playStoreUrl());
+        SharePage.Club page = new SharePage.Club(meta, c.name(), line, genres, c.recruiting(),
+                ShareLabels.cut(c.intro(), INTRO_MAX), cover, upcoming);
+        headers(response, CACHE);
+        return new ModelAndView("share/club", "page", page);
+    }
+
+    private ModelAndView notFound(SceneException ex, ErrorCode expected, HttpServletResponse response) {
+        if (ex.errorCode() != expected) {
+            throw ex;
+        }
+        return notFound(response);
+    }
+
+    private ModelAndView notFound(HttpServletResponse response) {
+        headers(response, "no-cache");
+        ModelAndView view = new ModelAndView("share/not-found", "web", webUrl);
+        view.setStatus(HttpStatus.NOT_FOUND);
+        return view;
+    }
+
+    private void headers(HttpServletResponse response, String cache) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, cache);
+        // '앱에서 열기'가 기기(iOS · Android)에 따라 다르다
+        response.setHeader(HttpHeaders.VARY, HttpHeaders.USER_AGENT);
+        response.setHeader("Content-Security-Policy", "default-src 'none'; img-src " + imageOrigin
+                + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    }
+
+    /**
+     * '앱에서 열기'. 카톡 안 브라우저에서는 유니버설 링크가 잘 걸리지 않아 이 버튼이 앱으로 가는 주된 길이다.
+     * iOS = 앱 주소(같은 도메인 안 이동은 유니버설 링크가 걸리지 않으므로). Android = intent 주소 + 앱이 없을 때 갈 곳
+     * (Play 주소, 없으면 웹, 그것도 없으면 이 페이지)
+     */
+    private String openApp(String kind, UUID id, @Nullable String web, HttpServletRequest request) {
+        String path = kind + "/" + id;
+        String agent = request.getHeader(HttpHeaders.USER_AGENT);
+        if (agent == null || !agent.contains("Android")) {
+            return share.appScheme() + "://" + path;
+        }
+        String fallback = share.playStoreUrl() != null ? share.playStoreUrl()
+                : web != null ? web : request.getRequestURL().toString();
+        return "intent://" + path + "#Intent;scheme=" + share.appScheme() + ";package=" + share.androidPackage()
+                + ";S.browser_fallback_url=" + URLEncoder.encode(fallback, StandardCharsets.UTF_8) + ";end";
+    }
+
+    private static String pageUrl(@Nullable String link, HttpServletRequest request) {
+        return link != null ? link : request.getRequestURL().toString();
+    }
+
+    private static String pageUrl(@Nullable String link, String path) {
+        return link != null ? link : path;
+    }
+
+    private static String host(EventDetail.Host host) {
+        if (host.club() != null) {
+            return host.club().name();
+        }
+        return host.nickname() != null ? host.nickname() : "(탈퇴한 회원)";
+    }
+
+    private static String price(EventDetail e, ApplicationView.@Nullable EventApply apply) {
+        if (apply != null && !apply.tickets().isEmpty()) {
+            return String.join(" · ", apply.tickets().stream()
+                    .map(t -> t.name() + " " + ShareLabels.won(t.price())).toList());
+        }
+        return e.paid() ? "유료" : "무료";
+    }
+
+    private static @Nullable String applyLine(ApplicationView.@Nullable EventApply apply) {
+        if (apply == null) {
+            return null;
+        }
+        return switch (apply.state()) {
+            case OPEN -> apply.closesAt() == null ? "앱에서 신청" : "신청 마감 · " + ShareLabels.dayTime(apply.closesAt());
+            case FULL -> "정원이 찼어요";
+            case CLOSED -> "신청을 마감했어요";
+            case PREPARING -> null;
+        };
+    }
+
+    private static @Nullable String absolute(@Nullable String url) {
+        return url != null && (url.startsWith("https://") || url.startsWith("http://")) ? url : null;
+    }
+
+    private static @Nullable UUID uuid(String value) {
+        try {
+            return value.length() == 36 ? UUID.fromString(value) : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** CSP 그림 출처: 사진 주소의 origin. 없으면 그림을 막는다 */
+    private static String origin(@Nullable String cdnUrl) {
+        if (cdnUrl == null || cdnUrl.isBlank()) {
+            return "'none'";
+        }
+        URI uri = URI.create(cdnUrl.trim());
+        if (uri.getScheme() == null || uri.getHost() == null) {
+            return "'none'";
+        }
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+    }
+}
