@@ -1,0 +1,8 @@
+[Unit]
+Description=SCENE DB 덤프 → S3
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/scene/backup.sh

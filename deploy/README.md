@@ -1,6 +1,6 @@
 # 운영 배포
 
-EC2 한 대(arm64)에 컨테이너 두 개: `app`(Spring Boot) · `web`(Caddy — HTTPS, 웹 앱, 약관). DB는 RDS PostgreSQL, 사진은 S3 + CloudFront.
+Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app`(Spring Boot) · `web`(Caddy — HTTPS, 웹 앱, 약관). 사진 · DB 덤프는 S3, 공개 사진은 CloudFront.
 
 | 주소 | 가는 곳 |
 |---|---|
@@ -12,21 +12,25 @@ EC2 한 대(arm64)에 컨테이너 두 개: `app`(Spring Boot) · `web`(Caddy �
 
 | 파일 | 하는 일 |
 |---|---|
-| `../backend/Dockerfile` | 백엔드 이미지 (JDK 25로 빌드 → JRE 25, 비루트 사용자, RDS 인증서 묶음) |
+| `../backend/Dockerfile` | 백엔드 이미지 (jar는 맥에서 빌드 → JRE 25 amd64, 비루트 사용자) |
 | `web.Dockerfile` | Caddy + `app/dist` + `web-extra/` |
 | `Caddyfile` | 주소별 라우팅 · 보안 헤더 |
 | `compose.yaml` | 서버에서 띄우는 구성 (메모리 상한 · 로그 journald · 재시작) |
-| `deploy.sh` | 맥에서 빌드 → ECR → SSM으로 서버 교체 → health 확인. `--tag`로 되돌리기 |
-| `server-setup.sh` | EC2 처음 한 번 (사용자 데이터): Docker · compose · 스왑 · journald |
+| `db-init/` | DB를 빈 볼륨으로 처음 띄울 때: 앱 사용자 `scene_app` · `btree_gist` · 스키마 소유 |
+| `backup.sh` · `systemd/` | 매일 04:00(서울) DB 덤프 → S3 `backups/` |
+| `deploy.sh` | 맥에서 빌드 → ECR → SSH로 서버 교체 → health 확인. `--tag`로 되돌리기 · `--env`로 비밀값 반영 |
+| `server-setup.sh` | 서버 처음 한 번 (Lightsail 시작 스크립트): Docker · compose · AWS CLI · 스왑 · journald |
 
-## 서버 환경 변수 (`/etc/scene/scene.env`, root 600)
+## 비밀값
 
-값은 레포 · 문서에 두지 않는다. 원본은 진의 맥 `~/.config/scene/prod.env`(600) + 비밀번호 관리자 사본. prod 프로필은 아래 필수 값이 비면 시작하지 않는다 (`ProdSettingsCheck`).
+값은 레포 · 문서에 두지 않는다. 원본은 진의 맥 `~/.config/scene/`(600) + 비밀번호 관리자 사본. `deploy.sh --env`가 서버 `/etc/scene/`(root 600)에 놓는다.
+
+`prod.env` → `/etc/scene/scene.env` (app). prod 프로필은 필수 값이 비면 시작하지 않는다 (`ProdSettingsCheck`).
 
 | 변수 | 필수 | 내용 |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | 예 | `jdbc:postgresql://<RDS 주소>:5432/scene?sslmode=verify-full&sslrootcert=/app/rds-ca.pem` |
-| `SPRING_DATASOURCE_USERNAME` · `SPRING_DATASOURCE_PASSWORD` | 예 | 앱 전용 사용자 `scene_app` (마스터 계정 아님) |
+| `SPRING_DATASOURCE_PASSWORD` | 예 | 앱 사용자 `scene_app` 비밀번호 (DB 주소 · 사용자 이름은 `compose.yaml`) |
+| `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` · `AWS_REGION` | 예 | IAM 사용자 `scene-server` (사진 버킷 객체 · ECR 받기만) |
 | `SCENE_AUTH_TOKEN_SECRET` | 예 | Base64 32바이트 이상. 바꾸면 모두 로그아웃 |
 | `SCENE_KAKAO_CLIENT_ID` · `SCENE_KAKAO_CLIENT_SECRET` | 예 | 카카오 앱 키 |
 | `SCENE_PHOTOS_BUCKET` · `SCENE_PHOTOS_CDN_URL` | 예 | S3 버킷 이름 · CloudFront 주소 |
@@ -35,22 +39,44 @@ EC2 한 대(arm64)에 컨테이너 두 개: `app`(Spring Boot) · `web`(Caddy �
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |
 | `SCENE_SHARE_APP_STORE_URL` · `SCENE_SHARE_PLAY_STORE_URL` | 아니오 | 비면 설치 안내 숨김 |
 
+`db.env` → `/etc/scene/db.env` (db). **DB를 처음 띄울 때만 쓰인다** — 그 뒤 비밀번호를 바꾸려면 DB 안에서 `ALTER ROLE`.
+
+| 변수 | 내용 |
+|---|---|
+| `POSTGRES_PASSWORD` | 관리자 `scene_admin` (앱은 쓰지 않음) |
+| `SCENE_APP_DB_PASSWORD` | `scene_app` 비밀번호 = `prod.env`의 `SPRING_DATASOURCE_PASSWORD` |
+
 운영 주소(웹 · 카카오 콜백 · 공유 · 약관 · CORS)는 비밀이 아니라 `backend/src/main/resources/application-prod.yml`에 있다.
 
 ## 배포 · 되돌리기
 
 ```bash
+deploy/deploy.sh --env           # 비밀값 파일을 서버에 (처음 한 번 · 바꿀 때)
 deploy/deploy.sh                 # HEAD를 빌드해 배포 (커밋 안 한 변경이 있으면 멈춤)
 deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 ```
 
 마이그레이션은 뒤로 호환되게 쓴다(열을 지우는 일은 다음 배포로 미룸). 그래야 이전 태그로 되돌려도 뜬다.
 
+## 백업 · 복원
+
+- Lightsail 자동 스냅샷(매일, 7개) + 매일 덤프(S3 `backups/`, 14일). 잃을 수 있는 최대 = 하루.
+- 지금 한 번 덤프: `sudo systemctl start scene-backup` → `journalctl -u scene-backup -n 5`
+- 덤프로 복원 (새 서버는 `db-init`이 `scene_app` · `btree_gist`를 먼저 만든 뒤, 같은 서버는 덮어쓰기). 12/18 로컬에서 두 경우 모두 확인:
+
+```bash
+aws s3 cp s3://<버킷>/backups/<파일>.dump /var/tmp/restore.dump
+docker compose -f /opt/scene/compose.yaml stop app
+docker compose -f /opt/scene/compose.yaml exec -T db \
+  pg_restore -U scene_admin -d scene --clean --if-exists --no-owner --role=scene_app < /var/tmp/restore.dump
+docker compose -f /opt/scene/compose.yaml start app
+```
+
 ## 로그 · 서버 접속
 
-SSM 세션 매니저로 들어간다 (22번 포트는 닫혀 있음).
+SSH 키로만 (`ssh -i ~/.ssh/scene-lightsail ec2-user@<고정 IP>`). 비밀번호 로그인은 꺼져 있다.
 
 ```bash
 journalctl CONTAINER_TAG=scene-app -n 200 -f
-docker compose -f /opt/scene/compose.yaml ps
+sudo docker compose -f /opt/scene/compose.yaml ps
 ```
