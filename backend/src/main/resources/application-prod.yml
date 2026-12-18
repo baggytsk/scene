@@ -1,0 +1,24 @@
+# 운영(prod 프로필) 설정. 비밀이 아닌 운영 주소만 여기에, 비밀값은 서버 환경 변수로 (deploy/README.md)
+server:
+  # 앞단 Caddy가 붙이는 X-Forwarded-Proto · For를 믿는다 (https 주소 · 클라이언트 IP).
+  # Tomcat은 사설 대역(Docker 네트워크 포함)에서 온 헤더만 믿는다
+  forward-headers-strategy: native
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    # 배포 때 처리 중인 요청을 끝내고 내린다
+    timeout-per-shutdown-phase: 20s
+
+scene:
+  auth:
+    web-url: https://thescene.co.kr
+  kakao:
+    redirect-uri: https://api.thescene.co.kr/auth/kakao/callback
+  share:
+    base-url: https://link.thescene.co.kr
+  terms:
+    base-url: https://thescene.co.kr
+  web:
+    allowed-origins:
+      - https://thescene.co.kr
