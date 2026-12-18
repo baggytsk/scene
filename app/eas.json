@@ -12,8 +12,10 @@
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
       "env": {
-        "APP_VARIANT": "production"
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_API_URL": "https://api.thescene.co.kr"
       }
     }
   },
