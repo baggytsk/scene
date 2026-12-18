@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { useCancelApplication, useClub } from '../../../club/api';
 import { CLUB_TYPES, GENRES, REGIONS } from '../../../club/codes';
+import { shareLink } from '../../../share/shareLink';
 import { Button, ErrorText, Header, Loading, Screen, Sub, Title, colors, confirm } from '../../../ui/kit';
 
-/** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다 */
+/** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다. '공유'는 부원 초대 링크 겸용 (FN-63) */
 export default function ClubPreviewScreen() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const me = useMe();
@@ -47,7 +48,16 @@ export default function ClubPreviewScreen() {
 
   return (
     <Screen>
-      <Header title={c.name} />
+      <Header
+        title={c.name}
+        right={
+          c.shareUrl ? (
+            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => shareLink(c.name, c.shareUrl!)}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>공유</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={{ gap: 12 }}>
         {c.coverPhoto ? (
           <Image source={{ uri: c.coverPhoto.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 10 }} />

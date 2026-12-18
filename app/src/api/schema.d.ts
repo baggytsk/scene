@@ -1356,6 +1356,7 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
+            shareUrl?: string;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -1576,6 +1577,7 @@ export interface components {
             publishedAt?: string;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            shareUrl?: string;
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */

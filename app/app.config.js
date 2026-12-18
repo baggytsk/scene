@@ -8,9 +8,14 @@
 // Android 푸시(FCM)용 google-services.json: GOOGLE_SERVICES_JSON, 없으면
 //   ~/.config/scene/google-services.json(개발) · google-services.prod.json(정식)
 // iOS 서명 팀: APPLE_TEAM_ID (prebuild가 ios/를 다시 만들어도 남게)
+//
+// 공유 링크(link.thescene.co.kr/e · /c)를 앱이 바로 연다: 정식 앱에만 (서버 /.well-known 두 파일과 짝).
+//   개발 앱은 확인할 도메인이 없어 공유 페이지의 '앱에서 열기'(scene-dev://)로 시험한다.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+
+const SHARE_HOST = 'link.thescene.co.kr';
 
 const VARIANTS = {
   development: {
@@ -35,6 +40,23 @@ module.exports = ({ config }) => {
       scheme: variant.scheme,
       ios: { ...config.ios, bundleIdentifier: variant.id },
       android: { ...config.android, package: variant.id },
+    };
+  }
+  if (variantName === 'production') {
+    config = {
+      ...config,
+      ios: { ...config.ios, associatedDomains: [`applinks:${SHARE_HOST}`] },
+      android: {
+        ...config.android,
+        intentFilters: [
+          {
+            action: 'VIEW',
+            autoVerify: true,
+            data: ['/e/', '/c/'].map((pathPrefix) => ({ scheme: 'https', host: SHARE_HOST, pathPrefix })),
+            category: ['BROWSABLE', 'DEFAULT'],
+          },
+        ],
+      },
     };
   }
   if (process.env.APPLE_TEAM_ID) {
