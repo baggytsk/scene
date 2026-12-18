@@ -81,7 +81,8 @@ else
 fi
 
 echo "== 서버 파일 (compose · DB 초기화 · 백업)"
-tar -C deploy -cf - compose.yaml db-init backup.sh systemd \
+# 맥 파일 속성(xattr)은 빼고 묶는다 (서버 tar가 모르는 머리글이라 경고만 남김)
+COPYFILE_DISABLE=1 tar --no-xattrs -C deploy -cf - compose.yaml db-init backup.sh systemd \
   | "${SSH[@]}" "sudo sh -c 'mkdir -p /opt/scene && tar -C /opt/scene -xf - --no-same-owner'"
 
 echo "== 서버에서 $TAG 로 교체"

@@ -7,6 +7,8 @@
 //
 // Android 푸시(FCM)용 google-services.json: GOOGLE_SERVICES_JSON, 없으면
 //   ~/.config/scene/google-services.json(개발) · google-services.prod.json(정식)
+//   EAS 정식 빌드는 EAS 환경 변수(production, 파일) GOOGLE_SERVICES_JSON — 없으면 Android 빌드를 멈춘다
+//   (조용히 빠지면 정식 앱 Android 푸시만 안 온다)
 // iOS 서명 팀: APPLE_TEAM_ID (prebuild가 ios/를 다시 만들어도 남게)
 //
 // 공유 링크(link.thescene.co.kr/e · /c)를 앱이 바로 연다: 정식 앱에만 (서버 /.well-known 두 파일과 짝).
@@ -65,6 +67,9 @@ module.exports = ({ config }) => {
   const file =
     process.env.GOOGLE_SERVICES_JSON ?? path.join(os.homedir(), '.config', 'scene', variant.googleServices);
   if (!fs.existsSync(file)) {
+    if (variantName === 'production' && process.env.EAS_BUILD_PLATFORM === 'android') {
+      throw new Error('정식 Android 빌드에 google-services.json이 없습니다: EAS 환경 변수 GOOGLE_SERVICES_JSON(production)');
+    }
     return config;
   }
   return { ...config, android: { ...config.android, googleServicesFile: file } };
