@@ -1,0 +1,11 @@
+[Unit]
+Description=SCENE DB 덤프 매일 04:00 (서울)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Asia/Seoul
+# 서버가 꺼져 있어 놓친 회차는 켜진 뒤 바로
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

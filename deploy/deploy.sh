@@ -1,23 +1,57 @@
 #!/usr/bin/env bash
-# 운영 배포: 맥에서 이미지 두 개(arm64)를 빌드해 ECR에 올리고, SSM으로 서버에서 바꿔 띄운다.
+# 운영 배포: 맥에서 이미지 두 개(linux/amd64)를 빌드해 ECR에 올리고, SSH로 서버에서 바꿔 띄운다.
 #
 #   deploy/deploy.sh               지금 커밋(HEAD)을 빌드해 배포
 #   deploy/deploy.sh --tag <태그>  이미 올린 태그로 배포 (되돌리기)
+#   deploy/deploy.sh --env         비밀값 파일 두 개를 서버에 놓고 다시 띄움 (이미지는 그대로)
 #
-# 설정은 레포 밖 ~/.config/scene/deploy.env (계정 ID · 서버 ID는 레포에 두지 않는다):
+# 설정은 레포 밖 ~/.config/scene/deploy.env (서버 주소 · 계정 ID는 레포에 두지 않는다):
 #   AWS_PROFILE=scene  AWS_REGION=ap-northeast-2
-#   REGISTRY=<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com  INSTANCE_ID=i-…
+#   REGISTRY=<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com
+#   SSH_TARGET=ec2-user@<고정 IP>  SSH_KEY=~/.ssh/scene-lightsail
+# 비밀값 원본: ~/.config/scene/prod.env → 서버 /etc/scene/scene.env · ~/.config/scene/db.env → /etc/scene/db.env
 set -euo pipefail
 
-CONFIG="${SCENE_DEPLOY_CONFIG:-$HOME/.config/scene/deploy.env}"
+CONF_DIR="$HOME/.config/scene"
+CONFIG="${SCENE_DEPLOY_CONFIG:-$CONF_DIR/deploy.env}"
 [[ -f "$CONFIG" ]] || { echo "설정 파일 없음: $CONFIG" >&2; exit 1; }
 # shellcheck disable=SC1090
 source "$CONFIG"
-: "${AWS_PROFILE:?}" "${AWS_REGION:?}" "${REGISTRY:?}" "${INSTANCE_ID:?}"
+: "${AWS_PROFILE:?}" "${AWS_REGION:?}" "${REGISTRY:?}" "${SSH_TARGET:?}" "${SSH_KEY:?}"
 export AWS_PROFILE AWS_REGION
+SSH=(ssh -i "${SSH_KEY/#\~/$HOME}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "$SSH_TARGET")
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+
+# 서버에서 root로 도는 부분: 컨테이너를 (다시) 띄우고 health를 기다린다
+UP_SCRIPT=$(cat <<'SCRIPT'
+set -euo pipefail
+cd /opt/scene
+docker compose up -d --remove-orphans
+for i in $(seq 1 60); do
+  if curl -fsS http://127.0.0.1:8080/actuator/health; then echo; echo OK; exit 0; fi
+  sleep 3
+done
+docker compose logs --tail 80 app
+exit 1
+SCRIPT
+)
+
+if [[ "${1:-}" == "--env" ]]; then
+  for f in prod.env db.env; do
+    [[ -f "$CONF_DIR/$f" ]] || { echo "없음: $CONF_DIR/$f" >&2; exit 1; }
+  done
+  echo "== 비밀값 파일을 서버에"
+  "${SSH[@]}" "sudo sh -c 'umask 077; mkdir -p /etc/scene; cat > /etc/scene/scene.env'" < "$CONF_DIR/prod.env"
+  "${SSH[@]}" "sudo sh -c 'umask 077; cat > /etc/scene/db.env'" < "$CONF_DIR/db.env"
+  if "${SSH[@]}" "test -f /opt/scene/.env"; then
+    echo "== 다시 띄우기"
+    "${SSH[@]}" "sudo bash -s" <<<"$UP_SCRIPT"
+  fi
+  echo "비밀값 반영 완료"
+  exit 0
+fi
 
 TAG=""
 if [[ "${1:-}" == "--tag" ]]; then
@@ -33,7 +67,7 @@ else
   aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
 
   echo "== 백엔드 이미지 $TAG"
-  docker buildx build --platform linux/arm64 -t "$REGISTRY/scene-backend:$TAG" --push backend
+  docker buildx build --platform linux/amd64 -t "$REGISTRY/scene-backend:$TAG" --push backend
 
   echo "== 웹 빌드"
   (cd app && npm run build:web:prod)
@@ -43,42 +77,36 @@ else
   fi
 
   echo "== 웹 이미지 $TAG"
-  docker buildx build --platform linux/arm64 -f deploy/web.Dockerfile -t "$REGISTRY/scene-web:$TAG" --push .
+  docker buildx build --platform linux/amd64 -f deploy/web.Dockerfile -t "$REGISTRY/scene-web:$TAG" --push .
 fi
+
+echo "== 서버 파일 (compose · DB 초기화 · 백업)"
+tar -C deploy -cf - compose.yaml db-init backup.sh systemd \
+  | "${SSH[@]}" "sudo sh -c 'mkdir -p /opt/scene && tar -C /opt/scene -xf - --no-same-owner'"
 
 echo "== 서버에서 $TAG 로 교체"
-COMPOSE_B64="$(base64 < deploy/compose.yaml | tr -d '\n')"
-REMOTE=$(cat <<SCRIPT
+"${SSH[@]}" "sudo bash -s -- '$REGISTRY' '$TAG' '$AWS_REGION'" <<'SCRIPT'
 set -euo pipefail
-mkdir -p /opt/scene
-echo '$COMPOSE_B64' | base64 -d > /opt/scene/compose.yaml
-printf 'REGISTRY=%s\nAPP_TAG=%s\nWEB_TAG=%s\n' '$REGISTRY' '$TAG' '$TAG' > /opt/scene/.env
-aws ecr get-login-password --region '$AWS_REGION' | docker login --username AWS --password-stdin '$REGISTRY'
+REGISTRY="$1"; TAG="$2"; REGION="$3"
+[[ -s /etc/scene/scene.env && -s /etc/scene/db.env ]] || { echo "비밀값 파일이 없습니다: deploy.sh --env 먼저" >&2; exit 1; }
 cd /opt/scene
-docker compose pull
-docker compose up -d --remove-orphans
-for i in \$(seq 1 60); do
-  if curl -fsS http://127.0.0.1:8080/actuator/health; then echo; echo OK; docker image prune -f >/dev/null; exit 0; fi
-  sleep 3
-done
-docker compose logs --tail 80 app
-exit 1
+printf 'REGISTRY=%s\nAPP_TAG=%s\nWEB_TAG=%s\n' "$REGISTRY" "$TAG" "$TAG" > .env
+
+cp systemd/scene-backup.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now scene-backup.timer > /dev/null
+
+# ECR 로그인은 서버 접근 키로 (scene.env에서 접근 키만 읽는다)
+while IFS='=' read -r key value; do
+  case "$key" in AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY) export "$key=$value" ;; esac
+done < /etc/scene/scene.env
+aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY" > /dev/null
+docker compose pull --quiet
 SCRIPT
-)
-PARAMS="$(python3 -c 'import json,sys; print(json.dumps({"commands": sys.stdin.read().splitlines()}))' <<<"$REMOTE")"
-
-COMMAND_ID="$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
-  --comment "scene deploy $TAG" --timeout-seconds 600 --parameters "$PARAMS" \
-  --query Command.CommandId --output text)"
-
-aws ssm wait command-executed --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" || true
-aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" \
-  --query '[Status, StandardOutputContent, StandardErrorContent]' --output text
-
-STATUS="$(aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" \
-  --query Status --output text)"
-if [[ "$STATUS" != "Success" ]]; then
-  echo "배포 실패 ($STATUS). 되돌리기: deploy/deploy.sh --tag <이전 태그>" >&2
+if "${SSH[@]}" "sudo bash -s" <<<"$UP_SCRIPT"; then
+  "${SSH[@]}" "sudo docker image prune -f > /dev/null"
+  echo "배포 완료: $TAG"
+else
+  echo "배포 실패. 되돌리기: deploy/deploy.sh --tag <이전 태그>" >&2
   exit 1
 fi
-echo "배포 완료: $TAG"
