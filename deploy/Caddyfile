@@ -1,0 +1,37 @@
+# api · link는 Spring으로, 루트 도메인은 웹 앱 · 약관 정적 파일
+# Caddy는 Host를 원래 값대로 넘기고 X-Forwarded-Proto · For를 붙인다 (공유 호스트 나누기 · https 주소).
+# 바깥에서 온 X-Forwarded-*는 믿지 않고 덮어쓴다 (trusted_proxies 설정 없음)
+# DNS A 레코드 셋(api · link · @)이 이 서버를 가리킨 뒤에 처음 띄운다 (인증서 발급)
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+api.thescene.co.kr, link.thescene.co.kr {
+	import security
+	encode zstd gzip
+	reverse_proxy app:8080
+}
+
+thescene.co.kr {
+	import security
+	encode zstd gzip
+	# 스토어에 적는 짧은 주소
+	redir /privacy /terms/privacy 308
+
+	handle /terms/* {
+		root * /srv/web-extra
+		try_files {path}.html {path}
+		file_server
+	}
+	handle {
+		root * /srv/web
+		# 웹 앱 경로(/login · /clubs/…)를 새로고침해도 index.html
+		try_files {path} /index.html
+		file_server
+	}
+}

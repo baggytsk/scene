@@ -1,0 +1,43 @@
+# 서버(EC2)에서 deploy.sh가 /opt/scene/compose.yaml로 놓고 돌린다. 이미지 주소 · 태그는 /opt/scene/.env
+# 비밀값은 /etc/scene/scene.env (root 600, 레포에 없음)
+services:
+  app:
+    image: ${REGISTRY}/scene-backend:${APP_TAG}
+    env_file: /etc/scene/scene.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # 힙을 상한보다 작게: 사진 처리(큰 jpg 풀기) · 메타스페이스 · 스레드 몫을 남긴다
+      JAVA_TOOL_OPTIONS: -Xmx700m -XX:MaxMetaspaceSize=192m -Duser.timezone=UTC
+    mem_limit: 1300m
+    # 서버 안에서만 (health 확인용). 바깥은 caddy를 거친다
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging:
+      driver: journald
+      options:
+        tag: scene-app
+
+  web:
+    # Caddy + 웹 앱 + 약관 (deploy/web.Dockerfile). HTTPS 인증서 자동
+    image: ${REGISTRY}/scene-web:${WEB_TAG}
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # 인증서를 남겨 Let's Encrypt 발급 한도에 걸리지 않게
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging:
+      driver: journald
+      options:
+        tag: scene-web
+
+volumes:
+  caddy_data:
+  caddy_config:
