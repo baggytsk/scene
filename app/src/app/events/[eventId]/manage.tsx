@@ -8,7 +8,7 @@ import { rangeLabel } from '../../../reservation/seoul';
 import { Button, Card, CardSub, Empty, ErrorState, Header, Loading, Row, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
 import { space, type } from '../../../ui/tokens';
 
-/** S-55 행사 관리. 신청 양식 · 명단은 4-2에서 더한다 */
+/** S-55 행사 관리 */
 export default function ManageEvent() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const event = useEvent(eventId);
@@ -29,9 +29,12 @@ export default function ManageEvent() {
 
   const { review } = e.manage;
   const ended = Date.parse(e.endsAt) <= Date.now();
-  const applied = (e.apply?.tickets ?? []).reduce((sum, t) => sum + (t.appliedCount ?? 0), 0);
+  const tickets = e.apply?.tickets ?? [];
+  const applied = tickets.reduce((sum, t) => sum + (t.appliedCount ?? 0), 0);
   const isPublic = e.status === 'PUBLISHED' || e.status === 'CANCELED';
   const form = e.manage.form;
+  // 정원이 없는 종류가 섞이면 합계 정원은 뜻이 없다
+  const seats = tickets.length && tickets.every((t) => t.capacity) ? ` / ${tickets.reduce((sum, t) => sum + (t.capacity ?? 0), 0)}` : '명';
 
   const doCancel = async () => {
     if (!(await confirm('행사를 취소할까요?', "신청한 사람에게 알리고 '취소됨'으로 남아요. 되돌릴 수 없어요.", '행사 취소'))) return;
@@ -70,6 +73,10 @@ export default function ManageEvent() {
         </Card>
         <View>
           <Row title={isPublic ? '행사 보기' : '미리 보기'} onPress={() => router.push(`/events/${eventId}`)} />
+          {e.apply ? <Row title="참가자 명단" sub={`신청 ${applied}${seats}`} onPress={() => router.push(`/events/${eventId}/applicants`)} /> : null}
+          {form.applyMethod === 'IN_APP' && e.status !== 'CANCELED' && !ended ? (
+            <Row title="신청 양식" sub={e.apply && e.apply.state !== 'PREPARING' ? tickets.map((t) => t.name).join(' · ') : '양식을 만들어야 신청을 받을 수 있어요'} onPress={() => router.push(`/events/${eventId}/form`)} />
+          ) : null}
           {e.status !== 'CANCELED' && !ended ? <Row title="행사 수정" onPress={() => router.push(`/events/${eventId}/edit`)} /> : null}
         </View>
         <View style={{ gap: space.sm }}>

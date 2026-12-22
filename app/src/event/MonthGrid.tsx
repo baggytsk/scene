@@ -12,7 +12,7 @@ const MAX_DOTS = 3;
 
 /**
  * 월 달력 (서울 날짜, 월요일 시작). 행사 탭과 날짜 고르기가 함께 쓴다.
- * count: 그날 행사 수 (점은 3개까지, 넘으면 +)
+ * count: 그날 행사 수 (점은 3개까지, 넘으면 +). marked: 신청한 행사가 있는 날 (첫 점을 테두리로)
  */
 export function MonthGrid({
   month,
@@ -20,6 +20,7 @@ export function MonthGrid({
   today,
   minDate,
   count,
+  marked,
   onMonth,
   onSelect,
 }: {
@@ -28,6 +29,7 @@ export function MonthGrid({
   today: string;
   minDate?: string;
   count?: (date: string) => number;
+  marked?: (date: string) => boolean;
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
 }) {
@@ -57,13 +59,14 @@ export function MonthGrid({
               return <View key={date} style={{ flex: 1 }} />;
             }
             const n = count?.(date) ?? 0;
+            const mine = n > 0 && !!marked?.(date);
             const on = date === selected;
             const off = !!minDate && date < minDate;
             return (
               <Pressable
                 key={date}
                 accessibilityRole="button"
-                accessibilityLabel={`${longDayLabel(date)}${date === today ? ', 오늘' : ''}${n ? `, 행사 ${n}건` : ''}`}
+                accessibilityLabel={`${longDayLabel(date)}${date === today ? ', 오늘' : ''}${n ? `, 행사 ${n}건` : ''}${mine ? ', 신청한 행사 있음' : ''}`}
                 accessibilityState={{ selected: on, disabled: off }}
                 disabled={off}
                 onPress={() => onSelect(date)}
@@ -83,7 +86,7 @@ export function MonthGrid({
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 8, alignItems: 'center' }}>
                   {Array.from({ length: Math.min(n, MAX_DOTS) }, (_, i) => (
-                    <View key={i} style={{ width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.accent }} />
+                    <View key={i} style={mine && i === 0 ? { width: 8, height: 8, borderRadius: radius.pill, borderWidth: 2, borderColor: color.accent } : { width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.accent }} />
                   ))}
                   {n > MAX_DOTS ? <Text style={[type.micro, { fontSize: 9, lineHeight: 9 }]}>+</Text> : null}
                 </View>

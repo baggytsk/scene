@@ -5,7 +5,7 @@ import { messageOf } from '../../api/errors';
 import { loginThenReturn } from '../../auth/returnTo';
 import { useMe } from '../../auth/session';
 import { GENRES } from '../../club/codes';
-import { useEventList, useEventWindow, type EventCard, type EventFilter } from '../../event/api';
+import { useAppliedEvents, useEventList, useEventWindow, type EventCard, type EventFilter } from '../../event/api';
 import { EVENT_KINDS } from '../../event/codes';
 import { EventRow } from '../../event/EventRow';
 import { FilterSheet, NO_FILTER } from '../../event/FilterSheet';
@@ -26,6 +26,8 @@ export default function Events() {
   const [filter, setFilter] = useState<EventFilter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
   const [today, setToday] = useState(todaySeoul());
+  const mine = useAppliedEvents(!!me.data);
+  const applied = new Set(mine.map((a) => a.event.eventId));
   // 켜 둔 채 자정이 지나도 오늘이 맞게
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
 
@@ -68,7 +70,7 @@ export default function Events() {
           <Chip key={c.key} label={`${c.label} ✕`} onPress={c.drop} />
         ))}
       </ScrollView>
-      {mode === 'calendar' ? <Calendar today={today} filter={filter} empty={empty} /> : <List today={today} filter={filter} empty={empty} />}
+      {mode === 'calendar' ? <Calendar today={today} filter={filter} applied={applied} empty={empty} /> : <List today={today} filter={filter} applied={applied} empty={empty} />}
       {filtering ? (
         <FilterSheet
           filter={filter}
@@ -83,7 +85,7 @@ export default function Events() {
   );
 }
 
-type Part = { today: string; filter: EventFilter; empty: (none: string) => ReactNode };
+type Part = { today: string; filter: EventFilter; applied: Set<string>; empty: (none: string) => ReactNode };
 
 /** 행사가 걸친 서울 날짜들 ([from, to) 안에서만). 끝 0시는 그 전날까지 */
 function daysOf(event: EventCard, from: string, to: string): string[] {
@@ -97,7 +99,7 @@ function daysOf(event: EventCard, from: string, to: string): string[] {
   return days;
 }
 
-function Calendar({ today, filter, empty }: Part) {
+function Calendar({ today, filter, applied, empty }: Part) {
   const [month, setMonth] = useState(monthOf(today));
   const [selected, setSelected] = useState(today);
   const from = gridStart(month);
@@ -123,7 +125,7 @@ function Calendar({ today, filter, empty }: Part) {
   const settled = events.data && !events.isPlaceholderData;
   return (
     <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }}>
-      <MonthGrid month={month} selected={selected} today={today} count={(day) => byDay.get(day)?.length ?? 0} onMonth={changeMonth} onSelect={setSelected} />
+      <MonthGrid month={month} selected={selected} today={today} count={(day) => byDay.get(day)?.length ?? 0} marked={(day) => !!byDay.get(day)?.some((e) => applied.has(e.eventId))} onMonth={changeMonth} onSelect={setSelected} />
       {events.isError ? (
         <ErrorState message={messageOf(events.error)} onRetry={() => events.refetch()} />
       ) : !settled ? (
@@ -134,7 +136,7 @@ function Calendar({ today, filter, empty }: Part) {
         <View>
           <Text style={[type.section, { paddingBottom: space.xs }]}>{longDayLabel(selected)}</Text>
           {here.map((event) => (
-            <EventRow key={event.eventId} event={event} date={selected} />
+            <EventRow key={event.eventId} event={event} date={selected} applied={applied.has(event.eventId)} />
           ))}
           {here.length ? null : <Sub>이 날은 행사가 없어요</Sub>}
         </View>
@@ -144,7 +146,7 @@ function Calendar({ today, filter, empty }: Part) {
   );
 }
 
-function List({ today, filter, empty }: Part) {
+function List({ today, filter, applied, empty }: Part) {
   const list = useEventList(today, filter, true);
   const sections = useMemo(() => {
     const seen = new Set<string>();
@@ -175,7 +177,7 @@ function List({ today, filter, empty }: Part) {
       keyExtractor={(event) => event.eventId}
       stickySectionHeadersEnabled={false}
       renderSectionHeader={({ section }) => <Text style={[type.section, { paddingTop: space.lg, paddingBottom: space.xs }]}>{longDayLabel(section.day)}</Text>}
-      renderItem={({ item, section }) => <EventRow event={item} date={section.day} />}
+      renderItem={({ item, section }) => <EventRow event={item} date={section.day} applied={applied.has(item.eventId)} />}
       onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
       ListEmptyComponent={list.hasNextPage ? <Loading /> : <View>{empty('다가오는 행사가 없어요')}</View>}
       ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator color={color.sub} /> : undefined}

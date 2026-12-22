@@ -4,10 +4,14 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { isWeb } from '../auth/tokens';
+import { clearExports } from '../event/exportCsv';
 import { PushBridge } from '../notification/PushBridge';
 import { queryClient } from '../queryClient';
 import { iconFonts } from '../ui/kit';
 import { font } from '../ui/tokens';
+
+// 지난번에 내려받은 참가자 명단 파일을 앱을 켤 때 지운다
+clearExports();
 
 /** 주소 · 새로고침 · 링크로 /clubs/… 에 바로 들어와도 아래에 탭이 깔려 뒤로 갈 곳이 있다 */
 export const unstable_settings = { anchor: '(tabs)' };

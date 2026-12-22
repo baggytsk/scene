@@ -5,13 +5,13 @@ import { ApiError, messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { GENRES, REGIONS } from '../../../club/codes';
-import { useEvent, useLikeEvent, type EventDetail } from '../../../event/api';
-import { EVENT_KINDS, manageStatus } from '../../../event/codes';
+import { useCancelApplication, useEvent, useLikeEvent, type EventDetail } from '../../../event/api';
+import { EVENT_KINDS, manageStatus, priceLabel, seatLabel } from '../../../event/codes';
 import { PosterPager } from '../../../event/PosterPager';
 import { ChangeCard, ReviewBar } from '../../../event/ReviewBar';
-import { deviceIsNotSeoul, rangeLabel } from '../../../reservation/seoul';
+import { deviceIsNotSeoul, label, rangeLabel } from '../../../reservation/seoul';
 import { shareLink } from '../../../share/shareLink';
-import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, InfoRow, Loading, Row, Screen, Sub, Text, Title, goBackOr, notify } from '../../../ui/kit';
+import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, InfoRow, Loading, Row, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
 import { color, space, type } from '../../../ui/tokens';
 
 /** S-23 행사 상세. 공유 링크(/e/…) · 알림이 여기로 온다. 비로그인도 본다 */
@@ -57,7 +57,7 @@ export default function EventScreen() {
   const share = e.status === 'PUBLISHED' ? e.shareUrl : undefined;
 
   return (
-    <Screen footer={reviewing && review ? <ReviewBar event={e} review={review} onDone={() => goBackOr('/admin/reviews')} /> : <ApplyBar event={e} />}>
+    <Screen footer={reviewing && review ? <ReviewBar event={e} review={review} onDone={() => goBackOr('/admin/reviews')} /> : <ApplyBar event={e} loggedIn={!!me.data} />}>
       <Header title={reviewing ? '검수' : '행사 상세'} onBack={() => goBackOr('/events')} right={share ? <IconButton icon="share" name="공유" onPress={() => void shareLink(e.title, share)} /> : undefined} />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         {e.status === 'CANCELED' ? <Notice title="취소된 행사예요" /> : null}
@@ -77,6 +77,10 @@ export default function EventScreen() {
           <InfoRow label="일시" value={rangeLabel(e.startsAt, e.endsAt)} />
           <InfoRow label="장소" value={`${REGIONS[e.region]} ${e.placeName}`} />
           <InfoRow label="주소" value={`${e.address}\n눌러서 복사`} onPress={copyAddress} />
+          {e.apply?.tickets.map((t) => (
+            <InfoRow key={t.ticketId} label={t.name} value={`${priceLabel(t.price)} · ${seatLabel(t)}`} />
+          ))}
+          {e.apply?.closesAt && e.apply.tickets.length ? <InfoRow label="신청 마감" value={label(e.apply.closesAt)} /> : null}
           <Host host={e.host} />
         </View>
         {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 시각이에요</Sub> : null}
@@ -137,8 +141,8 @@ function Notice({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-/** 아래 신청 자리. 앱 안 신청 화면은 4-2에서 */
-function ApplyBar({ event: e }: { event: EventDetail }) {
+/** 아래 신청 자리 */
+function ApplyBar({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
   if (e.status !== 'PUBLISHED') return null;
   if (Date.parse(e.endsAt) <= Date.now()) {
     return <Button label="끝난 행사예요" onPress={() => undefined} disabled />;
@@ -154,6 +158,54 @@ function ApplyBar({ event: e }: { event: EventDetail }) {
     case 'ONSITE':
       return <Sub>신청은 현장에서 받아요</Sub>;
     default:
-      return <Sub>앱을 업데이트하면 신청할 수 있어요</Sub>;
+      return <InAppApply event={e} loggedIn={loggedIn} />;
   }
+}
+
+const CLOSED = { PREPARING: '신청 준비 중이에요', CLOSED: '접수가 끝났어요', FULL: '정원이 모두 찼어요' } as const;
+
+/** 앱 안 신청: 신청하기 · 신청함(취소) · 받지 않는 까닭 */
+function InAppApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
+  const cancel = useCancelApplication(e.eventId);
+  const apply = e.apply;
+  if (!apply) return null;
+  const mine = apply.mine && apply.tickets.find((t) => t.ticketId === apply.mine?.ticketId);
+  if (apply.mine) {
+    const paid = !!mine && mine.price > 0;
+    const doCancel = async () => {
+      const refund = paid ? '환불은 주최자에게 직접 받아야 해요. ' : '';
+      if (!(await confirm('신청을 취소할까요?', `${refund}자리가 다른 사람에게 넘어갈 수 있고, 한 행사에는 세 번까지만 신청할 수 있어요.`, '신청 취소'))) return;
+      try {
+        await cancel.mutateAsync();
+        notify('신청을 취소했어요', paid ? '주최자에게 취소했다고 알렸어요.' : undefined);
+      } catch (error) {
+        notify('취소하지 못했어요', messageOf(error));
+      }
+    };
+    const closed = !!apply.closesAt && Date.parse(apply.closesAt) <= Date.now();
+    return (
+      <>
+        <Sub>{`신청했어요${mine ? ` · ${mine.name}` : ''}${closed ? ' · 마감이 지나 앱에서 취소할 수 없어요' : ''}`}</Sub>
+        {closed ? null : <Button variant="secondary" label="신청 취소" onPress={doCancel} busy={cancel.isPending} />}
+      </>
+    );
+  }
+  const onsite = e.onsiteAlso ? <Sub>현장에서도 신청할 수 있어요</Sub> : null;
+  if (apply.state !== 'OPEN') {
+    return (
+      <>
+        {onsite}
+        <Button label={CLOSED[apply.state]} onPress={() => undefined} disabled />
+      </>
+    );
+  }
+  return (
+    <>
+      {onsite}
+      <Button
+        label={loggedIn ? '신청하기' : '로그인하고 신청하기'}
+        onPress={() => (loggedIn ? router.push(`/events/${e.eventId}/apply`) : loginThenReturn(`/events/${e.eventId}`))}
+      />
+    </>
+  );
 }

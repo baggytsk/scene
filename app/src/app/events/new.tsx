@@ -39,6 +39,14 @@ export default function NewEvent() {
       onSubmit={async (event, hostClubId) => {
         try {
           const created = await create.mutateAsync({ hostClubId, event });
+          if (event.applyMethod === 'IN_APP') {
+            // 양식이 없으면 신청을 받지 못한다. 뒤로 가면 행사 관리에 닿는다
+            notify(created.status === 'PUBLISHED' ? '행사를 등록했어요' : '등록 신청했어요', '이어서 신청 양식을 만들어 주세요.');
+            return () => {
+              router.replace(`/events/${created.eventId}/manage`);
+              router.push(`/events/${created.eventId}/form`);
+            };
+          }
           if (created.status === 'PUBLISHED') {
             return () => router.replace(`/events/${created.eventId}`);
           }

@@ -24,6 +24,8 @@ import { color, fontFor, radius, size, space, type } from './tokens';
  * 화면은 react-native의 Text · TextInput 대신 여기 Text · TextInput을 쓴다 (Pretendard를 붙이려고).
  */
 
+/** 웹은 브라우저가 한다. Android는 화면이 끝까지 그려져(edge-to-edge) adjustResize가 자리를 줄여 주지 않는다 */
+const AVOID_KEYBOARD = Platform.OS === 'web' ? undefined : 'padding';
 
 /** Pretendard를 붙인 Text. 스타일의 fontWeight는 굵기에 맞는 글꼴 이름으로 바꾼다 */
 export function Text({ style, ...props }: TextProps) {
@@ -77,7 +79,7 @@ export const iconFonts = Feather.font;
 export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
         <View style={styles.body}>{children}</View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
@@ -269,7 +271,7 @@ export function InfoRow({ label, value, onPress, right }: { label: string; value
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.sheetWrap} behavior={AVOID_KEYBOARD}>
         <Pressable accessibilityLabel="닫기" style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} onPress={onClose} />
         <View style={styles.sheet}>
           <Text style={type.section}>{title}</Text>

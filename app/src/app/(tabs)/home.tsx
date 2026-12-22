@@ -1,19 +1,21 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useMe } from '../../auth/session';
+import { useAppliedEvents } from '../../event/api';
 import { useUnreadCount } from '../../notification/api';
 import { useMyReservations } from '../../reservation/api';
 import { STATUSES } from '../../reservation/codes';
-import { rangeLabel } from '../../reservation/seoul';
+import { label, rangeLabel } from '../../reservation/seoul';
 import { UpcomingList } from '../../reservation/UpcomingList';
 import { Badge, Card, CardSub, Icon, Loading, Row, Screen, Section, Sub, Text, Title } from '../../ui/kit';
 import { color, radius, space, type } from '../../ui/tokens';
 
-/** S-10 홈: 인사 · 가장 가까운 예약 카드 · 다가오는 일정 · 동아리 찾기. 행사 묶음은 앱 묶음 4 */
+/** S-10 홈: 인사 · 가장 가까운 예약 카드 · 다가오는 일정 · 신청한 행사 · 동아리 찾기 */
 export default function Home() {
   const me = useMe();
   const unread = useUnreadCount();
   const upcoming = useMyReservations(me.data?.status === 'ACTIVE');
+  const events = useAppliedEvents(!!me.data).filter((a) => a.event.status === 'PUBLISHED');
   if (me.isPending) {
     return <Loading />;
   }
@@ -42,6 +44,15 @@ export default function Home() {
           <View>
             <Section title="다가오는 일정" />
             {rest.length > 0 ? <UpcomingList items={rest} showClub limit={3} /> : next ? null : <Sub>다가오는 예약이 없어요</Sub>}
+          </View>
+        ) : null}
+        {events.length ? (
+          <View>
+            <Section title="다가오는 행사" />
+            {events.slice(0, 3).map((a) => (
+              <Row key={a.applicationId} title={a.event.title} sub={`${label(a.event.startsAt)} · ${a.ticketName}`} onPress={() => router.push(`/events/${a.event.eventId}`)} />
+            ))}
+            {events.length > 3 ? <Row title="모두 보기" onPress={() => router.push('/me/applications')} /> : null}
           </View>
         ) : null}
         <View>

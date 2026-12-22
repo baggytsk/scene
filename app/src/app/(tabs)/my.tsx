@@ -15,7 +15,7 @@ const STATUS: Record<string, string> = {
   SUSPENDED: '이용이 정지된 계정이에요',
 };
 
-/** 마이 탭 (S-50): 내 정보 · 내가 연 행사 · (서비스 관리자) 행사 검수 · 알림 · 로그아웃 */
+/** 마이 탭 (S-50): 내 정보 · 내가 신청한 · 연 행사 · (서비스 관리자) 행사 검수 · 알림 · 로그아웃 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -63,6 +63,7 @@ export default function My() {
         </View>
       </View>
       <View>
+        <Row title="내가 신청한 행사" onPress={() => router.push('/me/applications')} />
         <Row title="내가 연 행사" onPress={() => router.push('/me/events')} />
         {me.data.serviceAdmin ? <Row title="행사 검수" sub="서비스 관리자" onPress={() => router.push('/admin/reviews')} /> : null}
       </View>

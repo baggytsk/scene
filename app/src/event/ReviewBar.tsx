@@ -5,8 +5,8 @@ import { REGIONS } from '../club/codes';
 import { rangeLabel } from '../reservation/seoul';
 import { Button, Card, CardSub, Chip, ErrorText, Field, Sheet, Text, confirm, notify } from '../ui/kit';
 import { space, type } from '../ui/tokens';
-import { useDecideReview, type EventDetail, type EventFields } from './api';
-import { APPLY_METHODS } from './codes';
+import { useApplicationForm, useDecideReview, type EventDetail, type EventFields } from './api';
+import { APPLY_METHODS, priceLabel } from './codes';
 
 type Review = NonNullable<NonNullable<EventDetail['manage']>['review']>;
 
@@ -51,6 +51,7 @@ export function ReviewBar({ event, review, onDone }: { event: EventDetail; revie
 
   return (
     <>
+      {event.paid && event.manage?.form.applyMethod === 'IN_APP' ? <AccountCheck eventId={event.eventId} /> : null}
       {ended ? <ErrorText>끝난 행사라 반려만 할 수 있어요</ErrorText> : <Button label="승인하기" onPress={approve} busy={decide.isPending} />}
       <Button variant="secondary" label="반려하기" onPress={() => setRejecting(true)} disabled={decide.isPending} />
       {rejecting ? (
@@ -65,6 +66,29 @@ export function ReviewBar({ event, review, onDone }: { event: EventDetail; revie
         </Sheet>
       ) : null}
     </>
+  );
+}
+
+/** 유료 · 앱 안 신청이면 승인하기 전에 돈이 갈 곳을 본다. 공개 뒤 처음 넣는 계좌는 검수를 거치지 않는다 */
+function AccountCheck({ eventId }: { eventId: string }) {
+  const form = useApplicationForm(eventId);
+  if (form.isPending) return null;
+  const bank = form.data?.bankAccount;
+  const fees = form.data?.tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(' · ');
+  return (
+    <Card>
+      <Text style={type.bodyStrong}>입금 계좌</Text>
+      {!form.data ? (
+        <ErrorText>계좌를 불러오지 못했어요. 다시 열어 확인해 주세요.</ErrorText>
+      ) : bank ? (
+        <>
+          <Text>{`${bank.bankName} ${bank.accountNumber}, ${bank.accountHolder}`}</Text>
+          {fees ? <CardSub>{fees}</CardSub> : null}
+        </>
+      ) : (
+        <ErrorText>계좌가 아직 없어요. 승인하면 검수 없이 넣을 수 있어요.</ErrorText>
+      )}
+    </Card>
   );
 }
 

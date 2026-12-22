@@ -20,6 +20,7 @@ export const APPLY_METHODS: Record<ApplyMethod, string> = {
 };
 
 export const kindCodes = Object.keys(EVENT_KINDS) as EventKind[];
+export const applyMethods = Object.keys(APPLY_METHODS) as ApplyMethod[];
 
 /** 주최 쪽 목록 · 관리 화면의 상태 한 줄. 공개 중에도 수정본 검수가 따로 돈다 */
 export function manageStatus(status: EventStatus, review?: { kind: string; status: string }): string {
@@ -30,3 +31,19 @@ export function manageStatus(status: EventStatus, review?: { kind: string; statu
   if (review?.kind === 'CHANGE' && review.status === 'REJECTED') return '공개 중 · 수정 내용 반려';
   return '공개 중';
 }
+
+/** '무료' · '12,000원' (기기 언어와 상관없이 쉼표) */
+export function priceLabel(price: number): string {
+  return price === 0 ? '무료' : `${won(price)}원`;
+}
+
+const won = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
+/** '28 / 32명 신청 중' · '정원 제한 없음'. 서버는 없는 정원을 null로 준다. 남은 자리는 누구에게나 오고 신청 수는 관리자에게만 온다 */
+export function seatLabel(t: { capacity?: number; remaining?: number }): string {
+  if (t.capacity == null) return '정원 제한 없음';
+  const left = t.remaining ?? t.capacity;
+  return left === 0 ? '정원 마감' : `${t.capacity - left} / ${t.capacity}명 신청 중`;
+}
+
+export const isFull = (t: { capacity?: number; remaining?: number }) => t.capacity != null && t.remaining === 0;

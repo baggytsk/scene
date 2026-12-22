@@ -12,6 +12,14 @@ export type EventBody = components['schemas']['EventBody'];
 export type EventFields = components['schemas']['EventFields'];
 export type ManagedEvent = components['schemas']['ManagedEvent'];
 export type ReviewItem = components['schemas']['ReviewItem'];
+export type ApplicationForm = components['schemas']['ApplicationFormView'];
+export type FormRequest = components['schemas']['FormRequest'];
+export type Ticket = components['schemas']['ApplicationTicket'];
+export type Question = components['schemas']['Question'];
+export type BankAccount = components['schemas']['BankAccount'];
+export type ApplyRequest = components['schemas']['EventApplyRequest'];
+export type Applicant = components['schemas']['EventApplicant'];
+export type MyApplication = components['schemas']['MyApplication'];
 export type When = 'UPCOMING' | 'PAST';
 export type EventFilter = { kinds: EventKind[]; genres: Genre[] };
 
@@ -24,6 +32,9 @@ export const eventKeys = {
   comments: (eventId: string) => ['events', 'comments', eventId] as const,
   hosted: (when: When) => ['events', 'hosted', when] as const,
   club: (clubId: string, when: When) => ['events', 'club', clubId, when] as const,
+  form: (eventId: string) => ['events', 'form', eventId] as const,
+  roster: (eventId: string) => ['events', 'roster', eventId] as const,
+  mine: (scope: When) => ['events', 'mine', scope] as const,
   reviews: (status: 'PENDING' | 'DONE') => ['events', 'reviews', status] as const,
 };
 
@@ -103,7 +114,7 @@ export function useDeleteEvent(eventId: string) {
   return useMutation({
     mutationFn: () => unwrap(api.DELETE('/events/{eventId}', { params: { path: { eventId } } })),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: eventKeys.all, predicate: (q) => q.queryKey[1] !== 'detail' && q.queryKey[1] !== 'comments' }),
+      client.invalidateQueries({ queryKey: eventKeys.all, predicate: (q) => !['detail', 'comments', 'form', 'roster'].includes(q.queryKey[1] as string) }),
   });
 }
 
@@ -141,6 +152,71 @@ export function useClubEvents(clubId: string, when: When, enabled: boolean) {
     queryKey: eventKeys.club(clubId, when),
     queryFn: () => unwrap(api.GET('/clubs/{clubId}/events', { params: { path: { clubId }, query: { when } } })),
     enabled,
+  });
+}
+
+// ── 신청 양식 · 신청 · 명단 ──
+
+/** 종류 · 질문 · 받을 정보 · 계좌 (로그인 회원) */
+export function useApplicationForm(eventId: string, enabled = true) {
+  return useQuery({
+    queryKey: eventKeys.form(eventId),
+    queryFn: () => unwrap(api.GET('/events/{eventId}/application-form', { params: { path: { eventId } } })),
+    enabled,
+  });
+}
+
+/** version은 양식의 manage.version (행사 수정과 같은 판) */
+export function useSaveForm(eventId: string) {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: (body: FormRequest) => unwrap(api.PUT('/events/{eventId}/application-form', { params: { path: { eventId } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+/** 실패해도 다시 읽는다: 자리 · 마감이 그사이 바뀐 것이다 */
+export function useApplyEvent(eventId: string) {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: (body: ApplyRequest) => unwrap(api.POST('/events/{eventId}/applications', { params: { path: { eventId } }, body })),
+    // 기다리지 않는다: 새로 읽는 동안 완료 화면이 늦지 않게
+    onSettled: () => void invalidate(),
+  });
+}
+
+export function useCancelApplication(eventId: string) {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: () => unwrap<unknown>(api.DELETE('/events/{eventId}/applications/me', { params: { path: { eventId } } })),
+    onSettled: invalidate,
+  });
+}
+
+/** 내가 신청한 행사: 행사마다 마지막 신청 하나 (취소 포함) */
+export function useMyApplications(scope: When, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: eventKeys.mine(scope),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/applications', { params: { query: { scope, cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+/** 지금 신청 중인 다가오는 행사 (첫 30개). 캘린더 표시 · 홈 */
+export function useAppliedEvents(enabled: boolean): MyApplication[] {
+  const mine = useMyApplications('UPCOMING', enabled);
+  return (enabled ? mine.data?.pages[0]?.items ?? [] : []).filter((a) => a.status === 'APPLIED');
+}
+
+/** 실명 · 연락처가 들어 있어 화면을 나가면 캐시에서 지운다 */
+export function useRoster(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: eventKeys.roster(eventId),
+    queryFn: () => unwrap(api.GET('/events/{eventId}/applications', { params: { path: { eventId } } })),
+    enabled,
+    gcTime: 0,
   });
 }
 

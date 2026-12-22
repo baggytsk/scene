@@ -1,16 +1,16 @@
-import { useNavigation, usePreventRemove } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
 import { GENRES, REGIONS, genreCodes, regionCodes, type Genre, type Region } from '../club/codes';
-import { addDays, monthOf, rangeLabel, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul, label as timeText } from '../reservation/seoul';
-import { Button, Check, Chip, ErrorText, Field, Header, Label, Screen, Sheet, Sub, Text, confirm, goBack } from '../ui/kit';
+import { addDays, rangeLabel, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
+import { Button, Check, Chip, ErrorText, Field, Header, Label, Screen, Sub, goBack } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
-import { color, radius, size, space, type } from '../ui/tokens';
+import { useConfirmLeave } from '../ui/leave';
+import { space } from '../ui/tokens';
 import type { EventBody, EventDetail } from './api';
-import { APPLY_METHODS, EVENT_KINDS, kindCodes, type ApplyMethod, type EventKind } from './codes';
+import { APPLY_METHODS, EVENT_KINDS, applyMethods, kindCodes, type ApplyMethod, type EventKind } from './codes';
+import { DateTimeField } from './DateTimeField';
 import { toggled } from './FilterSheet';
-import { MonthGrid, TimePicker } from './MonthGrid';
 import { PosterField, usePosters } from './Posters';
 
 type Draft = {
@@ -168,8 +168,6 @@ export function EventForm({
     }
   };
 
-  const methods: ApplyMethod[] = event && draftOf(event).applyMethod === 'IN_APP' ? ['IN_APP', 'EXTERNAL', 'ONSITE'] : ['EXTERNAL', 'ONSITE'];
-
   return (
     <Screen
       footer={
@@ -226,10 +224,11 @@ export function EventForm({
               <Chip label="유료" on={draft.paid === true} onPress={() => set('paid', true)} />
             </Choices>
             <Choices label="신청 방식" error={errors.applyMethod}>
-              {methods.map((m) => (
+              {applyMethods.map((m) => (
                 <Chip key={m} label={APPLY_METHODS[m]} on={draft.applyMethod === m} onPress={() => set('applyMethod', m)} />
               ))}
             </Choices>
+            {draft.applyMethod === 'IN_APP' ? <Sub>{event ? '신청 종류와 질문은 행사 관리의 신청 양식에서 정해요.' : '등록한 다음 신청 종류와 질문을 정해요.'}</Sub> : null}
             {draft.applyMethod === 'EXTERNAL' ? (
               <Field onFocus={scroll.onFocus} label="신청 링크" placeholder="https://" value={draft.externalUrl} onChangeText={(v) => set('externalUrl', v)} error={errors.externalUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             ) : null}
@@ -288,64 +287,4 @@ function Choices({ label, error, children }: { label: string; error?: string; ch
       <ErrorText>{error}</ErrorText>
     </View>
   );
-}
-
-/** 누르면 달력 + 시각 시트 */
-function DateTimeField({ label, value, minDate, error, onChange }: { label: string; value: string; minDate?: string; error?: string; onChange: (iso: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const date = seoulDate(value);
-  const hour = seoulHour(value);
-  const minute = seoulMinute(value);
-  const [month, setMonth] = useState(monthOf(date));
-  const today = todaySeoul();
-  return (
-    <View style={{ gap: space.sm }}>
-      <Label>{label}</Label>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label} ${timeText(value)}`}
-        onPress={() => {
-          setMonth(monthOf(date));
-          setOpen(true);
-        }}
-        style={{ height: size.field, borderRadius: radius.lg, backgroundColor: color.fill, paddingHorizontal: 18, justifyContent: 'center' }}
-      >
-        <Text style={type.body}>{timeText(value)}</Text>
-      </Pressable>
-      <ErrorText>{error}</ErrorText>
-      {open ? (
-        <Sheet title={`${label} · ${timeText(value)}`} onClose={() => setOpen(false)}>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
-            <MonthGrid month={month} selected={date} today={today} minDate={minDate ?? today} onMonth={setMonth} onSelect={(d) => onChange(toIso(d, hour, minute))} />
-            <TimePicker hour={hour} minute={minute} onChange={(h, m) => onChange(toIso(date, h, m))} />
-          </ScrollView>
-          <Button label="확인" onPress={() => setOpen(false)} />
-        </Sheet>
-      ) : null}
-    </View>
-  );
-}
-
-/**
- * 쓰던 내용이 있으면 뒤로 갈 때 묻는다. 두 번째 단계의 뒤로(제스처 · Android 버튼)는 첫 단계로.
- * 돌려준 함수는 막기를 먼저 풀고 그다음 화면을 옮긴다. 막은 채로 옮기면 같은 이동이 끝없이 되돌아온다
- */
-function useConfirmLeave(active: boolean, toPrevStep?: () => void) {
-  const navigation = useNavigation();
-  const [move, setMove] = useState<{ go: () => void } | null>(null);
-  const leave = (go: () => void) => setMove({ go });
-  usePreventRemove(!move && (active || !!toPrevStep), ({ data }) => {
-    const proceed = () => leave(() => navigation.dispatch(data.action));
-    const kind = data.action.type;
-    if (kind !== 'GO_BACK' && kind !== 'POP') {
-      proceed();
-    } else if (toPrevStep) {
-      toPrevStep();
-    } else {
-      void confirm('작성한 내용이 사라져요', '나가면 저장되지 않아요.', '나가기').then((ok) => ok && proceed());
-    }
-  });
-  // usePreventRemove보다 뒤에 있어야 막기가 풀린 다음에 돈다
-  useEffect(() => move?.go(), [move]);
-  return leave;
 }
