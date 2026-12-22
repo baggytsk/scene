@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../api/errors';
 import { useMembers, type Member } from '../club/api';
-import { Button, Empty, ErrorText, Row, Sub, Title, colors } from '../ui/kit';
+import { Button, Empty, ErrorText, Picked, Row, SearchField, Sub, Title } from '../ui/kit';
+import { color, space } from '../ui/tokens';
 
 /**
  * 부원 고르기 (같은 화면 위 창). multiple이면 여럿(최대 max), 아니면 하나를 고르면 바로 닫힌다.
@@ -53,15 +54,14 @@ export function MemberPicker({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} onShow={() => setPicked(initial)}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View style={{ flex: 1, padding: 24, gap: 12, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: color.bg }}>
+        <View style={{ flex: 1, paddingHorizontal: space.page, paddingTop: space.lg, gap: space.md, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           <Title>{title}</Title>
-          <TextInput
+          <SearchField
             value={q}
             onChangeText={setQ}
             placeholder="닉네임 찾기"
             accessibilityLabel="닉네임 찾기"
-            style={{ height: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 }}
           />
           {multiple ? <Sub>{`${picked.length}명 고름 · 최대 ${max}명`}</Sub> : null}
           <ErrorText>{members.error ? messageOf(members.error) : undefined}</ErrorText>
@@ -73,7 +73,7 @@ export function MemberPicker({
               <Row
                 title={item.nickname}
                 sub={item.owner ? '소유자' : item.role.name}
-                right={multiple ? <Text>{isOn(item) ? '✓' : ''}</Text> : undefined}
+                right={multiple ? <Picked on={isOn(item)} /> : undefined}
                 onPress={() => toggle(item)}
               />
             )}

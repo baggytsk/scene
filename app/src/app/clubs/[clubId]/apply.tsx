@@ -56,7 +56,7 @@ export default function Apply() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<Button label="가입 신청" onPress={submit} busy={apply.isPending} disabled={needsRealName && realName.trim().length === 0} />}>
       <Header title={`${club.data?.name ?? ''} 가입 신청`} />
       <ScrollView contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
         {needsRealName ? (
@@ -81,7 +81,6 @@ export default function Apply() {
         <Field label="한 줄 소개 (선택 · 30자)" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} />
         <Sub>30일 안에 처리되지 않으면 신청이 자동으로 취소돼요</Sub>
         <ErrorText>{errors.form}</ErrorText>
-        <Button label="가입 신청" onPress={submit} busy={apply.isPending} disabled={needsRealName && realName.trim().length === 0} />
       </ScrollView>
     </Screen>
   );

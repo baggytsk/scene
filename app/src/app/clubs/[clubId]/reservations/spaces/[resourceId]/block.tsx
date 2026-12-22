@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { messageOf, overlapsOf } from '../../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../../club/manage';
 import { useBlock, useResources, type Reservation } from '../../../../../../reservation/api';
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
 import { STATUSES } from '../../../../../../reservation/codes';
 import { addDays, hourNow, isDate, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
-import { Button, ErrorText, Field, Row, Sub, notify } from '../../../../../../ui/kit';
+import { Button, ErrorText, Field, Row, Sub, Text, notify } from '../../../../../../ui/kit';
+import { type } from '../../../../../../ui/tokens';
 
 /** 시작 칸: 주소 값이 틀리면 오늘(서울)의 다음 시각 */
 function startOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -57,7 +58,7 @@ export default function Block() {
   return (
     <ManageScreen title="시간 막기" club={club} need="RESERVATION_APPROVE">
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 18, fontWeight: '700' }}>{resource?.name ?? ''}</Text>
+        <Text style={type.section}>{resource?.name ?? ''}</Text>
         <DateHourPicker
           label="시작"
           date={start.date}
@@ -76,7 +77,7 @@ export default function Block() {
         <Field label="사유 (선택 · 부원에게 보여요)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="정기 점검" />
         {overlaps.length ? (
           <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 15, fontWeight: '600' }}>{`이 시간에 확정된 예약 ${overlaps.length}개`}</Text>
+            <Text style={type.bodyStrong}>{`이 시간에 확정된 예약 ${overlaps.length}개`}</Text>
             {overlaps.map((r) => (
               <Row
                 key={r.reservationId}

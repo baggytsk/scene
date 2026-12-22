@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
-import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, colors, notify, shortDate } from '../ui/kit';
+import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, Text, notify, shortDate } from '../ui/kit';
+import { color, type, space, radius } from '../ui/tokens';
 
 /** 알림함 '내 알림' (FN-6). 열면 맨 위 알림까지 읽음 */
 export default function Notifications() {
@@ -48,13 +49,13 @@ export default function Notifications() {
   };
 
   const renderItem = ({ item }: { item: NotificationItem }) => (
-    <Pressable onPress={() => open(item)} style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line, gap: 4 }}>
+    <Pressable onPress={() => open(item)} style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: color.line, gap: space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {item.read ? null : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.error }} />}
-        <Text style={{ fontSize: 13, color: colors.sub }}>{item.title}</Text>
+        {item.read ? null : <View style={{ width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.danger }} />}
+        <Text style={[type.caption, { color: color.sub }]}>{item.title}</Text>
       </View>
-      <Text style={{ fontSize: 15, color: colors.text }}>{item.body}</Text>
-      <Text style={{ fontSize: 12, color: colors.sub }}>{shortDate(item.createdAt, true)}</Text>
+      <Text>{item.body}</Text>
+      <Text style={[type.caption, { color: color.sub }]}>{shortDate(item.createdAt, true)}</Text>
     </Pressable>
   );
 

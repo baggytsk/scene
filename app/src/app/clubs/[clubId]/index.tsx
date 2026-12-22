@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { useCancelApplication, useClub } from '../../../club/api';
 import { CLUB_TYPES, GENRES, REGIONS } from '../../../club/codes';
 import { shareLink } from '../../../share/shareLink';
-import { Button, ErrorText, Header, Loading, Screen, Sub, Title, colors, confirm } from '../../../ui/kit';
+import { Button, ErrorText, Header, Loading, Screen, Sub, Text, Title, confirm } from '../../../ui/kit';
+import { type, radius } from '../../../ui/tokens';
 
 /** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다. '공유'는 부원 초대 링크 겸용 (FN-63) */
 export default function ClubPreviewScreen() {
@@ -53,21 +54,21 @@ export default function ClubPreviewScreen() {
         right={
           c.shareUrl ? (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => shareLink(c.name, c.shareUrl!)}>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>공유</Text>
+              <Text style={type.bodyStrong}>공유</Text>
             </Pressable>
           ) : undefined
         }
       />
       <ScrollView contentContainerStyle={{ gap: 12 }}>
         {c.coverPhoto ? (
-          <Image source={{ uri: c.coverPhoto.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 10 }} />
+          <Image source={{ uri: c.coverPhoto.url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.lg }} />
         ) : null}
         <Title>{c.name}</Title>
         <Sub>
           {place} · 부원 {c.memberCount}명 · {c.recruiting ? '모집 중' : '모집 마감'}
         </Sub>
         {c.genres.length ? <Sub>{c.genres.map((g) => GENRES[g]).join(' · ')}</Sub> : null}
-        {c.intro ? <Text style={{ fontSize: 15, lineHeight: 22, color: colors.text }}>{c.intro}</Text> : null}
+        {c.intro ? <Text>{c.intro}</Text> : null}
       </ScrollView>
       <ErrorText>{cancel.error ? messageOf(cancel.error) : undefined}</ErrorText>
       {my?.status === 'ACTIVE' ? (

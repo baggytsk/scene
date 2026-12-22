@@ -32,7 +32,7 @@ export default function DeleteClub() {
         </Sub>
         <Field label={`확인을 위해 '${name}'을(를) 그대로 쳐 주세요`} value={typed} onChangeText={setTyped} autoCapitalize="none" />
         <ErrorText>{error}</ErrorText>
-        <Button label="동아리 삭제" onPress={submit} busy={remove.isPending} disabled={typed.trim() !== name} />
+        <Button variant="danger" label="동아리 삭제" onPress={submit} busy={remove.isPending} disabled={typed.trim() !== name} />
       </ScrollView>
     </ManageScreen>
   );

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Text, TextInput, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { covers, useAssignRoles, useKick, useMembers, useRoles, type Member } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Check, Chip, Empty, ErrorText, Sub, colors, confirm, notify } from '../../../../ui/kit';
+import { Button, Check, Chip, Empty, ErrorText, SearchField, Sub, Text, confirm, notify } from '../../../../ui/kit';
+import { color } from '../../../../ui/tokens';
 
 /**
  * 부원 관리: 여러 명 골라 역할 지정 · 한 명 강퇴.
@@ -74,12 +75,11 @@ export default function ManageMembers() {
 
   return (
     <ManageScreen title="부원 관리" club={club} need="MEMBER_MANAGE">
-      <TextInput
+      <SearchField
         value={q}
         onChangeText={setQ}
         placeholder="닉네임 · 실명 검색"
         accessibilityLabel="부원 검색"
-        style={{ height: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 }}
       />
       <ErrorText>{error ?? (members.error ? messageOf(members.error) : undefined)}</ErrorText>
       <FlatList
@@ -90,7 +90,7 @@ export default function ManageMembers() {
           const name = item.realName ? `${item.nickname} (${item.realName})` : item.nickname;
           return why ? (
             <View style={{ paddingVertical: 10, opacity: 0.4 }}>
-              <Text style={{ fontSize: 16 }}>{name}</Text>
+              <Text>{name}</Text>
               <Sub>{item.owner ? why : `${item.role.name} · ${why}`}</Sub>
             </View>
           ) : (
@@ -100,7 +100,7 @@ export default function ManageMembers() {
         ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
         keyboardShouldPersistTaps="handled"
       />
-      <View style={{ gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line }}>
+      <View style={{ gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: color.line }}>
         <Sub>{picked.size}명 고름 · 바꿀 역할</Sub>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(roles.data?.items ?? []).map((r) => (

@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMembers, useRoles, useTransferOwner } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Chip, Empty, ErrorText, Row, Sub, colors, confirm } from '../../../../ui/kit';
+import { Button, Chip, Empty, ErrorText, Picked, Row, Sub, confirm } from '../../../../ui/kit';
 
 /** 소유자 넘기기: 받는 사람(활동 부원) · 넘긴 뒤 내 역할(기본 '운영진') */
 export default function Transfer() {
@@ -42,13 +42,13 @@ export default function Transfer() {
     <ManageScreen title="소유자 넘기기" club={club} need="owner">
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
         <Sub>받는 사람</Sub>
-        <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12 }}>
+        <View>
           {candidates.map((m) => (
             <Row
               key={m.userId}
               title={m.realName ? `${m.nickname} (${m.realName})` : m.nickname}
               sub={m.role.name}
-              right={m.userId === to ? <Sub>✓</Sub> : <Sub> </Sub>}
+              right={<Picked on={m.userId === to} />}
               onPress={() => setTo(m.userId)}
             />
           ))}

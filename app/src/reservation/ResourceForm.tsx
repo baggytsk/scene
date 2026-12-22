@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
-import { Button, Chip, ErrorText, Field, Sub } from '../ui/kit';
+import { Button, Chip, ErrorText, Field, Label, Sub } from '../ui/kit';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
 
@@ -51,7 +51,7 @@ export function ResourceForm({
     <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="연습실 A" error={field('name')} />
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600' }}>승인 방식</Text>
+        <Label>승인 방식</Label>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Chip label="승인 필요" on={mode === 'APPROVAL'} onPress={() => setMode('APPROVAL')} />
           <Chip label="바로 확정" on={mode === 'AUTO'} onPress={() => setMode('AUTO')} />

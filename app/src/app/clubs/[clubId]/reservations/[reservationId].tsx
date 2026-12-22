@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { myPermissions, useClub } from '../../../../club/api';
@@ -16,7 +16,8 @@ import {
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { END_REASONS, STATUSES } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
-import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, confirm } from '../../../../ui/kit';
+import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, Text, confirm } from '../../../../ui/kit';
+import { type } from '../../../../ui/tokens';
 
 /** 예약 상세. 알림을 눌러도 여기로 온다. 예약 승인 권한자는 승인 · 거절 · 담당자 바꾸기 · 차단 지우기 */
 export default function ReservationScreen() {
@@ -81,7 +82,7 @@ export default function ReservationScreen() {
       <Header title={block ? '막힌 시간' : '예약'} />
       <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 24 }}>
         <View style={{ gap: 4 }}>
-          <Text style={{ fontSize: 18, fontWeight: '700' }}>{resourceName}</Text>
+          <Text style={type.section}>{resourceName}</Text>
           <Sub>{rangeLabel(r.startsAt, r.endsAt)}</Sub>
           <Sub>서울 시각</Sub>
         </View>
@@ -137,7 +138,7 @@ function Line({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 2 }}>
       <Sub>{label}</Sub>
-      <Text style={{ fontSize: 16 }}>{value}</Text>
+      <Text>{value}</Text>
     </View>
   );
 }

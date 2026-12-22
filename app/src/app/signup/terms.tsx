@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '../../api/client';
 import { apiError, messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
-import { Button, Check, ErrorText, Loading, Screen, Sub, Title, colors, confirm } from '../../ui/kit';
+import { Button, Check, ErrorText, Loading, Screen, Sub, Text, Title, confirm } from '../../ui/kit';
+import { color } from '../../ui/tokens';
 
 /** S-03 약관 동의 (가입 1/2). 목록 · 버전은 서버가 정한다 */
 export default function Terms() {
@@ -52,7 +53,7 @@ export default function Terms() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<Button label="다음" onPress={next} disabled={!requiredDone} />}>
       <Title>약관 동의</Title>
       <Sub>서비스 이용을 위해 동의가 필요합니다</Sub>
       <Check
@@ -60,7 +61,7 @@ export default function Terms() {
         checked={all}
         onToggle={() => setChecked(all ? new Set() : new Set(items.map((t) => t.type)))}
       />
-      <View style={{ height: 1, backgroundColor: colors.line }} />
+      <View style={{ height: 1, backgroundColor: color.line }} />
       {items.map((t) => (
         <Check
           key={t.type}
@@ -69,7 +70,7 @@ export default function Terms() {
           onToggle={() => toggle(t.type)}
           right={
             /^https?:\/\//.test(t.url) ? (
-              <Text style={{ color: colors.sub }} onPress={() => WebBrowser.openBrowserAsync(t.url)}>
+              <Text style={{ color: color.sub }} onPress={() => WebBrowser.openBrowserAsync(t.url)}>
                 보기
               </Text>
             ) : null
@@ -77,7 +78,6 @@ export default function Terms() {
         />
       ))}
       <View style={{ flex: 1 }} />
-      <Button label="다음" onPress={next} disabled={!requiredDone} />
     </Screen>
   );
 }

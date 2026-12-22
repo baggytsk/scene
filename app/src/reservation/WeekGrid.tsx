@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import { colors } from '../ui/kit';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Text } from '../ui/kit';
+import { color, radius, type } from '../ui/tokens';
 import type { Reservation } from './api';
 import { addDays, dayLabel, overlaps, slotRange, todaySeoul, weekday, weekdayName } from './seoul';
 
@@ -35,18 +36,22 @@ function textOf(r: Reservation, tall: boolean): string {
 }
 
 /**
- * 시간표 주간 격자 7열 (S-35). 한 예약은 여러 시간이어도 블록 하나, 남의 대기는 칸 오른쪽 가는 줄 · 내 대기는 점선 블록,
- * 차단은 빗금 대신 회색 + '막힘', 내 예약은 굵은 테두리, 오늘 열은 옅게. 칸을 누르면 onPressSlot
+ * 시간표 주간 격자 7열 (S-35). 한 예약은 여러 시간이어도 블록 하나.
+ * 내 예약 잉크 · 다른 팀 회색 · 빈 칸 선만 · 선택한 칸 테두리(accent) · 차단 점선 '막힘' · 내 대기 점선 블록 · 남의 대기 가는 줄 · 오늘은 요일 글만 진하게.
+ * 칸을 누르면 onPressSlot
  */
 export function WeekGrid({
   monday,
   items,
   dimmed,
+  selected,
   onPressSlot,
 }: {
   monday: string;
   items: Reservation[];
   dimmed: (date: string, hour: number) => boolean;
+  /** 시트가 열린 칸 */
+  selected?: { date: string; hour: number } | null;
   onPressSlot: (date: string, hour: number) => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
@@ -81,7 +86,7 @@ export function WeekGrid({
             ))}
           </View>
           {days.map((d) => (
-            <View key={d} style={[styles.col, d === today && styles.today]}>
+            <View key={d} style={styles.col}>
               {HOURS.map((h) => (
                 <Pressable
                   key={h}
@@ -91,13 +96,16 @@ export function WeekGrid({
                   style={[styles.cell, dimmed(d, h) && styles.dim]}
                 />
               ))}
+              {selected?.date === d ? (
+                <View pointerEvents="none" style={[styles.block, styles.selected, { top: selected.hour * ROW, height: ROW - 2 }]} />
+              ) : null}
               {piecesOf(confirmed, d).map(({ item, top, height }) => (
                 <View
                   key={item.reservationId}
                   pointerEvents="none"
                   style={[styles.block, item.kind === 'BLOCK' ? styles.blocked : styles.taken, item.mine && styles.mine, { top, height: height - 2 }]}
                 >
-                  <Text style={styles.blockText} numberOfLines={2}>
+                  <Text style={[styles.blockText, item.kind === 'BLOCK' ? styles.onBlocked : item.mine ? styles.onMine : styles.onTaken]} numberOfLines={2}>
                     {textOf(item, height >= ROW * 2)}
                   </Text>
                 </View>
@@ -123,20 +131,23 @@ export function WeekGrid({
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: colors.line },
-  head: { flex: 1, textAlign: 'center', fontSize: 11, color: colors.sub },
-  todayHead: { color: colors.text, fontWeight: '700' },
+  headRow: { flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: color.line },
+  head: { ...type.caption, flex: 1, textAlign: 'center', color: color.sub },
+  todayHead: { color: color.text, fontFamily: type.headerTitle.fontFamily },
   hourCol: { width: 24 },
-  hour: { height: ROW, fontSize: 10, color: colors.sub, paddingTop: 1 },
-  col: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.line, position: 'relative' },
-  today: { backgroundColor: '#F4F4F4' },
-  cell: { height: ROW, borderBottomWidth: 1, borderBottomColor: colors.line },
-  dim: { backgroundColor: 'rgba(0,0,0,0.05)' },
-  block: { position: 'absolute', left: 1, right: 4, borderRadius: 4, paddingHorizontal: 2, paddingTop: 1, overflow: 'hidden' },
-  taken: { backgroundColor: '#DADADA' },
-  blocked: { backgroundColor: '#EFEFEF', borderWidth: 1, borderColor: '#BDBDBD', borderStyle: 'dashed' },
-  mine: { borderWidth: 2, borderColor: colors.text },
-  blockText: { fontSize: 10, lineHeight: 12, color: colors.text },
-  pending: { position: 'absolute', right: 1, width: 4, borderRadius: 2, backgroundColor: '#8A8A8A' },
-  myPending: { backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.text, borderStyle: 'dashed' },
+  hour: { ...type.micro, height: ROW, color: color.sub, paddingTop: 2 },
+  col: { flex: 1, borderLeftWidth: 1, borderLeftColor: color.line, position: 'relative' },
+  cell: { height: ROW, borderBottomWidth: 1, borderBottomColor: color.line },
+  dim: { backgroundColor: color.surface },
+  block: { position: 'absolute', left: 2, right: 3, borderRadius: radius.sm, paddingHorizontal: 3, paddingTop: 3, overflow: 'hidden' },
+  taken: { backgroundColor: color.fillStrong },
+  mine: { backgroundColor: color.primary },
+  blocked: { backgroundColor: color.fill, borderWidth: 1, borderColor: color.faint, borderStyle: 'dashed' },
+  selected: { backgroundColor: color.bg, borderWidth: 1.5, borderColor: color.accent },
+  blockText: { ...type.micro },
+  onTaken: { color: color.subOnFill },
+  onMine: { color: color.onPrimary },
+  onBlocked: { color: color.subOnFill },
+  pending: { position: 'absolute', right: 1, width: 4, borderRadius: 2, backgroundColor: color.faint },
+  myPending: { backgroundColor: color.bg, borderWidth: 1.5, borderColor: color.text, borderStyle: 'dashed' },
 });

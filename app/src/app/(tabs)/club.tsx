@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { ClubFinder } from '../../club/ClubFinder';
 import { canManage, useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
 import { CLUB_TYPES } from '../../club/codes';
-import { Button, ErrorText, Loading, Row, Screen, Sub, Title, colors, confirm } from '../../ui/kit';
+import { Button, ErrorText, Loading, Picked, Row, Screen, Sub, Title, confirm } from '../../ui/kit';
 
 /**
  * 내 동아리 탭. 활동 동아리가 없으면 찾기(S-30), 있으면 S-34 자리.
@@ -79,13 +79,13 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
         </Title>
       </Pressable>
       {choosing ? (
-        <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12 }}>
+        <View>
           {active.map((c) => (
             <Row
               key={c.clubId}
               title={c.name}
               sub={c.school?.name ?? CLUB_TYPES[c.type]}
-              right={c.clubId === id ? <Text>✓</Text> : undefined}
+              right={c.clubId === id ? <Picked on /> : undefined}
               onPress={() => {
                 setChoosing(false);
                 router.setParams({ clubId: c.clubId });

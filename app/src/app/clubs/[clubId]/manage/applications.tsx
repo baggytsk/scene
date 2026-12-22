@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useApplicants, useApprove, useReject, type Applicant } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Chip, Empty, ErrorText, Field, Sub, colors, shortDate } from '../../../../ui/kit';
+import { Button, Chip, Empty, ErrorText, Field, Sub, Text, shortDate } from '../../../../ui/kit';
+import { color, type } from '../../../../ui/tokens';
 
 const REASONS = ['모집이 끝났어요', '동아리 조건과 맞지 않아요', '본인 확인이 안 돼요'];
 
@@ -29,8 +30,8 @@ export default function Applications() {
   };
 
   const renderItem = ({ item }: { item: Applicant }) => (
-    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line, gap: 6 }}>
-      <Text style={{ fontSize: 16, fontWeight: '600' }}>
+    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line, gap: 6 }}>
+      <Text style={type.bodyStrong}>
         {item.nickname} ({item.realName})
       </Text>
       <Sub>
