@@ -123,7 +123,7 @@ export default function Profile() {
   );
 }
 
-/** 가입은 끝났으니 사진이 실패해도 홈으로 간다 (프로필 수정에서 다시 올린다) */
+/** 가입은 끝났으니 사진이 실패해도 홈으로 간다 (프로필 수정 화면이 생기면 다시 올릴 곳을 안내한다) */
 async function attachPhoto(photo: PickedPhoto, nickname: string, bio: string) {
   try {
     const photoId = await uploadPhoto(photo, 'USER_PROFILE');
@@ -132,6 +132,6 @@ async function attachPhoto(photo: PickedPhoto, nickname: string, bio: string) {
       throw new Error();
     }
   } catch {
-    Alert.alert('가입했어요', '사진은 올리지 못했어요. 나중에 프로필에서 다시 올려 주세요.');
+    Alert.alert('가입했어요', '사진은 올리지 못했어요. 사진 없이 시작할게요.');
   }
 }
