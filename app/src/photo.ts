@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { authFetch } from './api/client';
@@ -32,8 +33,8 @@ export async function uploadPhoto(photo: PickedPhoto, purpose: 'USER_PROFILE' | 
   if (isWeb) {
     form.append('file', await (await fetch(photo.uri)).blob(), 'photo.jpg');
   } else {
-    // React Native의 FormData는 파일을 { uri, name, type }로 받는다
-    form.append('file', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    // 앱의 fetch(expo/fetch)는 { uri, name, type } 모양을 못 보내고 전송 전에 던진다. 파일은 File로 넣는다
+    form.append('file', new File(photo.uri));
   }
   const response = await authFetch(
     new Request(`${API_URL}/photos?purpose=${purpose}`, {
