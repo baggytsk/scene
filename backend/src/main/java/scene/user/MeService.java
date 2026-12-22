@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.common.security.SceneAuthentication;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoPurpose;
 import scene.photo.PhotoService;
@@ -35,8 +36,8 @@ public class MeService {
     }
 
     @Transactional(readOnly = true)
-    public Me view(long userId) {
-        return toMe(user(userId));
+    public Me view(SceneAuthentication me) {
+        return toMe(user(me.userId()), me);
     }
 
     /**
@@ -44,7 +45,8 @@ public class MeService {
      * 사진은 다른 검증이 모두 끝난 뒤 마지막에 붙인다 (photos.md: 붙인 뒤 되돌려지는 경우를 커밋 실패로 좁힌다).
      */
     @Transactional
-    public Me updateProfile(long userId, String nickname, @Nullable String bio, @Nullable UUID photoId) {
+    public Me updateProfile(SceneAuthentication me, String nickname, @Nullable String bio, @Nullable UUID photoId) {
+        long userId = me.userId();
         User user = user(userId);
         Instant now = clock.instant();
 
@@ -69,29 +71,29 @@ public class MeService {
             }
             user.changeProfilePhoto(next);
         }
-        return toMe(user);
+        return toMe(user, me);
     }
 
     /** 비어 있으면 넣기, 있으면 한 번만 고치기. 같은 값이면 아무것도 하지 않는다 */
     @Transactional
-    public Me enterRealName(long userId, String realName) {
-        User user = user(userId);
+    public Me enterRealName(SceneAuthentication me, String realName) {
+        User user = user(me.userId());
         if (realName.equals(user.getRealName())) {
-            return toMe(user);
+            return toMe(user, me);
         }
         if (user.getRealNameCorrectedAt() != null) {
             throw new SceneException(ErrorCode.REAL_NAME_LOCKED);
         }
         user.enterRealName(realName, clock.instant());
-        return toMe(user);
+        return toMe(user, me);
     }
 
     /** 알림 설정을 통째로 바꾼다 (지금 칸은 푸시 켜기 · 끄기 하나) */
     @Transactional
-    public Me updateSettings(long userId, boolean pushEnabled) {
-        User user = user(userId);
+    public Me updateSettings(SceneAuthentication me, boolean pushEnabled) {
+        User user = user(me.userId());
         user.changePushEnabled(pushEnabled);
-        return toMe(user);
+        return toMe(user, me);
     }
 
     private User user(long userId) {
@@ -107,7 +109,7 @@ public class MeService {
         return now.isBefore(at) ? at : null;
     }
 
-    private Me toMe(User user) {
+    private Me toMe(User user, SceneAuthentication me) {
         ProfilePhoto photo = null;
         if (user.getProfilePhotoId() != null) {
             UUID publicId = photos.publicIdOf(user.getProfilePhotoId());
@@ -116,13 +118,18 @@ public class MeService {
         }
         return new Me(user.getPublicId(), user.getStatus(), user.getNickname(), user.getBio(), user.getRealName(),
                 user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
-                nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), user.getCreatedAt());
+                nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), me.serviceAdmin(), user.getCreatedAt());
     }
 
-    /** 내 정보. 실명은 본인에게만 이렇게 나간다 */
+    /**
+     * 내 정보. 실명은 본인에게만 이렇게 나간다.
+     *
+     * @param serviceAdmin 앱이 검수 메뉴를 보일지만 정한다. 판정은 요청마다 서버가 다시 한다
+     */
     public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
             @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
-            @Nullable Instant nicknameChangeableAt, boolean pushEnabled, Instant createdAt) {
+            @Nullable Instant nicknameChangeableAt, boolean pushEnabled, boolean serviceAdmin,
+            Instant createdAt) {
     }
 
     public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {

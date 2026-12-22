@@ -1,5 +1,5 @@
 /**
- * 예약 시각은 기기 시간대가 아니라 서울 시각으로 보이고 입력한다.
+ * 예약 · 행사 시각은 기기 시간대가 아니라 서울 시각으로 보이고 입력한다.
  * 한국은 서머타임이 없어 UTC+9 고정으로 계산한다. 모든 계산은 `ms + 9h` 뒤 getUTC*로 하고,
  * getHours · getDay · new Date('YYYY-MM-DD')(기기 시간대 해석)는 쓰지 않는다.
  */
@@ -45,10 +45,19 @@ export function seoulHour(iso: string): number {
   return wall(Date.parse(iso)).getUTCHours();
 }
 
-/** 서울 날짜 · 시 → '2026-12-14T19:00:00+09:00'. hour 24는 다음 날 0시 */
-export function toIso(date: string, hour: number): string {
-  const w = wall(midnight(date) + hour * 3600_000);
-  return `${dateOfWall(w)}T${pad(w.getUTCHours())}:00:00+09:00`;
+export function seoulMinute(iso: string): number {
+  return wall(Date.parse(iso)).getUTCMinutes();
+}
+
+/** '18:30' */
+export function timeLabel(iso: string): string {
+  return `${pad(seoulHour(iso))}:${pad(seoulMinute(iso))}`;
+}
+
+/** 서울 날짜 · 시 · 분 → '2026-12-14T19:00:00+09:00'. hour 24는 다음 날 0시 */
+export function toIso(date: string, hour: number, minute = 0): string {
+  const w = wall(midnight(date) + hour * 3600_000 + minute * 60_000);
+  return `${dateOfWall(w)}T${pad(w.getUTCHours())}:${pad(w.getUTCMinutes())}:00+09:00`;
 }
 
 /** 칸 [date hour시, +1시)의 ms 범위 */
@@ -93,15 +102,27 @@ export function dayLabel(date: string): string {
   return `${m}/${d}(${WEEKDAYS[weekday(date) % 7]})`;
 }
 
+/** '12월 14일 일요일' */
+export function longDayLabel(date: string): string {
+  const [, m, d] = date.split('-').map(Number);
+  return `${m}월 ${d}일 ${WEEKDAYS[weekday(date) % 7]}요일`;
+}
+
+/** 그 달 1일 */
+export function monthOf(date: string): string {
+  return `${date.slice(0, 8)}01`;
+}
+
 /** '12/14(일) 19:00' (push.md 알림 문구와 같은 모양) */
 export function label(iso: string): string {
-  return `${dayLabel(seoulDate(iso))} ${pad(seoulHour(iso))}:00`;
+  return `${dayLabel(seoulDate(iso))} ${timeLabel(iso)}`;
 }
 
 /** '12/14(일) 19:00 ~ 21:00', 날을 넘기면 끝에도 날짜 */
 export function rangeLabel(startsAt: string, endsAt: string): string {
-  const sameDay = seoulDate(startsAt) === seoulDate(endsAt) || (seoulHour(endsAt) === 0 && seoulDate(endsAt) === addDays(seoulDate(startsAt), 1));
-  const end = seoulHour(endsAt) === 0 && sameDay ? '24:00' : `${pad(seoulHour(endsAt))}:00`;
+  const untilMidnight = timeLabel(endsAt) === '00:00' && seoulDate(endsAt) === addDays(seoulDate(startsAt), 1);
+  const sameDay = untilMidnight || seoulDate(startsAt) === seoulDate(endsAt);
+  const end = untilMidnight ? '24:00' : timeLabel(endsAt);
   return `${label(startsAt)} ~ ${sameDay ? end : label(endsAt)}`;
 }
 

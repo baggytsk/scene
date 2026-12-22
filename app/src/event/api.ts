@@ -1,0 +1,212 @@
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
+import type { components } from '../api/schema';
+import { unwrap } from '../club/api';
+import type { Genre } from '../club/codes';
+import { addDays } from '../reservation/seoul';
+import type { EventKind } from './codes';
+
+export type EventCard = components['schemas']['EventCard'];
+export type EventDetail = components['schemas']['EventDetail'];
+export type EventBody = components['schemas']['EventBody'];
+export type EventFields = components['schemas']['EventFields'];
+export type ManagedEvent = components['schemas']['ManagedEvent'];
+export type ReviewItem = components['schemas']['ReviewItem'];
+export type When = 'UPCOMING' | 'PAST';
+export type EventFilter = { kinds: EventKind[]; genres: Genre[] };
+
+/** 질의 키. 행사 쓰기는 ['events'] 전체를 다시 읽는다 (목록 창 · 상세 · 내가 연 행사 · 검수가 서로 물려 있고 작다) */
+export const eventKeys = {
+  all: ['events'] as const,
+  window: (from: string, days: number, filter: EventFilter) => ['events', 'window', from, days, filter] as const,
+  list: (from: string, filter: EventFilter) => ['events', 'list', from, filter] as const,
+  detail: (eventId: string) => ['events', 'detail', eventId] as const,
+  comments: (eventId: string) => ['events', 'comments', eventId] as const,
+  hosted: (when: When) => ['events', 'hosted', when] as const,
+  club: (clubId: string, when: When) => ['events', 'club', clubId, when] as const,
+  reviews: (status: 'PENDING' | 'DONE') => ['events', 'reviews', status] as const,
+};
+
+/** [from, from + days) 서울 날짜. 서버 상한 42일 */
+function fetchWindow(from: string, days: number, filter: EventFilter) {
+  return unwrap(
+    api.GET('/events', {
+      params: { query: { from, to: addDays(from, days), kind: filter.kinds, genre: filter.genres } },
+    }),
+  );
+}
+
+export function useEventWindow(from: string, days: number, filter: EventFilter, enabled = true) {
+  return useQuery({
+    queryKey: eventKeys.window(from, days, filter),
+    queryFn: () => fetchWindow(from, days, filter),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** 목록: 31일 창을 이어 부른다. 다음 창은 서버가 준 nextDate부터 */
+const LIST_DAYS = 31;
+
+export function useEventList(from: string, filter: EventFilter, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: eventKeys.list(from, filter),
+    initialPageParam: from,
+    queryFn: ({ pageParam }) => fetchWindow(pageParam, LIST_DAYS, filter),
+    // 앞으로 나아가지 않는 날짜가 오면 멈춘다 (하루 300개로 잘린 창)
+    getNextPageParam: (last, _pages, at) => (last.nextDate && last.nextDate > at ? last.nextDate : undefined),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useEvent(eventId: string) {
+  return useQuery({
+    queryKey: eventKeys.detail(eventId),
+    queryFn: () => unwrap(api.GET('/events/{eventId}', { params: { path: { eventId } } })),
+  });
+}
+
+export function useInvalidateEvents() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: eventKeys.all });
+}
+
+export function useCreateEvent() {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: (body: { hostClubId?: string; event: EventBody }) => unwrap(api.POST('/events', { body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateEvent(eventId: string) {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: (body: { version: number; event: EventBody }) =>
+      unwrap(api.PUT('/events/{eventId}', { params: { path: { eventId } }, body })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelEvent(eventId: string) {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/events/{eventId}/cancel', { params: { path: { eventId } } })),
+    onSettled: invalidate,
+  });
+}
+
+/** 지운 행사의 상세는 다시 읽지 않고 버린다 (404가 화면에 스치지 않게) */
+export function useDeleteEvent(eventId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/events/{eventId}', { params: { path: { eventId } } })),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: eventKeys.all, predicate: (q) => q.queryKey[1] !== 'detail' && q.queryKey[1] !== 'comments' }),
+  });
+}
+
+/** 좋아요: 먼저 바꾸고 실패하면 되돌린다 */
+export function useLikeEvent(eventId: string) {
+  const client = useQueryClient();
+  const key = eventKeys.detail(eventId);
+  return useMutation({
+    mutationFn: (on: boolean) => {
+      const params = { params: { path: { eventId } } };
+      return unwrap<unknown>(on ? api.PUT('/events/{eventId}/like', params) : api.DELETE('/events/{eventId}/like', params));
+    },
+    onMutate: async (on) => {
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<EventDetail>(key);
+      if (before && before.likedByMe !== on) {
+        client.setQueryData<EventDetail>(key, { ...before, likedByMe: on, likeCount: before.likeCount + (on ? 1 : -1) });
+      }
+      return before;
+    },
+    onError: (_error, _on, before) => before && client.setQueryData(key, before),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
+export function useHostedEvents(when: When) {
+  return useQuery({
+    queryKey: eventKeys.hosted(when),
+    queryFn: () => unwrap(api.GET('/me/events/hosted', { params: { query: { when } } })),
+  });
+}
+
+export function useClubEvents(clubId: string, when: When, enabled: boolean) {
+  return useQuery({
+    queryKey: eventKeys.club(clubId, when),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/events', { params: { path: { clubId }, query: { when } } })),
+    enabled,
+  });
+}
+
+// ── 댓글 ──
+
+export function useEventComments(eventId: string) {
+  return useQuery({
+    queryKey: eventKeys.comments(eventId),
+    queryFn: () => unwrap(api.GET('/events/{eventId}/comments', { params: { path: { eventId } } })),
+  });
+}
+
+export function useEventCommentActions(eventId: string) {
+  const client = useQueryClient();
+  // 상세의 댓글 수도 같이
+  const settled = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: eventKeys.comments(eventId) }),
+      client.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
+    ]);
+  const create = useMutation({
+    mutationFn: (body: { body: string; parentId?: string }) =>
+      unwrap(api.POST('/events/{eventId}/comments', { params: { path: { eventId } }, body })),
+    onSuccess: settled,
+  });
+  const remove = useMutation({
+    mutationFn: (commentId: string) =>
+      unwrap(api.DELETE('/events/{eventId}/comments/{commentId}', { params: { path: { eventId, commentId } } })),
+    onSettled: settled,
+  });
+  const like = useMutation({
+    mutationFn: ({ commentId, on }: { commentId: string; on: boolean }) => {
+      const params = { params: { path: { eventId, commentId } } };
+      return unwrap<unknown>(
+        on ? api.PUT('/events/{eventId}/comments/{commentId}/like', params) : api.DELETE('/events/{eventId}/comments/{commentId}/like', params),
+      );
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: eventKeys.comments(eventId) }),
+  });
+  return { create, remove, like };
+}
+
+// ── 검수 (서비스 관리자) ──
+
+export function useReviews(status: 'PENDING' | 'DONE', enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: eventKeys.reviews(status),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/admin/reviews', { params: { query: { status, cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+/** version은 화면에 보이던 검수 판. 그사이 바뀌었으면 409 REVIEW_STALE */
+export function useDecideReview() {
+  const invalidate = useInvalidateEvents();
+  return useMutation({
+    mutationFn: ({ reviewId, version, reason }: { reviewId: string; version: number; reason?: string }) => {
+      const path = { reviewId };
+      return unwrap<unknown>(
+        reason === undefined
+          ? api.POST('/admin/reviews/{reviewId}/approve', { params: { path }, body: { version } })
+          : api.POST('/admin/reviews/{reviewId}/reject', { params: { path }, body: { version, reason } }),
+      );
+    },
+    onSettled: invalidate,
+  });
+}

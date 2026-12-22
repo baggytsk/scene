@@ -30,5 +30,9 @@ export function useMe() {
 /** 로그인 · 가입 · 로그아웃 뒤 회원 정보를 다시 읽게 한다 */
 export function useRefreshMe() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: ME_KEY });
+  return () => {
+    // 행사 상세의 좋아요 · 신청 · 관리 칸은 보는 사람마다 다르다
+    void client.invalidateQueries({ queryKey: ['events'] });
+    return client.invalidateQueries({ queryKey: ME_KEY });
+  };
 }

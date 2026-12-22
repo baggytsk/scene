@@ -26,22 +26,22 @@ class MeController {
 
     @GetMapping("/me")
     MeService.Me me(SceneAuthentication user) {
-        return me.view(user.userId());
+        return me.view(user);
     }
 
     @PutMapping("/me/profile")
     MeService.Me updateProfile(SceneAuthentication user, @Valid @RequestBody ProfileRequest body) {
-        return me.updateProfile(user.userId(), body.nickname(), body.bio(), body.photoId());
+        return me.updateProfile(user, body.nickname(), body.bio(), body.photoId());
     }
 
     @PutMapping("/me/real-name")
     MeService.Me enterRealName(SceneAuthentication user, @Valid @RequestBody RealNameRequest body) {
-        return me.enterRealName(user.userId(), body.realName());
+        return me.enterRealName(user, body.realName());
     }
 
     @PutMapping("/me/settings")
     MeService.Me updateSettings(SceneAuthentication user, @Valid @RequestBody MeSettingsRequest body) {
-        return me.updateSettings(user.userId(), body.pushEnabled());
+        return me.updateSettings(user, body.pushEnabled());
     }
 
     /** 앱의 알림 설정 (웹은 푸시가 없어 이 칸을 쓰지 않는다) */

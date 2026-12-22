@@ -43,7 +43,7 @@ class EventCommentController {
 
     /** 공개: 댓글 전체, 만든 순, 답글은 부모 밑 */
     @GetMapping("/events/{eventId}/comments")
-    ResponseEntity<EventCommentView.Comments> list(@Nullable SceneAuthentication user, @PathVariable UUID eventId) {
+    ResponseEntity<EventCommentView.EventComments> list(@Nullable SceneAuthentication user, @PathVariable UUID eventId) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .body(comments.comments(eventId, user));
@@ -52,7 +52,7 @@ class EventCommentController {
     /** 공개 행사에만 (취소 409). 답글은 한 단계 */
     @PostMapping("/events/{eventId}/comments")
     ResponseEntity<EventCommentView> create(SceneAuthentication user, @PathVariable UUID eventId,
-            @Valid @RequestBody CommentRequest body) {
+            @Valid @RequestBody EventCommentRequest body) {
         EventCommentView created = comments.create(eventId, user.userId(), body.body(), body.parentId());
         return ResponseEntity.created(URI.create("/events/" + eventId + "/comments/" + created.commentId()))
                 .body(created);
@@ -80,9 +80,9 @@ class EventCommentController {
     }
 
     /** 본문은 NFC · 앞뒤 공백 정리 뒤 1~1000자 */
-    record CommentRequest(@NotNull @Size(min = 1, max = 1000) String body, @Nullable UUID parentId) {
+    record EventCommentRequest(@NotNull @Size(min = 1, max = 1000) String body, @Nullable UUID parentId) {
 
-        CommentRequest {
+        EventCommentRequest {
             body = ProfileText.clean(body);
         }
     }

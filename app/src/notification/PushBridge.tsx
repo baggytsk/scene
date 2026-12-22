@@ -33,6 +33,9 @@ export function PushBridge() {
       void client.invalidateQueries({ queryKey: clubKeys.club(target.clubId) });
       void client.invalidateQueries({ queryKey: clubKeys.myReservations });
     }
+    if (target?.kind === 'EVENT' || target?.kind === 'ADMIN_REVIEWS') {
+      void client.invalidateQueries({ queryKey: ['events'] });
+    }
   };
 
   useEffect(() => {

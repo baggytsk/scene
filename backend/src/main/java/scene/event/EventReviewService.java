@@ -54,7 +54,7 @@ public class EventReviewService {
      * 검수 목록 항목. {@code NEW}는 내용을 싣지 않는다: 관리자는 행사 상세를 열어 보고 그 상세의 판을 보낸다.
      * @param ended 행사가 끝나 승인할 수 없음 (반려로 닫는다)
      */
-    public record Item(UUID reviewId, RevisionKind kind, RevisionStatus status, int version, Instant submittedAt,
+    public record ReviewItem(UUID reviewId, RevisionKind kind, RevisionStatus status, int version, Instant submittedAt,
             boolean ended, ReviewEvent event, @Nullable Change change, @Nullable Reviewer reviewer,
             @Nullable Instant reviewedAt, @Nullable String rejectReason) {
     }
@@ -70,12 +70,12 @@ public class EventReviewService {
     public record Reviewer(@Nullable String nickname) {
     }
 
-    public record Page(List<Item> items, @Nullable String nextCursor) {
+    public record ReviewPage(List<ReviewItem> items, @Nullable String nextCursor) {
     }
 
     @RequiresServiceAdmin
     @Transactional(readOnly = true)
-    public Page list(Filter filter, @Nullable String cursor) {
+    public ReviewPage list(Filter filter, @Nullable String cursor) {
         Instant now = clock.instant();
         String where = filter == Filter.PENDING
                 ? "r.status = 'REVIEW' AND e.deleted_at IS NULL" + (cursor == null ? "" : " AND r.id > :cursor")
@@ -107,7 +107,7 @@ public class EventReviewService {
             statement = statement.param("cursor", IdCursor.decode(cursor));
         }
         Map<UUID, Long> ids = new HashMap<>();
-        List<Item> items = statement.query((rs, n) -> {
+        List<ReviewItem> items = statement.query((rs, n) -> {
             UUID clubId = rs.getObject("club_public_id", UUID.class);
             String creator = List.of("ACTIVE", "SUSPENDED").contains(rs.getString("creator_status"))
                     ? rs.getString("creator_nickname") : null;
@@ -123,17 +123,17 @@ public class EventReviewService {
             EventFields published = EventStore.fields(rs, "e_");
             Change change = kind == RevisionKind.CHANGE && status == RevisionStatus.REVIEW
                     ? new Change(published, EventStore.fields(rs, "c_")) : null;
-            return new Item(reviewId, kind, status, rs.getInt("version"),
+            return new ReviewItem(reviewId, kind, status, rs.getInt("version"),
                     EventStore.instant(rs, "created_at"), !published.endsAt().isAfter(now),
                     new ReviewEvent(rs.getObject("event_public_id", UUID.class), rs.getString("title"),
                             EventKind.valueOf(rs.getString("event_kind")), published.startsAt(), host),
                     change, reviewer, EventStore.nullableInstant(rs, "reviewed_at"), rs.getString("reject_reason"));
         }).list();
         if (items.size() <= PAGE) {
-            return new Page(items, null);
+            return new ReviewPage(items, null);
         }
-        List<Item> page = items.subList(0, PAGE);
-        return new Page(List.copyOf(page), IdCursor.encode(ids.get(page.getLast().reviewId())));
+        List<ReviewItem> page = items.subList(0, PAGE);
+        return new ReviewPage(List.copyOf(page), IdCursor.encode(ids.get(page.getLast().reviewId())));
     }
 
     /** 승인: 새 행사는 공개, 수정본은 8칸을 공개본에 덮어씀. {@code version}은 관리자가 본 회차 판 */

@@ -83,6 +83,20 @@ class MeApiTest {
     }
 
     @Test
+    void 서비스_관리자인지_알려_준다() throws Exception {
+        TestTokens.Login login = login(UserStatus.ACTIVE);
+        mockMvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(login)))
+                .andExpect(jsonPath("$.serviceAdmin").value(false));
+
+        jdbc.update("INSERT INTO service_admins (user_id) SELECT id FROM users WHERE public_id = ?",
+                login.userPublicId());
+        mockMvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(login)))
+                .andExpect(jsonPath("$.serviceAdmin").value(true));
+        // 고친 뒤의 응답도 같다 (앱이 이 응답으로 내 정보를 바꿔 끼운다)
+        profile(login, "검수하는사람", null, null).andExpect(jsonPath("$.serviceAdmin").value(true));
+    }
+
+    @Test
     void 정지_탈퇴_대기는_보기만_되고_고치기는_403() throws Exception {
         TestTokens.Login suspended = login(UserStatus.SUSPENDED);
         mockMvc.perform(get("/me").header(HttpHeaders.AUTHORIZATION, bearer(suspended))).andExpect(status().isOk());

@@ -27,7 +27,7 @@ public class ClubHistoryQueryService {
         this.jdbc = jdbc;
     }
 
-    public record Page<T>(List<T> items, @Nullable String nextCursor) {
+    public record HistoryPage<T>(List<T> items, @Nullable String nextCursor) {
     }
 
     /** 기록에 나오는 사람. 탈퇴 완료로 익명화된 회원은 닉네임이 비어 있을 수 있다 */
@@ -52,7 +52,7 @@ public class ClubHistoryQueryService {
 
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional(readOnly = true)
-    public Page<MemberRecord> members(UUID clubId, @Nullable UUID userId, @Nullable String cursor, int size) {
+    public HistoryPage<MemberRecord> members(UUID clubId, @Nullable UUID userId, @Nullable String cursor, int size) {
         long club = clubId(clubId);
         Long before = cursor == null ? null : IdCursor.decode(cursor);
         List<Long> ids = new ArrayList<>();
@@ -93,7 +93,7 @@ public class ClubHistoryQueryService {
 
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional(readOnly = true)
-    public Page<RoleRecord> roles(UUID clubId, @Nullable String cursor, int size) {
+    public HistoryPage<RoleRecord> roles(UUID clubId, @Nullable String cursor, int size) {
         long club = clubId(clubId);
         Long before = cursor == null ? null : IdCursor.decode(cursor);
         List<Long> ids = new ArrayList<>();
@@ -126,11 +126,11 @@ public class ClubHistoryQueryService {
     }
 
     /** size + 1개를 읽어 다음이 있으면 마지막으로 보낸 항목의 번호로 커서를 만든다 */
-    private static <T> Page<T> page(List<T> items, List<Long> ids, int size) {
+    private static <T> HistoryPage<T> page(List<T> items, List<Long> ids, int size) {
         if (items.size() <= size) {
-            return new Page<>(items, null);
+            return new HistoryPage<>(items, null);
         }
-        return new Page<>(items.subList(0, size), IdCursor.encode(ids.get(size - 1)));
+        return new HistoryPage<>(items.subList(0, size), IdCursor.encode(ids.get(size - 1)));
     }
 
     private static Map<String, Object> optional(@Nullable UUID userId, @Nullable Long before, int size) {

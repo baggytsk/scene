@@ -52,6 +52,7 @@ export default function Manage() {
             <>
               <Sub>동아리 정보</Sub>
               <Row title="동아리 정보 수정" sub="소개 · 사진 · 모집 · 장르 · 지역" onPress={go('profile')} />
+              <Row title="동아리 행사" sub="등록 · 수정 · 취소" onPress={go('events')} />
             </>
           ) : null}
           {owner ? (

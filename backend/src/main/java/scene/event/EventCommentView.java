@@ -24,6 +24,6 @@ public record EventCommentView(UUID commentId, @Nullable String body, @Nullable 
     }
 
     /** 행사의 댓글 전체 */
-    public record Comments(List<EventCommentView> items) {
+    public record EventComments(List<EventCommentView> items) {
     }
 }

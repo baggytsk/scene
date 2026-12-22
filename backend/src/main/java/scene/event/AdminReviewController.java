@@ -29,7 +29,7 @@ class AdminReviewController {
 
     /** 대기: 오래된 순 · 처리: 최근 순, 20개 */
     @GetMapping("/admin/reviews")
-    EventReviewService.Page list(@RequestParam EventReviewService.Filter status,
+    EventReviewService.ReviewPage list(@RequestParam EventReviewService.Filter status,
             @RequestParam(required = false) @Nullable @Size(max = 64) String cursor) {
         return reviews.list(status, cursor);
     }
@@ -37,23 +37,23 @@ class AdminReviewController {
     /** {@code version}은 관리자가 본 회차 판 (새 행사는 상세의 {@code manage.review.version}) */
     @PostMapping("/admin/reviews/{reviewId}/approve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void approve(SceneAuthentication user, @PathVariable UUID reviewId, @Valid @RequestBody ApproveRequest body) {
+    void approve(SceneAuthentication user, @PathVariable UUID reviewId, @Valid @RequestBody ReviewApproveRequest body) {
         reviews.approve(reviewId, user.userId(), body.version());
     }
 
     @PostMapping("/admin/reviews/{reviewId}/reject")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void reject(SceneAuthentication user, @PathVariable UUID reviewId, @Valid @RequestBody RejectRequest body) {
+    void reject(SceneAuthentication user, @PathVariable UUID reviewId, @Valid @RequestBody ReviewRejectRequest body) {
         reviews.reject(reviewId, user.userId(), body.version(), body.reason());
     }
 
-    record ApproveRequest(@NotNull Integer version) {
+    record ReviewApproveRequest(@NotNull Integer version) {
     }
 
     /** 사유 1~500자 (비우면 반려할 수 없다) */
-    record RejectRequest(@NotNull Integer version, @NotBlank @Size(max = 500) String reason) {
+    record ReviewRejectRequest(@NotNull Integer version, @NotBlank @Size(max = 500) String reason) {
 
-        RejectRequest {
+        ReviewRejectRequest {
             reason = ProfileText.clean(reason);
         }
     }
