@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { FlatList, Modal, TextInput, View } from 'react-native';
+import { FlatList, Modal, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../api/errors';
-import { Button, Empty, ErrorText, Row, Title, colors, useDebounced } from '../ui/kit';
+import { Button, Empty, ErrorText, Row, SearchField, Title, useDebounced } from '../ui/kit';
+import { color, space } from '../ui/tokens';
 import { useSchools, type School } from './api';
 import { REGIONS } from './codes';
 
@@ -15,16 +16,15 @@ export function SchoolPicker({ visible, onPick, onClose }: { visible: boolean; o
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View style={{ flex: 1, padding: 24, gap: 12, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: color.bg }}>
+        <View style={{ flex: 1, paddingHorizontal: space.page, paddingTop: space.lg, gap: space.md, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           <Title>학교 고르기</Title>
-          <TextInput
+          <SearchField
             autoFocus
             value={q}
             onChangeText={setQ}
             placeholder="학교 이름 (예: 홍익대)"
             accessibilityLabel="학교 이름"
-            style={{ height: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 }}
           />
           <ErrorText>{schools.error ? messageOf(schools.error) : undefined}</ErrorText>
           <FlatList

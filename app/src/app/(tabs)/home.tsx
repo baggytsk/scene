@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useMe } from '../../auth/session';
 import { useUnreadCount } from '../../notification/api';
 import { useMyReservations } from '../../reservation/api';
+import { STATUSES } from '../../reservation/codes';
+import { rangeLabel } from '../../reservation/seoul';
 import { UpcomingList } from '../../reservation/UpcomingList';
-import { Button, Loading, Screen, Sub, Title } from '../../ui/kit';
+import { Badge, Card, CardSub, Icon, Loading, Row, Screen, Section, Sub, Text, Title } from '../../ui/kit';
+import { color, radius, space, type } from '../../ui/tokens';
 
-/** 홈 자리 (S-10 본문은 뒤 묶음) */
+/** S-10 홈: 인사 · 가장 가까운 예약 카드 · 다가오는 일정 · 동아리 찾기. 행사 묶음은 앱 묶음 4 */
 export default function Home() {
   const me = useMe();
   const unread = useUnreadCount();
@@ -14,26 +17,71 @@ export default function Home() {
   if (me.isPending) {
     return <Loading />;
   }
+  const items = upcoming.data?.items ?? [];
+  const [next, ...rest] = items;
   return (
     <Screen>
-      <Title>SCENE</Title>
-      <Sub>{me.data ? `${me.data.nickname}님, 반가워요` : '로그인 없이 둘러보는 중이에요'}</Sub>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
-        {me.data && upcoming.data ? (
-          <>
-            <Sub>다가오는 일정</Sub>
-            <UpcomingList items={upcoming.data.items ?? []} showClub limit={3} />
-          </>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm }}>
+        <Text style={type.title}>SCENE.</Text>
+        {me.data ? <Bell count={unread.data ?? 0} /> : null}
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingTop: space.lg }}>
+        <Title>{me.data ? `안녕하세요, ${me.data.nickname}님` : '둘러보는 중이에요'}</Title>
+        {next ? (
+          <Card onPress={() => router.push(`/clubs/${next.club.clubId}/reservations/${next.reservation.reservationId}`)}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
+              <View style={{ flex: 1, gap: space.xs }}>
+                <Text style={type.rowTitle}>{rangeLabel(next.reservation.startsAt, next.reservation.endsAt)}</Text>
+                <CardSub>{`${next.club.name} · ${next.resourceName}${next.reservation.memo ? ` · ${next.reservation.memo}` : ''}`}</CardSub>
+              </View>
+              <Badge label={next.reservation.status === 'PENDING' ? STATUSES.PENDING : '예약됨'} />
+            </View>
+          </Card>
         ) : null}
+        {me.data && upcoming.data ? (
+          <View>
+            <Section title="다가오는 일정" />
+            {rest.length > 0 ? <UpcomingList items={rest} showClub limit={3} /> : next ? null : <Sub>다가오는 예약이 없어요</Sub>}
+          </View>
+        ) : null}
+        <View>
+          <Section title="동아리" />
+          <Row title="동아리 찾기" sub="이름으로 검색" onPress={() => router.push('/clubs')} />
+        </View>
       </ScrollView>
-      {me.data ? (
-        <Button
-          variant="plain"
-          label={unread.data ? `알림 ${unread.data > 99 ? '99+' : unread.data}` : '알림'}
-          onPress={() => router.push('/notifications')}
-        />
-      ) : null}
-      <Button variant="plain" label="동아리 찾기" onPress={() => router.push('/clubs')} />
     </Screen>
+  );
+}
+
+/** 알림 종. 안 읽은 알림이 있으면 숫자 */
+function Bell({ count }: { count: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count ? `알림 ${count}개 안 읽음` : '알림'}
+      hitSlop={10}
+      onPress={() => router.push('/notifications')}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Icon name="bell" />
+      {count ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 4,
+            right: 2,
+            minWidth: 18,
+            height: 18,
+            paddingHorizontal: 4,
+            borderRadius: radius.pill,
+            backgroundColor: color.danger,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={[type.micro, { color: color.onPrimary }]}>{count > 99 ? '99+' : String(count)}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }

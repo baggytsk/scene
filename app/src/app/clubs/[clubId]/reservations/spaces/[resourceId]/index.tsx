@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { messageOf } from '../../../../../../api/errors';
 import { myPermissions, useClub } from '../../../../../../club/api';
 import { useResources, useTimetable, type Reservation } from '../../../../../../reservation/api';
@@ -18,7 +18,8 @@ import {
   todaySeoul,
 } from '../../../../../../reservation/seoul';
 import { WeekGrid } from '../../../../../../reservation/WeekGrid';
-import { Button, Empty, ErrorText, Header, Loading, Row, Screen, Sub, colors } from '../../../../../../ui/kit';
+import { Button, Empty, ErrorText, Header, Icon, Loading, Row, Screen, Sub, Text } from '../../../../../../ui/kit';
+import { color, radius, size, space, type } from '../../../../../../ui/tokens';
 
 /** S-35 연습 공간 시간표 (주간 격자, 서울 시각). 칸을 누르면 그 칸의 예약과 '이 시간 신청' */
 export default function Timetable() {
@@ -68,23 +69,17 @@ export default function Timetable() {
     <Screen>
       <Header title={resource.name} />
       <Sub>{rules.join(' · ')}</Sub>
-      {resource.notice ? <Text style={{ fontSize: 13, color: colors.text }}>{resource.notice}</Text> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="지난주" hitSlop={12} onPress={() => router.setParams({ date: addDays(monday, -7) })}>
-          <Text style={{ fontSize: 22 }}>‹</Text>
+      {resource.notice ? <Text style={type.label}>{resource.notice}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+        <Pressable accessibilityRole="button" accessibilityHint="이번 주로" style={{ flex: 1 }} onPress={() => router.setParams({ date: today })}>
+          <Text style={type.section}>{`${dayLabel(monday)} ~ ${dayLabel(addDays(monday, 6))}`}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.setParams({ date: today })}>
-          <Text style={{ fontSize: 15, fontWeight: '600' }}>
-            {`${dayLabel(monday)} ~ ${dayLabel(addDays(monday, 6))}`}
-          </Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="다음 주" hitSlop={12} onPress={() => router.setParams({ date: addDays(monday, 7) })}>
-          <Text style={{ fontSize: 22 }}>›</Text>
-        </Pressable>
+        <WeekButton label="지난주" icon="back" onPress={() => router.setParams({ date: addDays(monday, -7) })} />
+        <WeekButton label="다음 주" icon="next" onPress={() => router.setParams({ date: addDays(monday, 7) })} />
       </View>
       {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 기준이에요</Sub> : null}
       <ErrorText>{table.error ? messageOf(table.error) : undefined}</ErrorText>
-      <WeekGrid monday={monday} items={items} dimmed={dimmed} onPressSlot={(d, h) => setSlot({ date: d, hour: h })} />
+      <WeekGrid monday={monday} items={items} dimmed={dimmed} selected={slot} onPressSlot={(d, h) => setSlot({ date: d, hour: h })} />
       <SlotSheet
         slot={slot}
         items={items}
@@ -96,6 +91,19 @@ export default function Timetable() {
         onClose={() => setSlot(null)}
       />
     </Screen>
+  );
+}
+
+function WeekButton({ label, icon, onPress }: { label: string; icon: 'back' | 'next'; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Icon name={icon} size={size.iconSm} color={color.sub} />
+    </Pressable>
   );
 }
 
@@ -134,11 +142,21 @@ function SlotSheet({
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         {/* 배경을 누르면 닫힘. 시트는 배경 위의 따로 된 층 */}
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={onClose} />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} onPress={onClose} />
         <View
-          style={{ backgroundColor: colors.bg, padding: 20, paddingBottom: 32, gap: 8, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxWidth: 480, width: '100%', alignSelf: 'center' }}
+          style={{
+            backgroundColor: color.bg,
+            padding: space.page,
+            paddingBottom: space.xxl,
+            gap: space.sm,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
+            maxWidth: 480,
+            width: '100%',
+            alignSelf: 'center',
+          }}
         >
-          <Text style={{ fontSize: 17, fontWeight: '700' }}>{`${dayLabel(slot.date)} ${slot.hour}:00`}</Text>
+          <Text style={type.section}>{`${dayLabel(slot.date)} ${slot.hour}:00`}</Text>
           <ScrollView style={{ maxHeight: 280 }}>
             {here.map((r) => (
               <Row

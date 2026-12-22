@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
 import { CLUB_TYPES, GENRES, REGIONS, genreCodes, regionCodes, type ClubType, type Genre, type Region } from '../../club/codes';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
-import { Button, Check, Chip, ErrorText, Field, Header, Screen, Sub, colors } from '../../ui/kit';
+import { Button, Check, Chip, ErrorText, Field, Header, Screen, Sub, Text } from '../../ui/kit';
+import { color, radius } from '../../ui/tokens';
 
 type Errors = Partial<Record<'name' | 'schoolId' | 'intro' | 'form', string>>;
 
@@ -70,15 +71,15 @@ export default function NewClub() {
   const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
 
   return (
-    <Screen>
+    <Screen footer={<Button label="만들기 — 내가 소유자가 됩니다" onPress={submit} busy={busy} disabled={!ready} />}>
       <Header title="동아리 만들기" />
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
         <Pressable accessibilityRole="button" accessibilityLabel="대표 사진" onPress={choosePhoto}>
           {photo ? (
-            <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 10 }} />
+            <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.lg }} />
           ) : (
-            <View style={{ aspectRatio: 16 / 9, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: colors.sub }}>+ 대표 사진 (선택)</Text>
+            <View style={{ aspectRatio: 16 / 9, borderRadius: radius.lg, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: color.subOnFill }}>+ 대표 사진 (선택)</Text>
             </View>
           )}
         </Pressable>
@@ -115,11 +116,10 @@ export default function NewClub() {
             ))}
           </View>
         </View>
-        <Field label="소개 (선택 · 500자)" value={intro} onChangeText={setIntro} error={errors.intro} maxLength={500} multiline style={{ minHeight: 96, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12, fontSize: 16, textAlignVertical: 'top' }} />
+        <Field label="소개 (선택 · 500자)" value={intro} onChangeText={setIntro} error={errors.intro} maxLength={500} multiline />
         <Check label="모집 중으로 열기" checked={recruiting} onToggle={() => setRecruiting((v) => !v)} />
         <Sub>역할 운영진 · 멤버 · 뷰어가 생기고, 가입은 승인 후 '멤버'로 들어와요. 나중에 관리에서 바꿀 수 있어요</Sub>
         <ErrorText>{errors.form}</ErrorText>
-        <Button label="만들기 — 내가 소유자가 됩니다" onPress={submit} busy={busy} disabled={!ready} />
       </ScrollView>
       <SchoolPicker
         visible={picking}

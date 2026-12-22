@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { useUpdateClubProfile } from '../../../../club/api';
 import { GENRES, REGIONS, genreCodes, regionCodes, type Genre, type Region } from '../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../../photo';
-import { Button, Check, Chip, ErrorText, Field, Sub, colors } from '../../../../ui/kit';
+import { Button, Check, Chip, ErrorText, Field, Sub, Text } from '../../../../ui/kit';
+import { color, radius } from '../../../../ui/tokens';
 
 /** 사진: 그대로 · 새로 고름 · 뺌 */
 type Cover = { kind: 'keep' } | { kind: 'new'; photo: PickedPhoto } | { kind: 'none' };
@@ -69,15 +70,15 @@ export default function EditClubProfile() {
         </Sub>
         <Pressable accessibilityRole="button" accessibilityLabel="대표 사진" onPress={choosePhoto}>
           {shown ? (
-            <Image source={{ uri: shown }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 10 }} />
+            <Image source={{ uri: shown }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.lg }} />
           ) : (
-            <View style={{ aspectRatio: 16 / 9, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: colors.sub }}>+ 대표 사진 (선택)</Text>
+            <View style={{ aspectRatio: 16 / 9, borderRadius: radius.lg, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: color.subOnFill }}>+ 대표 사진 (선택)</Text>
             </View>
           )}
         </Pressable>
         {shown ? <Button variant="plain" label="사진 빼기" onPress={() => setCover({ kind: 'none' })} /> : null}
-        <Field label="소개 (선택 · 500자)" value={intro} onChangeText={setIntro} error={errors.intro} maxLength={500} multiline style={{ minHeight: 96, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12, fontSize: 16, textAlignVertical: 'top' }} />
+        <Field label="소개 (선택 · 500자)" value={intro} onChangeText={setIntro} error={errors.intro} maxLength={500} multiline />
         <Check label="모집 중" checked={recruiting} onToggle={() => setRecruiting((v) => !v)} />
         <View style={{ gap: 6 }}>
           <Sub>지역</Sub>

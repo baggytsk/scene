@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { startKakaoLogin } from '../auth/kakao';
 import { forgetReturn } from '../auth/returnTo';
 import { Button, ErrorText, Screen, Sub, Title } from '../ui/kit';
+import { space } from '../ui/tokens';
 
 const ERRORS: Record<string, string> = {
   SIGNUP_EXPIRED: '가입 시간이 지났어요. 다시 로그인해 주세요.',
@@ -30,18 +31,26 @@ export default function Login() {
   };
 
   return (
-    <Screen>
-      <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
+    <Screen
+      footer={
+        <>
+          <ErrorText>{message}</ErrorText>
+          <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
+          <Button
+            variant="plain"
+            label="로그인 없이 둘러보기"
+            onPress={() => {
+              forgetReturn();
+              router.replace('/home');
+            }}
+          />
+        </>
+      }
+    >
+      <View style={{ flex: 1, paddingTop: 96, gap: space.sm }}>
         <Title>SCENE</Title>
         <Sub>대학 댄스씬을 한 곳에서</Sub>
       </View>
-      <ErrorText>{message}</ErrorText>
-      <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
-      <Button variant="plain" label="로그인 없이 둘러보기" onPress={() => {
-          forgetReturn();
-          router.replace('/home');
-        }}
-      />
     </Screen>
   );
 }

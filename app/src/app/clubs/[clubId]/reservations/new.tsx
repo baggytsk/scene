@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { myPermissions, useClub, useInvalidateClub, type Member } from '../../../../club/api';
@@ -8,7 +8,8 @@ import { askAfterAction } from '../../../../notification/push';
 import { useReserve, useResources } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { hourNow, isDate, rangeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
-import { Button, ErrorText, Field, Header, Loading, Row, Screen, Sub, colors, notify } from '../../../../ui/kit';
+import { Button, ErrorText, Field, Header, Label, Loading, Row, Screen, StepButton, Sub, Text, notify } from '../../../../ui/kit';
+import { type } from '../../../../ui/tokens';
 
 /** 주소의 날짜 · 시가 틀리면 오늘(서울)의 다음 시각 */
 function slotOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -67,29 +68,29 @@ export default function NewReservation() {
   };
 
   return (
-    <Screen>
+    <Screen footer={resource ? <Button label="신청" onPress={submit} busy={reserve.isPending} /> : undefined}>
       <Header title="예약 신청" />
       {!resource ? (
         <ErrorText>볼 수 없는 공간이에요</ErrorText>
       ) : (
         <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 4 }}>
-            <Text style={{ fontSize: 18, fontWeight: '700' }}>{resource.name}</Text>
+            <Text style={type.section}>{resource.name}</Text>
             <Sub>{rangeLabel(startsAt, endsAt)}</Sub>
             {resource.approvalMode === 'APPROVAL' && !approver ? <Sub>승인 권한자가 승인하면 확정돼요</Sub> : null}
           </View>
           <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 14, fontWeight: '600' }}>길이</Text>
+            <Label>길이</Label>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-              <Stepper label="‹" onPress={() => setHours((h) => Math.max(1, h - 1))} disabled={hours <= 1} />
-              <Text style={{ fontSize: 18, minWidth: 64, textAlign: 'center' }}>{`${hours}시간`}</Text>
-              <Stepper label="›" onPress={() => setHours((h) => Math.min(maxHours, h + 1))} disabled={hours >= maxHours} />
+              <StepButton dir="prev" name="한 시간 줄이기" onPress={() => setHours((h) => Math.max(1, h - 1))} disabled={hours <= 1} />
+              <Text style={{ ...type.bodyStrong, minWidth: 64, textAlign: 'center' }}>{`${hours}시간`}</Text>
+              <StepButton dir="next" name="한 시간 늘리기" onPress={() => setHours((h) => Math.min(maxHours, h + 1))} disabled={hours >= maxHours} />
             </View>
             {!approver && resource.maxHours ? <Sub>{`이 공간은 1회 최대 ${resource.maxHours}시간이에요`}</Sub> : null}
           </View>
           <Field label="목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="팀 연습" />
           <View>
-            <Text style={{ fontSize: 14, fontWeight: '600' }}>함께하는 사람 (선택)</Text>
+            <Label>함께하는 사람 (선택)</Label>
             <Row
               title={people.length ? people.map((p) => p.nickname).join(', ') : '고르기'}
               sub={people.length ? `${people.length}명 · 예약 알림을 함께 받아요` : '최대 20명'}
@@ -98,12 +99,11 @@ export default function NewReservation() {
           </View>
           {approver ? (
             <View>
-              <Text style={{ fontSize: 14, fontWeight: '600' }}>담당자</Text>
+              <Label>담당자</Label>
               <Row title={owner ? owner.nickname : '나'} sub="다른 부원 대신 잡을 때 바꿔요" onPress={() => setPicking('owner')} />
             </View>
           ) : null}
           <ErrorText>{reserve.error ? messageOf(reserve.error) : undefined}</ErrorText>
-          <Button label="신청" onPress={submit} busy={reserve.isPending} />
         </ScrollView>
       )}
       <MemberPicker
@@ -137,15 +137,3 @@ export default function NewReservation() {
   );
 }
 
-function Stepper({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label === '‹' ? '한 시간 줄이기' : '한 시간 늘리기'}
-      onPress={disabled ? undefined : onPress}
-      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : 1 }}
-    >
-      <Text style={{ fontSize: 22 }}>{label}</Text>
-    </Pressable>
-  );
-}

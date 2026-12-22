@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import {
@@ -11,7 +11,8 @@ import {
   type Reservation,
 } from '../../../../reservation/api';
 import { rangeLabel } from '../../../../reservation/seoul';
-import { Button, Empty, ErrorText, Sub, colors, confirm } from '../../../../ui/kit';
+import { Button, Empty, ErrorText, Sub, Text, confirm } from '../../../../ui/kit';
+import { color, type } from '../../../../ui/tokens';
 
 /** 예약 승인 대기 (시작 순). 승인하면 겹치는 다른 대기는 서버가 거절한다 */
 export default function ReservationRequests() {
@@ -39,9 +40,9 @@ export default function ReservationRequests() {
   };
 
   const renderItem = ({ item: r }: { item: Reservation }) => (
-    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line, gap: 6 }}>
+    <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line, gap: 6 }}>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}>
-        <Text style={{ fontSize: 16, fontWeight: '600' }}>{`${nameOf(r.resourceId)} · ${rangeLabel(r.startsAt, r.endsAt)}`}</Text>
+        <Text style={type.bodyStrong}>{`${nameOf(r.resourceId)} · ${rangeLabel(r.startsAt, r.endsAt)}`}</Text>
         <Sub>
           {[r.owner?.nickname, r.participants.length ? `함께 ${r.participants.length}명` : null, r.memo].filter(Boolean).join(' · ')}
         </Sub>

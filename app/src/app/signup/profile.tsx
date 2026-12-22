@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, Text } from 'react-native';
+import { Alert, Image, Pressable, ScrollView } from 'react-native';
 import { api } from '../../api/client';
 import { ApiError, apiError, messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
@@ -8,7 +8,8 @@ import { queryClient } from '../../queryClient';
 import { takeReturn } from '../../auth/returnTo';
 import { saveTokens } from '../../auth/tokens';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
-import { Button, ErrorText, Field, Screen, Sub, Title, colors } from '../../ui/kit';
+import { Button, ErrorText, Field, Screen, Sub, Text, Title } from '../../ui/kit';
+import { color, radius } from '../../ui/tokens';
 
 type Errors = Partial<Record<'nickname' | 'realName' | 'bio' | 'form', string>>;
 
@@ -85,15 +86,15 @@ export default function Profile() {
   };
 
   return (
-    <Screen>
+    <Screen footer={<Button label="가입하기" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
       <ScrollView contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
         <Title>프로필 입력</Title>
         <Sub>다른 방법으로 가입한 적이 있다면 그 방법으로 로그인해 주세요</Sub>
         <Pressable accessibilityRole="button" accessibilityLabel="사진 추가" onPress={choosePhoto} style={{ alignSelf: 'center' }}>
           {photo ? (
-            <Image source={{ uri: photo.uri }} style={{ width: 96, height: 96, borderRadius: 48 }} />
+            <Image source={{ uri: photo.uri }} style={{ width: 96, height: 96, borderRadius: radius.pill }} />
           ) : (
-            <Text style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: colors.line, textAlign: 'center', lineHeight: 96, color: colors.sub }}>
+            <Text style={{ width: 96, height: 96, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: color.fillStrong, textAlign: 'center', lineHeight: 96, color: color.subOnFill }}>
               사진 추가
             </Text>
           )}
@@ -117,7 +118,6 @@ export default function Profile() {
         />
         <Field label="한 줄 소개 (선택 · 30자)" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} />
         <ErrorText>{errors.form}</ErrorText>
-        <Button label="가입하기" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />
       </ScrollView>
     </Screen>
   );

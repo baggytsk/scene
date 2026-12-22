@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Switch, Text, View } from 'react-native';
+import { Image, Switch, View } from 'react-native';
 import { useMe } from '../../auth/session';
 import { isWeb, logout } from '../../auth/tokens';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
 import { queryClient } from '../../queryClient';
-import { Button, ErrorText, Loading, Screen, Sub, Title } from '../../ui/kit';
+import { Button, ErrorText, Loading, Screen, Sub, Text, Title } from '../../ui/kit';
+import { radius } from '../../ui/tokens';
 import { messageOf } from '../../api/errors';
 
 const STATUS: Record<string, string> = {
@@ -55,7 +56,7 @@ export default function My() {
     <Screen>
       <Title>마이</Title>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        {photo ? <Image source={{ uri: photo.thumbUrl }} style={{ width: 48, height: 48, borderRadius: 24 }} /> : null}
+        {photo ? <Image source={{ uri: photo.thumbUrl }} style={{ width: 48, height: 48, borderRadius: radius.pill }} /> : null}
         <View>
           <Sub>{me.data.nickname}</Sub>
           {STATUS[me.data.status] ? <Sub>{STATUS[me.data.status]}</Sub> : null}
@@ -63,7 +64,7 @@ export default function My() {
       </View>
       {isWeb ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-          <Text style={{ fontSize: 16 }}>알림 받기</Text>
+          <Text>알림 받기</Text>
           <Switch value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onValueChange={togglePush} />
         </View>
       )}

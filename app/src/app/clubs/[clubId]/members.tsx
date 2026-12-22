@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, Text, TextInput } from 'react-native';
+import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { useMembers, type Member } from '../../../club/api';
-import { Empty, ErrorText, Header, Row, Screen, colors } from '../../../ui/kit';
+import { Empty, ErrorText, Header, Row, Screen, SearchField, Text } from '../../../ui/kit';
+import { color, type, space } from '../../../ui/tokens';
 
 /** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다 */
 export default function Members() {
@@ -29,19 +30,18 @@ export default function Members() {
   return (
     <Screen>
       <Header title="부원" />
-      <TextInput
+      <SearchField
         value={q}
         onChangeText={setQ}
         placeholder="닉네임 검색"
         accessibilityLabel="부원 검색"
-        style={{ height: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 }}
       />
       <ErrorText>{members.error ? messageOf(members.error) : undefined}</ErrorText>
       <SectionList
         sections={sections}
         keyExtractor={(m) => m.userId}
         renderSectionHeader={({ section }) => (
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.sub, paddingTop: 16 }}>{section.title}</Text>
+          <Text style={[type.labelStrong, { color: color.sub, paddingTop: space.lg }]}>{section.title}</Text>
         )}
         renderItem={({ item }) => (
           <Row title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={item.bio} />

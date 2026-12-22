@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { messageOf, occurrencesOf } from '../api/errors';
 import type { Member } from '../club/api';
-import { Button, Chip, ErrorText, Field, Row, Sub } from '../ui/kit';
+import { Button, Chip, ErrorText, Field, Label, Row, Sub, Text } from '../ui/kit';
+import { type } from '../ui/tokens';
 import type { Recurrence, Resource } from './api';
 import { DateHourPicker, NumberStepper } from './DateHourPicker';
 import { MemberPicker } from './MemberPicker';
@@ -96,9 +97,9 @@ export function RecurrenceForm({
   return (
     <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600' }}>공간</Text>
+        <Label>공간</Label>
         {editing ? (
-          <Text style={{ fontSize: 16 }}>{current.resourceName}</Text>
+          <Text>{current.resourceName}</Text>
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {resources.map((r) => (
@@ -109,7 +110,7 @@ export function RecurrenceForm({
       </View>
       <Field label="이름 (회차마다 목적으로 보여요)" value={name} onChangeText={setName} maxLength={30} placeholder="정기 연습" />
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600' }}>요일</Text>
+        <Label>요일</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {[1, 2, 3, 4, 5, 6, 7].map((d) => (
             <Chip key={d} label={weekdayName(d)} on={day === d} onPress={() => change(() => { setDay(d); setWeekOffset(0); })} />
@@ -162,12 +163,12 @@ export function RecurrenceForm({
         </>
       )}
       <View>
-        <Text style={{ fontSize: 14, fontWeight: '600' }}>담당자</Text>
+        <Label>담당자</Label>
         <Row title={owner?.nickname ?? '나'} sub="회차마다 담당자가 돼요" onPress={() => setPicking(true)} />
       </View>
       {overlaps.length ? (
         <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 15, fontWeight: '600' }}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>
+          <Text style={type.bodyStrong}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>
           <Sub>{overlaps.map((o) => dayLabel(o.date)).join(' · ')}</Sub>
           {allOverlap ? (
             <ErrorText>모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요</ErrorText>

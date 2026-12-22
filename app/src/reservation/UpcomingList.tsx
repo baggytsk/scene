@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Row, Sub } from '../ui/kit';
+import { Badge, Button, Row, Sub } from '../ui/kit';
+import { STATUSES } from './codes';
 import type { Upcoming } from './api';
 import { rangeLabel } from './seoul';
 
@@ -17,8 +18,9 @@ export function UpcomingList({ items, showClub, limit }: { items: Upcoming[]; sh
       {shown.map(({ reservation: r, club, resourceName }) => (
         <Row
           key={r.reservationId}
-          title={`${showClub ? `${club.name} · ` : ''}${resourceName}${r.status === 'PENDING' ? ' · 승인 대기' : ''}`}
+          title={`${showClub ? `${club.name} · ` : ''}${resourceName}`}
           sub={`${rangeLabel(r.startsAt, r.endsAt)}${r.memo ? ` · ${r.memo}` : ''}`}
+          right={r.status === 'PENDING' ? <Badge label={STATUSES.PENDING} /> : undefined}
           onPress={() => router.push(`/clubs/${club.clubId}/reservations/${r.reservationId}`)}
         />
       ))}

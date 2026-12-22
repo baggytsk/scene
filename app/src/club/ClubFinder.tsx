@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { FlatList, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { Button, Chip, Empty, ErrorText, colors, useDebounced } from '../ui/kit';
+import { Button, Chip, Empty, ErrorText, SearchField, Text, useDebounced } from '../ui/kit';
+import { color, type, space, radius } from '../ui/tokens';
 import { useClubSearch, type ClubSummary, type School } from './api';
 import { CLUB_TYPES, GENRES, REGIONS, regionCodes, type Region } from './codes';
 import { SchoolPicker } from './SchoolPicker';
@@ -25,12 +26,11 @@ export function ClubFinder({ header }: { header?: ReactElement }) {
   return (
     <View style={{ flex: 1, gap: 12 }}>
       {header}
-      <TextInput
+      <SearchField
         value={q}
         onChangeText={setQ}
         placeholder="동아리 이름 검색"
         accessibilityLabel="동아리 이름 검색"
-        style={{ height: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 }}
       />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Chip label={school ? `${school.name} ✕` : '학교 ▾'} on={!!school} onPress={() => (school ? setSchool(undefined) : setPicking(true))} />
@@ -84,21 +84,21 @@ function ClubCard({ club }: { club: ClubSummary }) {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push(`/clubs/${club.clubId}`)}
-      style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}
+      style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line }}
     >
       {club.coverPhoto ? (
-        <Image source={{ uri: club.coverPhoto.thumbUrl }} style={{ width: 56, height: 56, borderRadius: 8 }} />
+        <Image source={{ uri: club.coverPhoto.thumbUrl }} style={{ width: 56, height: 56, borderRadius: radius.md }} />
       ) : (
-        <View style={{ width: 56, height: 56, borderRadius: 8, backgroundColor: colors.line }} />
+        <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: color.fill }} />
       )}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+        <Text style={type.rowTitle} numberOfLines={1}>
           {club.name}
         </Text>
-        <Text style={{ fontSize: 13, color: colors.sub }} numberOfLines={1}>
+        <Text style={[type.label, { color: color.sub }]} numberOfLines={1}>
           {place} · 부원 {club.memberCount}명
         </Text>
-        <Text style={{ fontSize: 13, color: colors.sub }} numberOfLines={1}>
+        <Text style={[type.label, { color: color.sub }]} numberOfLines={1}>
           {club.recruiting ? '모집 중' : '모집 마감'}
           {club.genres.length ? ` · ${club.genres.map((g) => GENRES[g]).join(', ')}` : ''}
         </Text>

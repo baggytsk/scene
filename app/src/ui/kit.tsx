@@ -1,21 +1,88 @@
+import Feather from '@expo/vector-icons/Feather';
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Text as RNText,
+  TextInput as RNTextInput,
+  StyleSheet,
+  View,
+  type TextInputProps,
+  type TextProps,
+  type TextStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { color, fontFor, radius, size, space, type } from './tokens';
 
-/** 흑백 기본 부품. 색 · 글꼴은 디자인 방향(태경)이 나오면 여기서만 바꾼다 */
-export const colors = { text: '#181818', sub: '#6B6B6B', line: '#E2E2E2', bg: '#FFFFFF', error: '#C62828', kakao: '#FEE500' };
+/**
+ * 공통 부품. 색 · 크기는 tokens.ts에만 있고, 모양(그레이스케일 화면 12/23)은 여기서만 바꾼다.
+ * 화면은 react-native의 Text · TextInput 대신 여기 Text · TextInput을 쓴다 (Pretendard를 붙이려고).
+ */
 
-export function Screen({ children }: { children: ReactNode }) {
+
+/** Pretendard를 붙인 Text. 스타일의 fontWeight는 굵기에 맞는 글꼴 이름으로 바꾼다 */
+export function Text({ style, ...props }: TextProps) {
+  const { fontWeight, ...own }: TextStyle = StyleSheet.flatten(style) ?? {};
+  const merged: TextStyle = {
+    ...type.body,
+    color: color.text,
+    ...own,
+    ...(own.fontSize !== undefined && own.lineHeight === undefined ? { lineHeight: Math.round(own.fontSize * 1.4) } : null),
+    ...(fontWeight !== undefined ? { fontFamily: fontFor(fontWeight) } : null),
+  };
+  return <RNText {...props} style={merged} />;
+}
+
+/** Pretendard를 붙인 TextInput (모양 없음. 모양이 필요하면 Field) */
+export function TextInput({ style, ...props }: TextInputProps) {
+  return <RNTextInput placeholderTextColor={color.subOnFill} {...props} style={[styles.inputText, style]} />;
+}
+
+const ICONS = {
+  back: 'chevron-left',
+  next: 'chevron-right',
+  home: 'home',
+  events: 'calendar',
+  club: 'users',
+  my: 'user',
+  search: 'search',
+  bell: 'bell',
+  camera: 'camera',
+  plus: 'plus',
+  check: 'check',
+  close: 'x',
+  more: 'more-horizontal',
+  alert: 'alert-circle',
+} as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
+
+export type IconName = keyof typeof ICONS;
+
+/** 선 아이콘. 이름은 쓰임 이름 — 아이콘 세트를 바꾸면 ICONS만 고친다 */
+export function Icon({ name, size: px = size.icon, color: tint = color.text }: { name: IconName; size?: number; color?: string }) {
+  return <Feather name={ICONS[name]} size={px} color={tint} />;
+}
+
+/** 아이콘 글꼴 (루트에서 Pretendard와 같이 읽는다) */
+export const iconFonts = Feather.font;
+
+/** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
+export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.body}>{children}</View>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.body}>{children}</View>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 export function Title({ children }: { children: ReactNode }) {
-  return <Text style={styles.title}>{children}</Text>;
+  return <Text style={type.title}>{children}</Text>;
 }
 
 export function Sub({ children }: { children: ReactNode }) {
@@ -25,6 +92,14 @@ export function Sub({ children }: { children: ReactNode }) {
 export function ErrorText({ children }: { children?: ReactNode }) {
   return children ? <Text style={styles.error}>{children}</Text> : null;
 }
+
+const BUTTON = {
+  primary: { box: { backgroundColor: color.primary }, text: color.onPrimary },
+  secondary: { box: { backgroundColor: color.fill }, text: color.text },
+  kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
+  danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
+  plain: { box: { backgroundColor: 'transparent', height: 48 }, text: color.sub },
+} as const;
 
 export function Button({
   label,
@@ -37,26 +112,41 @@ export function Button({
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
-  variant?: 'primary' | 'kakao' | 'plain';
+  variant?: keyof typeof BUTTON;
 }) {
   const off = disabled || busy;
+  const look = BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       onPress={off ? undefined : onPress}
-      style={[styles.button, styles[variant], off && styles.off]}
+      style={({ pressed }) => [styles.button, look.box, off && styles.off, pressed && !off && styles.pressed]}
     >
-      {busy ? <ActivityIndicator /> : <Text style={[styles.buttonText, variant === 'primary' && styles.onDark]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[type.button, { color: look.text }]}>{label}</Text>}
     </Pressable>
   );
 }
 
-export function Field({ label, error, hint, ...input }: TextInputProps & { label: string; error?: string; hint?: string }) {
+export function Field({ label, error, hint, onFocus, onBlur, multiline, ...input }: TextInputProps & { label: string; error?: string; hint?: string }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={[styles.input, error ? styles.inputError : null]} accessibilityLabel={label} {...input} />
+      <TextInput
+        accessibilityLabel={label}
+        multiline={multiline}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[styles.input, multiline && styles.inputMulti, focused && styles.inputFocus, error ? styles.inputError : null]}
+        {...input}
+      />
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
@@ -66,7 +156,9 @@ export function Check({ label, checked, onToggle, right }: { label: string; chec
   return (
     <View style={styles.checkRow}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={styles.checkHit}>
-        <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Text style={styles.onDark}>✓</Text> : null}</View>
+        <View style={[styles.circle, checked && styles.circleOn]}>
+          {checked ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}
+        </View>
         <Text style={styles.checkLabel}>{label}</Text>
       </Pressable>
       {right}
@@ -77,7 +169,7 @@ export function Check({ label, checked, onToggle, right }: { label: string; chec
 export function Loading() {
   return (
     <View style={styles.center}>
-      <ActivityIndicator />
+      <ActivityIndicator color={color.sub} />
     </View>
   );
 }
@@ -91,18 +183,21 @@ export function goBack() {
   }
 }
 
+/** 위 줄: 뒤로 ‹ · 가운데 제목 · 오른쪽 자리 */
 export function Header({ title, right, back = true }: { title: string; right?: ReactNode; back?: boolean }) {
   return (
     <View style={styles.header}>
-      {back ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={goBack} hitSlop={12}>
-          <Text style={styles.headerBack}>‹</Text>
-        </Pressable>
-      ) : null}
+      <View style={styles.headerSide}>
+        {back ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={goBack} hitSlop={10} style={styles.headerBack}>
+            <Icon name="back" />
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={styles.headerTitle} numberOfLines={1}>
         {title}
       </Text>
-      {right}
+      <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
     </View>
   );
 }
@@ -110,19 +205,66 @@ export function Header({ title, right, back = true }: { title: string; right?: R
 /** 목록 한 줄 */
 export function Row({ title, sub, right, onPress }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} style={styles.row} disabled={!onPress}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
+      disabled={!onPress}
+    >
+      <View style={styles.rowText}>
+        <Text style={type.rowTitle} numberOfLines={1}>
           {title}
         </Text>
         {sub ? (
-          <Text style={styles.hint} numberOfLines={1}>
+          <Text style={styles.rowSub} numberOfLines={1}>
             {sub}
           </Text>
         ) : null}
       </View>
-      {right ?? (onPress ? <Text style={styles.sub}>›</Text> : null)}
+      {right ?? (onPress ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null)}
     </Pressable>
+  );
+}
+
+/** 회색 면 카드 (홈 요약 · 묶음) */
+export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  if (!onPress) {
+    return <View style={styles.card}>{children}</View>;
+  }
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** 카드 안 보조 글 (회색 면 위라 한 단계 진한 색) */
+export function CardSub({ children }: { children: ReactNode }) {
+  return <Text style={styles.cardSub}>{children}</Text>;
+}
+
+const BADGE = {
+  default: { box: { backgroundColor: color.fillStrong }, text: color.text },
+  strong: { box: { backgroundColor: color.primary }, text: color.onPrimary },
+  danger: { box: { backgroundColor: color.dangerSoft }, text: color.danger },
+} as const;
+
+/** 상태 표시 알약 ('예약됨' · '승인 대기') */
+export function Badge({ label, tone = 'default' }: { label: string; tone?: keyof typeof BADGE }) {
+  return (
+    <View style={[styles.badge, BADGE[tone].box]}>
+      <Text style={[styles.badgeText, { color: BADGE[tone].text }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** 묶음 제목 + 오른쪽 자리 */
+export function Section({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={type.section}>{title}</Text>
+      {right}
+    </View>
   );
 }
 
@@ -135,13 +277,76 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on?: boo
       onPress={disabled ? undefined : onPress}
       style={[styles.chip, on && styles.chipOn, disabled && styles.off]}
     >
-      <Text style={[styles.chipText, on && styles.onDark]}>{label}</Text>
+      <Text style={[type.labelStrong, { color: on ? color.onPrimary : color.subOnFill }]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <Text style={[styles.sub, { textAlign: 'center', paddingVertical: 24 }]}>{children}</Text>;
+/**
+ * 비어 있음. title이 있으면 화면 하나를 채우는 큰 모양(제목 + 설명 + 버튼),
+ * 없으면 목록 안 한 줄
+ */
+export function Empty({ children, title, action }: { children?: ReactNode; title?: string; action?: ReactNode }) {
+  if (!title) {
+    return <Text style={styles.emptyLine}>{children}</Text>;
+  }
+  return (
+    <View style={styles.empty}>
+      <Text style={type.title}>{title}</Text>
+      {children ? <Text style={styles.sub}>{children}</Text> : null}
+      {action ? <View style={styles.emptyAction}>{action}</View> : null}
+    </View>
+  );
+}
+
+/** 불러오기 실패 + 다시 시도 */
+export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+  return (
+    <Empty title="불러오지 못했어요" action={onRetry ? <Button variant="secondary" label="다시 시도" onPress={onRetry} /> : undefined}>
+      {message ?? '잠시 뒤 다시 시도해 주세요.'}
+    </Empty>
+  );
+}
+
+/** 입력 · 고르기 묶음 이름 (Field 이름과 같은 모양) */
+export function Label({ children }: { children: ReactNode }) {
+  return <Text style={styles.label}>{children}</Text>;
+}
+
+/** 얇은 구분선 */
+export function Divider() {
+  return <View style={styles.divider} />;
+}
+
+/** 검색칸: 회색 채움 + 돋보기 */
+export function SearchField(props: TextInputProps) {
+  return (
+    <View style={styles.search}>
+      <Icon name="search" size={size.iconSm} color={color.subOnFill} />
+      <TextInput returnKeyType="search" {...props} style={styles.searchInput} />
+    </View>
+  );
+}
+
+/** ‹ · › 동그란 단계 버튼 (날짜 · 시 · 길이) */
+export function StepButton({ dir, name, disabled, onPress }: { dir: 'prev' | 'next'; name: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.step, disabled && styles.stepOff]}
+    >
+      <Icon name={dir === 'prev' ? 'back' : 'next'} size={size.iconSm} />
+    </Pressable>
+  );
+}
+
+/** 고른 줄 표시 (목록 오른쪽 ✓) */
+export function Picked({ on }: { on: boolean }) {
+  return on ? <Icon name="check" size={size.iconSm} /> : <View style={{ width: size.iconSm }} />;
 }
 
 /** 확인 창. 웹은 Alert가 아무것도 하지 않아 window.confirm */
@@ -177,37 +382,71 @@ export function useDebounced<T>(value: T, ms = 300): T {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  headerBack: { fontSize: 32, lineHeight: 34, color: colors.text, paddingRight: 4 },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowTitle: { fontSize: 16, color: colors.text },
-  chip: { paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.text, borderColor: colors.text },
-  chipText: { fontSize: 14, color: colors.text },
-  screen: { flex: 1, backgroundColor: colors.bg },
-  body: { flex: 1, padding: 24, gap: 16, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, fontWeight: '700', color: colors.text },
-  sub: { fontSize: 15, color: colors.sub },
-  error: { fontSize: 13, color: colors.error },
-  hint: { fontSize: 12, color: colors.sub },
-  button: { height: 52, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  primary: { backgroundColor: colors.text },
-  kakao: { backgroundColor: colors.kakao },
-  plain: { backgroundColor: 'transparent' },
+  fill: { flex: 1 },
+  screen: { flex: 1, backgroundColor: color.bg },
+  body: { flex: 1, paddingHorizontal: space.page, paddingTop: space.sm, paddingBottom: space.lg, gap: space.lg, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  footer: { paddingHorizontal: space.page, paddingBottom: space.lg, gap: space.sm, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg },
+  sub: { ...type.body, color: color.sub },
+  error: { ...type.caption, color: color.danger },
+  hint: { ...type.caption, color: color.sub },
+  label: { ...type.label, color: color.sub },
   off: { opacity: 0.4 },
-  buttonText: { fontSize: 16, fontWeight: '600', color: colors.text },
-  onDark: { color: '#FFFFFF' },
-  field: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  input: { height: 48, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, fontSize: 16, color: colors.text },
-  inputError: { borderColor: colors.error },
-  checkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  checkHit: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
-  box: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: colors.text, alignItems: 'center', justifyContent: 'center' },
-  boxOn: { backgroundColor: colors.text },
-  checkLabel: { fontSize: 15, color: colors.text, flexShrink: 1 },
+  pressed: { opacity: 0.7 },
+
+  button: { height: size.button, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+
+  inputText: { ...type.body, color: color.text },
+  field: { gap: space.sm },
+  input: { height: size.field, borderRadius: radius.lg, backgroundColor: color.fill, paddingHorizontal: 18, borderWidth: 1.5, borderColor: color.fill },
+  inputMulti: { height: undefined, minHeight: 112, paddingTop: space.lg, paddingBottom: space.lg, textAlignVertical: 'top' },
+  inputFocus: { borderColor: color.accent },
+  inputError: { borderColor: color.danger },
+
+  checkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, gap: space.md },
+  checkHit: { flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 1 },
+  circle: {
+    width: size.check,
+    height: size.check,
+    borderRadius: size.check / 2,
+    borderWidth: 1.5,
+    borderColor: color.faint,
+    backgroundColor: color.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleOn: { backgroundColor: color.primary, borderColor: color.primary },
+  checkLabel: { ...type.body, flexShrink: 1 },
+
+  header: { flexDirection: 'row', alignItems: 'center', minHeight: size.touch, marginHorizontal: -space.xs },
+  headerSide: { minWidth: 64, flexDirection: 'row', alignItems: 'center' },
+  headerRight: { justifyContent: 'flex-end' },
+  headerBack: { width: size.touch, height: size.touch, justifyContent: 'center' },
+  headerTitle: { ...type.headerTitle, flex: 1, textAlign: 'center' },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: color.line },
+  rowText: { flex: 1, gap: 2 },
+  rowSub: { ...type.label, color: color.sub },
+
+  card: { backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
+  cardSub: { ...type.label, color: color.subOnFill },
+
+  badge: { height: size.badge, borderRadius: radius.pill, paddingHorizontal: 10, justifyContent: 'center' },
+  badgeText: { ...type.caption, fontFamily: type.labelStrong.fontFamily },
+
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm },
+
+  chip: { height: size.chip, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: color.fill, justifyContent: 'center' },
+  chipOn: { backgroundColor: color.primary },
+
+  divider: { height: 1, backgroundColor: color.line },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 48, borderRadius: radius.lg, backgroundColor: color.fill, paddingHorizontal: space.lg },
+  searchInput: { flex: 1, height: '100%' },
+  step: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
+  stepOff: { opacity: 0.3 },
+  emptyLine: { ...type.body, color: color.sub, textAlign: 'center', paddingVertical: space.xxl },
+  empty: { paddingTop: 120, gap: space.sm },
+  emptyAction: { paddingTop: space.lg },
 });
 
 /** 서버 시각(UTC)을 기기 시간대의 '12.11' · '12.11 20:41'로 */
