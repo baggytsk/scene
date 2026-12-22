@@ -6,7 +6,7 @@ import { isWeb, logout } from '../../auth/tokens';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
 import { queryClient } from '../../queryClient';
-import { Button, ErrorText, Loading, Screen, Sub, Text, Title } from '../../ui/kit';
+import { Button, ErrorText, Loading, Row, Screen, Sub, Text, Title } from '../../ui/kit';
 import { radius } from '../../ui/tokens';
 import { messageOf } from '../../api/errors';
 
@@ -15,7 +15,7 @@ const STATUS: Record<string, string> = {
   SUSPENDED: '이용이 정지된 계정이에요',
 };
 
-/** 마이 탭 자리 (S-50 본문은 뒤 묶음). 지금은 내 정보 · 로그아웃 */
+/** 마이 탭 (S-50): 내 정보 · 내가 신청한 · 연 행사 · (서비스 관리자) 행사 검수 · 알림 · 로그아웃 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -61,6 +61,11 @@ export default function My() {
           <Sub>{me.data.nickname}</Sub>
           {STATUS[me.data.status] ? <Sub>{STATUS[me.data.status]}</Sub> : null}
         </View>
+      </View>
+      <View>
+        <Row title="내가 신청한 행사" onPress={() => router.push('/me/applications')} />
+        <Row title="내가 연 행사" onPress={() => router.push('/me/events')} />
+        {me.data.serviceAdmin ? <Row title="행사 검수" sub="서비스 관리자" onPress={() => router.push('/admin/reviews')} /> : null}
       </View>
       {isWeb ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>

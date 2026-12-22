@@ -1,10 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   Text as RNText,
@@ -23,6 +24,8 @@ import { color, fontFor, radius, size, space, type } from './tokens';
  * 화면은 react-native의 Text · TextInput 대신 여기 Text · TextInput을 쓴다 (Pretendard를 붙이려고).
  */
 
+/** 웹은 브라우저가 한다. Android는 화면이 끝까지 그려져(edge-to-edge) adjustResize가 자리를 줄여 주지 않는다 */
+const AVOID_KEYBOARD = Platform.OS === 'web' ? undefined : 'padding';
 
 /** Pretendard를 붙인 Text. 스타일의 fontWeight는 굵기에 맞는 글꼴 이름으로 바꾼다 */
 export function Text({ style, ...props }: TextProps) {
@@ -57,6 +60,9 @@ const ICONS = {
   close: 'x',
   more: 'more-horizontal',
   alert: 'alert-circle',
+  share: 'share',
+  heart: 'heart',
+  image: 'image',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 export type IconName = keyof typeof ICONS;
@@ -73,7 +79,7 @@ export const iconFonts = Feather.font;
 export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
         <View style={styles.body}>{children}</View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
@@ -175,21 +181,24 @@ export function Loading() {
 }
 
 /** 뒤로 가기. 주소로 바로 들어와 뒤가 없으면 홈으로 */
-export function goBack() {
+export const goBack = () => goBackOr('/home');
+
+/** 뒤로 가기. 뒤가 없으면 fallback으로 (공유 링크로 연 행사 상세 → 행사 탭) */
+export function goBackOr(fallback: Href) {
   if (router.canGoBack()) {
     router.back();
   } else {
-    router.replace('/home');
+    router.replace(fallback);
   }
 }
 
 /** 위 줄: 뒤로 ‹ · 가운데 제목 · 오른쪽 자리 */
-export function Header({ title, right, back = true }: { title: string; right?: ReactNode; back?: boolean }) {
+export function Header({ title, right, back = true, onBack = goBack }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void }) {
   return (
     <View style={styles.header}>
       <View style={styles.headerSide}>
         {back ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={goBack} hitSlop={10} style={styles.headerBack}>
+          <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onBack} hitSlop={10} style={styles.headerBack}>
             <Icon name="back" />
           </Pressable>
         ) : null}
@@ -199,6 +208,77 @@ export function Header({ title, right, back = true }: { title: string; right?: R
       </Text>
       <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
     </View>
+  );
+}
+
+/** 헤더 오른쪽 글 버튼 ('+ 등록' · '초기화') */
+export function HeaderAction({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10} style={styles.headerAction}>
+      <Text style={[type.label, { color: color.sub }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** 헤더 오른쪽 아이콘 버튼 */
+export function IconButton({ icon, name, onPress }: { icon: IconName; name: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} hitSlop={6} style={styles.iconButton}>
+      <Icon name={icon} />
+    </Pressable>
+  );
+}
+
+/** 바꾸기 (캘린더 | 목록 · 다가오는 | 지난) */
+export function Segmented<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+  return (
+    <View accessibilityRole="tablist" style={styles.segmented}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, on && styles.segmentOn]}
+          >
+            <Text style={[type.labelStrong, { color: on ? color.text : color.subOnFill }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 이름 · 값 한 줄 (일시 · 장소) */
+export function InfoRow({ label, value, onPress, right }: { label: string; value: string; onPress?: () => void; right?: ReactNode }) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.info, pressed && onPress && styles.pressed]}
+    >
+      <Text style={type.bodyStrong}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+      {right}
+    </Pressable>
+  );
+}
+
+/** 아래에서 올라오는 시트. 배경을 누르면 닫힘 */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.sheetWrap} behavior={AVOID_KEYBOARD}>
+        <Pressable accessibilityLabel="닫기" style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} onPress={onClose} />
+        <View style={styles.sheet}>
+          <Text style={type.section}>{title}</Text>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -423,6 +503,30 @@ const styles = StyleSheet.create({
   headerRight: { justifyContent: 'flex-end' },
   headerBack: { width: size.touch, height: size.touch, justifyContent: 'center' },
   headerTitle: { ...type.headerTitle, flex: 1, textAlign: 'center' },
+
+  headerAction: { minHeight: size.touch, justifyContent: 'center' },
+  iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
+
+  segmented: { flexDirection: 'row', height: 44, borderRadius: radius.md, backgroundColor: color.fill, padding: 4 },
+  segment: { flex: 1, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: color.bg },
+
+  info: { flexDirection: 'row', gap: space.lg, paddingVertical: space.lg, borderBottomWidth: 1, borderBottomColor: color.line },
+  infoValue: { ...type.body, color: color.sub, flex: 1, textAlign: 'right' },
+
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: color.bg,
+    padding: space.page,
+    paddingBottom: space.xxl,
+    gap: space.md,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    maxWidth: 480,
+    maxHeight: '90%',
+    width: '100%',
+    alignSelf: 'center',
+  },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: color.line },
   rowText: { flex: 1, gap: 2 },

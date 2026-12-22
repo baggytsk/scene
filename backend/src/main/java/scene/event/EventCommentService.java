@@ -88,7 +88,7 @@ public class EventCommentService {
     /** 댓글 전체를 만든 순으로, 답글은 부모 밑에. 지운 댓글은 살아 있는 답글이 있을 때만 남고 본문 · 작성자를 비운다 */
     @NoEventManager("공개: 공개 · 취소 행사만")
     @Transactional(readOnly = true)
-    public EventCommentView.Comments comments(UUID eventId, @Nullable SceneAuthentication viewer) {
+    public EventCommentView.EventComments comments(UUID eventId, @Nullable SceneAuthentication viewer) {
         long event = openEvent(eventId, false);
         record Row(long id, @Nullable Long parentId, EventCommentView view) {
         }
@@ -116,7 +116,7 @@ public class EventCommentService {
             result.add(new EventCommentView(v.commentId(), v.body(), v.author(), v.createdAt(), v.deleted(),
                     v.likeCount(), v.likedByMe(), mine));
         }
-        return new EventCommentView.Comments(result);
+        return new EventCommentView.EventComments(result);
     }
 
     /**

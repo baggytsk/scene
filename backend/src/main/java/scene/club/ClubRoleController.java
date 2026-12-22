@@ -86,7 +86,7 @@ class ClubRoleController {
 
     /** 가입 · 역할 지정 기록. 최근순, 커서는 앞 응답의 {@code nextCursor}를 그대로 */
     @GetMapping("/clubs/{clubId}/history/members")
-    ClubHistoryQueryService.Page<ClubHistoryQueryService.MemberRecord> memberHistory(@PathVariable UUID clubId,
+    ClubHistoryQueryService.HistoryPage<ClubHistoryQueryService.MemberRecord> memberHistory(@PathVariable UUID clubId,
             @RequestParam(required = false) @Nullable UUID userId,
             @RequestParam(required = false) @Nullable @Size(max = 64) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
@@ -95,7 +95,7 @@ class ClubRoleController {
 
     /** 역할 만들기 · 바꾸기 · 지우기 기록 */
     @GetMapping("/clubs/{clubId}/history/roles")
-    ClubHistoryQueryService.Page<ClubHistoryQueryService.RoleRecord> roleHistory(@PathVariable UUID clubId,
+    ClubHistoryQueryService.HistoryPage<ClubHistoryQueryService.RoleRecord> roleHistory(@PathVariable UUID clubId,
             @RequestParam(required = false) @Nullable @Size(max = 64) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return history.roles(clubId, cursor, size);

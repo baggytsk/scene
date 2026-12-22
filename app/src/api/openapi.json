@@ -35,7 +35,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Page"
+                  "$ref" : "#/components/schemas/ReviewPage"
                 }
               }
             },
@@ -61,7 +61,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ApproveRequest"
+                "$ref" : "#/components/schemas/ReviewApproveRequest"
               }
             }
           },
@@ -91,7 +91,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/RejectRequest"
+                "$ref" : "#/components/schemas/ReviewRejectRequest"
               }
             }
           },
@@ -679,7 +679,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageMemberRecord"
+                  "$ref" : "#/components/schemas/HistoryPageMemberRecord"
                 }
               }
             },
@@ -726,7 +726,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageRoleRecord"
+                  "$ref" : "#/components/schemas/HistoryPageRoleRecord"
                 }
               }
             },
@@ -2791,7 +2791,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Comments"
+                  "$ref" : "#/components/schemas/EventComments"
                 }
               }
             },
@@ -2815,7 +2815,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CommentRequest"
+                "$ref" : "#/components/schemas/EventCommentRequest"
               }
             }
           },
@@ -3528,16 +3528,6 @@
         },
         "required" : [ "status" ]
       },
-      "ApproveRequest" : {
-        "type" : "object",
-        "properties" : {
-          "version" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        },
-        "required" : [ "version" ]
-      },
       "AssignRequest" : {
         "type" : "object",
         "properties" : {
@@ -3651,6 +3641,18 @@
           }
         },
         "required" : [ "endsAt", "startsAt" ]
+      },
+      "Change" : {
+        "type" : "object",
+        "properties" : {
+          "after" : {
+            "$ref" : "#/components/schemas/EventFields"
+          },
+          "before" : {
+            "$ref" : "#/components/schemas/EventFields"
+          }
+        },
+        "required" : [ "after", "before" ]
       },
       "ClubPreview" : {
         "type" : "object",
@@ -3869,7 +3871,7 @@
           "items" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/EventCommentView"
+              "$ref" : "#/components/schemas/CommentView"
             }
           }
         },
@@ -4209,6 +4211,21 @@
         },
         "required" : [ "endsAt", "eventId", "genres", "host", "kind", "paid", "placeName", "region", "startsAt", "status", "title" ]
       },
+      "EventCommentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "body" ]
+      },
       "EventCommentView" : {
         "type" : "object",
         "properties" : {
@@ -4244,6 +4261,18 @@
           }
         },
         "required" : [ "commentId", "createdAt", "deleted", "likeCount", "likedByMe", "replies" ]
+      },
+      "EventComments" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventCommentView"
+            }
+          }
+        },
+        "required" : [ "items" ]
       },
       "EventDetail" : {
         "type" : "object",
@@ -4505,6 +4534,34 @@
         },
         "required" : [ "collectAffiliation", "collectContact", "questions", "tickets", "version" ]
       },
+      "HistoryPageMemberRecord" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MemberRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HistoryPageRoleRecord" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
       "Host" : {
         "type" : "object",
         "properties" : {
@@ -4714,12 +4771,15 @@
           "realNameEditable" : {
             "type" : "boolean"
           },
+          "serviceAdmin" : {
+            "type" : "boolean"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
           }
         },
-        "required" : [ "createdAt", "nickname", "publicId", "pushEnabled", "realNameEditable", "status" ]
+        "required" : [ "createdAt", "nickname", "publicId", "pushEnabled", "realNameEditable", "serviceAdmin", "status" ]
       },
       "MeSettingsRequest" : {
         "type" : "object",
@@ -5209,34 +5269,6 @@
           }
         },
         "required" : [ "items" ]
-      },
-      "PageMemberRecord" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MemberRecord"
-            }
-          },
-          "nextCursor" : {
-            "type" : "string"
-          }
-        }
-      },
-      "PageRoleRecord" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RoleRecord"
-            }
-          },
-          "nextCursor" : {
-            "type" : "string"
-          }
-        }
       },
       "Person" : {
         "type" : "object",
@@ -5966,6 +5998,123 @@
           }
         },
         "required" : [ "kind", "reviewId", "status", "version" ]
+      },
+      "ReviewApproveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "ReviewEvent" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "host" : {
+            "$ref" : "#/components/schemas/Host"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "eventId", "host", "kind", "startsAt", "title" ]
+      },
+      "ReviewItem" : {
+        "type" : "object",
+        "properties" : {
+          "change" : {
+            "$ref" : "#/components/schemas/Change"
+          },
+          "ended" : {
+            "type" : "boolean"
+          },
+          "event" : {
+            "$ref" : "#/components/schemas/ReviewEvent"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "NEW", "CHANGE" ]
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "reviewId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewer" : {
+            "$ref" : "#/components/schemas/Reviewer"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "REVIEW", "APPROVED", "REJECTED", "WITHDRAWN" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "ended", "event", "kind", "reviewId", "status", "submittedAt", "version" ]
+      },
+      "ReviewPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ReviewRejectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "reason", "version" ]
+      },
+      "Reviewer" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          }
+        }
       },
       "RoleItem" : {
         "type" : "object",

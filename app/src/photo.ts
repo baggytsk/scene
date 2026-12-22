@@ -11,12 +11,28 @@ const MAX_EDGE = 2048;
 
 export type PickedPhoto = { uri: string };
 
+/** 고른 그대로의 사진 (줄이기 전) */
+export type RawPhoto = { uri: string; width: number; height: number };
+
 export async function pickPhoto(): Promise<PickedPhoto | null> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
   const asset = result.canceled ? null : result.assets[0];
-  if (!asset) {
-    return null;
-  }
+  return asset ? shrink(asset) : null;
+}
+
+/** 여러 장. 고른 순서는 iOS 15+만 보장된다. 웹은 장수 제한이 없어 여기서 자른다. 줄이기는 올릴 때 한 장씩 */
+export async function pickPhotos(limit: number): Promise<RawPhoto[]> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+    allowsMultipleSelection: true,
+    orderedSelection: true,
+    selectionLimit: limit,
+  });
+  return result.canceled ? [] : result.assets.slice(0, limit).map(({ uri, width, height }) => ({ uri, width, height }));
+}
+
+export async function shrink(asset: RawPhoto): Promise<PickedPhoto> {
   const context = ImageManipulator.ImageManipulator.manipulate(asset.uri);
   const longest = Math.max(asset.width, asset.height);
   if (longest > MAX_EDGE) {
@@ -28,7 +44,7 @@ export async function pickPhoto(): Promise<PickedPhoto | null> {
 }
 
 /** 올리고 사진 ID를 받는다. 붙이는 것은 그 기능의 API가 한다 */
-export async function uploadPhoto(photo: PickedPhoto, purpose: 'USER_PROFILE' | 'CLUB_COVER'): Promise<string> {
+export async function uploadPhoto(photo: PickedPhoto, purpose: 'USER_PROFILE' | 'CLUB_COVER' | 'EVENT'): Promise<string> {
   const form = new FormData();
   if (isWeb) {
     form.append('file', await (await fetch(photo.uri)).blob(), 'photo.jpg');

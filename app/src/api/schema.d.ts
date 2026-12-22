@@ -1301,10 +1301,6 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
         };
-        ApproveRequest: {
-            /** Format: int32 */
-            version: number;
-        };
         AssignRequest: {
             /** Format: uuid */
             roleId: string;
@@ -1337,6 +1333,10 @@ export interface components {
             memo?: string;
             /** Format: date-time */
             startsAt: string;
+        };
+        Change: {
+            after: components["schemas"]["EventFields"];
+            before: components["schemas"]["EventFields"];
         };
         ClubPreview: {
             /** Format: uuid */
@@ -1416,7 +1416,7 @@ export interface components {
             replies: components["schemas"]["CommentView"][];
         };
         Comments: {
-            items: components["schemas"]["EventCommentView"][];
+            items: components["schemas"]["CommentView"][];
         };
         Cover: {
             /** Format: uuid */
@@ -1529,6 +1529,11 @@ export interface components {
             status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
             title: string;
         };
+        EventCommentRequest: {
+            body: string;
+            /** Format: uuid */
+            parentId?: string;
+        };
         EventCommentView: {
             author?: components["schemas"]["Author"];
             body?: string;
@@ -1541,6 +1546,9 @@ export interface components {
             likeCount: number;
             likedByMe: boolean;
             replies: components["schemas"]["EventCommentView"][];
+        };
+        EventComments: {
+            items: components["schemas"]["EventCommentView"][];
         };
         EventDetail: {
             address: string;
@@ -1632,6 +1640,14 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        HistoryPageMemberRecord: {
+            items?: components["schemas"]["MemberRecord"][];
+            nextCursor?: string;
+        };
+        HistoryPageRoleRecord: {
+            items?: components["schemas"]["RoleRecord"][];
+            nextCursor?: string;
+        };
         Host: {
             club?: components["schemas"]["HostClub"];
             nickname?: string;
@@ -1709,6 +1725,7 @@ export interface components {
             pushEnabled: boolean;
             realName?: string;
             realNameEditable: boolean;
+            serviceAdmin: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
         };
@@ -1892,14 +1909,6 @@ export interface components {
         };
         Page: {
             items: components["schemas"]["ClubSummary"][];
-            nextCursor?: string;
-        };
-        PageMemberRecord: {
-            items?: components["schemas"]["MemberRecord"][];
-            nextCursor?: string;
-        };
-        PageRoleRecord: {
-            items?: components["schemas"]["RoleRecord"][];
             nextCursor?: string;
         };
         Person: {
@@ -2167,6 +2176,51 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        ReviewApproveRequest: {
+            /** Format: int32 */
+            version: number;
+        };
+        ReviewEvent: {
+            /** Format: uuid */
+            eventId: string;
+            host: components["schemas"]["Host"];
+            /** @enum {string} */
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
+        };
+        ReviewItem: {
+            change?: components["schemas"]["Change"];
+            ended: boolean;
+            event: components["schemas"]["ReviewEvent"];
+            /** @enum {string} */
+            kind: "NEW" | "CHANGE";
+            rejectReason?: string;
+            /** Format: uuid */
+            reviewId: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewer?: components["schemas"]["Reviewer"];
+            /** @enum {string} */
+            status: "REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ReviewPage: {
+            items: components["schemas"]["ReviewItem"][];
+            nextCursor?: string;
+        };
+        ReviewRejectRequest: {
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        Reviewer: {
+            nickname?: string;
+        };
         RoleItem: {
             defaultJoin: boolean;
             /** Format: int32 */
@@ -2334,7 +2388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page"];
+                    "application/json": components["schemas"]["ReviewPage"];
                 };
             };
         };
@@ -2350,7 +2404,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ApproveRequest"];
+                "application/json": components["schemas"]["ReviewApproveRequest"];
             };
         };
         responses: {
@@ -2374,7 +2428,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RejectRequest"];
+                "application/json": components["schemas"]["ReviewRejectRequest"];
             };
         };
         responses: {
@@ -2785,7 +2839,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageMemberRecord"];
+                    "application/json": components["schemas"]["HistoryPageMemberRecord"];
                 };
             };
         };
@@ -2810,7 +2864,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageRoleRecord"];
+                    "application/json": components["schemas"]["HistoryPageRoleRecord"];
                 };
             };
         };
@@ -4335,7 +4389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Comments"];
+                    "application/json": components["schemas"]["EventComments"];
                 };
             };
         };
@@ -4351,7 +4405,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CommentRequest"];
+                "application/json": components["schemas"]["EventCommentRequest"];
             };
         };
         responses: {

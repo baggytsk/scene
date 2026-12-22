@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 
 /**
  * 서버가 준 갈 곳 → 앱 화면. 경로는 앱이 정한다 (서버는 종류 + 공개 ID만 준다).
- * clubId는 동아리 안 대상에만 있다 (행사 · 검수 목록은 없음)
+ * clubId는 동아리 안 대상에만 있다 (행사 · 검수 목록은 없음, 개인 행사도 있으므로)
  */
 export type Target = {
   kind: string;
@@ -18,7 +18,13 @@ export function hrefOf(target: Target | null | undefined): Href {
   if (!target) {
     return '/notifications';
   }
-  // 행사 화면(EVENT) · 검수 목록(ADMIN_REVIEWS)은 앱 묶음 4에서 경로를 채운다. 그때까지 알림함
+  if (target.kind === 'EVENT') {
+    return target.eventId ? `/events/${target.eventId}` : '/notifications';
+  }
+  if (target.kind === 'ADMIN_REVIEWS') {
+    return '/admin/reviews';
+  }
+  // 게시판(POST · CLUB_BOARD)은 게시판 화면이 생길 때까지 알림함
   if (!target.clubId) {
     return '/notifications';
   }
