@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, SectionList, View } from 'react-native';
 import { messageOf } from '../../api/errors';
@@ -8,11 +8,12 @@ import { GENRES } from '../../club/codes';
 import { useAppliedEvents, useEventList, useEventWindow, type EventCard, type EventFilter } from '../../event/api';
 import { EVENT_KINDS } from '../../event/codes';
 import { EventRow } from '../../event/EventRow';
-import { FilterSheet, NO_FILTER } from '../../event/FilterSheet';
+import { NO_FILTER, filterOf, filterQuery } from '../../event/filter';
 import { GRID_DAYS, MonthGrid, gridStart } from '../../event/MonthGrid';
-import { addDays, longDayLabel, monthOf, seoulDate, todaySeoul } from '../../reservation/seoul';
-import { Button, Chip, Empty, ErrorState, Icon, Loading, Screen, Segmented, Sub, Text } from '../../ui/kit';
-import { color, radius, size, space, type } from '../../ui/tokens';
+import { Bell } from '../../notification/Bell';
+import { addDays, dayLabel, monthOf, seoulDate, todaySeoul } from '../../reservation/seoul';
+import { Button, Chip, Empty, ErrorState, Icon, Loading, Screen, Section, Segmented, Sub, TopBar } from '../../ui/kit';
+import { color, radius, size, space } from '../../ui/tokens';
 
 const MODES = [
   { value: 'calendar', label: '캘린더' },
@@ -23,8 +24,9 @@ const MODES = [
 export default function Events() {
   const me = useMe();
   const [mode, setMode] = useState<'calendar' | 'list'>('calendar');
-  const [filter, setFilter] = useState<EventFilter>(NO_FILTER);
-  const [filtering, setFiltering] = useState(false);
+  // 필터는 주소에 둔다 (필터 화면이 고른 값을 들고 이리로 돌아온다)
+  const filter = filterOf(useLocalSearchParams<{ kinds?: string; genres?: string }>());
+  const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join() });
   const [today, setToday] = useState(todaySeoul());
   const mine = useAppliedEvents(!!me.data);
   const applied = new Set(mine.map((a) => a.event.eventId));
@@ -33,54 +35,44 @@ export default function Events() {
 
   const register = () => (me.data ? router.push('/events/new') : loginThenReturn('/events/new'));
   const chosen = [
-    ...filter.kinds.map((k) => ({ key: k, label: EVENT_KINDS[k], drop: () => setFilter((f) => ({ ...f, kinds: f.kinds.filter((x) => x !== k) })) })),
-    ...filter.genres.map((g) => ({ key: g, label: GENRES[g], drop: () => setFilter((f) => ({ ...f, genres: f.genres.filter((x) => x !== g) })) })),
+    ...filter.kinds.map((k) => ({ key: k, label: EVENT_KINDS[k], drop: () => setFilter({ ...filter, kinds: filter.kinds.filter((x) => x !== k) }) })),
+    ...filter.genres.map((g) => ({ key: g, label: GENRES[g], drop: () => setFilter({ ...filter, genres: filter.genres.filter((x) => x !== g) }) })),
   ];
   const empty = (none: string) =>
     chosen.length ? (
-      <View>
-        <Empty>필터에 맞는 행사가 없어요</Empty>
-        <Button variant="secondary" label="필터 지우기" onPress={() => setFilter(NO_FILTER)} />
-      </View>
+      <Empty title="필터에 맞는 행사가 없어요" action={<Button label="필터 지우기" onPress={() => setFilter(NO_FILTER)} />} />
     ) : (
-      <View>
-        <Empty>{none}</Empty>
-        <Button variant="secondary" label="행사 등록하기" onPress={register} />
-      </View>
+      <Empty title={none} action={<Button label="행사 등록하기" onPress={register} />} />
     );
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.sm }}>
-        <Text style={type.title}>행사</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="행사 등록"
-          onPress={register}
-          hitSlop={4}
-          style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon name="plus" size={size.iconSm} color={color.onPrimary} />
-        </Pressable>
-      </View>
+      <TopBar
+        brand
+        title="SCENE."
+        right={
+          <>
+            {me.data ? <Bell /> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="행사 등록"
+              onPress={register}
+              hitSlop={4}
+              style={{ width: 38, height: 38, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="plus" size={size.iconSm} color={color.onPrimary} />
+            </Pressable>
+          </>
+        }
+      />
       <Segmented options={MODES} value={mode} onChange={setMode} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: space.sm }}>
-        <Chip label="필터" on={chosen.length > 0} onPress={() => setFiltering(true)} />
+        <Chip on label="필터" onPress={() => router.push(`/events/filter?${filterQuery(filter)}`)} />
         {chosen.map((c) => (
-          <Chip key={c.key} label={`${c.label} ✕`} onPress={c.drop} />
+          <Chip key={c.key} label={c.label} name={`${c.label} 필터 빼기`} onPress={c.drop} />
         ))}
       </ScrollView>
-      {mode === 'calendar' ? <Calendar today={today} filter={filter} applied={applied} empty={empty} /> : <List today={today} filter={filter} applied={applied} empty={empty} />}
-      {filtering ? (
-        <FilterSheet
-          filter={filter}
-          onClose={() => setFiltering(false)}
-          onApply={(next) => {
-            setFilter(next);
-            setFiltering(false);
-          }}
-        />
-      ) : null}
+      {mode === 'calendar' ? <Calendar today={today} filter={filter} applied={applied} /> : <List today={today} filter={filter} applied={applied} empty={empty} />}
     </Screen>
   );
 }
@@ -99,7 +91,7 @@ function daysOf(event: EventCard, from: string, to: string): string[] {
   return days;
 }
 
-function Calendar({ today, filter, applied, empty }: Part) {
+function Calendar({ today, filter, applied }: Omit<Part, 'empty'>) {
   const [month, setMonth] = useState(monthOf(today));
   const [selected, setSelected] = useState(today);
   const from = gridStart(month);
@@ -131,10 +123,10 @@ function Calendar({ today, filter, applied, empty }: Part) {
       ) : !settled ? (
         <ActivityIndicator color={color.sub} />
       ) : monthEmpty ? (
-        empty('이 달에는 행사가 없어요')
+        <Sub>{filter.kinds.length || filter.genres.length ? '이 달에는 필터에 맞는 행사가 없어요' : '이 달에는 행사가 없어요'}</Sub>
       ) : (
         <View>
-          <Text style={[type.section, { paddingBottom: space.xs }]}>{longDayLabel(selected)}</Text>
+          <Section title={dayLabel(selected)} />
           {here.map((event) => (
             <EventRow key={event.eventId} event={event} date={selected} applied={applied.has(event.eventId)} />
           ))}
@@ -176,10 +168,10 @@ function List({ today, filter, applied, empty }: Part) {
       sections={sections}
       keyExtractor={(event) => event.eventId}
       stickySectionHeadersEnabled={false}
-      renderSectionHeader={({ section }) => <Text style={[type.section, { paddingTop: space.lg, paddingBottom: space.xs }]}>{longDayLabel(section.day)}</Text>}
+      renderSectionHeader={({ section }) => <Section title={dayLabel(section.day)} />}
       renderItem={({ item, section }) => <EventRow event={item} date={section.day} applied={applied.has(item.eventId)} />}
       onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-      ListEmptyComponent={list.hasNextPage ? <Loading /> : <View>{empty('다가오는 행사가 없어요')}</View>}
+      ListEmptyComponent={list.hasNextPage ? <Loading /> : <>{empty('다가오는 행사가 없어요')}</>}
       ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator color={color.sub} /> : undefined}
       refreshing={list.isRefetching && !list.isFetchingNextPage}
       onRefresh={() => list.refetch()}

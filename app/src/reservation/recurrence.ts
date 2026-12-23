@@ -32,8 +32,8 @@ export function lastEndsOn(startsOn: string): string {
   return plusMonths(startsOn, MAX_MONTHS);
 }
 
-/** '19:00 ~ 21:00' (끝 24는 24:00) */
+/** '19:00–21:00' (끝 24는 24:00) */
 export function hoursLabel(startHour: number, endHour: number): string {
   const p = (n: number) => `${String(n).padStart(2, '0')}:00`;
-  return `${p(startHour)} ~ ${p(endHour)}`;
+  return `${p(startHour)}–${p(endHour)}`;
 }

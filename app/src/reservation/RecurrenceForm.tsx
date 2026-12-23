@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf, occurrencesOf } from '../api/errors';
 import type { Member } from '../club/api';
-import { Button, Chip, ErrorText, Field, Label, Row, Sub, Text } from '../ui/kit';
-import { type } from '../ui/tokens';
+import { Button, ErrorText, Field, InfoRow, PickRow, SheetRow, Sub, Text } from '../ui/kit';
+import { color, space, type } from '../ui/tokens';
 import type { Recurrence, Resource } from './api';
 import { DateHourPicker, NumberStepper } from './DateHourPicker';
 import { MemberPicker } from './MemberPicker';
 import { endsOnOf, firstOccurrence, hoursLabel, lastEndsOn, maxWeeks } from './recurrence';
-import { addDays, dayLabel, todaySeoul, weekdayName } from './seoul';
+import { addDays, monthDay, todaySeoul, weekdayName } from './seoul';
 
 export type RecurrenceInput = {
   resourceId: string;
@@ -21,6 +21,8 @@ export type RecurrenceInput = {
   ownerId?: string;
   skipDates: string[];
 };
+
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: `${weekdayName(value)}요일` }));
 
 type Overlap = ReturnType<typeof occurrencesOf>[number];
 
@@ -95,96 +97,78 @@ export function RecurrenceForm({
   };
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-      <View style={{ gap: 6 }}>
-        <Label>공간</Label>
-        {editing ? (
-          <Text>{current.resourceName}</Text>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {resources.map((r) => (
-              <Chip key={r.resourceId} label={r.name} on={resourceId === r.resourceId} onPress={() => change(() => setResourceId(r.resourceId))} />
-            ))}
-          </View>
-        )}
-      </View>
-      <Field label="이름 (회차마다 목적으로 보여요)" value={name} onChangeText={setName} maxLength={30} placeholder="정기 연습" />
-      <View style={{ gap: 6 }}>
-        <Label>요일</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-            <Chip key={d} label={weekdayName(d)} on={day === d} onPress={() => change(() => { setDay(d); setWeekOffset(0); })} />
-          ))}
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap' }}>
-        <NumberStepper
-          label="시작"
-          value={startHour}
-          min={0}
-          max={23}
-          format={(h) => `${String(h).padStart(2, '0')}:00`}
-          onChange={(h) => change(() => { setStartHour(h); setWeekOffset(0); if (endHour <= h) setEndHour(h + 1); })}
-        />
-        <NumberStepper
-          label="끝"
-          value={endHour}
-          min={startHour + 1}
-          max={24}
-          format={(h) => `${String(h).padStart(2, '0')}:00`}
-          onChange={(h) => change(() => setEndHour(h))}
-        />
-      </View>
-      {editing ? (
-        <>
-          <Sub>{`시작일 ${dayLabel(current.startsOn)}`}</Sub>
-          <DateHourPicker
-            label="끝일"
-            date={endsOn}
-            minDate={minEndsOn}
-            maxDate={lastEndsOn(current.startsOn)}
-            onChange={(d) => change(() => setEndsOn(d))}
-          />
-          {rescheduled ? (
-            <Sub>시작 전 회차를 모두 새로 만들어요. 한 회차만 취소한 날 · 한 회차만 바꾼 담당자는 이어지지 않아요</Sub>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <DateHourPicker
-            label="첫 회차"
-            date={startsOn}
-            step={7}
-            minDate={firstOccurrence(day, startHour)}
-            onChange={(d) => change(() => setWeekOffset((n) => (d > startsOn ? n + 1 : n - 1)))}
-          />
-          <NumberStepper label="기간" value={count} min={1} max={most} format={(n) => `${n}주`} onChange={(n) => change(() => setWeeks(n))} />
-          <Sub>{`${dayLabel(startsOn)} ~ ${dayLabel(finalEndsOn)} · 매주 ${weekdayName(day)} ${hoursLabel(startHour, endHour)} · ${count}회 · 최대 6개월`}</Sub>
-        </>
-      )}
-      <View>
-        <Label>담당자</Label>
-        <Row title={owner?.nickname ?? '나'} sub="회차마다 담당자가 돼요" onPress={() => setPicking(true)} />
-      </View>
-      {overlaps.length ? (
-        <View style={{ gap: 6 }}>
-          <Text style={type.bodyStrong}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>
-          <Sub>{overlaps.map((o) => dayLabel(o.date)).join(' · ')}</Sub>
-          {allOverlap ? (
-            <ErrorText>모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요</ErrorText>
+    <View style={{ flex: 1, gap: space.md }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
+        <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="정기 연습" />
+        <View>
+          {editing ? (
+            <InfoRow label="공간" value={current.resourceName} />
           ) : (
-            <Button
-              label={editing ? '이 날은 빼고 저장' : '이 날은 빼고 만들기'}
-              busy={busy}
-              onPress={() => submit(overlaps.map((o) => o.date))}
-            />
+            <PickRow label="공간" options={resources.map((r) => ({ value: r.resourceId, label: r.name }))} selected={[resourceId]} onPick={(id) => change(() => setResourceId(id))} />
           )}
+          <PickRow
+            label="요일"
+            options={WEEKDAYS}
+            selected={[day]}
+            onPick={(d) => change(() => { setDay(d); setWeekOffset(0); })}
+          />
+          <SheetRow label="시간" value={hoursLabel(startHour, endHour)}>
+            <NumberStepper
+              label="시작"
+              value={startHour}
+              min={0}
+              max={23}
+              format={(h) => `${String(h).padStart(2, '0')}:00`}
+              onChange={(h) => change(() => { setStartHour(h); setWeekOffset(0); if (endHour <= h) setEndHour(h + 1); })}
+            />
+            <NumberStepper
+              label="끝"
+              value={endHour}
+              min={startHour + 1}
+              max={24}
+              format={(h) => `${String(h).padStart(2, '0')}:00`}
+              onChange={(h) => change(() => setEndHour(h))}
+            />
+          </SheetRow>
+          <SheetRow label="기간" value={`${monthDay(startsOn)} – ${monthDay(finalEndsOn)}`}>
+            {editing ? (
+              <DateHourPicker label="끝일" date={endsOn} minDate={minEndsOn} maxDate={lastEndsOn(current.startsOn)} onChange={(d) => change(() => setEndsOn(d))} />
+            ) : (
+              <>
+                <DateHourPicker
+                  label="첫 회차"
+                  date={startsOn}
+                  step={7}
+                  minDate={firstOccurrence(day, startHour)}
+                  onChange={(d) => change(() => setWeekOffset((n) => (d > startsOn ? n + 1 : n - 1)))}
+                />
+                <NumberStepper label="기간 (최대 6개월)" value={count} min={1} max={most} format={(n) => `${n}주`} onChange={(n) => change(() => setWeeks(n))} />
+              </>
+            )}
+          </SheetRow>
+          <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking(true)} />
         </View>
-      ) : (
-        <>
+        <Text style={[type.rowSub, { color: color.sub }]}>
+          {editing
+            ? rescheduled
+              ? '시작 전 회차를 모두 새로 만들어요. 한 회차만 취소한 날, 한 회차만 바꾼 담당자는 이어지지 않아요.'
+              : '시작 전 회차만 바뀌어요.'
+            : `매주 ${weekdayName(day)}요일 ${count}회, 만들면 바로 확정돼요. 겹치는 회차는 빼고 만들어요.`}
+        </Text>
+        {overlaps.length ? (
+          <View style={{ gap: space.sm }}>
+            <Text style={type.bodyStrong}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>
+            <Sub>{overlaps.map((o) => monthDay(o.date)).join(', ')}</Sub>
+            {allOverlap ? <ErrorText>모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요</ErrorText> : null}
+          </View>
+        ) : (
           <ErrorText>{error}</ErrorText>
-          <Button label={editing ? '저장' : '만들기'} disabled={!valid} busy={busy} onPress={() => submit([])} />
-        </>
+        )}
+      </ScrollView>
+      {overlaps.length && !allOverlap ? (
+        <Button label={editing ? '이 날은 빼고 저장' : '이 날은 빼고 만들기'} busy={busy} onPress={() => submit(overlaps.map((o) => o.date))} />
+      ) : (
+        <Button label={editing ? '저장하기' : '정기 예약 만들기'} disabled={!valid || allOverlap} busy={busy} onPress={() => submit([])} />
       )}
       <MemberPicker
         clubId={clubId}
@@ -199,6 +183,6 @@ export function RecurrenceForm({
         }}
         onClose={() => setPicking(false)}
       />
-    </ScrollView>
+    </View>
   );
 }

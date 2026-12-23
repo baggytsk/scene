@@ -27,17 +27,19 @@ export const REGIONS: Record<Region, string> = {
 };
 
 export const GENRES: Record<Genre, string> = {
-  BREAKING: '브레이킹',
-  POPPING: '팝핑',
-  LOCKING: '락킹',
   HIPHOP: '힙합',
-  HOUSE: '하우스',
-  KRUMP: '크럼프',
+  BREAKING: '브레이킹',
+  LOCKING: '락킹',
   WAACKING: '왁킹',
+  HOUSE: '하우스',
+  POPPING: '팝핑',
+  KRUMP: '크럼프',
   VOGUING: '보깅',
-  CHOREOGRAPHY: '코레오',
-  KPOP_COVER: 'K-POP 커버',
-  ETC: '기타',
+  CHOREOGRAPHY: '코레오그래피',
+  GIRLS_HIPHOP: '걸스힙합',
+  DANCEHALL: '댄스홀',
+  SOUL: '소울',
+  TUTTING: '텃팅',
 };
 
 export const CLUB_TYPES: Record<ClubType, string> = { CLUB: '동아리', CREW: '크루' };
@@ -47,11 +49,15 @@ export const PERMISSIONS: Record<Permission, string> = {
   RESERVATION_CREATE: '예약하기',
   NOTICE_MANAGE: '공지 작성',
   RESERVATION_APPROVE: '예약 승인',
-  RESOURCE_MANAGE: '공간 · 물품 관리',
-  MEMBER_MANAGE: '부원 · 역할 관리',
-  CLUB_MANAGE: '동아리 정보 · 행사',
+  RESOURCE_MANAGE: '공간, 물품 관리',
+  MEMBER_MANAGE: '부원, 역할 관리',
+  CLUB_MANAGE: '동아리 정보, 행사',
 };
 
 export const regionCodes = Object.keys(REGIONS) as Region[];
 export const genreCodes = Object.keys(GENRES) as Genre[];
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];
+
+/** 고르기 줄(PickRow)에 넣는 모양 */
+export const REGION_OPTIONS = regionCodes.map((value) => ({ value, label: REGIONS[value] }));
+export const GENRE_OPTIONS = genreCodes.map((value) => ({ value, label: GENRES[value] }));

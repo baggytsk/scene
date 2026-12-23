@@ -33,7 +33,7 @@ function Edit({ event }: { event: EventDetail }) {
       heading="행사 수정"
       event={opened}
       submitLabel="저장"
-      note={review ? '일시 · 장소 · 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
+      note={review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
       onSubmit={async (body) => {
         try {
           const saved = await update.mutateAsync({ version, event: body });

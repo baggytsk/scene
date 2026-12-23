@@ -140,10 +140,11 @@ export function useLikeEvent(eventId: string) {
   });
 }
 
-export function useHostedEvents(when: When) {
+export function useHostedEvents(when: When, enabled = true) {
   return useQuery({
     queryKey: eventKeys.hosted(when),
     queryFn: () => unwrap(api.GET('/me/events/hosted', { params: { query: { when } } })),
+    enabled,
   });
 }
 

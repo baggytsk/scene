@@ -13,7 +13,7 @@ export default function NewRecurrence() {
   const spaces = resources.data?.items ?? [];
 
   return (
-    <ManageScreen title="정기 예약 만들기" club={club} need="RESERVATION_APPROVE">
+    <ManageScreen title="정기 예약" club={club} need="RESERVATION_APPROVE">
       <ErrorText>{resources.error ? messageOf(resources.error) : undefined}</ErrorText>
       {resources.isPending ? <Loading /> : null}
       {resources.data && spaces.length === 0 ? <Empty>먼저 공간을 만들어 주세요</Empty> : null}

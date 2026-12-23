@@ -1,11 +1,10 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyApplications, type MyApplication, type When } from '../../event/api';
-import { priceLabel } from '../../event/codes';
-import { label } from '../../reservation/seoul';
+import { monthDay, seoulDate } from '../../reservation/seoul';
 import { Badge, Button, Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../../ui/kit';
 
 const WHENS = [
@@ -40,10 +39,9 @@ function Applications() {
           onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
           ListEmptyComponent={
             when === 'UPCOMING' ? (
-              <View>
-                <Empty>아직 신청한 행사가 없어요</Empty>
-                <Button variant="secondary" label="행사 둘러보기" onPress={() => router.navigate('/events')} />
-              </View>
+              <Empty title="아직 신청한 행사가 없어요" action={<Button label="행사 둘러보기" onPress={() => router.navigate('/events')} />}>
+                마음에 드는 배틀이나 공연을 찾아보세요.
+              </Empty>
             ) : (
               <Empty>지난 행사가 없어요</Empty>
             )
@@ -62,7 +60,7 @@ function ApplicationRow({ application: a }: { application: MyApplication }) {
   return (
     <Row
       title={a.event.title}
-      sub={`${label(a.event.startsAt)} · ${a.ticketName} · ${priceLabel(a.price)}`}
+      sub={`${monthDay(seoulDate(a.event.startsAt))}, ${a.ticketName}`}
       right={gone ? <Badge label={gone} tone={a.event.status === 'CANCELED' ? 'danger' : 'default'} /> : undefined}
       onPress={() => router.push(`/events/${a.event.eventId}`)}
     />

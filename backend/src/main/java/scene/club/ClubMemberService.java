@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.photo.PhotoKeys;
+import scene.photo.PhotoPurpose;
 import scene.photo.PhotoService;
 import scene.photo.PhotoUrls;
 
@@ -50,7 +51,7 @@ public class ClubMemberService {
     }
 
     /**
-     * 부원 한 줄. 닉네임 · 소개는 동아리 값 → 전역 값, 사진은 전역 작은 주소.
+     * 부원 한 줄. 닉네임 · 소개 · 사진은 동아리 값 → 전역 값. 동아리 사진 주소는 최대 12분 뒤 만료된다.
      * 실명은 보는 사람이 소유자이거나 '부원 · 역할 관리' 권한자일 때만 (아니면 필드째 빠진다, ADR-001).
      */
     public record Member(UUID userId, String nickname, @Nullable String profilePhotoThumbUrl, @Nullable String bio,
@@ -65,16 +66,33 @@ public class ClubMemberService {
         return new MembershipQueryService.Items<>(query(clubId, viewerId, null));
     }
 
-    /** 내 동아리 닉네임 · 소개를 통째로. 비우면 전역 값을 쓴다. 바뀐 내 줄을 돌려준다 */
+    /**
+     * 내 동아리 닉네임 · 소개를 통째로. 비우면 전역 값을 쓴다. 바뀐 내 줄을 돌려준다.
+     * 사진은 {@code photoId}면 바꾸고 {@code removePhoto}면 빼고, 둘 다 없으면 그대로 (사진 칸을 모르는 옛 앱이 지우지 않게).
+     */
     @RequiresClubMember
     @Transactional
-    public Member updateMyProfile(UUID clubId, long userId, @Nullable String nickname, @Nullable String bio) {
+    public Member updateMyProfile(UUID clubId, long userId, @Nullable String nickname, @Nullable String bio,
+            @Nullable UUID photoId, boolean removePhoto) {
+        if (photoId != null && removePhoto) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
         Club club = clubs.findByPublicIdAndDeletedAtIsNull(clubId)
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
         ClubMembership mine = memberships.findForUpdateByClubIdAndUserId(club.getId(), userId)
                 .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
                 .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
         mine.changeProfile(nickname, bio);
+        Long before = mine.getProfilePhotoId();
+        // 응답을 못 받고 다시 보낸 저장이면 이미 붙어 있다
+        boolean same = photoId != null && before != null && photos.publicIdOf(before).equals(photoId);
+        if (!same && (photoId != null || (removePhoto && before != null))) {
+            mine.changeProfilePhoto(photoId == null ? null
+                    : photos.use(photoId, userId, PhotoPurpose.MEMBER_PROFILE, club.getId()));
+            if (before != null) {
+                photos.discard(before, userId);
+            }
+        }
         em.flush();
         return query(clubId, userId, userId).getFirst();
     }
@@ -129,6 +147,7 @@ public class ClubMemberService {
         return jdbc.sql("""
                         SELECT u.public_id, coalesce(m.nickname, u.nickname) AS nickname,
                                coalesce(m.bio, u.bio) AS bio, p.public_id AS photo_public_id,
+                               cp.public_id AS club_photo_public_id,
                                r.public_id AS role_public_id, r.name AS role_name,
                                c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name
                         FROM club_memberships m
@@ -136,6 +155,7 @@ public class ClubMemberService {
                         JOIN users u ON u.id = m.user_id
                         JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
                         LEFT JOIN photos p ON p.id = u.profile_photo_id
+                        LEFT JOIN photos cp ON cp.id = m.profile_photo_id
                         WHERE c.public_id = :club AND c.deleted_at IS NULL AND m.status = 'ACTIVE'
                         """ + (onlyUserId == null ? "" : " AND m.user_id = :only") + """
 
@@ -145,9 +165,11 @@ public class ClubMemberService {
                 .params(onlyUserId == null ? Map.of() : Map.of("only", onlyUserId))
                 .query((rs, n) -> {
                     UUID photo = rs.getObject("photo_public_id", UUID.class);
+                    UUID clubPhoto = rs.getObject("club_photo_public_id", UUID.class);
                     Timestamp joined = rs.getTimestamp("joined_at");
                     return new Member(rs.getObject("public_id", UUID.class), rs.getString("nickname"),
-                            photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
+                            clubPhoto != null ? photoUrls.internal(clubPhoto, PhotoKeys.Variant.THUMB)
+                                    : photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
                             rs.getString("bio"),
                             new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
                                     rs.getString("role_name")),

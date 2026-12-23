@@ -8,9 +8,9 @@ import { useMe, useRefreshMe } from '../../../auth/session';
 import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail, type Ticket } from '../../../event/api';
 import { isFull, priceLabel, seatLabel } from '../../../event/codes';
 import { askAfterAction } from '../../../notification/push';
-import { Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, InfoRow, Label, Loading, Picked, Screen, Section, Sub, Text, goBackOr, notify } from '../../../ui/kit';
+import { Badge, Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, Icon, Label, Loading, Screen, Sub, Text, Title, goBackOr, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
-import { color, space, type } from '../../../ui/tokens';
+import { color, radius, space, type } from '../../../ui/tokens';
 
 /** S-27 행사 신청 → ST-05 완료 */
 export default function ApplyEvent() {
@@ -26,7 +26,13 @@ export default function ApplyEvent() {
     return (
       <Screen footer={<Button label="내 신청 보기" onPress={() => router.replace('/me/applications')} />}>
         <Header title="" onBack={back} />
-        <Empty title="신청했어요">{paid ? '입금 확인은 주최자가 해요. 신청 내역은 마이에서 볼 수 있어요.' : '신청 내역은 마이에서 볼 수 있어요.'}</Empty>
+        <View style={{ paddingTop: 96, gap: space.sm }}>
+          <View style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg }}>
+            <Icon name="check" size={32} />
+          </View>
+          <Title>신청이 완료됐어요</Title>
+          <Sub>{paid ? '입금 확인은 주최자가 해요. 신청 내역은 마이에서 볼 수 있어요.' : '신청 내역은 마이에서 볼 수 있어요.'}</Sub>
+        </View>
       </Screen>
     );
   }
@@ -175,9 +181,8 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
       }
     >
       <Header title="행사 신청" onBack={onBack} />
-      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
-        <Text style={type.section}>{event.title}</Text>
-        <View>
+      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+        <View style={{ gap: space.sm }}>
           {form.tickets.map((t) => (
             <TicketRow
               key={t.ticketId}
@@ -192,7 +197,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
           <ErrorText>{errors.ticketId}</ErrorText>
         </View>
         {savedName ? (
-          <InfoRow label="실명" value={savedName} />
+          <Field label="실명" value={savedName} editable={false} />
         ) : (
           <Field onFocus={scroll.onFocus} label="실명" value={realName} onChangeText={(v) => { setRealName(v); clear('realName'); }} error={errors.realName} hint="회원 정보에 저장돼요" autoComplete="name" maxLength={30} />
         )}
@@ -220,17 +225,21 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
         <ErrorText>{errors.answers}</ErrorText>
         {paid && form.bankAccount ? (
           <View style={{ gap: space.md }}>
-            <Section title="입금" />
-            <Card
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="계좌번호 복사"
               onPress={async () => {
                 await Clipboard.setStringAsync(form.bankAccount!.accountNumber);
                 notify('계좌번호를 복사했어요', form.bankAccount!.accountNumber);
               }}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md, backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl }}
             >
-              <Text style={type.bodyStrong}>{priceLabel(ticket.price)}</Text>
-              <Text>{`${form.bankAccount.bankName} ${form.bankAccount.accountNumber}, ${form.bankAccount.accountHolder}`}</Text>
-              <CardSub>눌러서 계좌번호 복사</CardSub>
-            </Card>
+              <View style={{ flex: 1, gap: space.xs }}>
+                <Text style={type.bodyStrong}>{`${form.bankAccount.bankName} ${form.bankAccount.accountNumber}, ${form.bankAccount.accountHolder}`}</Text>
+                <CardSub>{`${priceLabel(ticket.price)}을 입금해 주세요`}</CardSub>
+              </View>
+              <Badge label="복사" />
+            </Pressable>
             <Field onFocus={scroll.onFocus} label="입금자명" value={depositor} onChangeText={(v) => { setDepositor(v); clear('depositorName'); }} error={errors.depositorName} maxLength={30} />
             <Check label="입금했습니다" checked={deposited} onToggle={() => { setDeposited(!deposited); clear('depositConfirmed'); }} />
             <ErrorText>{errors.depositConfirmed}</ErrorText>
@@ -264,6 +273,7 @@ function Consent({ form, paid, agreed, onToggle }: { form: ApplicationForm; paid
   );
 }
 
+/** 신청 종류 하나 (라디오 카드) */
 function TicketRow({ ticket: t, on, onPress }: { ticket: Ticket; on: boolean; onPress: () => void }) {
   const full = isFull(t);
   return (
@@ -273,13 +283,15 @@ function TicketRow({ ticket: t, on, onPress }: { ticket: Ticket; on: boolean; on
       accessibilityLabel={`${t.name}, ${priceLabel(t.price)}, ${seatLabel(t)}`}
       disabled={full}
       onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line, opacity: full ? 0.4 : 1 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg, backgroundColor: on ? color.fill : color.bg, opacity: full ? 0.4 : 1 }}
     >
-      <View style={{ flex: 1 }}>
-        <Text style={type.rowTitle}>{`${t.name}, ${priceLabel(t.price)}`}</Text>
-        <Text style={[type.label, { color: color.sub }]}>{seatLabel(t)}</Text>
+      <View style={{ width: 24, height: 24, borderRadius: radius.pill, borderWidth: 1.5, borderColor: color.faint, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' }}>
+        {on ? <View style={{ width: 14, height: 14, borderRadius: radius.pill, backgroundColor: color.primary }} /> : null}
       </View>
-      <Picked on={on} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={type.bodyStrong}>{`${t.name}, ${priceLabel(t.price)}`}</Text>
+        <Text style={[type.rowSub, { color: color.sub }]}>{seatLabel(t)}</Text>
+      </View>
     </Pressable>
   );
 }

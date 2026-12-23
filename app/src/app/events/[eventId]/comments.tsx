@@ -16,6 +16,7 @@ export default function EventComments() {
   const comments = useEventComments(eventId);
   const { create, remove, like } = useEventCommentActions(eventId);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
+  const [sent, setSent] = useState(0);
 
   if (comments.isPending || event.isPending) return <Loading />;
   const failed = comments.error ?? event.error;
@@ -32,7 +33,7 @@ export default function EventComments() {
     commentId: c.commentId,
     body: c.body,
     name: c.author?.nickname,
-    mine: !!me.data && c.author?.userId === me.data.publicId,
+    removable: !!me.data && c.author?.userId === me.data.publicId,
     tag: c.author?.host ? '주최' : undefined,
     createdAt: c.createdAt,
     deleted: c.deleted,
@@ -47,6 +48,7 @@ export default function EventComments() {
   const send = async (body: string) => {
     try {
       await create.mutateAsync({ body, parentId: replyTo?.commentId });
+      if (!replyTo) setSent((n) => n + 1);
       setReplyTo(null);
       return true;
     } catch (e) {
@@ -69,6 +71,7 @@ export default function EventComments() {
     >
       <Header title={`댓글 ${event.data?.commentCount ?? 0}`} onBack={() => goBackOr(`/events/${eventId}`)} />
       <CommentList
+        sent={sent}
         items={(comments.data?.items ?? []).map(toItem)}
         empty="아직 댓글이 없어요"
         refreshing={comments.isRefetching}

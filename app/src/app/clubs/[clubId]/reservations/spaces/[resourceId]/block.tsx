@@ -6,8 +6,8 @@ import { ManageScreen, useManaged } from '../../../../../../club/manage';
 import { useBlock, useResources, type Reservation } from '../../../../../../reservation/api';
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
 import { STATUSES } from '../../../../../../reservation/codes';
-import { addDays, hourNow, isDate, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
-import { Button, ErrorText, Field, Row, Sub, Text, notify } from '../../../../../../ui/kit';
+import { addDays, hourNow, isDate, label, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
+import { Button, ErrorText, Field, InfoRow, Row, SheetRow, Sub, Text, notify } from '../../../../../../ui/kit';
 import { type } from '../../../../../../ui/tokens';
 
 /** 시작 칸: 주소 값이 틀리면 오늘(서울)의 다음 시각 */
@@ -58,30 +58,23 @@ export default function Block() {
   return (
     <ManageScreen title="시간 막기" club={club} need="RESERVATION_APPROVE">
       <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        <Text style={type.section}>{resource?.name ?? ''}</Text>
-        <DateHourPicker
-          label="시작"
-          date={start.date}
-          hour={start.hour}
-          minDate={todaySeoul()}
-          onChange={(date, hour) => change(() => setStart({ date, hour }))}
-        />
-        <DateHourPicker
-          label="끝"
-          date={end.date}
-          hour={end.hour}
-          minDate={start.date}
-          onChange={(date, hour) => change(() => setEnd({ date, hour }))}
-        />
-        <Sub>{valid ? `${rangeLabel(startsAt, endsAt)} · 서울 시각` : '끝이 시작보다 뒤여야 해요'}</Sub>
-        <Field label="사유 (선택 · 부원에게 보여요)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="정기 점검" />
+        <View>
+          <InfoRow label="공간" value={resource?.name ?? ''} />
+          <SheetRow label="시작" value={label(startsAt)}>
+            <DateHourPicker label="시작" date={start.date} hour={start.hour} minDate={todaySeoul()} onChange={(date, hour) => change(() => setStart({ date, hour }))} />
+          </SheetRow>
+          <SheetRow label="끝" value={label(endsAt)} error={valid ? undefined : '끝이 시작보다 뒤여야 해요'}>
+            <DateHourPicker label="끝" date={end.date} hour={end.hour} minDate={start.date} onChange={(date, hour) => change(() => setEnd({ date, hour }))} />
+          </SheetRow>
+        </View>
+        <Field label="사유 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="정기 점검, 부원에게 보여요" />
         {overlaps.length ? (
           <View style={{ gap: 6 }}>
             <Text style={type.bodyStrong}>{`이 시간에 확정된 예약 ${overlaps.length}개`}</Text>
             {overlaps.map((r) => (
               <Row
                 key={r.reservationId}
-                title={`${r.owner?.nickname ?? ''} · ${STATUSES[r.status]}${r.recurrenceId ? ' · 정기' : ''}`}
+                title={`${r.owner?.nickname ?? ''}, ${STATUSES[r.status]}${r.recurrenceId ? ', 정기' : ''}`}
                 sub={rangeLabel(r.startsAt, r.endsAt)}
               />
             ))}

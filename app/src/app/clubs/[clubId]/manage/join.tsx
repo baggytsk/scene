@@ -4,9 +4,15 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useJoinSettings, useRoles } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Chip, ErrorText, Sub } from '../../../../ui/kit';
+import { Button, ErrorText, PickRow, Text } from '../../../../ui/kit';
+import { color, space, type } from '../../../../ui/tokens';
 
 type Policy = 'APPROVAL' | 'AUTO';
+
+const POLICIES = [
+  { value: 'APPROVAL', label: '승인 필요' },
+  { value: 'AUTO', label: '바로 가입' },
+] as const;
 
 /** 가입 설정. 관리 권한(부원 · 역할 관리 · 동아리 정보)이 든 역할은 가입 기본 역할로 고를 수 없다 */
 export default function JoinSettings() {
@@ -25,6 +31,8 @@ export default function JoinSettings() {
     if (current) setRoleId(current.roleId);
   }, [roles.data]);
 
+  const choices = (roles.data?.items ?? []).filter((r) => !r.permissions.includes('MEMBER_MANAGE') && !r.permissions.includes('CLUB_MANAGE'));
+
   const submit = async () => {
     setError(undefined);
     try {
@@ -36,29 +44,16 @@ export default function JoinSettings() {
   };
 
   return (
-    <ManageScreen title="가입 설정" club={club} need="MEMBER_MANAGE">
-      <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
-        <Sub>가입 방법</Sub>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="승인 필요" on={policy === 'APPROVAL'} onPress={() => setPolicy('APPROVAL')} />
-          <Chip label="바로 가입" on={policy === 'AUTO'} onPress={() => setPolicy('AUTO')} />
+    <ManageScreen title="가입 방식" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!roleId} />}>
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
+        <View>
+          <PickRow label="가입 방법" options={POLICIES} selected={[policy]} onPick={setPolicy} />
+          <PickRow label="가입 기본 역할" options={choices.map((r) => ({ value: r.roleId, label: r.name }))} selected={roleId ? [roleId] : []} onPick={setRoleId} />
         </View>
-        <Sub>{policy === 'AUTO' ? '신청하면 바로 부원이 돼요' : '관리자가 승인해야 부원이 돼요. 신청은 30일 동안 기다려요'}</Sub>
-        <Sub>가입 기본 역할</Sub>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {(roles.data?.items ?? []).map((r) => (
-            <Chip
-              key={r.roleId}
-              label={r.name}
-              on={roleId === r.roleId}
-              disabled={r.permissions.includes('MEMBER_MANAGE') || r.permissions.includes('CLUB_MANAGE')}
-              onPress={() => setRoleId(r.roleId)}
-            />
-          ))}
-        </View>
-        <Sub>관리 권한이 있는 역할은 고를 수 없어요</Sub>
+        <Text style={[type.rowSub, { color: color.sub }]}>
+          {policy === 'AUTO' ? '신청하면 바로 부원이 돼요.' : '관리자가 승인해야 부원이 돼요. 신청은 30일 동안 기다려요.'} 관리 권한이 있는 역할은 기본 역할로 고를 수 없어요.
+        </Text>
         <ErrorText>{error ?? (roles.error ? messageOf(roles.error) : undefined)}</ErrorText>
-        <Button label="저장" onPress={submit} busy={save.isPending} disabled={!roleId} />
       </ScrollView>
     </ManageScreen>
   );

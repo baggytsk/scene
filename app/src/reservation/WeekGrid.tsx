@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Text } from '../ui/kit';
-import { color, radius, type } from '../ui/tokens';
+import { color, radius, space, type } from '../ui/tokens';
 import type { Reservation } from './api';
-import { addDays, dayLabel, overlaps, slotRange, todaySeoul, weekday, weekdayName } from './seoul';
+import { addDays, dayLabel, overlaps, seoulHour, slotRange, todaySeoul, weekday, weekdayName } from './seoul';
 
-const ROW = 32;
+const ROW = 46;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 /** 열 때 보이는 첫 시각 (저녁 연습 시간대) */
-const FIRST_VISIBLE_HOUR = 17;
+const FIRST_VISIBLE_HOUR = 15;
 
 type Piece = { item: Reservation; top: number; height: number };
 
@@ -25,14 +25,27 @@ function piecesOf(items: Reservation[], date: string): Piece[] {
     });
 }
 
-/** 블록 안 글자: 앞 2자. 2시간 이상이면 둘째 줄 */
-function textOf(r: Reservation, tall: boolean): string {
-  if (r.kind === 'BLOCK') {
-    return '막힘';
-  }
-  const first = r.mine ? '내' : (r.owner?.nickname ?? '').slice(0, 2);
-  if (!tall) return first;
-  return `${first}\n${r.recurrenceId ? '정기' : (r.memo ?? '').slice(0, 2)}`;
+/** 블록 안 글자: 목적(없으면 이름) + '19–21' */
+function textOf(r: Reservation): [string, string] {
+  const start = seoulHour(r.startsAt);
+  const hours = `${start}–${seoulHour(r.endsAt) || 24}`;
+  if (r.kind === 'BLOCK') return ['막힘', hours];
+  if (r.status === 'PENDING') return ['대기', hours];
+  return [r.memo || (r.mine ? '내 예약' : (r.owner?.nickname ?? '')), hours];
+}
+
+function BlockText({ item, tint }: { item: Reservation; tint: string }) {
+  const [name, hours] = textOf(item);
+  return (
+    <>
+      <Text style={[styles.blockName, { color: tint }]} numberOfLines={1} ellipsizeMode="clip">
+        {name}
+      </Text>
+      <Text style={[styles.blockHours, { color: tint }]} numberOfLines={1} ellipsizeMode="clip">
+        {hours}
+      </Text>
+    </>
+  );
 }
 
 /**
@@ -50,7 +63,7 @@ export function WeekGrid({
   monday: string;
   items: Reservation[];
   dimmed: (date: string, hour: number) => boolean;
-  /** 시트가 열린 칸 */
+  /** 예약하려고 고른 빈 칸 */
   selected?: { date: string; hour: number } | null;
   onPressSlot: (date: string, hour: number) => void;
 }) {
@@ -71,8 +84,8 @@ export function WeekGrid({
       <View style={styles.headRow}>
         <View style={styles.hourCol} />
         {days.map((d) => (
-          <Text key={d} style={[styles.head, d === today && styles.todayHead]} numberOfLines={2}>
-            {`${weekdayName(weekday(d))}\n${Number(d.slice(8))}`}
+          <Text key={d} style={[styles.head, d === today && styles.todayHead]}>
+            {weekdayName(weekday(d))}
           </Text>
         ))}
       </View>
@@ -97,26 +110,25 @@ export function WeekGrid({
                 />
               ))}
               {selected?.date === d ? (
-                <View pointerEvents="none" style={[styles.block, styles.selected, { top: selected.hour * ROW, height: ROW - 2 }]} />
+                <View pointerEvents="none" style={[styles.block, styles.selected, { top: selected.hour * ROW + 3, height: ROW - 6 }]}>
+                  <Text style={styles.blockName}>선택</Text>
+                  <Text style={styles.blockHours}>{`${selected.hour}–${selected.hour + 1}`}</Text>
+                </View>
               ) : null}
               {piecesOf(confirmed, d).map(({ item, top, height }) => (
                 <View
                   key={item.reservationId}
                   pointerEvents="none"
-                  style={[styles.block, item.kind === 'BLOCK' ? styles.blocked : styles.taken, item.mine && styles.mine, { top, height: height - 2 }]}
+                  style={[styles.block, item.kind === 'BLOCK' ? styles.blocked : styles.taken, item.mine && styles.mine, { top: top + 3, height: height - 6 }]}
                 >
-                  <Text style={[styles.blockText, item.kind === 'BLOCK' ? styles.onBlocked : item.mine ? styles.onMine : styles.onTaken]} numberOfLines={2}>
-                    {textOf(item, height >= ROW * 2)}
-                  </Text>
+                  <BlockText item={item} tint={item.kind !== 'BLOCK' && item.mine ? color.onPrimary : color.subOnFill} />
                 </View>
               ))}
               {piecesOf(pending, d).map(({ item, top, height }) =>
                 item.mine ? (
                   // 내 대기는 점선 블록으로 (내 신청을 칸에서 바로 알아보게)
-                  <View key={item.reservationId} pointerEvents="none" style={[styles.block, styles.myPending, { top, height: height - 2 }]}>
-                    <Text style={styles.blockText} numberOfLines={2}>
-                      대기
-                    </Text>
+                  <View key={item.reservationId} pointerEvents="none" style={[styles.block, styles.myPending, { top: top + 3, height: height - 6 }]}>
+                    <BlockText item={item} tint={color.text} />
                   </View>
                 ) : (
                   <View key={item.reservationId} pointerEvents="none" style={[styles.pending, { top: top + 2, height: height - 4 }]} />
@@ -131,23 +143,21 @@ export function WeekGrid({
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: color.line },
-  head: { ...type.caption, flex: 1, textAlign: 'center', color: color.sub },
+  headRow: { flexDirection: 'row', paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: color.line },
+  head: { ...type.captionStrong, flex: 1, textAlign: 'center', color: color.sub },
   todayHead: { color: color.text, fontFamily: type.headerTitle.fontFamily },
-  hourCol: { width: 24 },
-  hour: { ...type.micro, height: ROW, color: color.sub, paddingTop: 2 },
+  hourCol: { width: 28 },
+  hour: { ...type.gridName, height: ROW, color: color.sub, paddingTop: 2 },
   col: { flex: 1, borderLeftWidth: 1, borderLeftColor: color.line, position: 'relative' },
   cell: { height: ROW, borderBottomWidth: 1, borderBottomColor: color.line },
   dim: { backgroundColor: color.surface },
-  block: { position: 'absolute', left: 2, right: 3, borderRadius: radius.sm, paddingHorizontal: 3, paddingTop: 3, overflow: 'hidden' },
+  block: { position: 'absolute', left: 2, right: 2, borderRadius: radius.md, paddingTop: 5, alignItems: 'center', overflow: 'hidden' },
   taken: { backgroundColor: color.fillStrong },
   mine: { backgroundColor: color.primary },
   blocked: { backgroundColor: color.fill, borderWidth: 1, borderColor: color.faint, borderStyle: 'dashed' },
   selected: { backgroundColor: color.bg, borderWidth: 1.5, borderColor: color.accent },
-  blockText: { ...type.micro },
-  onTaken: { color: color.subOnFill },
-  onMine: { color: color.onPrimary },
-  onBlocked: { color: color.subOnFill },
+  blockName: { ...type.gridName, textAlign: 'center' },
+  blockHours: { ...type.gridHours, textAlign: 'center' },
   pending: { position: 'absolute', right: 1, width: 4, borderRadius: 2, backgroundColor: color.faint },
   myPending: { backgroundColor: color.bg, borderWidth: 1.5, borderColor: color.text, borderStyle: 'dashed' },
 });

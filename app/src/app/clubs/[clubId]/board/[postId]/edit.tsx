@@ -1,0 +1,47 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { messageOf } from '../../../../../api/errors';
+import { useMe } from '../../../../../auth/session';
+import { usePost, usePostActions, type PostDetail } from '../../../../../board/api';
+import { PostForm } from '../../../../../board/PostForm';
+import { useBoard } from '../../../../../board/useBoard';
+import { Empty, ErrorState, Header, Loading, Screen, goBackOr } from '../../../../../ui/kit';
+import { isGone } from '../../../../../board/labels';
+
+/** S-39 고치기. 작성자만, 종류와 고정은 바꾸지 못한다 */
+export default function EditPost() {
+  const { postId } = useLocalSearchParams<{ postId: string }>();
+  const { clubId, blocked, canWrite, canNotice } = useBoard('글 수정');
+  const me = useMe();
+  const post = usePost(clubId, postId);
+  if (blocked) return blocked;
+  if (post.isPending || me.isPending) return <Loading />;
+  const p = post.data;
+  const allowed = p && p.author.userId === me.data?.publicId && (p.kind === 'NOTICE' ? canNotice : canWrite);
+  if (!p || !allowed) {
+    return (
+      <Screen>
+        <Header title="글 수정" />
+        {p || isGone(post.error) ? <Empty>고칠 수 없는 글이에요</Empty> : <ErrorState message={messageOf(post.error)} onRetry={() => void post.refetch()} />}
+      </Screen>
+    );
+  }
+  return <Edit clubId={clubId} post={p} />;
+}
+
+function Edit({ clubId, post }: { clubId: string; post: PostDetail }) {
+  const [opened] = useState(post);
+  const { update } = usePostActions(clubId, post.postId);
+  return (
+    <PostForm
+      clubId={clubId}
+      heading={opened.kind === 'NOTICE' ? '공지 수정' : '글 수정'}
+      submitLabel="저장"
+      post={opened}
+      onSubmit={async ({ title, body, schedule, photoIds }) => {
+        await update.mutateAsync({ title, body, schedule, photoIds });
+        return () => goBackOr(`/clubs/${clubId}/board/${post.postId}`);
+      }}
+    />
+  );
+}

@@ -44,6 +44,9 @@ public class ClubMembership {
     @Column(length = 30)
     private String bio;
 
+    /** 이 동아리에서만 쓰는 프로필 사진. 비우면 전역 사진 */
+    private Long profilePhotoId;
+
     private Instant appliedAt;
 
     private Instant joinedAt;
@@ -118,6 +121,10 @@ public class ClubMembership {
         this.bio = bio;
     }
 
+    public void changeProfilePhoto(@Nullable Long photoId) {
+        this.profilePhotoId = photoId;
+    }
+
     /** 역할 지정 · 역할 지우기로 옮기기. 활동 부원만 */
     public void changeRole(Long roleId) {
         this.roleId = roleId;
@@ -159,6 +166,10 @@ public class ClubMembership {
 
     public String getBio() {
         return bio;
+    }
+
+    public @Nullable Long getProfilePhotoId() {
+        return profilePhotoId;
     }
 
     public Instant getAppliedAt() {

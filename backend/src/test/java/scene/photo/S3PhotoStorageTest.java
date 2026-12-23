@@ -63,6 +63,13 @@ class S3PhotoStorageTest {
     }
 
     @Test
+    void 내부로_복사하면_서명_주소만큼만_폰에_캐시한다() {
+        storage.copy(PhotoKeys.temp(PHOTO, PhotoKeys.Variant.THUMB), PhotoKeys.internal(PHOTO, PhotoKeys.Variant.THUMB));
+
+        assertThat(s3.copies.getFirst().cacheControl()).isEqualTo("private, max-age=720");
+    }
+
+    @Test
     void 지우기는_키만_보낸다() {
         String key = PhotoKeys.published(PHOTO, PhotoKeys.Variant.DISPLAY);
 

@@ -8,8 +8,8 @@ import { askAfterAction } from '../../../../notification/push';
 import { useReserve, useResources } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { hourNow, isDate, rangeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
-import { Button, ErrorText, Field, Header, Label, Loading, Row, Screen, StepButton, Sub, Text, notify } from '../../../../ui/kit';
-import { type } from '../../../../ui/tokens';
+import { Button, ErrorText, Field, Header, InfoRow, Loading, PickRow, Screen, Text, notify } from '../../../../ui/kit';
+import { color, type } from '../../../../ui/tokens';
 
 /** 주소의 날짜 · 시가 틀리면 오늘(서울)의 다음 시각 */
 function slotOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -41,6 +41,7 @@ export default function NewReservation() {
   const resource = resources.data?.items?.find((r) => r.resourceId === resourceId);
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
   const maxHours = approver ? 24 : Math.min(resource?.maxHours ?? 24, 24);
+  const lengths = Array.from({ length: maxHours }, (_, i) => ({ value: i + 1, label: `${i + 1}시간` }));
   const startsAt = toIso(start.date, start.hour);
   const endsAt = toIso(start.date, start.hour + hours);
   const myId = me.data?.publicId ?? '';
@@ -68,41 +69,29 @@ export default function NewReservation() {
   };
 
   return (
-    <Screen footer={resource ? <Button label="신청" onPress={submit} busy={reserve.isPending} /> : undefined}>
+    <Screen footer={resource ? <Button label="예약 신청" onPress={submit} busy={reserve.isPending} /> : undefined}>
       <Header title="예약 신청" />
       {!resource ? (
         <ErrorText>볼 수 없는 공간이에요</ErrorText>
       ) : (
         <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <View style={{ gap: 4 }}>
-            <Text style={type.section}>{resource.name}</Text>
-            <Sub>{rangeLabel(startsAt, endsAt)}</Sub>
-            {resource.approvalMode === 'APPROVAL' && !approver ? <Sub>승인 권한자가 승인하면 확정돼요</Sub> : null}
-          </View>
-          <View style={{ gap: 6 }}>
-            <Label>길이</Label>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-              <StepButton dir="prev" name="한 시간 줄이기" onPress={() => setHours((h) => Math.max(1, h - 1))} disabled={hours <= 1} />
-              <Text style={{ ...type.bodyStrong, minWidth: 64, textAlign: 'center' }}>{`${hours}시간`}</Text>
-              <StepButton dir="next" name="한 시간 늘리기" onPress={() => setHours((h) => Math.min(maxHours, h + 1))} disabled={hours >= maxHours} />
-            </View>
-            {!approver && resource.maxHours ? <Sub>{`이 공간은 1회 최대 ${resource.maxHours}시간이에요`}</Sub> : null}
-          </View>
-          <Field label="목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="팀 연습" />
           <View>
-            <Label>함께하는 사람 (선택)</Label>
-            <Row
-              title={people.length ? people.map((p) => p.nickname).join(', ') : '고르기'}
-              sub={people.length ? `${people.length}명 · 예약 알림을 함께 받아요` : '최대 20명'}
-              onPress={() => setPicking('people')}
-            />
+            <InfoRow label="공간" value={resource.name} />
+            <InfoRow label="시간" value={rangeLabel(startsAt, endsAt)} />
+            <PickRow label="길이" options={lengths} selected={[hours]} onPick={setHours} />
+            <InfoRow label="함께하는 사람" value={people.length ? people.map((p) => p.nickname).join(', ') : '선택'} onPress={() => setPicking('people')} />
+            {approver ? <InfoRow label="담당자" value={owner ? owner.nickname : '나'} onPress={() => setPicking('owner')} /> : null}
           </View>
-          {approver ? (
-            <View>
-              <Label>담당자</Label>
-              <Row title={owner ? owner.nickname : '나'} sub="다른 부원 대신 잡을 때 바꿔요" onPress={() => setPicking('owner')} />
-            </View>
-          ) : null}
+          <Field label="목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="루틴 연습" />
+          <Text style={[type.rowSub, { color: color.sub }]}>
+            {[
+              resource.approvalMode === 'APPROVAL' && !approver ? '승인 후 확정돼요.' : '신청하면 바로 확정돼요.',
+              !approver && resource.maxHours ? `이 공간은 1회 최대 ${resource.maxHours}시간이에요.` : undefined,
+              people.length ? '함께하는 사람도 예약 알림을 받아요.' : undefined,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </Text>
           <ErrorText>{reserve.error ? messageOf(reserve.error) : undefined}</ErrorText>
         </ScrollView>
       )}

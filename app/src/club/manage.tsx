@@ -20,18 +20,23 @@ export function ManageScreen({
   title,
   club,
   need,
+  right,
+  footer,
   children,
 }: {
   title: string;
   club: { data?: ClubPreview; error: unknown; isPending: boolean };
   need: Permission | 'owner';
+  /** 헤더 오른쪽 · 아래 고정 버튼 (권한이 있을 때만 보인다) */
+  right?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   if (club.isPending) return <Loading />;
   const allowed = need === 'owner' ? isOwner(club.data) : myPermissions(club.data).has(need);
   return (
-    <Screen>
-      <Header title={title} />
+    <Screen footer={club.data && allowed ? footer : undefined}>
+      <Header title={title} right={club.data && allowed ? right : undefined} />
       {club.error ? <ErrorText>{messageOf(club.error)}</ErrorText> : null}
       {club.data && !allowed ? <Empty>이 화면을 쓸 권한이 없어요</Empty> : null}
       {club.data && allowed ? children : null}

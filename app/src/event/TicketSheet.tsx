@@ -42,7 +42,7 @@ export function TicketSheet({ ticket, paid, locked, onSave, onRemove, onClose }:
 
   return (
     <Sheet title="신청 종류" onClose={onClose}>
-      <Field label="이름" placeholder="예: 참가 · 관람" value={name} onChangeText={setName} error={errors.name} maxLength={30} />
+      <Field label="이름" placeholder="예: 참가, 관람" value={name} onChangeText={setName} error={errors.name} maxLength={30} />
       {paid ? (
         <Field label="가격 (원)" value={price} onChangeText={(v) => setPrice(digits(v))} error={errors.price} keyboardType="number-pad" maxLength={8} editable={!priceLocked} hint={priceLocked ? '신청한 사람이 있어 가격은 바꿀 수 없어요' : '무료면 0'} />
       ) : null}

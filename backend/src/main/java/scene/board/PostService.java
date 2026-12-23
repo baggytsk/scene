@@ -45,11 +45,13 @@ public class PostService {
     }
 
     /** 새 글. 입력 글자는 컨트롤러 요청에서 정규화 · 길이 검사를 마쳤다 */
-    public record NewPost(PostKind kind, String title, String body, boolean pinned, @Nullable PostSchedule schedule) {
+    public record NewPost(PostKind kind, String title, String body, boolean pinned, @Nullable PostSchedule schedule,
+            List<UUID> photoIds) {
     }
 
-    /** 고친 글 (통째로). 종류 · 고정은 못 바꾼다 */
-    public record PostEdit(String title, String body, @Nullable PostSchedule schedule) {
+    /** 고친 글 (통째로). 종류 · 고정은 못 바꾼다. {@code photoIds}가 없으면 사진은 그대로 */
+    public record PostEdit(String title, String body, @Nullable PostSchedule schedule,
+            @Nullable List<UUID> photoIds) {
     }
 
     /** 글은 글쓰기, 공지는 공지 작성 권한 하나. 고정으로 쓰다 3개가 넘으면 409로 전체를 되돌린다 */
@@ -92,6 +94,7 @@ public class PostService {
             notifications.write(store.activeMembersExcept(club, userId), NotificationType.NOTICE_POSTED,
                     NotificationTarget.post(created.id()), null, userId, now);
         }
+        store.replacePhotos(club, created.id(), userId, input.photoIds());
         return store.detail(club, created.publicId(), userId);
     }
 
@@ -128,6 +131,9 @@ public class PostService {
             notifications.write(store.activeMembersExcept(club, userId), NotificationType.NOTICE_SCHEDULE_CHANGED,
                     NotificationTarget.post(post.id()), null, userId, now);
         }
+        if (input.photoIds() != null) {
+            store.replacePhotos(club, post.id(), userId, input.photoIds());
+        }
         return store.detail(club, postId, userId);
     }
 
@@ -151,6 +157,7 @@ public class PostService {
                 .param("user", userId)
                 .param("id", post.id())
                 .update();
+        store.discardPhotos(post.id());
         if (!mine && store.isActiveMember(club, post.authorId())) {
             notifications.write(List.of(post.authorId()), NotificationType.POST_REMOVED,
                     NotificationTarget.post(post.id()), null, userId, now);

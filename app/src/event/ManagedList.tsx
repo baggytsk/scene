@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { FlatList, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { messageOf } from '../api/errors';
-import { label } from '../reservation/seoul';
+import { monthDay, seoulDate } from '../reservation/seoul';
 import { Button, Empty, ErrorState, Loading, Row, Segmented } from '../ui/kit';
 import type { ManagedEvent, When } from './api';
 import { manageStatus } from './codes';
@@ -35,14 +35,13 @@ export function ManagedList({
           data={query.data.items}
           keyExtractor={(e) => e.eventId}
           renderItem={({ item }) => (
-            <Row title={item.title} sub={`${label(item.startsAt)} · ${manageStatus(item.status, item.review)}`} onPress={() => router.push(`/events/${item.eventId}/manage`)} />
+            <Row title={item.title} sub={`${monthDay(seoulDate(item.startsAt))}, ${manageStatus(item.status, item.review)}`} onPress={() => router.push(`/events/${item.eventId}/manage`)} />
           )}
           ListEmptyComponent={
             when === 'UPCOMING' ? (
-              <View>
-                <Empty>아직 등록한 행사가 없어요</Empty>
-                <Button variant="secondary" label="행사 등록하기" onPress={onRegister} />
-              </View>
+              <Empty title="아직 등록한 행사가 없어요" action={<Button label="행사 등록하기" onPress={onRegister} />}>
+                등록하면 검수 후 공개돼요.
+              </Empty>
             ) : (
               <Empty>지난 행사가 없어요</Empty>
             )

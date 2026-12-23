@@ -33,11 +33,12 @@ class ClubMemberController {
         return members.members(clubId, user.userId());
     }
 
-    /** 통째로 바꾼다. 비우면 전역 닉네임 · 소개를 쓴다 */
+    /** 닉네임 · 소개는 통째로(비우면 전역 값). 사진은 {@code photoId}로 바꾸고 {@code removePhoto}로 뺀다. 둘 다 없으면 그대로 */
     @PutMapping("/clubs/{clubId}/members/me/profile")
     ClubMemberService.Member updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody ClubProfileRequest body) {
-        return members.updateMyProfile(clubId, user.userId(), body.nickname(), body.bio());
+        return members.updateMyProfile(clubId, user.userId(), body.nickname(), body.bio(), body.photoId(),
+                Boolean.TRUE.equals(body.removePhoto()));
     }
 
     /** 소유자 혼자 남은 동아리만 */
@@ -47,7 +48,8 @@ class ClubMemberController {
         members.delete(clubId, user.userId());
     }
 
-    record ClubProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio) {
+    record ClubProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio,
+            @Nullable UUID photoId, @Nullable Boolean removePhoto) {
 
         ClubProfileRequest {
             nickname = ProfileText.clean(nickname);

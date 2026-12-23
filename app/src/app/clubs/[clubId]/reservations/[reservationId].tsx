@@ -15,9 +15,9 @@ import {
 } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { END_REASONS, STATUSES } from '../../../../reservation/codes';
-import { rangeLabel } from '../../../../reservation/seoul';
-import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, Text, confirm } from '../../../../ui/kit';
-import { type } from '../../../../ui/tokens';
+import { deviceIsNotSeoul, rangeLabel } from '../../../../reservation/seoul';
+import { Button, Empty, ErrorText, Header, InfoRow, Loading, Screen, Sub, Title, confirm } from '../../../../ui/kit';
+import { space } from '../../../../ui/tokens';
 
 /** 예약 상세. 알림을 눌러도 여기로 온다. 예약 승인 권한자는 승인 · 거절 · 담당자 바꾸기 · 차단 지우기 */
 export default function ReservationScreen() {
@@ -80,25 +80,27 @@ export default function ReservationScreen() {
   return (
     <Screen>
       <Header title={block ? '막힌 시간' : '예약'} />
-      <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 24 }}>
-        <View style={{ gap: 4 }}>
-          <Text style={type.section}>{resourceName}</Text>
+      <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }}>
+        <View style={{ gap: space.xs }}>
+          <Title>{resourceName}</Title>
           <Sub>{rangeLabel(r.startsAt, r.endsAt)}</Sub>
-          <Sub>서울 시각</Sub>
+          {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 기준이에요</Sub> : null}
         </View>
-        <Line label="상태" value={`${block ? '막힘' : STATUSES[r.status]}${r.recurrenceId ? ' · 정기 예약 회차' : ''}`} />
-        {r.endReason ? <Line label="이유" value={END_REASONS[r.endReason]} /> : null}
-        {!block ? <Line label="담당자" value={r.mine ? '나' : (r.owner?.nickname ?? '')} /> : null}
+        <View>
+        <InfoRow label="상태" value={`${block ? '막힘' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
+        {r.endReason ? <InfoRow label="이유" value={END_REASONS[r.endReason]} /> : null}
+        {!block ? <InfoRow label="담당자" value={r.mine ? '나' : (r.owner?.nickname ?? '')} /> : null}
         {(r.participants ?? []).length ? (
-          <Line label="함께하는 사람" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : p.nickname)).join(', ')} />
+          <InfoRow label="함께하는 사람" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : p.nickname)).join(', ')} />
         ) : null}
-        {r.memo ? <Line label={block ? '사유' : '목적'} value={r.memo} /> : null}
+        {r.memo ? <InfoRow label={block ? '사유' : '목적'} value={r.memo} /> : null}
+        </View>
         {r.recurrenceId && open ? <Sub>취소하면 이 회차만 취소돼요</Sub> : null}
         <ErrorText>{error ? messageOf(error) : undefined}</ErrorText>
         {approver && open && r.status === 'PENDING' && !block ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
-              <Button variant="plain" label="거절" onPress={doReject} busy={reject.isPending} />
+              <Button variant="secondary" label="거절" onPress={doReject} busy={reject.isPending} />
             </View>
             <View style={{ flex: 1 }}>
               <Button label="승인" onPress={() => approve.mutate(r.reservationId)} busy={approve.isPending} />
@@ -113,7 +115,7 @@ export default function ReservationScreen() {
         ) : null}
         {approver && blockLive ? <Button variant="plain" label="막힌 시간 풀기" onPress={doUnblock} busy={unblock.isPending} /> : null}
         {!block && open && (r.mine || approver) ? (
-          <Button variant="plain" label="예약 취소" onPress={doCancel} busy={cancel.isPending} />
+          <Button variant="secondary" label="예약 취소" onPress={doCancel} busy={cancel.isPending} />
         ) : null}
         {!block && open && joined ? <Button variant="plain" label="함께하는 사람에서 빠지기" onPress={doLeave} busy={leave.isPending} /> : null}
       </ScrollView>
@@ -131,14 +133,5 @@ export default function ReservationScreen() {
         onClose={() => setPickingOwner(false)}
       />
     </Screen>
-  );
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ gap: 2 }}>
-      <Sub>{label}</Sub>
-      <Text>{value}</Text>
-    </View>
   );
 }

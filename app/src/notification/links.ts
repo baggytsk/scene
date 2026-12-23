@@ -24,7 +24,6 @@ export function hrefOf(target: Target | null | undefined): Href {
   if (target.kind === 'ADMIN_REVIEWS') {
     return '/admin/reviews';
   }
-  // 게시판(POST · CLUB_BOARD)은 게시판 화면이 생길 때까지 알림함
   if (!target.clubId) {
     return '/notifications';
   }
@@ -42,6 +41,10 @@ export function hrefOf(target: Target | null | undefined): Href {
     // 정기 예약 담당자는 승인 권한이 없을 수 있어(목록은 권한자 전용) 예약 홈
     case 'RECURRENCE':
       return `/clubs/${target.clubId}/reservations`;
+    case 'POST':
+      return target.postId ? `/clubs/${target.clubId}/board/${target.postId}` : `/clubs/${target.clubId}/board`;
+    case 'CLUB_BOARD':
+      return `/clubs/${target.clubId}/board`;
     default:
       return '/notifications';
   }

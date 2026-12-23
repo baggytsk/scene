@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import scene.club.RequiresClubMember;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 
@@ -53,17 +55,35 @@ public class PhotoService {
     /** 다시 저장한 두 벌을 {@code temp/}에 두고 TEMP 행을 만든다. 공개 ID를 돌려준다 */
     public UUID upload(long ownerUserId, PhotoPurpose purpose, byte[] input) {
         if (purpose.visibility() != PhotoVisibility.PUBLIC) {
-            // 동아리 내부 사진은 아직 받지 않는다 (서명 주소 · 부원 확인과 함께)
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
+        return store(input, processed -> Photo.publicTemp(ownerUserId, purpose, processed.width(),
+                processed.height(), clock.instant()));
+    }
+
+    /** 동아리 내부 사진. 글쓰기 권한은 붙일 때 그 기능이 본다. 물품 사진은 쓰는 기능이 생길 때 받는다 */
+    @RequiresClubMember
+    public UUID uploadToClub(UUID clubId, long ownerUserId, PhotoPurpose purpose, byte[] input) {
+        if (purpose != PhotoPurpose.CLUB_POST && purpose != PhotoPurpose.MEMBER_PROFILE) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        long club = jdbc.sql("SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL")
+                .param("club", clubId)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        return store(input, processed -> Photo.clubTemp(ownerUserId, club, purpose, processed.width(),
+                processed.height(), clock.instant()));
+    }
+
+    private UUID store(byte[] input, Function<ImageProcessor.Processed, Photo> toRow) {
         PhotoStorage store = storage.getIfAvailable();
         if (store == null) {
             throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
         }
         ImageProcessor.Processed processed = processWithSlot(input);
 
-        Photo photo = photos.save(Photo.publicTemp(ownerUserId, purpose, processed.width(), processed.height(),
-                clock.instant()));
+        Photo photo = photos.save(toRow.apply(processed));
         UUID publicId = photo.publicId();
         try {
             store.put(PhotoKeys.temp(publicId, PhotoKeys.Variant.DISPLAY), processed.display());
@@ -133,6 +153,21 @@ public class PhotoService {
                 .update();
     }
 
+    /** 동아리 글에서 빠진 사진을 뗀다. {@code post_photos}에 있는 것만. 행을 지우기 전에 부른다. 권한은 부르는 쪽이 봤다 */
+    public void discardPostPhotos(long postId, Collection<Long> photoIds) {
+        if (photoIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE id IN (SELECT photo_id FROM post_photos WHERE post_id = :post AND photo_id IN (:ids))
+                          AND purpose = 'CLUB_POST' AND status = 'IN_USE'
+                        """)
+                .param("post", postId)
+                .param("ids", photoIds)
+                .update();
+    }
+
     /** 붙인 사진의 공개 ID (주소를 만들 때) */
     public UUID publicIdOf(long photoId) {
         return photos.findById(photoId).map(Photo::publicId).orElseThrow();
@@ -142,8 +177,8 @@ public class PhotoService {
      * 내가 올린 · 같은 용도 · 같은 동아리 · 붙이지 않은 · 24시간 안의 사진을 붙인다 (조건부 UPDATE 한 번이라
      * 같은 사진을 동시에 붙여도 하나만 된다). 아니면 400 PHOTO_NOT_USABLE. 사진의 내부 ID를 돌려준다.
      *
-     * <p>공개 사진은 붙이는 순간 공개 경로로 복사된다. 부르는 쪽은 자기 검증을 모두 끝낸 뒤 마지막에 부른다
-     * (복사 뒤 되돌려지면 공개 파일이 정리 일괄 처리 때까지 남는다).
+     * <p>붙이는 순간 공개 · 내부 경로로 복사된다. 부르는 쪽은 자기 검증을 모두 끝낸 뒤 마지막에 부른다
+     * (복사 뒤 되돌려지면 복사한 파일이 정리 일괄 처리 때까지 남는다).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public long use(UUID photoPublicId, long ownerUserId, PhotoPurpose purpose, @Nullable Long clubId) {
@@ -166,14 +201,13 @@ public class PhotoService {
         long id = statement.query(Long.class).optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.PHOTO_NOT_USABLE));
 
-        if (purpose.visibility() == PhotoVisibility.PUBLIC) {
-            PhotoStorage store = storage.getIfAvailable();
-            if (store == null) {
-                throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
-            }
-            for (PhotoKeys.Variant variant : PhotoKeys.Variant.values()) {
-                store.copy(PhotoKeys.temp(photoPublicId, variant), PhotoKeys.published(photoPublicId, variant));
-            }
+        PhotoStorage store = storage.getIfAvailable();
+        if (store == null) {
+            throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        for (PhotoKeys.Variant variant : PhotoKeys.Variant.values()) {
+            store.copy(PhotoKeys.temp(photoPublicId, variant),
+                    PhotoKeys.attached(purpose.visibility(), photoPublicId, variant));
         }
         return id;
     }

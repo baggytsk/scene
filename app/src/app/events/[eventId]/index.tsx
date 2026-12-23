@@ -6,13 +6,13 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { GENRES, REGIONS } from '../../../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, type EventDetail } from '../../../event/api';
-import { EVENT_KINDS, manageStatus, priceLabel, seatLabel } from '../../../event/codes';
-import { PosterPager } from '../../../event/PosterPager';
-import { ChangeCard, ReviewBar } from '../../../event/ReviewBar';
-import { deviceIsNotSeoul, label, rangeLabel } from '../../../reservation/seoul';
+import { EVENT_KINDS, manageStatus, priceLabel, seatLabel, seatsLabel } from '../../../event/codes';
+import { PhotoPager } from '../../../PhotoPager';
+import { ApproveBar, ChangeCard, RejectBox } from '../../../event/ReviewBar';
+import { dDay, deviceIsNotSeoul, eventLabel, eventRangeLabel } from '../../../reservation/seoul';
 import { shareLink } from '../../../share/shareLink';
-import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, InfoRow, Loading, Row, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
-import { color, space, type } from '../../../ui/tokens';
+import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, InfoRow, Loading, Row, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
+import { color, size, space, type } from '../../../ui/tokens';
 
 /** S-23 행사 상세. 공유 링크(/e/…) · 알림이 여기로 온다. 비로그인도 본다 */
 export default function EventScreen() {
@@ -53,47 +53,46 @@ export default function EventScreen() {
     }
     like.mutate(!e.likedByMe, { onError: (error) => notify('다시 해 주세요', messageOf(error)) });
   };
+  const left = e.status === 'PUBLISHED' && e.apply?.closesAt ? dDay(e.apply.closesAt) : undefined;
   // 공개 전에는 받은 사람이 열 수 없다
   const share = e.status === 'PUBLISHED' ? e.shareUrl : undefined;
 
   return (
-    <Screen footer={reviewing && review ? <ReviewBar event={e} review={review} onDone={() => goBackOr('/admin/reviews')} /> : <ApplyBar event={e} loggedIn={!!me.data} />}>
+    <Screen footer={reviewing && review ? <ApproveBar event={e} review={review} onDone={() => goBackOr('/admin/reviews')} /> : <ApplyBar event={e} loggedIn={!!me.data} />}>
       <Header title={reviewing ? '검수' : '행사 상세'} onBack={() => goBackOr('/events')} right={share ? <IconButton icon="share" name="공유" onPress={() => void shareLink(e.title, share)} /> : undefined} />
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         {e.status === 'CANCELED' ? <Notice title="취소된 행사예요" /> : null}
-        {e.manage && e.status !== 'PUBLISHED' && e.status !== 'CANCELED' ? (
+        {!reviewing && e.manage && e.status !== 'PUBLISHED' && e.status !== 'CANCELED' ? (
           <Notice title={manageStatus(e.status, review)} sub={review?.status === 'REJECTED' && review.rejectReason ? `사유: ${review.rejectReason}` : undefined} />
         ) : null}
         {e.manage && review?.kind === 'CHANGE' && review.status === 'REVIEW' ? <ChangeCard title="검수 중인 수정 내용" before={fieldsOf(e)} after={e.manage.form} /> : null}
-        <PosterPager posters={e.posters} title={e.title} />
+        <PhotoPager photos={e.posters} label={`${e.title} 포스터`} />
         <View style={{ gap: space.sm }}>
           <Title>{e.title}</Title>
-          <Sub>{[EVENT_KINDS[e.kind], ...e.genres.map((g) => GENRES[g])].join(' · ')}</Sub>
-          <View style={{ flexDirection: 'row' }}>
-            <Badge label={e.paid ? '유료' : '무료'} />
-          </View>
+          <Sub>{[EVENT_KINDS[e.kind], ...e.genres.map((g) => GENRES[g]), e.paid ? '유료' : '무료', left && `신청 마감 ${left}`].filter(Boolean).join(', ')}</Sub>
         </View>
         <View>
-          <InfoRow label="일시" value={rangeLabel(e.startsAt, e.endsAt)} />
+          <InfoRow label="일시" value={eventRangeLabel(e.startsAt, e.endsAt)} />
           <InfoRow label="장소" value={`${REGIONS[e.region]} ${e.placeName}`} />
-          <InfoRow label="주소" value={`${e.address}\n눌러서 복사`} onPress={copyAddress} />
+          <InfoRow label="주소" value={e.address} badge="복사" onPress={copyAddress} />
           {e.apply?.tickets.map((t) => (
-            <InfoRow key={t.ticketId} label={t.name} value={`${priceLabel(t.price)} · ${seatLabel(t)}`} />
+            <InfoRow key={t.ticketId} label={t.name} value={`${priceLabel(t.price)}, ${seatLabel(t)}`} />
           ))}
-          {e.apply?.closesAt && e.apply.tickets.length ? <InfoRow label="신청 마감" value={label(e.apply.closesAt)} /> : null}
+          {e.apply?.closesAt && e.apply.tickets.length ? <InfoRow label="신청 마감" value={eventLabel(e.apply.closesAt)} /> : null}
           <Host host={e.host} />
         </View>
         {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 시각이에요</Sub> : null}
-        <Body title="소개" text={e.description} />
+        <Body text={e.description} />
         <Body title="라인업" text={e.lineup} />
         <Body title="참가 자격" text={e.eligibility} />
         <Body title="유의사항" text={e.notes} />
         <View>
-          {e.instagramUrl ? <Row title="인스타그램에서 보기" onPress={() => open(e.instagramUrl)} /> : null}
-          {e.status === 'PUBLISHED' ? <Row title={e.likedByMe ? '좋아요 취소' : '좋아요'} sub={`${e.likeCount}명이 좋아해요`} onPress={toggleLike} right={<Icon name="heart" color={e.likedByMe ? color.danger : color.faint} />} /> : null}
+          {e.status === 'PUBLISHED' ? <Row title={`좋아요 ${e.likeCount}`} onPress={toggleLike} right={<Icon name="heart" size={size.iconSm} color={e.likedByMe ? color.danger : color.faint} />} /> : null}
           {e.status === 'PUBLISHED' || e.status === 'CANCELED' ? <Row title={`댓글 ${e.commentCount}`} onPress={() => router.push(`/events/${eventId}/comments`)} /> : null}
+          {e.instagramUrl ? <Row title="인스타그램에서 보기" onPress={() => open(e.instagramUrl)} /> : null}
           {e.manage?.manageable ? <Row title="행사 관리" sub={manageStatus(e.status, review)} onPress={() => router.push(`/events/${eventId}/manage`)} /> : null}
         </View>
+        {reviewing && review ? <RejectBox event={e} review={review} onDone={() => goBackOr('/admin/reviews')} /> : null}
       </ScrollView>
     </Screen>
   );
@@ -123,11 +122,13 @@ function Host({ host }: { host: EventDetail['host'] }) {
   return <InfoRow label="주최" value={club?.name ?? host.nickname ?? '(탈퇴한 회원)'} onPress={club ? () => router.push(`/clubs/${club.clubId}`) : undefined} />;
 }
 
-function Body({ title, text }: { title: string; text?: string }) {
+function Body({ title, text }: { title?: string; text?: string }) {
   return text ? (
     <View style={{ gap: space.xs }}>
-      <Text style={type.section}>{title}</Text>
-      <Text selectable>{text}</Text>
+      {title ? <Text style={type.section}>{title}</Text> : null}
+      <Text selectable style={[type.label, { lineHeight: 22, color: color.sub }]}>
+        {text}
+      </Text>
     </View>
   ) : null;
 }
@@ -185,7 +186,7 @@ function InAppApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: bool
     const closed = !!apply.closesAt && Date.parse(apply.closesAt) <= Date.now();
     return (
       <>
-        <Sub>{`신청했어요${mine ? ` · ${mine.name}` : ''}${closed ? ' · 마감이 지나 앱에서 취소할 수 없어요' : ''}`}</Sub>
+        <Sub>{`신청했어요${mine ? `, ${mine.name}` : ''}${closed ? ', 마감이 지나 앱에서 취소할 수 없어요' : ''}`}</Sub>
         {closed ? null : <Button variant="secondary" label="신청 취소" onPress={doCancel} busy={cancel.isPending} />}
       </>
     );
@@ -203,7 +204,7 @@ function InAppApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: bool
     <>
       {onsite}
       <Button
-        label={loggedIn ? '신청하기' : '로그인하고 신청하기'}
+        label={loggedIn ? ['신청하기', seatsLabel(apply.tickets)].filter(Boolean).join(', ') : '로그인하고 신청하기'}
         onPress={() => (loggedIn ? router.push(`/events/${e.eventId}/apply`) : loginThenReturn(`/events/${e.eventId}`))}
       />
     </>

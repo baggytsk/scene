@@ -4,8 +4,8 @@ import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { covers, useAssignRoles, useKick, useMembers, useRoles, type Member } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Check, Chip, Empty, ErrorText, SearchField, Sub, Text, confirm, notify } from '../../../../ui/kit';
-import { color } from '../../../../ui/tokens';
+import { Avatar, Button, Check, Chip, Empty, ErrorText, SearchField, Sub, Text, confirm, notify } from '../../../../ui/kit';
+import { color, space } from '../../../../ui/tokens';
 
 /**
  * 부원 관리: 여러 명 골라 역할 지정 · 한 명 강퇴.
@@ -78,7 +78,7 @@ export default function ManageMembers() {
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder="닉네임 · 실명 검색"
+        placeholder="닉네임, 실명 검색"
         accessibilityLabel="부원 검색"
       />
       <ErrorText>{error ?? (members.error ? messageOf(members.error) : undefined)}</ErrorText>
@@ -87,21 +87,25 @@ export default function ManageMembers() {
         keyExtractor={(m) => m.userId}
         renderItem={({ item }) => {
           const why = blocked(item);
+          const photo = <Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />;
           const name = item.realName ? `${item.nickname} (${item.realName})` : item.nickname;
           return why ? (
-            <View style={{ paddingVertical: 10, opacity: 0.4 }}>
-              <Text>{name}</Text>
-              <Sub>{item.owner ? why : `${item.role.name} · ${why}`}</Sub>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, opacity: 0.4 }}>
+              {photo}
+              <View style={{ flex: 1 }}>
+                <Text>{name}</Text>
+                <Sub>{item.owner ? why : `${item.role.name}, ${why}`}</Sub>
+              </View>
             </View>
           ) : (
-            <Check label={name} checked={picked.has(item.userId)} onToggle={() => toggle(item.userId)} right={<Sub>{item.role.name}</Sub>} />
+            <Check left={photo} label={name} checked={picked.has(item.userId)} onToggle={() => toggle(item.userId)} right={<Sub>{item.role.name}</Sub>} />
           );
         }}
         ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
         keyboardShouldPersistTaps="handled"
       />
       <View style={{ gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: color.line }}>
-        <Sub>{picked.size}명 고름 · 바꿀 역할</Sub>
+        <Sub>{picked.size}명 고름, 바꿀 역할</Sub>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(roles.data?.items ?? []).map((r) => (
             <Chip

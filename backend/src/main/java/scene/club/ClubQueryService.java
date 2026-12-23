@@ -121,13 +121,14 @@ public class ClubQueryService {
         Instant cutoff = clock.instant().minus(APPLICATION_TTL);
         return jdbc.sql("""
                         SELECT m.status, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
-                               m.nickname, m.bio,
+                               m.nickname, m.bio, ph.public_id AS photo_public_id,
                                r.name AS role_name,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
                                                      WHERE p.role_id = m.role_id), ',') AS permissions
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id
                         LEFT JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        LEFT JOIN photos ph ON ph.id = m.profile_photo_id
                         WHERE m.club_id = :club AND m.user_id = :user
                           AND (m.status = 'ACTIVE'
                                OR (m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff)))
@@ -138,15 +139,17 @@ public class ClubQueryService {
                 .query((rs, n) -> {
                     MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
                     if (status != MembershipStatus.ACTIVE) {
-                        return new ClubPreview.MyMembership(status, false, null, null, null, null);
+                        return new ClubPreview.MyMembership(status, false, null, null, null, null, null);
                     }
                     boolean owner = rs.getBoolean("owner");
+                    UUID photo = rs.getObject("photo_public_id", UUID.class);
                     return new ClubPreview.MyMembership(status, owner,
                             new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
                                     rs.getString("role_name")),
                             owner ? List.copyOf(EnumSet.allOf(ClubPermission.class))
                                     : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))),
-                            rs.getString("nickname"), rs.getString("bio"));
+                            rs.getString("nickname"), rs.getString("bio"),
+                            photo == null ? null : photoUrls.internal(photo, PhotoKeys.Variant.THUMB));
                 })
                 .optional()
                 .orElse(null);

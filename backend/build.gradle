@@ -41,6 +41,10 @@ dependencies {
 	implementation('software.amazon.awssdk:s3') {
 		exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
 	}
+	// 동아리 내부 사진의 CloudFront 서명 주소. 서명 도구(CloudFrontUtilities)만 쓰고 API는 부르지 않는다
+	implementation('software.amazon.awssdk:cloudfront') {
+		exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+	}
 	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
 	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
