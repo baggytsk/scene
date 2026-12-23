@@ -5,9 +5,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -16,6 +19,10 @@ import org.springframework.stereotype.Component;
 import scene.club.ClubPermission;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.photo.PhotoKeys;
+import scene.photo.PhotoPurpose;
+import scene.photo.PhotoService;
+import scene.photo.PhotoUrls;
 
 /**
  * 게시판 표 읽기 · 잠금. 권한 애너테이션은 서비스가 달고, 여기는 내부 ID로 바로 쓴다.
@@ -45,9 +52,13 @@ class BoardStore {
             """;
 
     private final JdbcClient jdbc;
+    private final PhotoService photos;
+    private final PhotoUrls photoUrls;
 
-    BoardStore(JdbcClient jdbc) {
+    BoardStore(JdbcClient jdbc, PhotoService photos, PhotoUrls photoUrls) {
         this.jdbc = jdbc;
+        this.photos = photos;
+        this.photoUrls = photoUrls;
     }
 
     /** 쓰는 사람: 지금 활동 부원이고, 소유자인지와 역할 권한 */
@@ -228,9 +239,66 @@ class BoardStore {
                 .query((rs, n) -> new PostDetail(rs.getObject("public_id", UUID.class),
                         PostKind.valueOf(rs.getString("kind")), rs.getString("title"), rs.getString("body"),
                         author(rs), instant(rs, "created_at"), instant(rs, "edited_at"), rs.getBoolean("pinned"),
-                        schedule(rs), rs.getLong("like_count"), rs.getLong("comment_count"), rs.getBoolean("liked")))
+                        schedule(rs), rs.getLong("like_count"), rs.getLong("comment_count"), rs.getBoolean("liked"),
+                        photos(rs.getLong("id"))))
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.POST_NOT_FOUND));
+    }
+
+    // ── 사진 ──
+
+    private record Attached(long id, UUID publicId) {
+    }
+
+    private List<Attached> attached(long postId) {
+        return jdbc.sql("""
+                        SELECT ph.id, ph.public_id FROM post_photos pp JOIN photos ph ON ph.id = pp.photo_id
+                        WHERE pp.post_id = :post ORDER BY pp.position
+                        """)
+                .param("post", postId)
+                .query((rs, n) -> new Attached(rs.getLong("id"), rs.getObject("public_id", UUID.class)))
+                .list();
+    }
+
+    private List<PostDetail.Photo> photos(long postId) {
+        return attached(postId).stream()
+                .map(p -> new PostDetail.Photo(p.publicId(), photoUrls.internal(p.publicId(), PhotoKeys.Variant.DISPLAY),
+                        photoUrls.internal(p.publicId(), PhotoKeys.Variant.THUMB)))
+                .toList();
+    }
+
+    /**
+     * 글 사진을 요청 순서대로 둔다. 이미 이 글에 붙은 사진은 그대로, 새 사진은 내가 이 동아리에 올린 것만
+     * (아니면 400 {@code PHOTO_NOT_USABLE}), 빠진 사진은 지운 표시. 파일 복사가 끼므로 다른 쓰기를 모두 마친 뒤 부른다
+     */
+    void replacePhotos(long clubId, long postId, long userId, List<UUID> photoIds) {
+        Map<UUID, Long> before = new HashMap<>();
+        for (Attached photo : attached(postId)) {
+            before.put(photo.publicId(), photo.id());
+        }
+        List<Long> ordered = new ArrayList<>();
+        for (UUID photoId : photoIds) {
+            Long existing = before.remove(photoId);
+            ordered.add(existing != null ? existing : photos.use(photoId, userId, PhotoPurpose.CLUB_POST, clubId));
+        }
+        photos.discardPostPhotos(postId, before.values());
+        jdbc.sql("DELETE FROM post_photos WHERE post_id = :post").param("post", postId).update();
+        for (int i = 0; i < ordered.size(); i++) {
+            jdbc.sql("""
+                            INSERT INTO post_photos (club_id, post_id, photo_id, position)
+                            VALUES (:club, :post, :photo, :position)
+                            """)
+                    .param("club", clubId)
+                    .param("post", postId)
+                    .param("photo", ordered.get(i))
+                    .param("position", i)
+                    .update();
+        }
+    }
+
+    /** 지운 글의 사진. 행은 기록으로 남긴다 */
+    void discardPhotos(long postId) {
+        photos.discardPostPhotos(postId, attached(postId).stream().map(Attached::id).toList());
     }
 
     static PostAuthor author(ResultSet rs) throws SQLException {

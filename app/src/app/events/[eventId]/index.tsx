@@ -7,7 +7,7 @@ import { useMe } from '../../../auth/session';
 import { GENRES, REGIONS } from '../../../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, type EventDetail } from '../../../event/api';
 import { EVENT_KINDS, manageStatus, priceLabel, seatLabel } from '../../../event/codes';
-import { PosterPager } from '../../../event/PosterPager';
+import { PhotoPager } from '../../../PhotoPager';
 import { ChangeCard, ReviewBar } from '../../../event/ReviewBar';
 import { deviceIsNotSeoul, label, rangeLabel } from '../../../reservation/seoul';
 import { shareLink } from '../../../share/shareLink';
@@ -65,7 +65,7 @@ export default function EventScreen() {
           <Notice title={manageStatus(e.status, review)} sub={review?.status === 'REJECTED' && review.rejectReason ? `사유: ${review.rejectReason}` : undefined} />
         ) : null}
         {e.manage && review?.kind === 'CHANGE' && review.status === 'REVIEW' ? <ChangeCard title="검수 중인 수정 내용" before={fieldsOf(e)} after={e.manage.form} /> : null}
-        <PosterPager posters={e.posters} title={e.title} />
+        <PhotoPager photos={e.posters} label={`${e.title} 포스터`} />
         <View style={{ gap: space.sm }}>
           <Title>{e.title}</Title>
           <Sub>{[EVENT_KINDS[e.kind], ...e.genres.map((g) => GENRES[g])].join(' · ')}</Sub>

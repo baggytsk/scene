@@ -20,6 +20,8 @@ class ProdSettingsCheckTest {
             "scene.kakao.redirect-uri=https://api.thescene.co.kr/auth/kakao/callback",
             "scene.photos.bucket=bucket",
             "scene.photos.cdn-url=https://cdn.example",
+            "scene.photos.sign-key-id=K1",
+            "scene.photos.sign-private-key=key",
             "scene.share.base-url=https://link.thescene.co.kr",
             "scene.share.android-cert-sha256=AA:BB",
             "scene.terms.base-url=https://thescene.co.kr",

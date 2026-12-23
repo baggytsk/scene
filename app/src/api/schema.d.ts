@@ -1363,6 +1363,9 @@ export interface components {
         ClubProfileRequest: {
             bio?: string;
             nickname?: string;
+            /** Format: uuid */
+            photoId?: string;
+            removePhoto?: boolean;
         };
         ClubSummary: {
             /** Format: uuid */
@@ -1818,6 +1821,7 @@ export interface components {
             nickname?: string;
             owner: boolean;
             permissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            profilePhotoThumbUrl?: string;
             role?: components["schemas"]["RoleRef"];
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
@@ -1839,6 +1843,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             kind: "POST" | "NOTICE";
+            photoIds?: string[];
             pinned?: boolean;
             schedule?: components["schemas"]["ScheduleRequest"];
             title: string;
@@ -1916,6 +1921,12 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        Photo: {
+            /** Format: uuid */
+            photoId: string;
+            thumbnailUrl: string;
+            url: string;
+        };
         PostAuthor: {
             left: boolean;
             nickname?: string;
@@ -1942,6 +1953,7 @@ export interface components {
             /** Format: int64 */
             likeCount: number;
             likedByMe: boolean;
+            photos: components["schemas"]["Photo"][];
             pinned: boolean;
             /** Format: uuid */
             postId: string;
@@ -1950,6 +1962,7 @@ export interface components {
         };
         PostEditRequest: {
             body: string;
+            photoIds?: string[];
             schedule?: components["schemas"]["ScheduleRequest"];
             title: string;
         };
@@ -4811,6 +4824,7 @@ export interface operations {
         parameters: {
             query: {
                 purpose: "USER_PROFILE" | "CLUB_COVER" | "EVENT" | "MEMBER_PROFILE" | "CLUB_POST" | "CLUB_ITEM";
+                clubId?: string;
             };
             header?: never;
             path?: never;

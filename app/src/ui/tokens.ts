@@ -90,4 +90,4 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 }
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, field: 56, chip: 36, badge: 26, check: 26, icon: 24, iconSm: 20, iconXs: 16, touch: 44 } as const;
+export const size = { button: 56, field: 56, chip: 36, badge: 26, check: 26, icon: 24, iconSm: 20, iconXs: 16, touch: 44, avatar: 40, avatarLg: 96 } as const;

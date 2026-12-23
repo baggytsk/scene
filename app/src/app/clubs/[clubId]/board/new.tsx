@@ -24,6 +24,7 @@ export default function NewPost() {
   if (posts.isPending) return <Loading />;
   return (
     <PostForm
+      clubId={clubId}
       heading="글쓰기"
       submitLabel="올리기"
       canPost={canWrite}

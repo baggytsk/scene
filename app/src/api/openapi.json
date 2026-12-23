@@ -3281,6 +3281,14 @@
             "type" : "string",
             "enum" : [ "USER_PROFILE", "CLUB_COVER", "EVENT", "MEMBER_PROFILE", "CLUB_POST", "CLUB_ITEM" ]
           }
+        }, {
+          "in" : "query",
+          "name" : "clubId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -3722,6 +3730,13 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "removePhoto" : {
+            "type" : "boolean"
           }
         }
       },
@@ -5011,6 +5026,9 @@
               "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             }
           },
+          "profilePhotoThumbUrl" : {
+            "type" : "string"
+          },
           "role" : {
             "$ref" : "#/components/schemas/RoleRef"
           },
@@ -5072,6 +5090,15 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "POST", "NOTICE" ]
+          },
+          "photoIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
           },
           "pinned" : {
             "type" : "boolean"
@@ -5283,6 +5310,22 @@
         },
         "required" : [ "userId" ]
       },
+      "Photo" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "photoId", "thumbnailUrl", "url" ]
+      },
       "PostAuthor" : {
         "type" : "object",
         "properties" : {
@@ -5347,6 +5390,12 @@
           "likedByMe" : {
             "type" : "boolean"
           },
+          "photos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Photo"
+            }
+          },
           "pinned" : {
             "type" : "boolean"
           },
@@ -5361,7 +5410,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "author", "body", "commentCount", "createdAt", "kind", "likeCount", "likedByMe", "pinned", "postId", "title" ]
+        "required" : [ "author", "body", "commentCount", "createdAt", "kind", "likeCount", "likedByMe", "photos", "pinned", "postId", "title" ]
       },
       "PostEditRequest" : {
         "type" : "object",
@@ -5370,6 +5419,15 @@
             "type" : "string",
             "maxLength" : 5000,
             "minLength" : 1
+          },
+          "photoIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
           },
           "schedule" : {
             "$ref" : "#/components/schemas/ScheduleRequest"

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { useMembers, type Member } from '../../../club/api';
-import { Empty, ErrorText, Header, Row, Screen, SearchField, Text } from '../../../ui/kit';
+import { Avatar, Empty, ErrorText, Header, Row, Screen, SearchField, Text } from '../../../ui/kit';
 import { color, type, space } from '../../../ui/tokens';
 
 /** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다 */
@@ -44,7 +44,7 @@ export default function Members() {
           <Text style={[type.labelStrong, { color: color.sub, paddingTop: space.lg }]}>{section.title}</Text>
         )}
         renderItem={({ item }) => (
-          <Row title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={item.bio} />
+          <Row left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />} title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={item.bio} />
         )}
         ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
         stickySectionHeadersEnabled={false}

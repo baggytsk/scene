@@ -74,6 +74,9 @@ scene:
     # prod 프로필의 S3 버킷 (자격 증명은 EC2 인스턴스 역할, 키를 두지 않는다)
     bucket: ${SCENE_PHOTOS_BUCKET:}
     region: ${SCENE_PHOTOS_REGION:ap-northeast-2}
+    # 동아리 내부 사진 서명 주소: CloudFront 공개 키 ID · RSA 개인 키(PKCS#8 DER을 Base64 한 줄로). 비우면 서명 없음
+    sign-key-id: ${SCENE_PHOTOS_SIGN_KEY_ID:}
+    sign-private-key: ${SCENE_PHOTOS_SIGN_PRIVATE_KEY:}
   # 약관 글이 있는 웹 주소 앞부분 (비우면 경로만: 웹과 같은 도메인). 글은 배포 전에 웹에 올린다
   terms:
     base-url: ${SCENE_TERMS_BASE_URL:}

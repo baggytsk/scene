@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { PhotoField, usePhotos } from '../PhotoField';
+import { uploadPhoto, type PickedPhoto } from '../photo';
 import { ApiError, messageOf } from '../api/errors';
 import { GENRES, REGIONS, genreCodes, regionCodes, type Genre, type Region } from '../club/codes';
 import { addDays, rangeLabel, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
@@ -11,7 +13,6 @@ import type { EventBody, EventDetail } from './api';
 import { APPLY_METHODS, EVENT_KINDS, applyMethods, kindCodes, type ApplyMethod, type EventKind } from './codes';
 import { DateTimeField } from './DateTimeField';
 import { toggled } from './FilterSheet';
-import { PosterField, usePosters } from './Posters';
 
 type Draft = {
   title: string;
@@ -83,6 +84,8 @@ function checkSecond(d: Draft): Errors {
   return e;
 }
 
+const uploadPoster = (photo: PickedPhoto) => uploadPhoto(photo, 'EVENT');
+
 /**
  * S-24 · S-25 행사 등록 · 수정이 함께 쓰는 두 단계 폼. 임시저장은 없고, 나가려 하면 묻는다.
  * onSubmit은 저장한 뒤 화면을 옮길 함수를 돌려준다. 실패하면 던진다 (쓴 내용은 남는다)
@@ -107,7 +110,7 @@ export function EventForm({
   onSubmit: (body: EventBody, hostClubId?: string) => Promise<() => void>;
 }) {
   const [draft, setDraft] = useState<Draft>(() => (event ? draftOf(event) : blank(hostClubId)));
-  const posters = usePosters(event?.posters);
+  const posters = usePhotos(event?.posters, uploadPoster);
   const [step, setStep] = useState<1 | 2>(1);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -185,7 +188,7 @@ export function EventForm({
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         {step === 1 ? (
           <>
-            <PosterField posters={posters} />
+            <PhotoField photos={posters} name="포스터" note="첫 장이 대표 포스터예요" />
             <ErrorText>{errors.posterIds}</ErrorText>
             <Field onFocus={scroll.onFocus} label="행사명" value={draft.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={100} />
             <Choices label="형태" error={errors.kind}>

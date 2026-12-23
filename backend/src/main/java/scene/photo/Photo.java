@@ -77,6 +77,23 @@ public class Photo {
         return photo;
     }
 
+    /** 동아리 내부 사진 */
+    static Photo clubTemp(long ownerUserId, long clubId, PhotoPurpose purpose, int width, int height, Instant now) {
+        if (purpose.visibility() != PhotoVisibility.CLUB) {
+            throw new IllegalArgumentException("동아리 내부 용도가 아니다: " + purpose);
+        }
+        Photo photo = new Photo();
+        photo.ownerUserId = ownerUserId;
+        photo.clubId = clubId;
+        photo.purpose = purpose;
+        photo.visibility = PhotoVisibility.CLUB;
+        photo.status = PhotoStatus.TEMP;
+        photo.width = width;
+        photo.height = height;
+        photo.createdAt = now;
+        return photo;
+    }
+
     public Long id() {
         return id;
     }

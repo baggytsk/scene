@@ -31,6 +31,8 @@ class ProdSettingsCheck implements BeanFactoryPostProcessor, EnvironmentAware {
             new String[] {"scene.kakao.redirect-uri", "application-prod.yml"},
             new String[] {"scene.photos.bucket", "SCENE_PHOTOS_BUCKET"},
             new String[] {"scene.photos.cdn-url", "SCENE_PHOTOS_CDN_URL"},
+            new String[] {"scene.photos.sign-key-id", "SCENE_PHOTOS_SIGN_KEY_ID"},
+            new String[] {"scene.photos.sign-private-key", "SCENE_PHOTOS_SIGN_PRIVATE_KEY"},
             new String[] {"scene.share.base-url", "application-prod.yml"},
             new String[] {"scene.share.android-cert-sha256", "SCENE_SHARE_ANDROID_CERT_SHA256"},
             new String[] {"scene.terms.base-url", "application-prod.yml"},

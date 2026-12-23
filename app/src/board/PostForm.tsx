@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { PhotoField, usePhotos } from '../PhotoField';
 import { ApiError, messageOf } from '../api/errors';
 import { DateTimeField } from '../event/DateTimeField';
+import { uploadPhoto, type PickedPhoto } from '../photo';
 import { addDays, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
 import { Button, Check, ErrorText, Field, Header, Screen, Sub } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
@@ -73,6 +75,7 @@ function check(d: Draft): Errors {
  * onSubmit은 저장한 뒤 화면을 옮길 함수를 돌려준다. 실패하면 던진다 (쓴 내용은 남는다)
  */
 export function PostForm({
+  clubId,
   heading,
   submitLabel,
   post,
@@ -81,6 +84,7 @@ export function PostForm({
   pinFull = false,
   onSubmit,
 }: {
+  clubId: string;
   heading: string;
   submitLabel: string;
   /** 고치기면 지금 글 */
@@ -97,7 +101,11 @@ export function PostForm({
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const scroll = useFormScroll();
-  const leave = useConfirmLeave(dirty);
+  const upload = useCallback((photo: PickedPhoto) => uploadPhoto(photo, 'CLUB_POST', clubId), [clubId]);
+  const photos = usePhotos(post?.photos, upload);
+  const photoKeys = photos.items.map((p) => p.key).join();
+  const [firstPhotos] = useState(photoKeys);
+  const leave = useConfirmLeave(dirty || photoKeys !== firstPhotos);
 
   const set = (change: Partial<Draft>) => {
     setDirty(true);
@@ -113,6 +121,7 @@ export function PostForm({
 
   const submit = async () => {
     const found = check(draft);
+    if (photos.failed) found.form = '올리지 못한 사진이 있어요. 다시 올리거나 빼 주세요.';
     setErrors(found);
     if (Object.keys(found).length > 0) {
       if (found.title || found.body) scroll.toTop(true);
@@ -121,7 +130,7 @@ export function PostForm({
     setBusy(true);
     try {
       const pinned = draft.notice && draft.pinned;
-      leave(await onSubmit({ kind: draft.notice ? 'NOTICE' : 'POST', title: draft.title.trim(), body: draft.body.trim(), pinned, schedule: scheduleOf(draft) }));
+      leave(await onSubmit({ kind: draft.notice ? 'NOTICE' : 'POST', title: draft.title.trim(), body: draft.body.trim(), pinned, schedule: scheduleOf(draft), photoIds: photos.ids }));
     } catch (e) {
       const next: Errors = {};
       if (e instanceof ApiError) {
@@ -142,7 +151,7 @@ export function PostForm({
         scroll.typing ? undefined : (
           <>
             <ErrorText>{errors.form}</ErrorText>
-            <Button label={submitLabel} onPress={submit} busy={busy} />
+            <Button label={photos.pending ? '사진을 올리는 중이에요' : submitLabel} onPress={submit} busy={busy} disabled={photos.pending} />
           </>
         )
       }
@@ -151,6 +160,7 @@ export function PostForm({
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
         <Field onFocus={scroll.onFocus} label="제목" value={draft.title} onChangeText={(title) => set({ title })} error={errors.title} maxLength={100} />
         <Field onFocus={scroll.onFocus} label="본문" value={draft.body} onChangeText={(body) => set({ body })} error={errors.body} maxLength={5000} multiline />
+        <PhotoField photos={photos} name="사진" />
         {!post && canNotice ? (
           <View style={{ gap: space.xs }}>
             {canPost ? <Check label="공지로 올리기" checked={draft.notice} onToggle={() => set({ notice: !draft.notice })} /> : null}

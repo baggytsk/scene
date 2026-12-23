@@ -3,6 +3,7 @@ package scene.photo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -95,12 +97,35 @@ class PhotoApiTest {
     }
 
     @Test
-    void 동아리_내부_용도는_아직_받지_않는다() throws Exception {
+    void 내부_용도는_동아리가_필요하고_공개_용도는_받지_않으며_물품은_아직_안_받는다() throws Exception {
         TestTokens.Login login = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+        String club = createClub(login);
 
-        upload(login, "CLUB_POST", TestImages.jpeg(40, 20))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        expectInvalid(upload(login, "CLUB_POST", TestImages.jpeg(40, 20)));
+        expectInvalid(uploadTo(club, login, "USER_PROFILE"));
+        expectInvalid(uploadTo(club, login, "CLUB_ITEM"));
+        assertThat(storage.keys()).isEmpty();
+    }
+
+    @Test
+    void 내부_사진은_활동_부원만_올리고_붙이면_내부_경로로만_간다() throws Exception {
+        TestTokens.Login login = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+        TestTokens.Login outsider = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+        String club = createClub(login);
+        String other = createClub(outsider);
+
+        uploadTo(club, outsider, "CLUB_POST").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        uploadTo(UUID.randomUUID().toString(), login, "CLUB_POST").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLUB_NOT_FOUND"));
+        UUID photo = UUID.fromString(JsonPath.read(uploadTo(club, login, "CLUB_POST")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.photoId"));
+
+        assertNotUsable(photo, userId(login), PhotoPurpose.CLUB_POST, clubId(other));
+        assertNotUsable(photo, userId(login), PhotoPurpose.MEMBER_PROFILE, clubId(club));
+        tx.execute(s -> photoService.use(photo, userId(login), PhotoPurpose.CLUB_POST, clubId(club)));
+        assertThat(storage.keys()).contains(PhotoKeys.internal(photo, PhotoKeys.Variant.DISPLAY),
+                PhotoKeys.internal(photo, PhotoKeys.Variant.THUMB)).noneMatch(key -> key.startsWith("public/"));
     }
 
     @Test
@@ -218,6 +243,28 @@ class PhotoApiTest {
 
         assertThat(jdbc.queryForObject("SELECT status FROM photos WHERE public_id = ?", String.class, photo))
                 .isEqualTo("TEMP");
+    }
+
+    private String createClub(TestTokens.Login login) throws Exception {
+        String name = "크루" + UUID.randomUUID().toString().substring(0, 6);
+        String location = mockMvc.perform(post("/clubs").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CREW\",\"name\":\"" + name + "\",\"region\":\"SEOUL\"}")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + login.accessToken()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        return location.substring("/clubs/".length());
+    }
+
+    private long clubId(String publicId) {
+        return jdbc.queryForObject("SELECT id FROM clubs WHERE public_id = ?", Long.class, UUID.fromString(publicId));
+    }
+
+    private ResultActions uploadTo(String club, TestTokens.Login login, String purpose) throws Exception {
+        return mockMvc.perform(multipart("/photos").file(file(TestImages.jpeg(40, 20))).param("purpose", purpose)
+                .param("clubId", club).header(HttpHeaders.AUTHORIZATION, "Bearer " + login.accessToken()));
+    }
+
+    private static void expectInvalid(ResultActions result) throws Exception {
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
     private void assertNotUsable(UUID photo, long owner, PhotoPurpose purpose, Long club) {

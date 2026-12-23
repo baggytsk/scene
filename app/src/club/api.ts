@@ -155,7 +155,7 @@ export function useLeave(clubId: string) {
 export function useUpdateMyClubProfile(clubId: string) {
   const invalidate = useInvalidateClub();
   return useMutation({
-    mutationFn: (body: { nickname?: string; bio?: string }) =>
+    mutationFn: (body: { nickname?: string; bio?: string; photoId?: string; removePhoto?: boolean }) =>
       unwrap(api.PUT('/clubs/{clubId}/members/me/profile', { params: { path: { clubId } }, body })),
     onSuccess: () => invalidate(clubId),
   });

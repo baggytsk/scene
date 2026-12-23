@@ -30,6 +30,7 @@ public final class ConstraintErrorCodes {
             "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT,
             // 다른 행사의 포스터: 서비스가 이 행사의 사진만 다시 쓰게 막지만, 혹시 터지면 쓸 수 없는 사진으로
             "event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE,
+            "post_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE,
             // 같은 사람이 동시에 두 번 신청
             "event_applications_one_applied_idx", ErrorCode.APPLICATION_EXISTS);
 
@@ -136,6 +137,9 @@ public final class ConstraintErrorCodes {
             "post_comments_body_length_check", "post_comments_body_nfc_check", "post_comments_deleted_by_check",
             "post_likes_pkey", "post_likes_post_fkey", "post_likes_membership_fkey",
             "post_comment_likes_pkey", "post_comment_likes_comment_fkey", "post_comment_likes_membership_fkey",
+            // 글 사진 · 동아리 프로필 사진 (V19): 같은 동아리 사진만 PhotoService.use가 붙이고, 장수는 입력 검증이 먼저 막는다
+            "post_photos_pkey", "post_photos_position_key", "post_photos_post_fkey", "post_photos_photo_fkey",
+            "post_photos_position_check", "club_memberships_profile_photo_fkey",
             // 서비스 관리자: 운영 절차로만 넣는다
             "service_admins_pkey", "service_admins_user_id_fkey", "service_admins_granted_by_fkey",
             // 행사 · 검수: 키는 서버가 만들고, 행사 행을 잠근 뒤 확인하며, 값은 입력 검증 · 서비스가 먼저 막는다.

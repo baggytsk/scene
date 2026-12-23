@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { PhotoPager } from '../../../../../PhotoPager';
 import { messageOf } from '../../../../../api/errors';
 import type { components } from '../../../../../api/schema';
 import { useMe } from '../../../../../auth/session';
@@ -23,6 +24,7 @@ export default function PostScreen() {
   const { create, remove, like } = usePostCommentActions(clubId, postId);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [sent, setSent] = useState(0);
+  const failedPhotos = useRef(new Set<string>());
   const [menu, setMenu] = useState(false);
   const board = `/clubs/${clubId}/board` as const;
 
@@ -43,6 +45,12 @@ export default function PostScreen() {
     );
   }
 
+  /** 사진 주소는 길어야 12분 산다. 만료됐으면 글을 다시 받아 새 주소로 연다 (같은 주소로는 한 번만) */
+  const reloadPhotos = (url: string) => {
+    if (failedPhotos.current.has(url)) return;
+    failedPhotos.current.add(url);
+    void post.refetch();
+  };
   const myId = me.data?.publicId;
   const mine = !!myId && p.author.userId === myId;
   const actions = { edit: mine && (p.kind === 'NOTICE' ? canNotice : canWrite), pin: p.kind === 'NOTICE' && canNotice, remove: mine || canNotice };
@@ -80,7 +88,7 @@ export default function PostScreen() {
       />
       <CommentList
         sent={sent}
-        header={<PostBody clubId={clubId} post={p} />}
+        header={<PostBody clubId={clubId} post={p} onPhotoError={reloadPhotos} />}
         items={(comments.data?.items ?? []).map(toItem)}
         empty={comments.data ? '아직 댓글이 없어요' : '댓글을 불러오지 못했어요. 아래로 당겨 다시 불러와 주세요.'}
         refreshing={post.isRefetching || comments.isRefetching}
@@ -97,7 +105,7 @@ export default function PostScreen() {
   );
 }
 
-function PostBody({ clubId, post: p }: { clubId: string; post: PostDetail }) {
+function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: PostDetail; onPhotoError: (url: string) => void }) {
   const { like } = usePostActions(clubId, p.postId);
   const heart = p.likedByMe ? color.danger : color.faint;
   return (
@@ -115,6 +123,7 @@ function PostBody({ clubId, post: p }: { clubId: string; post: PostDetail }) {
         </Card>
       ) : null}
       <Text selectable>{p.body}</Text>
+      <PhotoPager photos={p.photos} label="첨부 사진" onError={onPhotoError} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <Pressable
           accessibilityRole="button"

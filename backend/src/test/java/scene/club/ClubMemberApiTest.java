@@ -3,11 +3,13 @@ package scene.club;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,9 +22,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import scene.TestcontainersConfiguration;
 import scene.auth.ClientType;
 import scene.photo.InMemoryPhotoStorage;
@@ -97,6 +100,59 @@ class ClubMemberApiTest {
     }
 
     // ── 내 동아리 프로필 ──
+
+    @Test
+    void 동아리_프로필_사진은_그_동아리에서만_보이고_안_보내면_그대로이며_빼면_전역으로_돌아간다() throws Exception {
+        TestTokens.Login owner = login(null);
+        String club = club(owner, null);
+        String other = club(owner, null);
+        TestTokens.Login member = login(null);
+        joinAs(club, member, "멤버");
+        joinAs(other, member, "멤버");
+        String first = memberPhoto(club, member);
+        String mine = "$.items[1].profilePhotoThumbUrl";
+
+        profile(member, club, Map.of("photoId", first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.profilePhotoThumbUrl").value(internalThumb(first)));
+        authed(get("/clubs/" + club + "/members"), owner).andExpect(jsonPath(mine).value(internalThumb(first)));
+        authed(get("/clubs/" + other + "/members"), owner).andExpect(jsonPath(mine).doesNotExist());
+        authed(get("/clubs/" + club), member)
+                .andExpect(jsonPath("$.myMembership.profilePhotoThumbUrl").value(internalThumb(first)));
+
+        // 사진을 모르는 옛 앱의 저장 · 같은 사진 다시 저장은 그대로
+        profile(member, club, Map.of("nickname", "23기남진")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.profilePhotoThumbUrl").value(internalThumb(first)));
+        profile(member, club, Map.of("photoId", first)).andExpect(status().isOk());
+        assertThat(photoStatus(first)).isEqualTo("IN_USE");
+
+        String second = memberPhoto(club, member);
+        expectProblem(profile(member, club, Map.of("photoId", second, "removePhoto", true)), 400,
+                "VALIDATION_FAILED");
+        expectProblem(profile(member, other, Map.of("photoId", second)), 400, "PHOTO_NOT_USABLE");
+        expectProblem(profile(owner, club, Map.of("photoId", second)), 400, "PHOTO_NOT_USABLE");
+        profile(member, club, Map.of("photoId", second)).andExpect(status().isOk());
+        assertThat(photoStatus(first)).isEqualTo("DELETED");
+
+        profile(member, club, Map.of("removePhoto", true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.profilePhotoThumbUrl").doesNotExist());
+        assertThat(photoStatus(second)).isEqualTo("DELETED");
+        profile(member, club, Map.of("removePhoto", true)).andExpect(status().isOk());
+    }
+
+    private String memberPhoto(String club, TestTokens.Login login) throws Exception {
+        String body = authed(multipart("/photos").file(new MockMultipartFile("file", "a.jpg", "image/jpeg",
+                TestImages.jpeg(40, 20))).param("purpose", "MEMBER_PROFILE").param("clubId", club), login)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.photoId");
+    }
+
+    private static org.hamcrest.Matcher<String> internalThumb(String photoId) {
+        return org.hamcrest.Matchers.endsWith("/internal/photos/" + photoId + "/thumb.jpg");
+    }
+
+    private String photoStatus(String photoId) {
+        return jdbc.queryForObject("SELECT status FROM photos WHERE public_id = ?::uuid", String.class, photoId);
+    }
 
     @Test
     void 내_동아리_프로필을_바꾸고_비우면_전역_값이_보인다() throws Exception {
@@ -219,7 +275,7 @@ class ClubMemberApiTest {
         return jdbc.queryForObject("SELECT id FROM users WHERE public_id = ?", Long.class, login.userPublicId());
     }
 
-    private ResultActions authed(MockHttpServletRequestBuilder request, TestTokens.Login login) throws Exception {
+    private ResultActions authed(AbstractMockHttpServletRequestBuilder<?> request, TestTokens.Login login) throws Exception {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + login.accessToken()));
     }
 

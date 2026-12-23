@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -158,13 +159,14 @@ export function Field({ label, error, hint, onFocus, onBlur, multiline, ...input
   );
 }
 
-export function Check({ label, checked, onToggle, right }: { label: string; checked: boolean; onToggle: () => void; right?: ReactNode }) {
+export function Check({ label, checked, onToggle, left, right }: { label: string; checked: boolean; onToggle: () => void; left?: ReactNode; right?: ReactNode }) {
   return (
     <View style={styles.checkRow}>
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={styles.checkHit}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={[styles.checkHit, left ? { paddingVertical: space.sm } : null]}>
         <View style={[styles.circle, checked && styles.circleOn]}>
           {checked ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}
         </View>
+        {left}
         <Text style={styles.checkLabel}>{label}</Text>
       </Pressable>
       {right}
@@ -283,7 +285,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 /** 목록 한 줄 */
-export function Row({ title, sub, right, onPress }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, left, right, onPress }: { title: string; sub?: string; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -291,6 +293,7 @@ export function Row({ title, sub, right, onPress }: { title: string; sub?: strin
       style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
       disabled={!onPress}
     >
+      {left}
       <View style={styles.rowText}>
         <Text style={type.rowTitle} numberOfLines={1}>
           {title}
@@ -303,6 +306,20 @@ export function Row({ title, sub, right, onPress }: { title: string; sub?: strin
       </View>
       {right ?? (onPress ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null)}
     </Pressable>
+  );
+}
+
+/** 동그란 프로필 사진. 없거나 못 불러오면 닉네임 첫 글자. 옆에 이름이 있으므로 화면 낭독은 건너뛴다 */
+export function Avatar({ uri, name, size: d = size.avatar }: { uri?: string | null; name: string; size?: number }) {
+  const [failed, setFailed] = useState<string>();
+  const round = { width: d, height: d, borderRadius: radius.pill, backgroundColor: color.fillStrong };
+  if (uri && uri !== failed) {
+    return <Image source={{ uri }} onError={() => setFailed(uri)} accessible={false} style={round} />;
+  }
+  return (
+    <View aria-hidden style={[round, { alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={[d > size.avatar ? type.title : type.bodyStrong, { color: color.subOnFill }]}>{[...name][0] ?? ''}</Text>
+    </View>
   );
 }
 

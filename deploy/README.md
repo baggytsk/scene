@@ -1,6 +1,6 @@
 # 운영 배포
 
-Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app`(Spring Boot) · `web`(Caddy — HTTPS, 웹 앱, 약관). 사진 · DB 덤프는 S3, 공개 사진은 CloudFront.
+Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app`(Spring Boot) · `web`(Caddy — HTTPS, 웹 앱, 약관). 사진 · DB 덤프는 S3, 사진은 CloudFront(동아리 내부 사진은 서명 주소로만).
 
 | 주소 | 가는 곳 |
 |---|---|
@@ -34,6 +34,7 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_AUTH_TOKEN_SECRET` | 예 | Base64 32바이트 이상. 바꾸면 모두 로그아웃 |
 | `SCENE_KAKAO_CLIENT_ID` · `SCENE_KAKAO_CLIENT_SECRET` | 예 | 카카오 앱 키 |
 | `SCENE_PHOTOS_BUCKET` · `SCENE_PHOTOS_CDN_URL` | 예 | S3 버킷 이름 · CloudFront 주소 |
+| `SCENE_PHOTOS_SIGN_KEY_ID` · `SCENE_PHOTOS_SIGN_PRIVATE_KEY` | 예 | 동아리 내부 사진 서명: CloudFront 공개 키 ID · RSA 개인 키(PKCS#8 DER을 Base64 한 줄로) |
 | `SCENE_SHARE_ANDROID_CERT_SHA256` | 예 | 업로드 키 · Play 앱 서명 키 SHA-256 (쉼표). **정식 앱을 폰에 깔기 전에** |
 | `SCENE_PUSH_EXPO_ENABLED` | 예 | `true` |
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |

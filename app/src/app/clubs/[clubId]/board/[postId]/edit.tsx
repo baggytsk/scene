@@ -34,11 +34,12 @@ function Edit({ clubId, post }: { clubId: string; post: PostDetail }) {
   const { update } = usePostActions(clubId, post.postId);
   return (
     <PostForm
+      clubId={clubId}
       heading={opened.kind === 'NOTICE' ? '공지 수정' : '글 수정'}
       submitLabel="저장"
       post={opened}
-      onSubmit={async ({ title, body, schedule }) => {
-        await update.mutateAsync({ title, body, schedule });
+      onSubmit={async ({ title, body, schedule, photoIds }) => {
+        await update.mutateAsync({ title, body, schedule, photoIds });
         return () => goBackOr(`/clubs/${clubId}/board/${post.postId}`);
       }}
     />

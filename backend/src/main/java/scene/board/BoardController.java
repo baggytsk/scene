@@ -5,7 +5,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import org.hibernate.validator.constraints.UniqueElements;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -55,7 +57,8 @@ class BoardController {
     ResponseEntity<PostDetail> create(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody NewPostRequest body) {
         PostDetail created = posts.create(clubId, user.userId(), new PostService.NewPost(body.kind(), body.title(),
-                body.body(), Boolean.TRUE.equals(body.pinned()), schedule(body.schedule())));
+                body.body(), Boolean.TRUE.equals(body.pinned()), schedule(body.schedule()),
+                body.photoIds() == null ? List.of() : body.photoIds()));
         return ResponseEntity.created(URI.create("/clubs/" + clubId + "/posts/" + created.postId())).body(created);
     }
 
@@ -64,7 +67,7 @@ class BoardController {
     PostDetail update(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID postId,
             @Valid @RequestBody PostEditRequest body) {
         return posts.update(clubId, user.userId(), postId,
-                new PostService.PostEdit(body.title(), body.body(), schedule(body.schedule())));
+                new PostService.PostEdit(body.title(), body.body(), schedule(body.schedule()), body.photoIds()));
     }
 
     /** 작성자 · 공지 작성 권한자 */
@@ -164,7 +167,8 @@ class BoardController {
             @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") String title,
             @NotNull @Size(min = 1, max = 5000) String body,
             @Nullable Boolean pinned,
-            @Nullable @Valid ScheduleRequest schedule) {
+            @Nullable @Valid ScheduleRequest schedule,
+            @Nullable @Size(max = 10) @UniqueElements List<@NotNull UUID> photoIds) {
 
         NewPostRequest {
             title = ProfileText.clean(title);
@@ -172,10 +176,12 @@ class BoardController {
         }
     }
 
+    /** {@code photoIds}를 안 보내면 사진은 그대로, 빈 목록이면 모두 뺀다 */
     record PostEditRequest(
             @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") String title,
             @NotNull @Size(min = 1, max = 5000) String body,
-            @Nullable @Valid ScheduleRequest schedule) {
+            @Nullable @Valid ScheduleRequest schedule,
+            @Nullable @Size(max = 10) @UniqueElements List<@NotNull UUID> photoIds) {
 
         PostEditRequest {
             title = ProfileText.clean(title);
