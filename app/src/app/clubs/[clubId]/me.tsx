@@ -6,7 +6,7 @@ import { useMe } from '../../../auth/session';
 import { useClub, useUpdateMyClubProfile } from '../../../club/api';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../photo';
 import { PhotoCircle } from '../../../PhotoCircle';
-import { Button, ErrorText, Field, Header, Loading, Screen, Sub } from '../../../ui/kit';
+import { Button, ErrorText, Field, Header, Loading, Note, Screen } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
@@ -84,14 +84,14 @@ export default function MyClubProfile() {
         scroll.typing ? undefined : (
           <>
             <ErrorText>{errors.form}</ErrorText>
-            <Button label="저장" onPress={submit} busy={busy} />
+            <Button label="저장하기" onPress={submit} busy={busy} />
           </>
         )
       }
     >
       <Header title="동아리 프로필" />
       <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
-        <Sub>{`${club.data?.name ?? '이 동아리'}에서만 보여요. 비우면 내 프로필을 써요.`}</Sub>
+        <Note>{`${club.data?.name ?? '이 동아리'}에서만 보여요. 비우면 내 프로필을 써요.`}</Note>
         <PhotoCircle
           uri={clubPhoto ?? me.data?.profilePhoto?.thumbUrl}
           name={nickname.trim() || me.data?.nickname || ''}

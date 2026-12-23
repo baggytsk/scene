@@ -5,7 +5,8 @@ import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyPosts, type MyPostType } from '../../board/api';
 import { ago } from '../../reservation/seoul';
-import { Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../../ui/kit';
+import { ListLoading } from '../../ui/blocks';
+import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../../ui/kit';
 
 const TYPES = [
   { value: 'WRITTEN', label: '내가 쓴 글' },
@@ -35,7 +36,7 @@ function MyPosts() {
       <Header title="내 글 활동" />
       <Segmented options={TYPES} value={kind} onChange={setKind} />
       {mine.isPending ? (
-        <Loading />
+        <ListLoading what="글을" />
       ) : !mine.data ? (
         <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
       ) : (
@@ -43,10 +44,10 @@ function MyPosts() {
           data={mine.data.pages.flatMap((p) => p.items)}
           keyExtractor={(m) => m.post.postId}
           renderItem={({ item: { club, post } }) => (
-            <Row title={post.title} sub={[club.name, ago(post.createdAt), post.commentCount ? `댓글 ${post.commentCount}` : undefined].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${club.clubId}/board/${post.postId}`)} />
+            <Row title={post.title} sub={[club.name, ago(post.createdAt), post.commentCount ? `댓글 ${post.commentCount}개` : undefined].filter(Boolean).join(', ')} right={post.kind === 'NOTICE' ? <Badge label="공지" /> : undefined} onPress={() => router.push(`/clubs/${club.clubId}/board/${post.postId}`)} />
           )}
           onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
-          ListEmptyComponent={<Empty>{EMPTY[kind]}</Empty>}
+          ListEmptyComponent={<Empty title={EMPTY[kind]}>동아리 게시판의 글이 여기에 모여요.</Empty>}
           ListFooterComponent={mine.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={mine.isRefetching && !mine.isFetchingNextPage}
           onRefresh={() => void mine.refetch()}

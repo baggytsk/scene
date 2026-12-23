@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
-import { Badge, Button, Empty, Icon, Text, TextInput, confirm } from '../ui/kit';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { Badge, Empty, Icon, Text, TextInput, confirm } from '../ui/kit';
 import { ago } from '../reservation/seoul';
 import { color, radius, size, space, type } from '../ui/tokens';
 
@@ -66,27 +66,30 @@ function CommentRow({ comment, onReply, onLike, onDelete }: Actions & { comment:
     return <Text style={{ color: color.sub }}>삭제된 댓글이에요</Text>;
   }
   const remove = async () => {
-    if (await confirm('댓글을 지울까요?', '지우면 되돌릴 수 없어요.', '지우기')) {
+    if (await confirm('댓글을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', '삭제하기')) {
       onDelete(comment);
     }
   };
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Text style={type.labelStrong}>{comment.name ?? '(탈퇴한 회원)'}</Text>
+        <Text style={[type.rowTitle, { flexShrink: 1 }]} numberOfLines={1}>
+          {comment.name ?? '(탈퇴한 회원)'}
+        </Text>
         {comment.tag ? <Badge label={comment.tag} /> : null}
-        <Text style={[type.caption, { color: color.sub }]}>{ago(comment.createdAt)}</Text>
-      </View>
-      <Text>{comment.body}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <View style={{ flex: 1 }} />
         <Action
           name={`좋아요 ${comment.likeCount}개${comment.likedByMe ? ', 누름' : ''}`}
-          label={`${comment.likedByMe ? '좋아요 취소' : '좋아요'}${comment.likeCount ? ` ${comment.likeCount}` : ''}`}
+          label={comment.likeCount ? `좋아요 ${comment.likeCount}` : '좋아요'}
           strong={comment.likedByMe}
           onPress={onLike && (() => onLike(comment))}
         />
+      </View>
+      <Text style={[type.note, { color: color.sub }]}>{comment.body}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <Text style={[type.tinySub, { color: color.sub }]}>{ago(comment.createdAt)}</Text>
         {onReply ? <Action label="답글" onPress={() => onReply(comment)} /> : null}
-        {comment.removable ? <Action label="지우기" onPress={remove} /> : null}
+        {comment.removable ? <Action label="삭제" onPress={remove} /> : null}
       </View>
     </View>
   );
@@ -95,7 +98,7 @@ function CommentRow({ comment, onReply, onLike, onDelete }: Actions & { comment:
 function Action({ label, name, strong, onPress }: { label: string; name?: string; strong?: boolean; onPress?: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} disabled={!onPress} onPress={onPress} hitSlop={8} style={{ minHeight: 28, justifyContent: 'center' }}>
-      <Text style={[strong ? type.labelStrong : type.label, { color: strong ? color.text : color.sub }]}>{label}</Text>
+      <Text style={[type.captionStrong, { color: strong ? color.text : color.sub }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -131,9 +134,18 @@ export function CommentInput({ replyTo, onCancelReply, onSend }: { replyTo: Comm
           onChangeText={setBody}
           maxLength={MAX}
           multiline
-          style={{ flex: 1, minHeight: size.button, maxHeight: 120, borderRadius: radius.lg, backgroundColor: color.fill, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg }}
+          rows={1}
+          style={{ flex: 1, minHeight: size.buttonMd, maxHeight: 120, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 14, fontSize: type.label.fontSize }}
         />
-        <Button label="등록" onPress={send} busy={busy} disabled={!body.trim()} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !body.trim() || busy, busy }}
+          disabled={!body.trim() || busy}
+          onPress={send}
+          style={{ minWidth: size.button, height: size.buttonMd, borderRadius: radius.field, alignItems: 'center', justifyContent: 'center', backgroundColor: body.trim() ? color.primary : color.fillStrong }}
+        >
+          {busy ? <ActivityIndicator color={color.onPrimary} /> : <Text style={[type.labelStrong, { color: body.trim() ? color.onPrimary : color.sub }]}>전송</Text>}
+        </Pressable>
       </View>
     </View>
   );

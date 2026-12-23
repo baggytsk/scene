@@ -5,12 +5,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe, useRefreshMe } from '../../../auth/session';
-import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail, type Ticket } from '../../../event/api';
+import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail } from '../../../event/api';
 import { isFull, priceLabel, seatLabel } from '../../../event/codes';
 import { askAfterAction } from '../../../notification/push';
-import { Badge, Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, Icon, Label, Loading, Screen, Sub, Text, Title, goBackOr, notify } from '../../../ui/kit';
+import { Finished, RadioCard } from '../../../ui/blocks';
+import { Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, Label, Loading, Note, Screen, Text, goBackOr, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
-import { color, radius, space, type } from '../../../ui/tokens';
+import { color, radius, size, space, type } from '../../../ui/tokens';
 
 /** S-27 행사 신청 → ST-05 완료 */
 export default function ApplyEvent() {
@@ -24,15 +25,15 @@ export default function ApplyEvent() {
   if (me.isPending || event.isPending || (me.data && form.isPending)) return <Loading />;
   if (paid !== null) {
     return (
-      <Screen footer={<Button label="내 신청 보기" onPress={() => router.replace('/me/applications')} />}>
-        <Header title="" onBack={back} />
-        <View style={{ paddingTop: 96, gap: space.sm }}>
-          <View style={{ alignSelf: 'center', width: 72, height: 72, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg }}>
-            <Icon name="check" size={32} />
-          </View>
-          <Title>신청이 완료됐어요</Title>
-          <Sub>{paid ? '입금 확인은 주최자가 해요. 신청 내역은 마이에서 볼 수 있어요.' : '신청 내역은 마이에서 볼 수 있어요.'}</Sub>
-        </View>
+      <Screen
+        footer={
+          <>
+            <Button variant="plain" label="행사 둘러보기" onPress={() => router.dismissTo('/events')} />
+            <Button label="내 신청 보기" onPress={() => router.replace('/me/applications')} />
+          </>
+        }
+      >
+        <Finished title={paid ? '신청이 접수됐어요' : '신청이 완료됐어요'}>{paid ? '입금 확인은 주최자가 해요. 신청 내역은 마이에서 볼 수 있어요.' : '신청 내역은 마이에서 볼 수 있어요.'}</Finished>
       </Screen>
     );
   }
@@ -40,7 +41,7 @@ export default function ApplyEvent() {
     return (
       <Screen footer={<Button label="로그인하고 신청하기" onPress={() => loginThenReturn(`/events/${eventId}`)} />}>
         <Header title="행사 신청" onBack={back} />
-        <Empty>로그인하면 신청할 수 있어요</Empty>
+        <Empty title="로그인하면 신청할 수 있어요" />
       </Screen>
     );
   }
@@ -51,7 +52,7 @@ export default function ApplyEvent() {
     return (
       <Screen>
         <Header title="행사 신청" onBack={back} />
-        {gone ? <Empty>신청할 수 없는 행사예요</Empty> : <ErrorState message={messageOf(error)} onRetry={() => void (event.error ? event.refetch() : form.refetch())} />}
+        {gone ? <Empty title="신청할 수 없는 행사예요" /> : <ErrorState message={messageOf(error)} onRetry={() => void (event.error ? event.refetch() : form.refetch())} />}
       </Screen>
     );
   }
@@ -78,7 +79,7 @@ function Gate(props: Props) {
   return blocked ? (
     <Screen footer={<Button variant="secondary" label="행사로 돌아가기" onPress={onBack} />}>
       <Header title="행사 신청" onBack={onBack} />
-      <Empty>{blocked}</Empty>
+      <Empty title={blocked} />
     </Screen>
   ) : (
     <ApplyForm {...props} />
@@ -168,6 +169,8 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
     }
   };
 
+  // 버튼을 켜는 데 모자란 것 (나머지 칸은 누른 다음 알려 준다)
+  const waiting = paid && !deposited ? (agreed ? '입금' : '입금과 동의') : agreed ? undefined : '동의';
   const problems = Object.values(errors).some(Boolean);
   return (
     <Screen
@@ -175,7 +178,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
         scroll.typing ? undefined : (
           <>
             <ErrorText>{errors.form ?? (problems ? '확인할 곳이 있어요' : undefined)}</ErrorText>
-            <Button label="신청하기" onPress={submit} busy={apply.isPending} />
+            <Button label={waiting ? `${waiting} 후 신청하기` : '신청하기'} disabled={!!waiting} onPress={submit} busy={apply.isPending} />
           </>
         )
       }
@@ -184,9 +187,11 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
           {form.tickets.map((t) => (
-            <TicketRow
+            <RadioCard
               key={t.ticketId}
-              ticket={t}
+              title={`${t.name}, ${priceLabel(t.price)}`}
+              sub={isFull(t) ? '정원이 다 찼어요' : seatLabel(t)}
+              disabled={isFull(t)}
               on={t.ticketId === picked}
               onPress={() => {
                 setPicked(t.ticketId);
@@ -232,18 +237,20 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
                 await Clipboard.setStringAsync(form.bankAccount!.accountNumber);
                 notify('계좌번호를 복사했어요', form.bankAccount!.accountNumber);
               }}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md, backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl }}
             >
               <View style={{ flex: 1, gap: space.xs }}>
-                <Text style={type.bodyStrong}>{`${form.bankAccount.bankName} ${form.bankAccount.accountNumber}, ${form.bankAccount.accountHolder}`}</Text>
+                <Text style={type.rowTitle}>{`${form.bankAccount.bankName} ${form.bankAccount.accountNumber}, ${form.bankAccount.accountHolder}`}</Text>
                 <CardSub>{`${priceLabel(ticket.price)}을 입금해 주세요`}</CardSub>
               </View>
-              <Badge label="복사" />
+              <View style={{ width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fillStrong, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={type.tiny}>복사</Text>
+              </View>
             </Pressable>
             <Field onFocus={scroll.onFocus} label="입금자명" value={depositor} onChangeText={(v) => { setDepositor(v); clear('depositorName'); }} error={errors.depositorName} maxLength={30} />
             <Check label="입금했습니다" checked={deposited} onToggle={() => { setDeposited(!deposited); clear('depositConfirmed'); }} />
             <ErrorText>{errors.depositConfirmed}</ErrorText>
-            <Sub>돈은 주최자에게 바로 가요. 입금 확인과 환불은 주최자가 해요.</Sub>
+            <Note>돈은 주최자에게 바로 가요. 입금 확인과 환불은 주최자가 해요.</Note>
           </View>
         ) : null}
         <Consent form={form} paid={paid} agreed={agreed} onToggle={() => { setAgreed(!agreed); clear('agreed'); }} />
@@ -261,7 +268,7 @@ function Consent({ form, paid, agreed, onToggle }: { form: ApplicationForm; paid
   const items = ['닉네임', '실명', form.collectContact && '연락처', form.collectAffiliation && '소속', paid && '입금자명', form.questions.length > 0 && '질문의 답'].filter(Boolean).join(' · ');
   return (
     <View style={{ gap: space.sm }}>
-      <Check label="개인정보 제3자 제공 동의 (필수)" checked={agreed} onToggle={onToggle} />
+      <Check label="개인정보 제3자 제공 동의 (필수)" sub="주최자에게, 행사 뒤 30일까지" checked={agreed} onToggle={onToggle} />
       <Card>
         <CardSub>받는 사람: 이 행사의 주최자</CardSub>
         <CardSub>쓰는 곳: 신청 확인 · 행사 운영 · 연락</CardSub>
@@ -270,28 +277,5 @@ function Consent({ form, paid, agreed, onToggle }: { form: ApplicationForm; paid
         <CardSub>동의하지 않을 수 있지만, 그러면 신청할 수 없어요.</CardSub>
       </Card>
     </View>
-  );
-}
-
-/** 신청 종류 하나 (라디오 카드) */
-function TicketRow({ ticket: t, on, onPress }: { ticket: Ticket; on: boolean; onPress: () => void }) {
-  const full = isFull(t);
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on, disabled: full }}
-      accessibilityLabel={`${t.name}, ${priceLabel(t.price)}, ${seatLabel(t)}`}
-      disabled={full}
-      onPress={onPress}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg, backgroundColor: on ? color.fill : color.bg, opacity: full ? 0.4 : 1 }}
-    >
-      <View style={{ width: 24, height: 24, borderRadius: radius.pill, borderWidth: 1.5, borderColor: color.faint, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' }}>
-        {on ? <View style={{ width: 14, height: 14, borderRadius: radius.pill, backgroundColor: color.primary }} /> : null}
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={type.bodyStrong}>{`${t.name}, ${priceLabel(t.price)}`}</Text>
-        <Text style={[type.rowSub, { color: color.sub }]}>{seatLabel(t)}</Text>
-      </View>
-    </Pressable>
   );
 }

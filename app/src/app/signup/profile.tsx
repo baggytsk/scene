@@ -91,7 +91,7 @@ export default function Profile() {
   };
 
   return (
-    <Screen footer={<Button label="다음" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
+    <Screen footer={<Button label="다음, 동아리 연결" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
       <Header title="프로필 입력" right={<HeaderNote>2 / 3</HeaderNote>} />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
         <Title>어떻게 불러드릴까요?</Title>

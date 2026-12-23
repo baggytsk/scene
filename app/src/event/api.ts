@@ -1,9 +1,9 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
 import { unwrap } from '../club/api';
 import type { Genre } from '../club/codes';
-import { addDays } from '../reservation/seoul';
+import { addDays, todaySeoul } from '../reservation/seoul';
 import type { EventKind } from './codes';
 
 export type EventCard = components['schemas']['EventCard'];
@@ -156,6 +156,25 @@ export function useClubEvents(clubId: string, when: When, enabled: boolean) {
   });
 }
 
+/** 이 동아리가 여는 다가오는 공개 행사 (앞으로 42일). 누구나 볼 수 있는 행사 목록에서 고른다 */
+export function useEventsOfClub(clubId: string) {
+  const list = useEventWindow(todaySeoul(), MAX_DAYS, ANY);
+  return { items: (list.data?.items ?? []).filter((e) => e.host.club?.clubId === clubId) };
+}
+
+const MAX_DAYS = 42;
+const ANY: EventFilter = { kinds: [], genres: [] };
+
+/** 동아리 여러 곳의 행사를 한꺼번에 (내가 연 행사의 '동아리 명의') */
+export function useEventsOfClubs(clubIds: string[], when: When) {
+  return useQueries({
+    queries: clubIds.map((clubId) => ({
+      queryKey: eventKeys.club(clubId, when),
+      queryFn: () => unwrap(api.GET('/clubs/{clubId}/events', { params: { path: { clubId }, query: { when } } })),
+    })),
+  });
+}
+
 // ── 신청 양식 · 신청 · 명단 ──
 
 /** 종류 · 질문 · 받을 정보 · 계좌 (로그인 회원) */
@@ -223,10 +242,11 @@ export function useRoster(eventId: string, enabled: boolean) {
 
 // ── 댓글 ──
 
-export function useEventComments(eventId: string) {
+export function useEventComments(eventId: string, enabled = true) {
   return useQuery({
     queryKey: eventKeys.comments(eventId),
     queryFn: () => unwrap(api.GET('/events/{eventId}/comments', { params: { path: { eventId } } })),
+    enabled,
   });
 }
 

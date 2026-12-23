@@ -36,7 +36,7 @@ export default function ApplicationFormScreen() {
         {broken ? (
           <ErrorState message={messageOf(error)} onRetry={() => void (event.error ? event.refetch() : form.refetch())} />
         ) : (
-          <Empty>{over ? '취소됐거나 끝난 행사라 고칠 수 없어요' : '관리할 수 없는 행사예요'}</Empty>
+          <Empty title={over ? '취소됐거나 끝난 행사라 고칠 수 없어요' : '관리할 수 없는 행사예요'} />
         )}
       </Screen>
     );

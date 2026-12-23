@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import { messageOf } from '../api/errors';
-import { Empty, ErrorText, Header, Loading, Screen } from '../ui/kit';
+import { Finished } from '../ui/blocks';
+import { ErrorText, Header, Loading, Screen } from '../ui/kit';
 import { isOwner, myPermissions, useClub, type ClubPreview } from './api';
 import type { Permission } from './codes';
 
@@ -38,7 +39,7 @@ export function ManageScreen({
     <Screen footer={club.data && allowed ? footer : undefined}>
       <Header title={title} right={club.data && allowed ? right : undefined} />
       {club.error ? <ErrorText>{messageOf(club.error)}</ErrorText> : null}
-      {club.data && !allowed ? <Empty>이 화면을 쓸 권한이 없어요</Empty> : null}
+      {club.data && !allowed ? <Finished icon="lock" title={need === 'owner' ? '소유자만 볼 수 있어요' : '운영진만 볼 수 있어요'}>이 화면을 쓰는 역할이 있어야 해요.</Finished> : null}
       {club.data && allowed ? children : null}
     </Screen>
   );

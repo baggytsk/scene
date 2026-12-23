@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
-import { covers, useAssignRoles, useKick, useMembers, useRoles, type Member } from '../../../../club/api';
+import { covers, useAssignRoles, useMembers, useRoles, type Member } from '../../../../club/api';
+import { lockedReason, memberName } from '../../../../club/members';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Avatar, Button, Check, Chip, Empty, ErrorText, SearchField, Sub, Text, confirm, notify } from '../../../../ui/kit';
+import { ListLoading } from '../../../../ui/blocks';
+import { Avatar, Button, Check, Chip, Empty, ErrorText, Label, SearchField, Sub, Text, notify } from '../../../../ui/kit';
 import { color, space } from '../../../../ui/tokens';
 
 /**
- * 부원 관리: 여러 명 골라 역할 지정 · 한 명 강퇴.
+ * 부원 관리: 여러 명 골라 역할 지정 (한 명씩은 부원 상세에서).
  * 서버는 한 명이라도 규칙에 걸리면 전부 실패하므로, 바꿀 수 없는 부원 · 역할은 고르기 전에 흐린다
  */
 export default function ManageMembers() {
@@ -17,7 +19,6 @@ export default function ManageMembers() {
   const members = useMembers(clubId);
   const roles = useRoles(clubId);
   const assign = useAssignRoles(clubId);
-  const kick = useKick(clubId);
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [roleId, setRoleId] = useState<string>();
@@ -28,19 +29,12 @@ export default function ManageMembers() {
     [roles.data],
   );
 
-  /** 고를 수 없는 이유. 없으면 고를 수 있음 */
-  const blocked = (m: Member): string | undefined => {
-    if (m.userId === me.data?.publicId) return '나';
-    if (m.owner) return '소유자';
-    if (!owner && !covers(perms, rolePerms.get(m.role.roleId))) return '내게 없는 권한을 가진 역할';
-    return undefined;
-  };
+  const blocked = (m: Member) => lockedReason(m, { userId: me.data?.publicId, owner, perms }, rolePerms.get(m.role.roleId));
 
   const word = q.trim().toLowerCase();
   const list = (members.data?.items ?? []).filter(
     (m) => !word || m.nickname.toLowerCase().includes(word) || m.realName?.toLowerCase().includes(word),
   );
-  const chosen = (members.data?.items ?? []).filter((m) => picked.has(m.userId));
 
   const toggle = (userId: string) =>
     setPicked((s) => {
@@ -61,20 +55,8 @@ export default function ManageMembers() {
     }
   };
 
-  const doKick = async () => {
-    const target = chosen[0];
-    if (!(await confirm('강퇴할까요?', `${target.nickname}님을 동아리에서 내보냅니다. 다시 신청하면 '이전에 강퇴됨'이 보여요.`, '강퇴'))) return;
-    setError(undefined);
-    try {
-      await kick.mutateAsync(target.userId);
-      setPicked(new Set());
-    } catch (e) {
-      setError(messageOf(e));
-    }
-  };
-
   return (
-    <ManageScreen title="부원 관리" club={club} need="MEMBER_MANAGE">
+    <ManageScreen title="여러 명 역할 바꾸기" club={club} need="MEMBER_MANAGE">
       <SearchField
         value={q}
         onChangeText={setQ}
@@ -88,7 +70,7 @@ export default function ManageMembers() {
         renderItem={({ item }) => {
           const why = blocked(item);
           const photo = <Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />;
-          const name = item.realName ? `${item.nickname} (${item.realName})` : item.nickname;
+          const name = memberName(item);
           return why ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, opacity: 0.4 }}>
               {photo}
@@ -101,11 +83,11 @@ export default function ManageMembers() {
             <Check left={photo} label={name} checked={picked.has(item.userId)} onToggle={() => toggle(item.userId)} right={<Sub>{item.role.name}</Sub>} />
           );
         }}
-        ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
+        ListEmptyComponent={members.isPending ? <ListLoading what="부원을" left="round" /> : <Empty title="찾는 부원이 없어요" />}
         keyboardShouldPersistTaps="handled"
       />
       <View style={{ gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: color.line }}>
-        <Sub>{picked.size}명 고름, 바꿀 역할</Sub>
+        <Label>바꿀 역할</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(roles.data?.items ?? []).map((r) => (
             <Chip
@@ -117,8 +99,7 @@ export default function ManageMembers() {
             />
           ))}
         </View>
-        <Button label="역할 지정" onPress={doAssign} busy={assign.isPending} disabled={!picked.size || !roleId} />
-        {picked.size === 1 ? <Button variant="plain" label={`${chosen[0]?.nickname ?? ''} 강퇴`} onPress={doKick} busy={kick.isPending} /> : null}
+        <Button label={picked.size ? `${picked.size}명 역할 바꾸기` : '역할 바꾸기'} onPress={doAssign} busy={assign.isPending} disabled={!picked.size || !roleId} />
       </View>
     </ManageScreen>
   );

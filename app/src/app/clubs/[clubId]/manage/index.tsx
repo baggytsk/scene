@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { canManage, useApplicants } from '../../../../club/api';
+import { LeaveRow } from '../../../../club/LeaveRow';
 import { useManaged } from '../../../../club/manage';
 import { usePendingReservations } from '../../../../reservation/api';
-import { Empty, ErrorText, Header, InfoRow, Loading, Screen, Section } from '../../../../ui/kit';
+import { Finished } from '../../../../ui/blocks';
+import { ErrorText, Header, InfoRow, Loading, Screen, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
 
 /** S-42 동아리 관리. 내 권한에 맞는 항목만 보인다 */
@@ -24,7 +26,7 @@ export default function Manage() {
     <Screen>
       <Header title="동아리 관리" />
       <ErrorText>{club.error ? messageOf(club.error) : undefined}</ErrorText>
-      {club.data && !canManage(club.data) ? <Empty>관리 권한이 없어요</Empty> : null}
+      {club.data && !canManage(club.data) ? <Finished icon="lock" title="운영진만 볼 수 있어요">동아리를 관리하는 역할이 있어야 해요.</Finished> : null}
       {club.data && canManage(club.data) ? (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           {members ? (
@@ -32,7 +34,8 @@ export default function Manage() {
               <Section title="멤버" />
               <InfoRow label="가입 승인" badge={waiting ? String(waiting) : undefined} onPress={go('applications')} />
               <InfoRow label="역할, 권한 설정" onPress={go('roles')} />
-              <InfoRow label="부원 관리" onPress={go('members')} />
+              <InfoRow label="부원 목록" badge={`${club.data.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/members`)} />
+              <InfoRow label="여러 명 역할 바꾸기" onPress={go('members')} />
               <InfoRow label="가입 방식" value={club.data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요'} onPress={go('join')} />
               <InfoRow label="기록" onPress={go('history')} />
             </View>
@@ -55,12 +58,18 @@ export default function Manage() {
               ) : null}
             </View>
           ) : null}
-          {owner ? (
-            <View>
-              <InfoRow label="소유자 넘기기" onPress={go('transfer')} />
-              <InfoRow danger label="동아리 삭제" onPress={go('delete')} />
-            </View>
-          ) : null}
+          <View>
+            <Section title="동아리 설정" />
+            {perms.has('CLUB_MANAGE') ? <InfoRow label="모집 상태" value={club.data.recruiting ? '모집 중' : '모집 마감'} onPress={go('recruiting')} /> : null}
+            {owner ? (
+              <>
+                <InfoRow label="소유자 이전" onPress={go('transfer')} />
+                <InfoRow danger label="동아리 삭제" onPress={go('delete')} />
+              </>
+            ) : (
+              <LeaveRow clubId={clubId} />
+            )}
+          </View>
         </ScrollView>
       ) : null}
     </Screen>

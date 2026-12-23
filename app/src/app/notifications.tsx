@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, FlatList } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
 import { ago } from '../reservation/seoul';
-import { Button, Empty, ErrorState, Header, Loading, Row, RowNote, Screen, notify } from '../ui/kit';
+import { IconCircle, ListLoading } from '../ui/blocks';
+import { Button, Empty, ErrorState, Header, Icon, Loading, Screen, Text, notify, type IconName } from '../ui/kit';
+import { color, size, space, type } from '../ui/tokens';
 
 /** 알림함 '내 알림' (FN-6). 열면 맨 위 알림까지 읽음 */
 export default function Notifications() {
@@ -49,20 +51,25 @@ export default function Notifications() {
   };
 
   const renderItem = ({ item }: { item: NotificationItem }) => (
-    <Row
-      title={item.body}
-      lines={3}
-      sub={`${item.club?.name ?? item.title}, ${ago(item.createdAt)}`}
-      right={item.read ? null : <RowNote>새 알림</RowNote>}
-      onPress={() => open(item)}
-    />
+    <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+      <IconCircle icon={iconOf(item.type)} on={!item.read} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={type.bodyStrong} numberOfLines={3}>
+          {item.body}
+        </Text>
+        <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={1}>
+          {[item.read ? undefined : '새 알림', item.club?.name ?? item.title, ago(item.createdAt)].filter(Boolean).join(', ')}
+        </Text>
+      </View>
+      <Icon name="next" size={size.iconSm} color={color.faint} />
+    </Pressable>
   );
 
   return (
     <Screen>
       <Header title="알림" />
       {list.isPending ? (
-        <Loading />
+        <ListLoading what="알림을" left="round" />
       ) : list.isError ? (
         <ErrorState message={messageOf(list.error)} onRetry={() => void list.refetch()} />
       ) : (
@@ -71,7 +78,7 @@ export default function Notifications() {
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-          ListEmptyComponent={<Empty title="새 알림이 없어요">승인 결과나 공지가 오면 알려드릴게요.</Empty>}
+          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button variant="secondary" label="알림 설정 보기" onPress={() => router.navigate('/my')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}
@@ -80,3 +87,16 @@ export default function Notifications() {
     </Screen>
   );
 }
+
+/** 종류별 아이콘 */
+function iconOf(kind: NotificationItem['type']): IconName {
+  if (kind.startsWith('CLUB_')) return 'club';
+  if (kind.startsWith('EVENT_')) return kind.includes('COMMENT') ? 'comment' : 'ticket';
+  if (kind.startsWith('NOTICE_')) return 'megaphone';
+  if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';
+  return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' ? 'clock' : 'events';
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+});

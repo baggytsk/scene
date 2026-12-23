@@ -5,8 +5,8 @@ import { View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
 import { hasPage, useTerms } from '../../auth/terms';
-import { Button, Check, ErrorState, Header, HeaderNote, Loading, Screen, Text, Title, confirm } from '../../ui/kit';
-import { color, space, type } from '../../ui/tokens';
+import { Button, Check, ErrorState, Header, HeaderNote, Loading, Note, Screen, Title, confirm } from '../../ui/kit';
+import { space } from '../../ui/tokens';
 
 /** S-03 약관 동의 (가입 1/3). 목록 · 버전은 서버가 정한다. 동그라미는 동의, 글은 약관 전문 */
 export default function Terms() {
@@ -43,10 +43,10 @@ export default function Terms() {
   };
 
   return (
-    <Screen footer={<Button label="다음" onPress={next} disabled={!requiredDone} />}>
+    <Screen footer={<Button label="다음, 프로필 입력" onPress={next} disabled={!requiredDone} />}>
       <Header title="약관 동의" onBack={leave} right={<HeaderNote>1 / 3</HeaderNote>} />
       <Title>동의가 필요해요</Title>
-      <View style={{ gap: 10, paddingTop: space.md }}>
+      <View style={{ gap: 9, paddingTop: space.md }}>
         <Check label="전체 동의" checked={all} onToggle={() => setChecked(all ? new Set() : new Set(items.map((t) => t.type)))} />
         {items.map((t) => (
           <Check
@@ -58,7 +58,7 @@ export default function Terms() {
           />
         ))}
       </View>
-      {items.some((t) => hasPage(t.url)) ? <Text style={[type.rowSub, { color: color.sub }]}>항목을 누르면 약관 전문을 볼 수 있어요.</Text> : null}
+      {items.some((t) => hasPage(t.url)) ? <Note>체크는 왼쪽 원을, 전문은 항목 이름을 눌러 볼 수 있어요.</Note> : null}
     </Screen>
   );
 }

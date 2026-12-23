@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
-import { Button, ErrorText, Field, PickRow, SheetRow, Text } from '../ui/kit';
-import { color, space, type } from '../ui/tokens';
+import { Button, ErrorText, Field, Note, PickRow, SheetRow } from '../ui/kit';
+import { space } from '../ui/tokens';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
 
 const MODES = [
   { value: 'APPROVAL', label: '승인 필요' },
-  { value: 'AUTO', label: '바로 확정' },
+  { value: 'AUTO', label: '바로 예약' },
 ] as const;
 
 /** 0은 제한 없음 */
@@ -25,10 +25,13 @@ export function ResourceForm({
   current,
   busy,
   onSubmit,
+  children,
 }: {
   current?: Resource;
   busy: boolean;
   onSubmit: (body: ResourceRequest) => Promise<void>;
+  /** 고치기 화면의 딸린 줄 (삭제 등) */
+  children?: ReactNode;
 }) {
   const [name, setName] = useState(current?.name ?? '');
   const [mode, setMode] = useState<ResourceRequest['approvalMode']>(current?.approvalMode ?? 'APPROVAL');
@@ -69,9 +72,10 @@ export function ResourceForm({
         </View>
         <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
         <Field label="공지 (선택)" value={notice} onChangeText={setNotice} placeholder="시간표 위에 보여요" maxLength={500} multiline error={field('notice')} />
-        <Text style={[type.rowSub, { color: color.sub }]}>
-          {mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '예약 승인 권한자가 승인해야 확정돼요.'} 예약 승인 권한자는 최대 시간, 기간과 관계없이 잡을 수 있어요.
-        </Text>
+        <Note>
+          {mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '운영진이 승인해야 확정돼요.'} 예약을 승인하는 사람은 최대 시간, 기간과 관계없이 잡을 수 있어요.
+        </Note>
+        {children}
         <ErrorText>{error && !(error instanceof ApiError && error.problem.errors?.length) ? messageOf(error) : undefined}</ErrorText>
       </ScrollView>
       <Button label={current ? '저장하기' : '공간 만들기'} disabled={!name.trim()} busy={busy} onPress={submit} />

@@ -22,7 +22,7 @@ export default function EditPost() {
     return (
       <Screen>
         <Header title="글 수정" />
-        {p || isGone(post.error) ? <Empty>고칠 수 없는 글이에요</Empty> : <ErrorState message={messageOf(post.error)} onRetry={() => void post.refetch()} />}
+        {p || isGone(post.error) ? <Empty title="고칠 수 없는 글이에요" /> : <ErrorState message={messageOf(post.error)} onRetry={() => void post.refetch()} />}
       </Screen>
     );
   }
@@ -36,7 +36,7 @@ function Edit({ clubId, post }: { clubId: string; post: PostDetail }) {
     <PostForm
       clubId={clubId}
       heading={opened.kind === 'NOTICE' ? '공지 수정' : '글 수정'}
-      submitLabel="저장"
+      submitLabel="저장하기"
       post={opened}
       onSubmit={async ({ title, body, schedule, photoIds }) => {
         await update.mutateAsync({ title, body, schedule, photoIds });

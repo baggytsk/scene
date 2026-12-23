@@ -20,7 +20,7 @@ export default function Policies() {
           {items.map((t) => (
             <InfoRow key={t.type} label={t.title} onPress={() => void WebBrowser.openBrowserAsync(t.url)} />
           ))}
-          {items.length ? null : <Empty>아직 올라온 약관이 없어요</Empty>}
+          {items.length ? null : <Empty title="아직 올라온 약관이 없어요" />}
         </ScrollView>
       )}
     </Screen>

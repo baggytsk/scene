@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf, occurrencesOf } from '../api/errors';
 import type { Member } from '../club/api';
-import { Button, ErrorText, Field, InfoRow, PickRow, SheetRow, Sub, Text } from '../ui/kit';
-import { color, space, type } from '../ui/tokens';
+import { Button, ErrorText, Field, InfoRow, Note, PickRow, SheetRow, Sub, Text } from '../ui/kit';
+import { space, type } from '../ui/tokens';
 import type { Recurrence, Resource } from './api';
 import { DateHourPicker, NumberStepper } from './DateHourPicker';
 import { MemberPicker } from './MemberPicker';
@@ -36,6 +36,7 @@ export function RecurrenceForm({
   current,
   busy,
   onSubmit,
+  children,
 }: {
   clubId: string;
   resources: Resource[];
@@ -44,6 +45,8 @@ export function RecurrenceForm({
   busy: boolean;
   /** 실패하면 던진다 */
   onSubmit: (input: RecurrenceInput) => Promise<void>;
+  /** 고치기 화면의 딸린 줄 (삭제 등) */
+  children?: ReactNode;
 }) {
   const editing = !!current;
   const [resourceId, setResourceId] = useState(current?.resourceId ?? resources[0]?.resourceId ?? '');
@@ -148,13 +151,14 @@ export function RecurrenceForm({
           </SheetRow>
           <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking(true)} />
         </View>
-        <Text style={[type.rowSub, { color: color.sub }]}>
+        <Note>
           {editing
             ? rescheduled
               ? '시작 전 회차를 모두 새로 만들어요. 한 회차만 취소한 날, 한 회차만 바꾼 담당자는 이어지지 않아요.'
               : '시작 전 회차만 바뀌어요.'
             : `매주 ${weekdayName(day)}요일 ${count}회, 만들면 바로 확정돼요. 겹치는 회차는 빼고 만들어요.`}
-        </Text>
+        </Note>
+        {children}
         {overlaps.length ? (
           <View style={{ gap: space.sm }}>
             <Text style={type.bodyStrong}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>

@@ -3,6 +3,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LoginHost } from '../auth/LoginHost';
 import { isWeb } from '../auth/tokens';
 import { clearExports } from '../event/exportCsv';
 import { PushBridge } from '../notification/PushBridge';
@@ -33,6 +34,7 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         {isWeb ? null : <PushBridge />}
         <Stack screenOptions={{ headerShown: false }} />
+        <LoginHost />
         <ConfirmHost />
       </SafeAreaProvider>
     </QueryClientProvider>

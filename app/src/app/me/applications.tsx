@@ -5,6 +5,7 @@ import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyApplications, type MyApplication, type When } from '../../event/api';
 import { monthDay, seoulDate } from '../../reservation/seoul';
+import { ListLoading } from '../../ui/blocks';
 import { Badge, Button, Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../../ui/kit';
 
 const WHENS = [
@@ -28,7 +29,7 @@ function Applications() {
       <Header title="내가 신청한 행사" />
       <Segmented options={WHENS} value={when} onChange={setWhen} />
       {mine.isPending ? (
-        <Loading />
+        <ListLoading what="신청을" />
       ) : !mine.data ? (
         <ErrorState message={messageOf(mine.error)} onRetry={() => mine.refetch()} />
       ) : (
@@ -43,7 +44,7 @@ function Applications() {
                 마음에 드는 배틀이나 공연을 찾아보세요.
               </Empty>
             ) : (
-              <Empty>지난 행사가 없어요</Empty>
+              <Empty title="지난 행사가 없어요" />
             )
           }
           ListFooterComponent={mine.isFetchingNextPage ? <ActivityIndicator /> : undefined}
@@ -61,7 +62,7 @@ function ApplicationRow({ application: a }: { application: MyApplication }) {
     <Row
       title={a.event.title}
       sub={`${monthDay(seoulDate(a.event.startsAt))}, ${a.ticketName}`}
-      right={gone ? <Badge label={gone} tone={a.event.status === 'CANCELED' ? 'danger' : 'default'} /> : undefined}
+      right={gone ? <Badge label={gone} tone={a.event.status === 'CANCELED' ? 'danger' : 'default'} /> : <Badge label="신청완료" tone="strong" />}
       onPress={() => router.push(`/events/${a.event.eventId}`)}
     />
   );

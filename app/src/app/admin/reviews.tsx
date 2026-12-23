@@ -5,6 +5,7 @@ import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useReviews, type ReviewItem } from '../../event/api';
 import { label, monthDay, seoulDate } from '../../reservation/seoul';
+import { ListLoading } from '../../ui/blocks';
 import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Section, Segmented } from '../../ui/kit';
 
 const TABS = [
@@ -24,7 +25,7 @@ export default function Reviews() {
     return (
       <Screen>
         <Header title="행사 검수" />
-        <Empty>볼 수 없는 화면이에요</Empty>
+        <Empty title="볼 수 없는 화면이에요" />
       </Screen>
     );
   }
@@ -34,7 +35,7 @@ export default function Reviews() {
       <Header title="행사 검수" />
       <Segmented options={TABS} value={tab} onChange={setTab} />
       {reviews.isPending ? (
-        <Loading />
+        <ListLoading what="검수를" />
       ) : !reviews.data ? (
         <ErrorState message={messageOf(reviews.error)} onRetry={() => reviews.refetch()} />
       ) : (
@@ -46,12 +47,12 @@ export default function Reviews() {
             <Row
               title={item.event.title}
               sub={subOf(item)}
-              right={item.kind === 'CHANGE' ? <Badge label="수정" /> : item.ended && tab === 'PENDING' ? <Badge label="끝남" tone="danger" /> : undefined}
+              right={item.kind === 'CHANGE' ? <Badge label="수정" /> : item.ended && tab === 'PENDING' ? <Badge label="끝남" tone="danger" /> : <Badge label={item.status === 'REVIEW' ? '검수 대기' : item.status === 'APPROVED' ? '승인됨' : '반려'} tone={item.status === 'APPROVED' ? 'strong' : 'default'} />}
               onPress={() => router.push(`/events/${item.event.eventId}`)}
             />
           )}
           onEndReached={() => reviews.hasNextPage && !reviews.isFetchingNextPage && reviews.fetchNextPage()}
-          ListEmptyComponent={<Empty>{tab === 'PENDING' ? '검수할 행사가 없어요' : '처리한 검수가 없어요'}</Empty>}
+          ListEmptyComponent={tab === 'PENDING' ? <Empty title="검수할 행사가 없어요">새 행사가 등록되면 알려드릴게요.</Empty> : <Empty title="처리한 검수가 없어요" />}
           ListFooterComponent={reviews.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={reviews.isRefetching && !reviews.isFetchingNextPage}
           onRefresh={() => reviews.refetch()}

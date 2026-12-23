@@ -8,9 +8,9 @@ import { CLUB_TYPES, GENRE_OPTIONS, REGION_OPTIONS, type ClubType, type Genre, t
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { CoverField } from '../../CoverField';
-import { Button, ErrorText, Field, Header, InfoRow, PickRow, Screen, SwitchRow, Text } from '../../ui/kit';
+import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Note, PickRow, Screen, Section, SwitchRow } from '../../ui/kit';
 import { useFormScroll } from '../../ui/keyboard';
-import { color, space, type as text } from '../../ui/tokens';
+import { space } from '../../ui/tokens';
 
 const TYPES = (Object.keys(CLUB_TYPES) as ClubType[]).map((value) => ({ value, label: CLUB_TYPES[value] }));
 
@@ -85,12 +85,15 @@ export default function NewClub() {
           {type === 'CLUB' ? <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} /> : null}
           <ErrorText>{errors.schoolId}</ErrorText>
           <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
-          <PickRow label="장르" placeholder="선택" multiple options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
-          <SwitchRow label="모집 중" sub="동아리 찾기에서 가입 신청을 받아요" value={recruiting} onChange={setRecruiting} />
+          <SwitchRow label="모집 중" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+        </View>
+        <View>
+          <Section title="장르, 여러 개 가능" />
+          <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
         </View>
         <CoverField uri={photo?.uri} onPress={choosePhoto} />
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
-        <Text style={[text.rowSub, { color: color.sub }]}>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요.</Text>
+        <Note>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요.</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
       <SchoolPicker

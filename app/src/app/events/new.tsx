@@ -23,7 +23,7 @@ export default function NewEvent() {
     return (
       <Screen>
         <Header title="행사 등록" />
-        <Empty>지금은 행사를 등록할 수 없는 계정이에요</Empty>
+        <Empty title="지금은 행사를 등록할 수 없는 계정이에요" />
       </Screen>
     );
   }
@@ -34,7 +34,7 @@ export default function NewEvent() {
       heading="행사 등록"
       clubs={clubs.items}
       hostClubId={clubs.items.find((c) => c.clubId === clubId)?.clubId}
-      submitLabel={me.data.serviceAdmin ? '등록하기' : '등록 신청'}
+      submitLabel={me.data.serviceAdmin ? '등록하기' : '검수 신청하기'}
       note={me.data.serviceAdmin ? '서비스 관리자가 등록하면 바로 공개돼요.' : '등록하면 검수 후 공개돼요.'}
       onSubmit={async (event, hostClubId) => {
         try {

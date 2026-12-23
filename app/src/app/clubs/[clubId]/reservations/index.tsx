@@ -1,73 +1,34 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { myPermissions, useClub } from '../../../../club/api';
-import { useMyReservations, usePendingReservations, useResources } from '../../../../reservation/api';
-import { UpcomingList } from '../../../../reservation/UpcomingList';
-import { Empty, ErrorText, Header, InfoRow, Loading, Row, Screen, Section, Sub } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { useResources } from '../../../../reservation/api';
+import { Timetable } from '../../../../reservation/Timetable';
+import { Button, Empty, ErrorState, Header, Loading, Screen } from '../../../../ui/kit';
 
-/** 예약 홈: 공간 목록 · 이 동아리 내 일정 · (권한자) 승인 대기 · 정기 예약 · 공간 관리 */
+/** 연습실 예약: 첫 공간의 시간표로 연다 (S-35). 공간은 위의 칩으로 바꾼다 */
 export default function Reservations() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const club = useClub(clubId);
   const active = club.data?.myMembership?.status === 'ACTIVE';
   const resources = useResources(active ? clubId : undefined);
-  const mine = useMyReservations(active);
-  const perms = myPermissions(club.data);
-  const approver = active && perms.has('RESERVATION_APPROVE');
-  const pending = usePendingReservations(clubId, approver);
+  if (club.isPending || (active && resources.isPending)) return <Loading />;
 
-  if (club.isPending) return <Loading />;
-  const spaces = resources.data?.items ?? [];
-  const waiting = pending.data?.items?.length ?? 0;
-  const here = (mine.data?.items ?? []).filter((u) => u.club.clubId === clubId);
-
+  const first = resources.data?.items?.[0];
+  if (first) return <Timetable clubId={clubId} resourceId={first.resourceId} />;
+  const failed = club.error ?? resources.error;
+  const canAdd = myPermissions(club.data).has('RESOURCE_MANAGE');
   return (
     <Screen>
-      <Header title="연습실 예약" />
-      <ErrorText>{club.error ? messageOf(club.error) : undefined}</ErrorText>
-      {club.data && !active ? <Empty>동아리 부원만 볼 수 있어요</Empty> : null}
-      {active ? (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingBottom: space.xxl }}>
-          <View>
-            <Section title="공간" />
-            <ErrorText>{resources.error ? messageOf(resources.error) : undefined}</ErrorText>
-            {spaces.map((s) => (
-              <Row
-                key={s.resourceId}
-                title={s.name}
-                sub={[
-                  s.capacity ? `정원 ${s.capacity}명` : null,
-                  s.approvalMode === 'AUTO' ? '바로 확정' : '승인 필요',
-                  s.maxHours ? `1회 최대 ${s.maxHours}시간` : null,
-                  `${s.bookingWindowDays}일 뒤까지`,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${s.resourceId}`)}
-              />
-            ))}
-            {resources.data && spaces.length === 0 ? <Sub>아직 등록된 공간이 없어요</Sub> : null}
-          </View>
-          <View>
-            <Section title="내 예약" />
-            {mine.isPending ? <Loading /> : <UpcomingList items={here} showClub={false} />}
-          </View>
-          {approver || perms.has('RESOURCE_MANAGE') ? (
-            <View>
-              <Section title="관리" />
-              {approver ? (
-                <>
-                  <InfoRow label="예약 승인 대기" badge={waiting ? String(waiting) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} />
-                  <InfoRow label="정기 예약" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring`)} />
-                </>
-              ) : null}
-              {perms.has('RESOURCE_MANAGE') ? <InfoRow label="연습실 관리" onPress={() => router.push(`/clubs/${clubId}/manage/spaces`)} /> : null}
-            </View>
-          ) : null}
-        </ScrollView>
-      ) : null}
+      <Header title="연습실 시간표" />
+      {failed ? (
+        <ErrorState message={messageOf(failed)} onRetry={() => void (club.error ? club.refetch() : resources.refetch())} />
+      ) : !active ? (
+        <Empty title="부원만 볼 수 있어요">동아리에 가입하면 연습실을 예약할 수 있어요.</Empty>
+      ) : (
+        <Empty title="아직 연습실이 없어요" action={canAdd ? <Button label="연습실 추가하기" onPress={() => router.push(`/clubs/${clubId}/manage/spaces/new`)} /> : undefined}>
+          {canAdd ? '연습실을 추가하면 부원이 예약할 수 있어요.' : '운영진이 연습실을 등록하면 예약할 수 있어요.'}
+        </Empty>
+      )}
     </Screen>
   );
 }

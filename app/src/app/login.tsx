@@ -1,15 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { startKakaoLogin } from '../auth/kakao';
 import { forgetReturn } from '../auth/returnTo';
-import { Button, ErrorText, Screen, Sub, Title } from '../ui/kit';
-import { space } from '../ui/tokens';
+import { IconCircle } from '../ui/blocks';
+import { Button, ErrorText, Screen, Text } from '../ui/kit';
+import { color, space, type } from '../ui/tokens';
 
 const ERRORS: Record<string, string> = {
   SIGNUP_EXPIRED: '가입 시간이 지났어요. 다시 로그인해 주세요.',
   ALREADY_SIGNED_UP: '이미 가입한 계정이에요. 다시 로그인해 주세요.',
 };
+
+const FEATURES = [
+  { icon: 'events', title: '행사 찾기', sub: '배틀, 공연, 세션을 날짜로 확인해요' },
+  { icon: 'club', title: '동아리 활동', sub: '공지, 게시판, 부원 관리를 함께해요' },
+  { icon: 'clock', title: '연습실 예약', sub: '빈 시간을 보고 바로 신청해요' },
+] as const;
 
 /** S-02 로그인 · 회원가입. 카카오만 동작 (네이버 · 구글 · 애플은 그 기능 때 버튼을 보인다) */
 export default function Login() {
@@ -31,21 +38,37 @@ export default function Login() {
   };
 
   return (
-    <Screen>
-      <View style={{ paddingTop: 112, paddingBottom: 158, gap: space.sm }}>
-        <Title>SCENE</Title>
-        <Sub>대학 댄스씬을 한 곳에서</Sub>
-      </View>
-      <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
-      <ErrorText>{message}</ErrorText>
-      <Button
-        variant="plain"
-        label="로그인 없이 둘러보기"
-        onPress={() => {
-          forgetReturn();
-          router.replace('/home');
-        }}
-      />
+    <Screen
+      footer={
+        <>
+          <ErrorText>{message}</ErrorText>
+          <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
+          <Button
+            variant="plain"
+            label="로그인 없이 둘러보기"
+            onPress={() => {
+              forgetReturn();
+              router.replace('/home');
+            }}
+          />
+        </>
+      }
+    >
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 84, gap: space.sm }}>
+        <Text style={type.logo}>SCENE.</Text>
+        <Text style={type.slogan}>{'대학 댄스씬을\n한 곳에서'}</Text>
+        <View style={{ gap: 18, paddingTop: space.lg }}>
+          {FEATURES.map((f) => (
+            <View key={f.title} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+              <IconCircle icon={f.icon} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type.rowTitle}>{f.title}</Text>
+                <Text style={[type.rowSub, { color: color.sub }]}>{f.sub}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
     </Screen>
   );
 }

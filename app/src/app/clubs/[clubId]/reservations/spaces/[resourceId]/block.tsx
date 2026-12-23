@@ -7,8 +7,8 @@ import { useBlock, useResources, type Reservation } from '../../../../../../rese
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
 import { STATUSES } from '../../../../../../reservation/codes';
 import { addDays, hourNow, isDate, label, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
-import { Button, ErrorText, Field, InfoRow, Row, SheetRow, Sub, Text, notify } from '../../../../../../ui/kit';
-import { type } from '../../../../../../ui/tokens';
+import { Button, ErrorText, Field, Note, Row, SheetRow, Sub, Text, Title, notify } from '../../../../../../ui/kit';
+import { space, type } from '../../../../../../ui/tokens';
 
 /** 시작 칸: 주소 값이 틀리면 오늘(서울)의 다음 시각 */
 function startOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -20,7 +20,7 @@ function startOf(date: unknown, hour: unknown): { date: string; hour: number } {
 
 /**
  * 차단 시간 넣기. 겹치는 확정 예약이 있으면 서버가 409로 목록을 준다 →
- * 보여 주고, 확인하면 그 예약들을 취소하고 막는다 (그사이 또 생기면 새 목록으로 다시)
+ * 보여 주고, 확인하면 그 예약들을 취소하고 차단한다 (그사이 또 생기면 새 목록으로 다시)
  */
 export default function Block() {
   const params = useLocalSearchParams<{ resourceId: string; date?: string; hour?: string }>();
@@ -42,7 +42,7 @@ export default function Block() {
   const submit = async (cancelIds: string[]) => {
     try {
       await block.mutateAsync({ startsAt, endsAt, memo: memo.trim() || undefined, cancelReservationIds: cancelIds });
-      notify('막았어요', rangeLabel(startsAt, endsAt));
+      notify('차단했어요', rangeLabel(startsAt, endsAt));
       router.back();
     } catch (e) {
       setOverlaps(overlapsOf(e));
@@ -56,10 +56,13 @@ export default function Block() {
   };
 
   return (
-    <ManageScreen title="시간 막기" club={club} need="RESERVATION_APPROVE">
-      <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+    <ManageScreen title="시간 차단" club={club} need="RESERVATION_APPROVE">
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <View style={{ gap: space.sm }}>
+          <Title>{resource?.name ?? '연습실'}</Title>
+          <Sub>차단한 시간은 예약할 수 없어요.</Sub>
+        </View>
         <View>
-          <InfoRow label="공간" value={resource?.name ?? ''} />
           <SheetRow label="시작" value={label(startsAt)}>
             <DateHourPicker label="시작" date={start.date} hour={start.hour} minDate={todaySeoul()} onChange={(date, hour) => change(() => setStart({ date, hour }))} />
           </SheetRow>
@@ -78,13 +81,13 @@ export default function Block() {
                 sub={rangeLabel(r.startsAt, r.endsAt)}
               />
             ))}
-            <Sub>막으면 이 예약들은 취소되고 담당자에게 알림이 가요. 겹치는 승인 대기는 거절돼요</Sub>
-            <Button label="이 예약들을 취소하고 막기" busy={block.isPending} onPress={() => submit(overlaps.map((r) => r.reservationId))} />
+            <Note>차단하면 이 예약들은 취소되고 담당자에게 알림이 가요. 겹치는 승인 대기는 거절돼요</Note>
+            <Button label="이 예약들을 취소하고 차단하기" busy={block.isPending} onPress={() => submit(overlaps.map((r) => r.reservationId))} />
           </View>
         ) : (
           <>
             <ErrorText>{block.error ? messageOf(block.error) : undefined}</ErrorText>
-            <Button label="막기" disabled={!valid} busy={block.isPending} onPress={() => submit([])} />
+            <Button label="차단하기" disabled={!valid} busy={block.isPending} onPress={() => submit([])} />
           </>
         )}
       </ScrollView>

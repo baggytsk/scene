@@ -17,7 +17,7 @@ export default function NewPost() {
     return (
       <Screen>
         <Header title="글쓰기" />
-        <Empty>글을 쓸 권한이 없어요</Empty>
+        <Empty title="글을 쓸 권한이 없어요" />
       </Screen>
     );
   }
@@ -26,7 +26,7 @@ export default function NewPost() {
     <PostForm
       clubId={clubId}
       heading="글쓰기"
-      submitLabel="올리기"
+      submitLabel="글 올리기"
       canPost={canWrite}
       canNotice={canNotice}
       pinFull={(posts.data?.pages[0]?.pinned.length ?? 0) >= MAX_PINNED}

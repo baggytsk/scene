@@ -129,19 +129,16 @@ export function monthOf(date: string): string {
   return `${date.slice(0, 8)}01`;
 }
 
-/** '12월 14일 일' (뒤에 시각이 붙는 짧은 날짜) */
-const shortDay = (date: string) => `${monthDay(date)} ${WEEKDAYS[weekday(date) % 7]}`;
-
-/** 예약 시각: '12월 14일 일 19:00' */
+/** 예약 시각: '12월 14일 일요일 19:00' */
 export function label(iso: string): string {
-  return `${shortDay(seoulDate(iso))} ${timeLabel(iso)}`;
+  return `${dayLabel(seoulDate(iso))} ${timeLabel(iso)}`;
 }
 
-/** 가까운 예약: '오늘 19:00' · '내일 19:00' · '12월 14일 일 19:00' */
+/** 가까운 예약: '오늘 19:00' · '내일 19:00' · '12월 14일 일요일 19:00' */
 export function soonLabel(iso: string, now = Date.now()): string {
   const date = seoulDate(iso);
   const today = todaySeoul(now);
-  const day = date === today ? '오늘' : date === addDays(today, 1) ? '내일' : shortDay(date);
+  const day = date === today ? '오늘' : date === addDays(today, 1) ? '내일' : dayLabel(date);
   return `${day} ${timeLabel(iso)}`;
 }
 
@@ -162,7 +159,7 @@ export function dDay(iso: string, now = Date.now()): string | undefined {
 /** 몇 시간짜리인가 */
 export const hoursBetween = (startsAt: string, endsAt: string) => Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 3600_000);
 
-/** 예약 시간: '12월 14일 일 19:00–21:00' */
+/** 예약 시간: '12월 14일 일요일 19:00–21:00' */
 export function rangeLabel(startsAt: string, endsAt: string): string {
   return joinRange(startsAt, endsAt, label, timeLabel, '24:00');
 }
@@ -174,12 +171,12 @@ export function clockLabel(iso: string): string {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
 }
 
-/** 행사 시각: '12월 19일 토 오후 2시' */
+/** 행사 시각: '12월 19일 토요일 오후 2시' */
 export function eventLabel(iso: string): string {
-  return `${shortDay(seoulDate(iso))} ${clockLabel(iso)}`;
+  return `${dayLabel(seoulDate(iso))} ${clockLabel(iso)}`;
 }
 
-/** 행사 기간: '12월 19일 토 오후 2시–오후 6시' */
+/** 행사 기간: '12월 19일 토요일 오후 2시–오후 6시' */
 export function eventRangeLabel(startsAt: string, endsAt: string): string {
   return joinRange(startsAt, endsAt, eventLabel, clockLabel, '밤 12시');
 }
