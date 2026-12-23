@@ -61,6 +61,10 @@ else
     echo "커밋하지 않은 변경이 있습니다. 커밋한 것만 배포합니다." >&2
     exit 1
   fi
+  if grep -rn "{{" deploy/web-extra; then
+    echo "약관에 채우지 않은 칸이 있습니다 (시행일 등). 채우고 커밋한 뒤 배포하세요." >&2
+    exit 1
+  fi
   TAG="$(git rev-parse --short=12 HEAD)"
 
   echo "== ECR 로그인"

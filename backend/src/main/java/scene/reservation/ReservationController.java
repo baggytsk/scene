@@ -9,8 +9,10 @@ import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.validator.constraints.UniqueElements;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,10 +36,13 @@ class ReservationController {
 
     private final ResourceService resources;
     private final ReservationService reservations;
+    private final ReservationReturnService returns;
 
-    ReservationController(ResourceService resources, ReservationService reservations) {
+    ReservationController(ResourceService resources, ReservationService reservations,
+            ReservationReturnService returns) {
         this.resources = resources;
         this.reservations = reservations;
+        this.returns = returns;
     }
 
     // ── 공간 ──
@@ -141,6 +146,26 @@ class ReservationController {
         return reservations.upcoming(user.userId());
     }
 
+    // ── 사용 후 기록 ──
+
+    /** 남기기 · 고치기 (통째로). 담당자가 끝난 뒤 24시간 안에, 확인되기 전까지 */
+    @PutMapping("/clubs/{clubId}/reservations/{reservationId}/return")
+    ReturnRecord writeReturn(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId,
+            @Valid @RequestBody ReturnRequest body) {
+        return returns.write(clubId, user.userId(), reservationId, body.message(), body.photoIds());
+    }
+
+    @PostMapping("/clubs/{clubId}/reservations/{reservationId}/return/confirm")
+    ReturnRecord confirmReturn(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId) {
+        return returns.confirm(clubId, user.userId(), reservationId);
+    }
+
+    /** 예약 승인 권한자: 최근 7일에 끝난 예약의 기록 상태 + 확인 전 기록 */
+    @GetMapping("/clubs/{clubId}/reservation-returns")
+    ReturnList listReturns(SceneAuthentication user, @PathVariable UUID clubId) {
+        return returns.list(clubId, user.userId());
+    }
+
     // ── 차단 시간 ──
 
     @PostMapping("/clubs/{clubId}/resources/{resourceId}/blocks")
@@ -187,6 +212,15 @@ class ReservationController {
 
         ReservationRequest {
             memo = ProfileText.clean(memo);
+        }
+    }
+
+    /** 메시지 · 사진 중 하나는 있어야 한다. 사진은 보낸 순서대로, 최대 10장 · 중복 없음 */
+    record ReturnRequest(@Nullable @Size(max = 500) String message,
+            @NotNull @Size(max = 10) @UniqueElements List<@NotNull UUID> photoIds) {
+
+        ReturnRequest {
+            message = ProfileText.clean(message);
         }
     }
 

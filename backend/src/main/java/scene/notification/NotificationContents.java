@@ -131,7 +131,8 @@ public class NotificationContents {
             case RESERVATION_CANCELED -> at + " 예약이 취소됐어요";
             case RESERVATION_ASSIGNED -> at + " 예약의 담당자가 됐어요";
             case RESERVATION_STARTING -> r.resourceName() + " 예약이 10분 뒤 시작해요";
-            case RESERVATION_ENDING -> r.resourceName() + " 예약이 10분 뒤 끝나요";
+            case RESERVATION_ENDING -> r.resourceName() + " 예약이 10분 뒤 끝나요"
+                    + (r.returnRecord() ? ". 끝나면 담당자가 사용 후 기록을 남길 수 있어요" : "");
             default -> throw unexpected(source);
         };
         if (r.club().deleted()) {
@@ -293,7 +294,7 @@ public class NotificationContents {
         Map<Long, ReservationRow> result = new HashMap<>();
         if (!ids.isEmpty()) {
             jdbc.sql("""
-                            SELECT r.id, r.public_id, r.starts_at, res.name AS resource_name,
+                            SELECT r.id, r.public_id, r.starts_at, res.name AS resource_name, res.return_record_enabled,
                                    c.public_id AS club_public_id, c.name AS club_name, c.deleted_at IS NOT NULL AS deleted
                             FROM reservations r
                             JOIN resources res ON res.id = r.resource_id
@@ -303,9 +304,9 @@ public class NotificationContents {
                     .param("ids", ids)
                     .query((rs, n) -> result.put(rs.getLong("id"), new ReservationRow(
                             rs.getObject("public_id", UUID.class), rs.getString("resource_name"),
-                            rs.getTimestamp("starts_at").toInstant(), new ClubRow(
-                            rs.getObject("club_public_id", UUID.class), rs.getString("club_name"),
-                            rs.getBoolean("deleted")))))
+                            rs.getTimestamp("starts_at").toInstant(), rs.getBoolean("return_record_enabled"),
+                            new ClubRow(rs.getObject("club_public_id", UUID.class), rs.getString("club_name"),
+                                    rs.getBoolean("deleted")))))
                     .list();
         }
         return result;
@@ -450,7 +451,8 @@ public class NotificationContents {
         }
     }
 
-    private record ReservationRow(UUID publicId, String resourceName, Instant startsAt, ClubRow club) {
+    private record ReservationRow(UUID publicId, String resourceName, Instant startsAt, boolean returnRecord,
+            ClubRow club) {
     }
 
     private record RecurrenceRow(UUID publicId, String name, ClubRow club) {

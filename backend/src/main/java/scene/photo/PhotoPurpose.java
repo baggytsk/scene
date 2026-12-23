@@ -15,7 +15,7 @@ public enum PhotoPurpose {
     MEMBER_PROFILE(PhotoVisibility.CLUB),
     /** 동아리 게시판 */
     CLUB_POST(PhotoVisibility.CLUB),
-    /** 물품 · 반납 */
+    /** 물품 · 연습 공간 사용 후 기록. 사용 후 기록은 담당자 · 예약 승인 권한자에게만 주소를 준다 */
     CLUB_ITEM(PhotoVisibility.CLUB);
 
     private final PhotoVisibility visibility;

@@ -564,6 +564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/reservation-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/reservations": {
         parameters: {
             query?: never;
@@ -670,6 +686,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["rejectReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["writeReturn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/{reservationId}/return/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmReturn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2125,6 +2173,8 @@ export interface components {
         ReservationDetail: {
             reservation: components["schemas"]["ReservationView"];
             resourceName: string;
+            returnRecord?: components["schemas"]["ReturnRecord"];
+            returnWritable: boolean;
         };
         ReservationList: {
             items: components["schemas"]["ReservationView"][];
@@ -2198,6 +2248,33 @@ export interface components {
             /** Format: uuid */
             resourceId: string;
             returnRecordEnabled: boolean;
+        };
+        ReturnItem: {
+            reservation: components["schemas"]["ReservationView"];
+            resourceName: string;
+            /** @enum {string} */
+            state: "MISSING" | "WRITTEN" | "CONFIRMED";
+        };
+        ReturnList: {
+            items: components["schemas"]["ReturnItem"][];
+        };
+        ReturnPhoto: {
+            /** Format: uuid */
+            photoId: string;
+            thumbnailUrl: string;
+            url: string;
+        };
+        ReturnRecord: {
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            message?: string;
+            photos: components["schemas"]["ReturnPhoto"][];
+        };
+        ReturnRequest: {
+            message?: string;
+            photoIds: string[];
         };
         Review: {
             /** @enum {string} */
@@ -2383,6 +2460,7 @@ export interface components {
         };
         UpcomingReservations: {
             items: components["schemas"]["UpcomingReservation"][];
+            returnsToWrite: components["schemas"]["UpcomingReservation"][];
         };
         UpdateProfileRequest: {
             /** Format: uuid */
@@ -3514,6 +3592,28 @@ export interface operations {
             };
         };
     };
+    listReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnList"];
+                };
+            };
+        };
+    };
     listReservations: {
         parameters: {
             query: {
@@ -3700,6 +3800,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReservationView"];
+                };
+            };
+        };
+    };
+    writeReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnRecord"];
+                };
+            };
+        };
+    };
+    confirmReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnRecord"];
                 };
             };
         };

@@ -141,6 +141,13 @@ public final class ConstraintErrorCodes {
             // 글 사진 · 동아리 프로필 사진 (V19): 같은 동아리 사진만 PhotoService.use가 붙이고, 장수는 입력 검증이 먼저 막는다
             "post_photos_pkey", "post_photos_position_key", "post_photos_post_fkey", "post_photos_photo_fkey",
             "post_photos_position_check", "club_memberships_profile_photo_fkey",
+            // 사용 후 기록 (V22): 예약 행을 잠근 뒤 쓰고, 사진은 PhotoService.use가 붙이며, 길이 · 장수는 입력 검증이 먼저 막는다
+            "reservation_returns_pkey", "reservation_returns_club_reservation_key",
+            "reservation_returns_reservation_fkey", "reservation_returns_confirmed_by_fkey",
+            "reservation_returns_confirmed_check",
+            "reservation_return_photos_pkey", "reservation_return_photos_position_key",
+            "reservation_return_photos_return_fkey", "reservation_return_photos_photo_fkey",
+            "reservation_return_photos_position_check", "reservation_return_photos_photo_id_key",
             // 서비스 관리자: 운영 절차로만 넣는다
             "service_admins_pkey", "service_admins_user_id_fkey", "service_admins_granted_by_fkey",
             // 행사 · 검수: 키는 서버가 만들고, 행사 행을 잠근 뒤 확인하며, 값은 입력 검증 · 서비스가 먼저 막는다.

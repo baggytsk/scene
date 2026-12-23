@@ -97,13 +97,12 @@ class PhotoApiTest {
     }
 
     @Test
-    void 내부_용도는_동아리가_필요하고_공개_용도는_받지_않으며_물품은_아직_안_받는다() throws Exception {
+    void 내부_용도는_동아리가_필요하고_공개_용도는_받지_않는다() throws Exception {
         TestTokens.Login login = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
         String club = createClub(login);
 
         expectInvalid(upload(login, "CLUB_POST", TestImages.jpeg(40, 20)));
         expectInvalid(uploadTo(club, login, "USER_PROFILE"));
-        expectInvalid(uploadTo(club, login, "CLUB_ITEM"));
         assertThat(storage.keys()).isEmpty();
     }
 

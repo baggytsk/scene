@@ -19,7 +19,7 @@ type Item = {
 export type Photos = ReturnType<typeof usePhotos>;
 
 /**
- * 사진 여러 장 (행사 포스터 · 동아리 글). 서버가 한 사람의 동시 업로드를 하나만 받으므로 한 장씩 차례로 올린다.
+ * 사진 여러 장 (행사 포스터 · 동아리 글 · 사용 후 기록). 서버가 한 사람의 동시 업로드를 하나만 받으므로 한 장씩 차례로 올린다.
  * 저장 버튼을 누르기 전에 미리 올려 두고(붙이지 않은 사진은 서버가 하루 뒤 지운다), 저장에는 사진 ID만 보낸다.
  */
 export function usePhotos(initial: { photoId: string; thumbnailUrl: string }[] = [], upload: (photo: PickedPhoto) => Promise<string>) {

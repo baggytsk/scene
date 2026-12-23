@@ -39,11 +39,13 @@ public class ReservationService {
     static final int MAX_UPCOMING = 20;
 
     private final ReservationStore store;
+    private final ReservationReturnService returns;
     private final JdbcClient jdbc;
     private final Clock clock;
 
-    ReservationService(ReservationStore store, JdbcClient jdbc, Clock clock) {
+    ReservationService(ReservationStore store, ReservationReturnService returns, JdbcClient jdbc, Clock clock) {
         this.store = store;
+        this.returns = returns;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -265,11 +267,11 @@ public class ReservationService {
     @RequiresClubMember
     @Transactional(readOnly = true)
     public ReservationDetail detail(UUID clubId, long userId, UUID reservationId) {
+        ReservationStore.ClubRow club = store.findClub(clubId);
         ReservationStore.Row row = jdbc.sql(ReservationStore.VIEW_SELECT + """
-                         WHERE r.club_id = (SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL)
-                           AND r.public_id = :id
+                         WHERE r.club_id = :club AND r.public_id = :id
                         """)
-                .param("club", clubId)
+                .param("club", club.id())
                 .param("id", reservationId)
                 .query((rs, n) -> ReservationStore.row(rs, userId))
                 .optional()
@@ -278,12 +280,34 @@ public class ReservationService {
                 .param("id", row.view().resourceId())
                 .query(String.class)
                 .single();
-        return new ReservationDetail(store.views(List.of(row)).getFirst(), resourceName);
+        ReservationReturnService.ForViewer returned = returns.forViewer(club, row, userId);
+        return new ReservationDetail(store.views(List.of(row)).getFirst(), resourceName, returned.record(),
+                returned.writable());
     }
 
-    /** 내 다가오는 일정: 끝나지 않은 확정 + 시작 전 대기 (활동 부원인 살아 있는 동아리 · 공간만) */
+    /** 내 다가오는 일정: 끝나지 않은 확정 + 시작 전 대기 (활동 부원인 살아 있는 동아리 · 공간만). 기록을 남길 끝난 예약도 함께 */
     @Transactional(readOnly = true)
     public UpcomingReservations upcoming(long userId) {
+        Instant now = clock.instant();
+        return new UpcomingReservations(
+                mine(userId, """
+                        s.deleted_at IS NULL
+                          AND ((r.status = 'CONFIRMED' AND r.ends_at > :now) OR (r.status = 'PENDING' AND r.starts_at > :now))
+                          AND (r.owner_user_id = :me OR EXISTS (SELECT 1 FROM reservation_participants p
+                                                                WHERE p.reservation_id = r.id AND p.user_id = :me))
+                        ORDER BY r.starts_at, r.id
+                        """, now),
+                // 기간은 ReservationReturnService의 쓰기 기준과 같다: 끝난 시각부터 24시간 전까지
+                mine(userId, """
+                        r.status = 'CONFIRMED' AND r.owner_user_id = :me AND s.return_record_enabled
+                          AND r.ends_at <= :now
+                          AND r.ends_at > CAST(:now AS timestamptz) - make_interval(hours => %d)
+                          AND NOT EXISTS (SELECT 1 FROM reservation_returns rt WHERE rt.reservation_id = r.id)
+                        ORDER BY r.ends_at DESC, r.id DESC
+                        """.formatted(ReservationReturnService.WRITE_WINDOW.toHours()), now));
+    }
+
+    private List<UpcomingReservations.UpcomingReservation> mine(long userId, String where, Instant now) {
         record Item(ReservationStore.Row row, UUID clubId, String clubName, String resourceName) {
         }
         List<Item> items = jdbc.sql("""
@@ -294,30 +318,26 @@ public class ReservationService {
                                rr.public_id AS recurrence_public_id
                         FROM reservations r
                         LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
-                        JOIN resources s ON s.id = r.resource_id AND s.deleted_at IS NULL
+                        JOIN resources s ON s.id = r.resource_id
                         JOIN clubs c ON c.id = r.club_id AND c.deleted_at IS NULL
                         JOIN club_memberships me ON me.club_id = r.club_id AND me.user_id = :me AND me.status = 'ACTIVE'
                         LEFT JOIN users u ON u.id = r.owner_user_id
                         LEFT JOIN club_memberships m ON m.club_id = r.club_id AND m.user_id = r.owner_user_id
-                        WHERE r.kind = 'RESERVATION'
-                          AND ((r.status = 'CONFIRMED' AND r.ends_at > :now) OR (r.status = 'PENDING' AND r.starts_at > :now))
-                          AND (r.owner_user_id = :me OR EXISTS (SELECT 1 FROM reservation_participants p
-                                                                WHERE p.reservation_id = r.id AND p.user_id = :me))
-                        ORDER BY r.starts_at, r.id
+                        WHERE r.kind = 'RESERVATION' AND %s
                         LIMIT :limit
-                        """)
+                        """.formatted(where))
                 .param("me", userId)
-                .param("now", ReservationStore.utc(clock.instant()))
+                .param("now", ReservationStore.utc(now))
                 .param("limit", MAX_UPCOMING)
                 .query((rs, n) -> new Item(ReservationStore.row(rs, userId), rs.getObject("club_public_id", UUID.class),
                         rs.getString("club_name"), rs.getString("resource_name")))
                 .list();
         List<ReservationView> views = store.views(items.stream().map(Item::row).toList());
-        return new UpcomingReservations(IntStream.range(0, items.size())
+        return IntStream.range(0, items.size())
                 .mapToObj(i -> new UpcomingReservations.UpcomingReservation(views.get(i),
                         new UpcomingReservations.UpcomingClub(items.get(i).clubId(), items.get(i).clubName()),
                         items.get(i).resourceName()))
-                .toList());
+                .toList();
     }
 
     /** 시작 전 승인 대기, 시작 순 */

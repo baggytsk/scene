@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
-import { Button, ErrorText, Field, Note, PickRow, SheetRow } from '../ui/kit';
+import { Button, ErrorText, Field, Note, PickRow, SheetRow, SwitchRow } from '../ui/kit';
 import { space } from '../ui/tokens';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
@@ -20,7 +20,7 @@ function optionalNumber(text: string): number | undefined {
   return text.trim() && Number.isInteger(n) ? n : undefined;
 }
 
-/** S-45 공간 만들기 · 고치기. 사용 후 기록(10번)은 아직 화면이 없어 지금 값을 그대로 보낸다 */
+/** S-45 공간 만들기 · 고치기 */
 export function ResourceForm({
   current,
   busy,
@@ -39,6 +39,7 @@ export function ResourceForm({
   const [maxHours, setMaxHours] = useState(current?.maxHours ?? 0);
   const [capacity, setCapacity] = useState(current?.capacity ? String(current.capacity) : '');
   const [notice, setNotice] = useState(current?.notice ?? '');
+  const [returns, setReturns] = useState(current?.returnRecordEnabled ?? false);
   const [error, setError] = useState<unknown>();
   const field = (f: string) => (error instanceof ApiError ? error.fieldError(f) : undefined);
 
@@ -52,7 +53,7 @@ export function ResourceForm({
         maxHours: maxHours || undefined,
         capacity: optionalNumber(capacity),
         notice: notice.trim() || undefined,
-        returnRecordEnabled: current?.returnRecordEnabled ?? false,
+        returnRecordEnabled: returns,
       });
     } catch (e) {
       setError(e);
@@ -69,6 +70,7 @@ export function ResourceForm({
             <NumberStepper label="며칠 뒤까지 예약" value={windowDays} min={1} max={90} format={(n) => `${n}일`} onChange={setWindowDays} />
           </SheetRow>
           <PickRow label="1회 최대 시간" options={HOURS} selected={[maxHours]} onPick={setMaxHours} error={field('maxHours')} />
+          <SwitchRow label="사용 후 기록 받기" sub="예약이 끝나면 담당자가 메시지와 사진을 남길 수 있어요" value={returns} onChange={setReturns} />
         </View>
         <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
         <Field label="공지 (선택)" value={notice} onChangeText={setNotice} placeholder="시간표 위에 보여요" maxLength={500} multiline error={field('notice')} />

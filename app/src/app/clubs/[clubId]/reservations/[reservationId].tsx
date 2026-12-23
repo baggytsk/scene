@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { PhotoPager } from '../../../../PhotoPager';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { myPermissions, useClub } from '../../../../club/api';
@@ -8,18 +9,20 @@ import {
   useApproveReservation,
   useCancelReservation,
   useChangeReservationOwner,
+  useConfirmReturn,
   useDeleteBlock,
   useLeaveReservation,
   useRejectReservation,
   useReservation,
+  useResources,
 } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { END_REASONS, STATUSES } from '../../../../reservation/codes';
 import { deviceIsNotSeoul, hoursBetween, rangeLabel } from '../../../../reservation/seoul';
-import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Sub, Title, confirm } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sub, Text, Title, confirm } from '../../../../ui/kit';
+import { color, space, type } from '../../../../ui/tokens';
 
-/** 예약 상세. 알림을 눌러도 여기로 온다. 예약 승인 권한자는 승인 · 거절 · 담당자 바꾸기 · 차단 지우기 */
+/** 예약 상세. 알림을 눌러도 여기로 온다. 예약 승인 권한자는 승인 · 거절 · 담당자 바꾸기 · 차단 지우기 · 사용 후 기록 확인 */
 export default function ReservationScreen() {
   const { clubId, reservationId } = useLocalSearchParams<{ clubId: string; reservationId: string }>();
   const me = useMe();
@@ -31,6 +34,9 @@ export default function ReservationScreen() {
   const reject = useRejectReservation(clubId);
   const changeOwner = useChangeReservationOwner(clubId);
   const unblock = useDeleteBlock(clubId);
+  const confirmReturn = useConfirmReturn(clubId);
+  const resources = useResources(clubId);
+  const failedPhotos = useRef(new Set<string>());
   const [pickingOwner, setPickingOwner] = useState(false);
 
   if (detail.isPending || club.isPending || me.isPending) return <Loading />;
@@ -46,14 +52,25 @@ export default function ReservationScreen() {
     );
   }
 
-  const { reservation: r, resourceName } = detail.data;
+  const { reservation: r, resourceName, returnRecord: record, returnWritable } = detail.data;
   const block = r.kind === 'BLOCK';
   const open = (r.status === 'PENDING' || r.status === 'CONFIRMED') && Date.parse(r.startsAt) > Date.now();
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
   const myId = me.data?.publicId;
   const joined = !!myId && (r.participants ?? []).some((p) => p.userId === myId);
-  const error = cancel.error ?? leave.error ?? approve.error ?? reject.error ?? changeOwner.error ?? unblock.error;
+  const error = cancel.error ?? leave.error ?? approve.error ?? reject.error ?? changeOwner.error ?? unblock.error ?? confirmReturn.error;
   const blockLive = block && r.status === 'CONFIRMED' && Date.parse(r.endsAt) > Date.now();
+
+  /** 사진 주소는 길어야 12분 산다. 만료됐으면 예약을 다시 받아 새 주소로 연다 (같은 주소로는 한 번만) */
+  const reloadPhotos = (url: string) => {
+    if (failedPhotos.current.has(url)) return;
+    failedPhotos.current.add(url);
+    void detail.refetch();
+  };
+  const confirmable = approver && !!record && !record.confirmedAt;
+  // 종료 10분 전 알림을 누르고 온 담당자에게 끝난 뒤에 남길 수 있다고 알린다
+  const returnLater =
+    r.mine && !block && r.status === 'CONFIRMED' && Date.parse(r.endsAt) > Date.now() && !!resources.data?.items?.find((s) => s.resourceId === r.resourceId)?.returnRecordEnabled;
 
   const doCancel = async () => {
     const extra = r.mine ? '' : ' 담당자와 함께 쓰는 부원에게 알림이 가요.';
@@ -89,6 +106,17 @@ export default function ReservationScreen() {
           </>
         ) : cancelable ? (
           <Button variant="soft" label="예약 취소하기" onPress={doCancel} busy={cancel.isPending} />
+        ) : confirmable || returnWritable ? (
+          <>
+            {returnWritable ? (
+              <Button
+                variant={record ? 'plain' : 'primary'}
+                label={record ? '기록 고치기' : '사용 후 기록 남기기'}
+                onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}/return`)}
+              />
+            ) : null}
+            {confirmable ? <Button label="기록 확인하기" onPress={() => confirmReturn.mutate(r.reservationId)} busy={confirmReturn.isPending} /> : null}
+          </>
         ) : undefined
       }
     >
@@ -110,6 +138,20 @@ export default function ReservationScreen() {
         </View>
         {decide ? <Note>승인하면 신청자에게 알림이 가요. 같은 시간의 다른 대기는 거절돼요.</Note> : null}
         {r.recurrenceId && open ? <Note>취소하면 이 회차만 취소돼요</Note> : null}
+        {returnLater ? <Note>예약이 끝나면 24시간 안에 여기서 사용 후 기록을 남길 수 있어요.</Note> : null}
+        {returnWritable && !record ? <Note>사용 후 기록은 끝난 뒤 24시간 안에 남길 수 있어요. 남기지 않아도 괜찮아요.</Note> : null}
+        {record ? (
+          <View style={{ gap: space.md }}>
+            <Section title="사용 후 기록" />
+            {record.message ? (
+              <Text selectable style={[type.prose, { color: color.sub }]}>
+                {record.message}
+              </Text>
+            ) : null}
+            <PhotoPager photos={record.photos} label="사용 후 사진" onError={reloadPhotos} />
+            <Note>{`${record.confirmedAt ? '운영진이 확인했어요' : '아직 확인 전이에요'}. 담당자와 예약을 승인하는 운영진만 볼 수 있어요.`}</Note>
+          </View>
+        ) : null}
         <ErrorText>{error ? messageOf(error) : undefined}</ErrorText>
         <View>
           {approver && open && !block ? <InfoRow label="담당자 바꾸기" onPress={() => !changeOwner.isPending && setPickingOwner(true)} /> : null}
