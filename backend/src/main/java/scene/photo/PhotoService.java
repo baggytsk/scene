@@ -61,10 +61,10 @@ public class PhotoService {
                 processed.height(), clock.instant()));
     }
 
-    /** 동아리 내부 사진. 글쓰기 권한은 붙일 때 그 기능이 본다. 물품 사진은 쓰는 기능이 생길 때 받는다 */
+    /** 동아리 내부 사진. 글쓰기 권한은 붙일 때 그 기능이 본다 */
     @RequiresClubMember
     public UUID uploadToClub(UUID clubId, long ownerUserId, PhotoPurpose purpose, byte[] input) {
-        if (purpose != PhotoPurpose.CLUB_POST && purpose != PhotoPurpose.MEMBER_PROFILE) {
+        if (purpose.visibility() != PhotoVisibility.CLUB) {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
         long club = jdbc.sql("SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL")
@@ -165,6 +165,33 @@ public class PhotoService {
                         """)
                 .param("post", postId)
                 .param("ids", photoIds)
+                .update();
+    }
+
+    /** 사용 후 기록에서 빠진 사진을 뗀다. {@code reservation_return_photos}에 있는 것만. 행을 지우기 전에 부른다 */
+    public void discardReturnPhotos(long reservationId, Collection<Long> photoIds) {
+        if (photoIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE id IN (SELECT photo_id FROM reservation_return_photos
+                                     WHERE reservation_id = :reservation AND photo_id IN (:ids))
+                          AND purpose = 'CLUB_ITEM' AND status = 'IN_USE'
+                        """)
+                .param("reservation", reservationId)
+                .param("ids", photoIds)
+                .update();
+    }
+
+    /** 보관 기간이 지난 사용 후 기록들의 사진 전부. 행을 지우기 전에 부른다 */
+    public void discardReturnPhotos(Collection<Long> reservationIds) {
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE id IN (SELECT photo_id FROM reservation_return_photos WHERE reservation_id IN (:ids))
+                          AND purpose = 'CLUB_ITEM' AND status = 'IN_USE'
+                        """)
+                .param("ids", reservationIds)
                 .update();
     }
 

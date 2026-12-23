@@ -86,6 +86,15 @@ class ReservationStore {
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
     }
 
+    /** 잠그지 않고 읽는다 (상세) */
+    ClubRow findClub(UUID clubPublicId) {
+        return jdbc.sql("SELECT id, owner_user_id FROM clubs WHERE public_id = :club AND deleted_at IS NULL")
+                .param("club", clubPublicId)
+                .query((rs, n) -> new ClubRow(rs.getLong("id"), rs.getLong("owner_user_id")))
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
     ResourceRow lockResource(ClubRow club, UUID resourcePublicId) {
         return jdbc.sql("SELECT * FROM resources WHERE club_id = :club AND public_id = :resource "
                         + "AND deleted_at IS NULL FOR UPDATE")

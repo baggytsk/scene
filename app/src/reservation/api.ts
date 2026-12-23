@@ -12,6 +12,8 @@ export type Recurrence = components['schemas']['RecurringReservationView'];
 export type NewRecurrence = components['schemas']['NewRecurrenceRequest'];
 export type RecurrenceUpdate = components['schemas']['RecurrenceUpdateRequest'];
 export type ResourceRequest = components['schemas']['ResourceRequest'];
+export type ReturnRequest = components['schemas']['ReturnRequest'];
+export type ReturnState = components['schemas']['ReturnItem']['state'];
 export type BlockRequest = components['schemas']['BlockRequest'];
 
 /** 동아리 안 질의는 모두 ['club', clubId] 아래 → 동아리 쓰기 무효화가 그대로 덮는다 */
@@ -21,6 +23,7 @@ export const reservationKeys = {
     ['club', clubId, 'timetable', resourceId, monday] as const,
   reservation: (clubId: string, reservationId: string) => ['club', clubId, 'reservation', reservationId] as const,
   pending: (clubId: string) => ['club', clubId, 'reservations', 'pending'] as const,
+  returns: (clubId: string) => ['club', clubId, 'reservations', 'returns'] as const,
   recurring: (clubId: string) => ['club', clubId, 'recurring'] as const,
   mine: clubKeys.myReservations,
 };
@@ -88,7 +91,29 @@ export function useLeaveReservation(clubId: string) {
   );
 }
 
+/** 사용 후 기록 남기기 · 고치기 (통째로) */
+export function useWriteReturn(clubId: string) {
+  return useClubWrite(clubId, ({ reservationId, body }: { reservationId: string; body: ReturnRequest }) =>
+    unwrap(api.PUT('/clubs/{clubId}/reservations/{reservationId}/return', { params: { path: { clubId, reservationId } }, body })),
+  );
+}
+
 /* ---- 예약 승인 권한자 ---- */
+
+/** 최근 7일에 끝난 예약의 사용 후 기록 상태 + 확인 전 기록 */
+export function useReturns(clubId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: reservationKeys.returns(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/reservation-returns', { params: { path: { clubId } } })),
+    enabled,
+  });
+}
+
+export function useConfirmReturn(clubId: string) {
+  return useClubWrite(clubId, (reservationId: string) =>
+    unwrap(api.POST('/clubs/{clubId}/reservations/{reservationId}/return/confirm', { params: { path: { clubId, reservationId } } })),
+  );
+}
 
 /** 승인 대기 (시작 순). 권한이 없으면 읽지 않는다 */
 export function usePendingReservations(clubId: string, enabled: boolean) {

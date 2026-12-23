@@ -1597,6 +1597,33 @@
         "tags" : [ "recurring-reservation-controller" ]
       }
     },
+    "/clubs/{clubId}/reservation-returns" : {
+      "get" : {
+        "operationId" : "listReturns",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
     "/clubs/{clubId}/reservations" : {
       "get" : {
         "operationId" : "listReservations",
@@ -1871,6 +1898,86 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/reservations/{reservationId}/return" : {
+      "put" : {
+        "operationId" : "writeReturn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReturnRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnRecord"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/reservations/{reservationId}/return/confirm" : {
+      "post" : {
+        "operationId" : "confirmReturn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnRecord"
                 }
               }
             },
@@ -5888,9 +5995,15 @@
           },
           "resourceName" : {
             "type" : "string"
+          },
+          "returnRecord" : {
+            "$ref" : "#/components/schemas/ReturnRecord"
+          },
+          "returnWritable" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "reservation", "resourceName" ]
+        "required" : [ "reservation", "resourceName", "returnWritable" ]
       },
       "ReservationList" : {
         "type" : "object",
@@ -6093,6 +6206,93 @@
           }
         },
         "required" : [ "approvalMode", "bookingWindowDays", "name", "resourceId", "returnRecordEnabled" ]
+      },
+      "ReturnItem" : {
+        "type" : "object",
+        "properties" : {
+          "reservation" : {
+            "$ref" : "#/components/schemas/ReservationView"
+          },
+          "resourceName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MISSING", "WRITTEN", "CONFIRMED" ]
+          }
+        },
+        "required" : [ "reservation", "resourceName", "state" ]
+      },
+      "ReturnList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnItem"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ReturnPhoto" : {
+        "type" : "object",
+        "properties" : {
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "photoId", "thumbnailUrl", "url" ]
+      },
+      "ReturnRecord" : {
+        "type" : "object",
+        "properties" : {
+          "confirmedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "photos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnPhoto"
+            }
+          }
+        },
+        "required" : [ "createdAt", "photos" ]
+      },
+      "ReturnRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "photoIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "photoIds" ]
       },
       "Review" : {
         "type" : "object",
@@ -6617,9 +6817,15 @@
             "items" : {
               "$ref" : "#/components/schemas/UpcomingReservation"
             }
+          },
+          "returnsToWrite" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UpcomingReservation"
+            }
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "returnsToWrite" ]
       },
       "UpdateProfileRequest" : {
         "type" : "object",

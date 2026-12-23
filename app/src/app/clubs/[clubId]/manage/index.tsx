@@ -4,7 +4,7 @@ import { messageOf } from '../../../../api/errors';
 import { canManage, useApplicants } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
 import { useManaged } from '../../../../club/manage';
-import { usePendingReservations } from '../../../../reservation/api';
+import { usePendingReservations, useReturns } from '../../../../reservation/api';
 import { Finished } from '../../../../ui/blocks';
 import { ErrorText, Header, InfoRow, Loading, Screen, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
@@ -16,11 +16,14 @@ export default function Manage() {
   const applicants = useApplicants(clubId, members);
   const approver = perms.has('RESERVATION_APPROVE');
   const pending = usePendingReservations(clubId, approver);
+  const returns = useReturns(clubId, approver);
   const go = (path: string) => () => router.push(`/clubs/${clubId}/manage/${path}`);
 
   if (club.isPending) return <Loading />;
   const waiting = applicants.data?.items?.length ?? 0;
   const requests = pending.data?.items?.length ?? 0;
+
+  const written = returns.data?.items.filter((i) => i.state === 'WRITTEN').length ?? 0;
 
   return (
     <Screen>
@@ -47,6 +50,7 @@ export default function Manage() {
               {approver ? (
                 <>
                   <InfoRow label="예약 승인 대기" badge={requests ? String(requests) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} />
+                  <InfoRow label="사용 후 기록" badge={written ? String(written) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/returns`)} />
                   <InfoRow label="정기 예약" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring`)} />
                 </>
               ) : null}

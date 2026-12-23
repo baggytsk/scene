@@ -43,9 +43,9 @@ export async function shrink(asset: RawPhoto): Promise<PickedPhoto> {
   return { uri: saved.uri };
 }
 
-type PhotoPurpose = 'USER_PROFILE' | 'CLUB_COVER' | 'EVENT' | 'MEMBER_PROFILE' | 'CLUB_POST';
+type PhotoPurpose = 'USER_PROFILE' | 'CLUB_COVER' | 'EVENT' | 'MEMBER_PROFILE' | 'CLUB_POST' | 'CLUB_ITEM';
 
-/** 올리고 사진 ID를 받는다. 붙이는 것은 그 기능의 API가 한다. 동아리 안에서만 보는 사진(MEMBER_PROFILE · CLUB_POST)은 clubId가 필요하다 */
+/** 올리고 사진 ID를 받는다. 붙이는 것은 그 기능의 API가 한다. 동아리 안에서만 보는 사진(MEMBER_PROFILE · CLUB_POST · CLUB_ITEM)은 clubId가 필요하다 */
 export async function uploadPhoto(photo: PickedPhoto, purpose: PhotoPurpose, clubId?: string): Promise<string> {
   const form = new FormData();
   if (isWeb) {
