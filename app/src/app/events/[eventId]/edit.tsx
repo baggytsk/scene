@@ -14,7 +14,7 @@ export default function EditEvent() {
     return (
       <Screen>
         <Header title="행사 수정" />
-        <Empty>{event.error && !(event.error instanceof ApiError) ? messageOf(event.error) : '관리할 수 없는 행사예요'}</Empty>
+        <Empty title={event.error && !(event.error instanceof ApiError) ? messageOf(event.error) : '관리할 수 없는 행사예요'} />
       </Screen>
     );
   }

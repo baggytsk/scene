@@ -2460,6 +2460,17 @@
               "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           }
+        }, {
+          "in" : "query",
+          "name" : "region",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+            }
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2493,6 +2504,34 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/EventDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/events/search" : {
+      "get" : {
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventSearch"
                 }
               }
             },
@@ -3406,6 +3445,9 @@
           "realName" : {
             "type" : "string"
           },
+          "reason" : {
+            "type" : "string"
+          },
           "userId" : {
             "type" : "string",
             "format" : "uuid"
@@ -3513,6 +3555,9 @@
       "ApplyRequest" : {
         "type" : "object",
         "properties" : {
+          "agreed" : {
+            "type" : "boolean"
+          },
           "bio" : {
             "type" : "string",
             "maxLength" : 30,
@@ -3523,8 +3568,14 @@
           },
           "realName" : {
             "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
           }
-        }
+        },
+        "required" : [ "agreed" ]
       },
       "ApplyResponse" : {
         "type" : "object",
@@ -4498,6 +4549,21 @@
           }
         },
         "required" : [ "applicants", "collectAffiliation", "collectContact", "purged", "questions", "tickets" ]
+      },
+      "EventSearch" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventCard"
+            }
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "items", "truncated" ]
       },
       "ExchangeRequest" : {
         "type" : "object",

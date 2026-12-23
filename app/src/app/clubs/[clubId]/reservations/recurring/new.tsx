@@ -16,7 +16,7 @@ export default function NewRecurrence() {
     <ManageScreen title="정기 예약" club={club} need="RESERVATION_APPROVE">
       <ErrorText>{resources.error ? messageOf(resources.error) : undefined}</ErrorText>
       {resources.isPending ? <Loading /> : null}
-      {resources.data && spaces.length === 0 ? <Empty>먼저 공간을 만들어 주세요</Empty> : null}
+      {resources.data && spaces.length === 0 ? <Empty title="먼저 공간을 만들어 주세요" /> : null}
       {spaces.length ? (
         <RecurrenceForm
           clubId={clubId}

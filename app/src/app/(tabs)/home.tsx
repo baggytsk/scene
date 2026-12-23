@@ -1,29 +1,47 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { useMe } from '../../auth/session';
-import { roleOf, useMyClubs } from '../../club/api';
-import { useAppliedEvents } from '../../event/api';
+import { roleOf, useClubSearch, useMyClubs } from '../../club/api';
+import { useAppliedEvents, useEventWindow, useInvalidateEvents } from '../../event/api';
+import { EventRow } from '../../event/EventRow';
+import { NO_FILTER } from '../../event/filter';
 import { Bell } from '../../notification/Bell';
 import { useMyReservations } from '../../reservation/api';
-import { STATUSES } from '../../reservation/codes';
-import { dayLabel, seoulDate, soonLabel } from '../../reservation/seoul';
+import { seoulDate, todaySeoul } from '../../reservation/seoul';
+import { TodayCard } from '../../reservation/TodayCard';
 import { UpcomingList } from '../../reservation/UpcomingList';
-import { Badge, Card, CardSub, IconButton, Loading, Row, Screen, Section, Text, Title, TopBar } from '../../ui/kit';
-import { space, type } from '../../ui/tokens';
+import { ListLoading, More } from '../../ui/blocks';
+import { Avatar, Badge, Button, IconButton, Loading, Note, Row, Screen, Section, Sub, Text, Title, TopBar } from '../../ui/kit';
+import { color, space, type } from '../../ui/tokens';
 
 const MAX_ROWS = 3;
+/** 다가오는 행사로 보여 주는 기간 (서버 상한 42일) */
+const SOON_DAYS = 42;
 
-/** S-10 홈: 인사, 가장 가까운 예약, 다가오는 행사, 내 동아리, 남은 예약 */
 export default function Home() {
   const me = useMe();
-  const signedIn = me.data?.status === 'ACTIVE';
-  const upcoming = useMyReservations(signedIn);
-  const clubs = useMyClubs(signedIn).data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
-  const events = useAppliedEvents(!!me.data).filter((a) => a.event.status === 'PUBLISHED');
   if (me.isPending) {
     return <Loading />;
   }
+  return me.data ? <MemberHome /> : <GuestHome />;
+}
+
+/** S-10 홈: 인사, 가장 가까운 예약, 다가오는 행사, 내 동아리, 남은 예약 */
+function MemberHome() {
+  const me = useMe().data!;
+  const signedIn = me.status === 'ACTIVE';
+  const upcoming = useMyReservations(signedIn);
+  const myClubs = useMyClubs(signedIn);
+  const clubs = myClubs.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  const applied = useAppliedEvents(true).filter((a) => a.event.status === 'PUBLISHED');
+  const invalidateEvents = useInvalidateEvents();
   const [next, ...rest] = upcoming.data?.items ?? [];
+  const today = !!next && seoulDate(next.reservation.startsAt) === todaySeoul();
+  const refresh = () => {
+    void upcoming.refetch();
+    void myClubs.refetch();
+    void invalidateEvents();
+  };
   return (
     <Screen>
       <TopBar
@@ -31,40 +49,43 @@ export default function Home() {
         title="SCENE."
         right={
           <>
-            <IconButton icon="search" name="동아리 찾기" onPress={() => router.push('/clubs')} />
-            {me.data ? <Bell /> : null}
+            <IconButton icon="search" name="검색" onPress={() => router.push('/search')} />
+            <Bell />
           </>
         }
       />
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-        <View style={{ paddingBottom: space.md }}>
-          <Title>{me.data ? `안녕하세요, ${me.data.nickname}님` : '둘러보는 중이에요'}</Title>
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingBottom: space.md }}>
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Title>{`안녕하세요, ${me.nickname}님`}</Title>
+            <Text style={[type.label, { color: color.sub }]}>{today ? '오늘 일정을 확인해 보세요.' : '오늘은 일정이 없어요.'}</Text>
+          </View>
+          <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={52} />
         </View>
-        {next ? (
-          <Card onPress={() => router.push(`/clubs/${next.club.clubId}/reservations/${next.reservation.reservationId}`)}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
-              <View style={{ flex: 1, gap: space.xs }}>
-                <Text style={type.rowTitle}>{`${soonLabel(next.reservation.startsAt)} ${next.reservation.memo ?? '예약'}`}</Text>
-                <CardSub>{`${next.club.name}, ${next.resourceName}`}</CardSub>
-              </View>
-              <Badge label={next.reservation.status === 'PENDING' ? STATUSES.PENDING : '예약됨'} />
-            </View>
-          </Card>
-        ) : null}
+        {upcoming.isSuccess ? <TodayCard next={next} showClub onReserve={clubs.length ? () => router.push(`/clubs/${clubs[0].clubId}/reservations`) : undefined} /> : null}
         <View>
-          <Section title="다가오는 행사" />
-          {events.slice(0, MAX_ROWS).map((a) => (
-            <Row key={a.applicationId} title={a.event.title} sub={`${dayLabel(seoulDate(a.event.startsAt))}, 신청완료`} onPress={() => router.push(`/events/${a.event.eventId}`)} />
-          ))}
-          {events.length > MAX_ROWS ? <Row title="모두 보기" onPress={() => router.push('/me/applications')} /> : null}
-          {events.length ? null : <Row title="행사 둘러보기" sub="배틀, 공연, 워크숍" onPress={() => router.navigate('/events')} />}
+          <Section title="다가오는 행사" right={<More onPress={() => (applied.length ? router.push('/me/applications') : router.navigate('/events'))} />} />
+          {applied.length ? (
+            applied.slice(0, MAX_ROWS).map((a) => (
+              <EventRow key={a.applicationId} event={a.event} date={seoulDate(a.event.startsAt)} applied />
+            ))
+          ) : (
+            <SoonEvents />
+          )}
         </View>
         <View>
-          <Section title="내 동아리" />
+          <Section title="내 동아리" right={clubs.length ? <More onPress={() => router.push('/me/clubs')} /> : undefined} />
           {clubs.map((c) => (
-            <Row key={c.clubId} title={c.name} sub={roleOf(c)} onPress={() => router.navigate(`/club?clubId=${c.clubId}`)} />
+            <Row
+              key={c.clubId}
+              left={<Avatar uri={c.coverThumbUrl} name={c.name} />}
+              title={c.name}
+              sub={c.school?.name}
+              right={<Badge label={roleOf(c)} />}
+              onPress={() => router.navigate(`/club?clubId=${c.clubId}`)}
+            />
           ))}
-          {clubs.length ? null : <Row title="동아리 찾기" sub="학교, 지역으로 검색" onPress={() => router.push('/clubs')} />}
+          {myClubs.isSuccess && !clubs.length ? <Row title="동아리 찾기" sub="이름, 학교로 검색" onPress={() => router.push('/clubs')} /> : null}
         </View>
         {rest.length ? (
           <View>
@@ -75,4 +96,50 @@ export default function Home() {
       </ScrollView>
     </Screen>
   );
+}
+
+/** S-10B 둘러보는 사람의 홈: 다가오는 행사 · 동아리 */
+function GuestHome() {
+  const clubs = useClubSearch({ q: '' });
+  const items = clubs.data?.pages[0]?.items ?? [];
+  return (
+    <Screen>
+      <TopBar brand title="SCENE." right={<IconButton icon="search" name="검색" onPress={() => router.push('/search')} />} />
+      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        <View style={{ gap: space.sm, paddingBottom: space.sm }}>
+          <Title>{'대학 댄스씬을\n한 곳에서'}</Title>
+          <Sub>로그인 없이 행사와 동아리를 둘러볼 수 있어요.</Sub>
+        </View>
+        <View>
+          <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
+          <SoonEvents poster />
+        </View>
+        <View style={{ paddingBottom: space.lg }}>
+          <Section title="동아리" right={<More onPress={() => router.push('/clubs')} />} />
+          {clubs.isPending ? <ListLoading what="동아리를" left="round" /> : null}
+          {items.slice(0, MAX_ROWS).map((c) => (
+            <Row
+              key={c.clubId}
+              left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
+              title={c.name}
+              sub={[c.school?.name, `부원 ${c.memberCount}명`].filter(Boolean).join(', ')}
+              right={c.recruiting ? <Badge label="모집 중" /> : undefined}
+              onPress={() => router.push(`/clubs/${c.clubId}`)}
+            />
+          ))}
+        </View>
+        <Button label="로그인하고 시작하기" onPress={() => router.push('/login')} />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+/** 곧 열리는 공개 행사 몇 개 */
+function SoonEvents({ poster }: { poster?: boolean }) {
+  const soon = useEventWindow(todaySeoul(), SOON_DAYS, NO_FILTER);
+  if (soon.isPending) return <ListLoading what="행사를" left="square" />;
+  const now = Date.now();
+  const items = (soon.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && Date.parse(e.startsAt) > now);
+  if (!items.length) return <Note>아직 다가오는 행사가 없어요.</Note>;
+  return items.slice(0, MAX_ROWS).map((e) => <EventRow key={e.eventId} event={e} date={seoulDate(e.startsAt)} poster={poster} dated={poster} />);
 }

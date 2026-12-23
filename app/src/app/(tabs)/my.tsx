@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { clearRecent } from '../../search/recent';
 import { useMe } from '../../auth/session';
 import { isWeb, logout } from '../../auth/tokens';
-import { useMyClubs } from '../../club/api';
+import { roleOf, useMyClubs } from '../../club/api';
 import { useAppliedEvents, useHostedEvents } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
 import { queryClient } from '../../queryClient';
-import { Avatar, Button, Card, CardSub, Empty, ErrorText, InfoRow, Loading, Screen, SwitchRow, Text, TopBar } from '../../ui/kit';
-import { space, type } from '../../ui/tokens';
+import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
+import { color, space, type } from '../../ui/tokens';
 import { messageOf } from '../../api/errors';
 
 const STATUS: Record<string, string> = {
@@ -21,6 +22,7 @@ const STATUS: Record<string, string> = {
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const pushSetting = usePushSetting();
   const clubs = useMyClubs(!!me.data).data?.items;
   const applied = useAppliedEvents(!!me.data).length;
@@ -33,8 +35,8 @@ export default function My() {
     return (
       <Screen>
         <TopBar title="마이페이지" />
-        <Empty title="로그인이 필요해요" action={<Button label="로그인" onPress={() => router.push('/login')} />}>
-          로그인하면 내 정보가 보여요.
+        <Empty title="로그인이 필요해요" action={<Button label="로그인하기" onPress={() => router.push('/login')} />}>
+          로그인하면 신청한 행사와 동아리 활동을 볼 수 있어요.
         </Empty>
       </Screen>
     );
@@ -43,6 +45,7 @@ export default function My() {
   const signOut = async () => {
     setBusy(true);
     await logout();
+    await clearRecent();
     // 화면을 먼저 옮긴 뒤 비운다: 떠 있는 탭이 토큰 없이 다시 읽지 않게
     router.replace('/login');
     queryClient.clear();
@@ -62,32 +65,56 @@ export default function My() {
     <Screen>
       <TopBar title="마이페이지" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
-        <Card onPress={() => router.push('/me/profile')}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar uri={me.data.profilePhoto?.thumbUrl} name={me.data.nickname} size={44} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={type.rowTitle}>{me.data.nickname}</Text>
-              <CardSub>{STATUS[me.data.status] ?? ([active[0]?.name, me.data.bio].filter(Boolean).join(', ') || '프로필을 채워 보세요')}</CardSub>
-            </View>
+        <Pressable accessibilityRole="button" accessibilityHint="프로필 수정" onPress={() => router.push('/me/profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingBottom: space.md }}>
+          <Avatar uri={me.data.profilePhoto?.thumbUrl} name={me.data.nickname} size={64} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={type.personName} numberOfLines={1}>
+              {me.data.nickname}
+            </Text>
+            <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={2}>
+              {STATUS[me.data.status] ?? ((active[0] ? `${active[0].name} ${roleOf(active[0])}` : me.data.bio) || '프로필을 채워 보세요')}
+            </Text>
           </View>
-        </Card>
+          <View>
+            <Badge label="프로필 수정" />
+          </View>
+        </Pressable>
         <View>
+          <Section title="내 활동" />
           <InfoRow label="내가 신청한 행사" badge={count(applied)} onPress={() => router.push('/me/applications')} />
           <InfoRow label="내가 연 행사" badge={count(hosted)} onPress={() => router.push('/me/events')} />
-          <InfoRow label="가입 신청 현황" badge={count(pending)} onPress={() => router.push('/me/clubs')} />
           <InfoRow label="내 글 활동" onPress={() => router.push('/me/posts')} />
-          {me.data.serviceAdmin ? <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} /> : null}
+          <InfoRow label="가입 신청 현황" badge={count(pending)} onPress={() => router.push('/me/clubs')} />
         </View>
-        <View style={{ paddingTop: space.sm }}>
+        {me.data.serviceAdmin ? (
+          <View>
+            <Section title="서비스 관리" />
+            <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
+          </View>
+        ) : null}
+        <View>
+          <Section title="설정" />
           {isWeb ? null : <SwitchRow label="알림 받기" value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onChange={togglePush} />}
           <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
           <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />
         </View>
-        <Button variant="plain" label="로그아웃" onPress={signOut} busy={busy} />
+        <Button variant="plain" label="로그아웃" onPress={() => setLeaving(true)} busy={busy} />
       </ScrollView>
+      {leaving ? (
+        <Sheet title="로그아웃할까요?" message="다시 로그인하면 신청과 동아리 활동을 이어서 볼 수 있어요." onClose={() => setLeaving(false)}>
+          <Button
+            label="로그아웃하기"
+            onPress={() => {
+              setLeaving(false);
+              afterSheet(() => void signOut());
+            }}
+          />
+          <Button variant="plain" label="계속 이용하기" onPress={() => setLeaving(false)} />
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }
 
 /** 0이면 배지 대신 › */
-const count = (n: number | undefined) => (n ? String(n) : undefined);
+const count = (n: number | undefined) => (n ? `${n}건` : undefined);

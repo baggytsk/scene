@@ -10,7 +10,7 @@ import { authorName, isGone, scheduleLabel } from '../../../../../board/labels';
 import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
 import { CommentInput, CommentList, type CommentItem } from '../../../../../comment/CommentList';
-import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Row, Screen, Sheet, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
+import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Row, Screen, Sheet, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
 import { color, size, space, type } from '../../../../../ui/tokens';
 
 const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
@@ -38,7 +38,9 @@ export default function PostScreen() {
       <Screen>
         <Header title="글" onBack={() => goBackOr(board)} />
         {isGone(post.error) ? (
-          <Empty title="삭제된 내용이에요" action={<Button variant="secondary" label="게시판으로" onPress={() => router.replace(board)} />} />
+          <Empty title="볼 수 없는 글이에요" action={<Button label="게시판으로 돌아가기" onPress={() => router.replace(board)} />}>
+            삭제됐거나 볼 수 있는 권한이 없어요.
+          </Empty>
         ) : (
           <ErrorState message={messageOf(post.error)} onRetry={() => void post.refetch()} />
         )}
@@ -81,7 +83,7 @@ export default function PostScreen() {
   };
 
   return (
-    <Screen footer={canWrite ? <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} /> : <Sub>댓글을 쓸 권한이 없어요</Sub>}>
+    <Screen footer={canWrite ? <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} /> : <Note>댓글을 쓸 권한이 없어요</Note>}>
       <Header
         title={p.kind === 'NOTICE' ? '공지' : '글'}
         onBack={() => goBackOr(board)}
@@ -108,9 +110,9 @@ export default function PostScreen() {
 
 function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: PostDetail; onPhotoError: (url: string) => void }) {
   const { like } = usePostActions(clubId, p.postId);
-  const heart = p.likedByMe ? color.danger : color.faint;
+  const heart = p.likedByMe ? color.danger : color.subStrong;
   return (
-    <View style={{ gap: space.lg, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: color.line }}>
+    <View style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
         <Title>{p.title}</Title>
         <Sub>
@@ -123,21 +125,21 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
           {p.schedule.place ? <CardSub>{p.schedule.place}</CardSub> : null}
         </Card>
       ) : null}
-      <Text selectable style={[type.label, { lineHeight: 22, color: color.sub }]}>
+      <Text selectable style={[type.prose, { color: color.sub }]}>
         {p.body}
       </Text>
       <PhotoPager photos={p.photos} label="첨부 사진" onError={onPhotoError} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`글 좋아요 ${p.likeCount}개${p.likedByMe ? ', 누름' : ''}`}
           onPress={() => like.mutate(!p.likedByMe, { onError: fail })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch }}
         >
-          <Icon name="heart" size={size.iconSm} color={heart} />
-          <Text style={type.bodyStrong}>{`좋아요 ${p.likeCount}`}</Text>
+          <Icon name="heart" size={size.iconMd} color={heart} />
+          <Text style={type.section}>{`좋아요 ${p.likeCount}개,`}</Text>
         </Pressable>
-        <Text style={type.bodyStrong}>{`댓글 ${p.commentCount}`}</Text>
+        <Text style={type.section}>{`댓글 ${p.commentCount}개`}</Text>
       </View>
     </View>
   );
@@ -148,7 +150,7 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
   const { pin, remove } = usePostActions(clubId, p.postId);
   const doRemove = async () => {
     const note = mine ? '댓글도 함께 사라지고 되돌릴 수 없어요.' : '댓글도 함께 사라지고 되돌릴 수 없어요. 글쓴이에게 지웠다고 알려요.';
-    if (!(await confirm('글을 지울까요?', note, '지우기'))) return;
+    if (!(await confirm('글을 삭제할까요?', note, '삭제하기'))) return;
     remove.mutate(undefined, {
       onError: fail,
       onSuccess: () => {
@@ -158,20 +160,21 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
     });
   };
   return (
-    <Sheet title={p.kind === 'NOTICE' ? '공지' : '글'} onClose={onClose}>
+    <Sheet title="글 관리" onClose={onClose}>
       <View>
         {actions.edit ? (
           <Row
-            title="고치기"
+            title="글 수정하기"
             onPress={() => {
               onClose();
               router.push(`/clubs/${clubId}/board/${p.postId}/edit`);
             }}
           />
         ) : null}
-        {actions.pin ? <Row title={p.pinned ? '고정 풀기' : '목록 맨 위에 고정'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
-        {actions.remove ? <Row title="지우기" onPress={() => !remove.isPending && void doRemove()} /> : null}
+        {actions.pin ? <Row title={p.pinned ? '공지 고정 해제하기' : '공지 고정하기'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
+        {actions.remove ? <Row title="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
       </View>
+      <Button variant="plain" label="닫기" onPress={onClose} />
     </Sheet>
   );
 }

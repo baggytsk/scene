@@ -4,41 +4,43 @@ import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { useDeleteResource, useResources, useSaveResource } from '../../../../../reservation/api';
 import { ResourceForm } from '../../../../../reservation/ResourceForm';
-import { Button, Empty, ErrorText, Loading, confirm } from '../../../../../ui/kit';
+import { Empty, ErrorText, InfoRow, Loading, confirm } from '../../../../../ui/kit';
 
 /** 공간 고치기 · 지우기 */
 export default function EditSpace() {
   const { resourceId } = useLocalSearchParams<{ resourceId: string }>();
-  const { clubId, club } = useManaged();
+  const { clubId, club, perms } = useManaged();
   const list = useResources(clubId);
   const save = useSaveResource(clubId);
   const remove = useDeleteResource(clubId);
   const current = list.data?.items?.find((r) => r.resourceId === resourceId);
 
   const doDelete = async () => {
-    if (await confirm('공간을 지울까요?', '시작 전 예약, 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '지우기')) {
+    if (await confirm('공간을 삭제할까요?', '시작 전 예약, 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '삭제하기')) {
       remove.mutate(resourceId, { onSuccess: () => router.back() });
     }
   };
 
   return (
-    <ManageScreen title="공간" club={club} need="RESOURCE_MANAGE">
+    <ManageScreen title={current?.name ?? '공간'} club={club} need="RESOURCE_MANAGE">
       {list.isPending ? <Loading /> : null}
-      {list.data && !current ? <Empty>볼 수 없어요. 지워진 공간일 수 있어요</Empty> : null}
+      {list.data && !current ? <Empty title="볼 수 없는 공간이에요">지워진 공간일 수 있어요.</Empty> : null}
       {current ? (
-        <View style={{ flex: 1, gap: 12 }}>
-          <ResourceForm
-            key={current.resourceId}
-            current={current}
-            busy={save.isPending}
-            onSubmit={async (body) => {
-              await save.mutateAsync({ resourceId, body });
-              router.back();
-            }}
-          />
+        <ResourceForm
+          key={current.resourceId}
+          current={current}
+          busy={save.isPending}
+          onSubmit={async (body) => {
+            await save.mutateAsync({ resourceId, body });
+            router.back();
+          }}
+        >
+          <View>
+            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="시간 차단 추가하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/block`)} /> : null}
+            <InfoRow danger label="공간 삭제하기" onPress={() => !remove.isPending && void doDelete()} />
+          </View>
           <ErrorText>{remove.error ? messageOf(remove.error) : undefined}</ErrorText>
-          <Button variant="plain" label="공간 지우기" busy={remove.isPending} onPress={doDelete} />
-        </View>
+        </ResourceForm>
       ) : null}
     </ManageScreen>
   );

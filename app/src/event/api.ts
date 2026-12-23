@@ -1,9 +1,9 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
 import { unwrap } from '../club/api';
-import type { Genre } from '../club/codes';
-import { addDays } from '../reservation/seoul';
+import { AREAS, type Area, type Genre } from '../club/codes';
+import { addDays, todaySeoul } from '../reservation/seoul';
 import type { EventKind } from './codes';
 
 export type EventCard = components['schemas']['EventCard'];
@@ -21,13 +21,14 @@ export type ApplyRequest = components['schemas']['EventApplyRequest'];
 export type Applicant = components['schemas']['EventApplicant'];
 export type MyApplication = components['schemas']['MyApplication'];
 export type When = 'UPCOMING' | 'PAST';
-export type EventFilter = { kinds: EventKind[]; genres: Genre[] };
+export type EventFilter = { kinds: EventKind[]; genres: Genre[]; areas: Area[] };
 
 /** 질의 키. 행사 쓰기는 ['events'] 전체를 다시 읽는다 (목록 창 · 상세 · 내가 연 행사 · 검수가 서로 물려 있고 작다) */
 export const eventKeys = {
   all: ['events'] as const,
   window: (from: string, days: number, filter: EventFilter) => ['events', 'window', from, days, filter] as const,
   list: (from: string, filter: EventFilter) => ['events', 'list', from, filter] as const,
+  search: (q: string) => ['events', 'search', q] as const,
   detail: (eventId: string) => ['events', 'detail', eventId] as const,
   comments: (eventId: string) => ['events', 'comments', eventId] as const,
   hosted: (when: When) => ['events', 'hosted', when] as const,
@@ -42,7 +43,7 @@ export const eventKeys = {
 function fetchWindow(from: string, days: number, filter: EventFilter) {
   return unwrap(
     api.GET('/events', {
-      params: { query: { from, to: addDays(from, days), kind: filter.kinds, genre: filter.genres } },
+      params: { query: { from, to: addDays(from, days), kind: filter.kinds, genre: filter.genres, region: filter.areas.flatMap((a) => AREAS[a].regions) } },
     }),
   );
 }
@@ -68,6 +69,16 @@ export function useEventList(from: string, filter: EventFilter, enabled: boolean
     getNextPageParam: (last, _pages, at) => (last.nextDate && last.nextDate > at ? last.nextDate : undefined),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/** 아직 안 끝난 행사에서 제목 · 장소 · 주최 동아리로 찾기 */
+export function useEventSearch(q: string) {
+  return useQuery({
+    queryKey: eventKeys.search(q),
+    queryFn: () => unwrap(api.GET('/events/search', { params: { query: { q } } })),
+    placeholderData: keepPreviousData,
+    enabled: q !== '',
   });
 }
 
@@ -156,6 +167,25 @@ export function useClubEvents(clubId: string, when: When, enabled: boolean) {
   });
 }
 
+/** 이 동아리가 여는 다가오는 공개 행사 (앞으로 42일). 누구나 볼 수 있는 행사 목록에서 고른다 */
+export function useEventsOfClub(clubId: string) {
+  const list = useEventWindow(todaySeoul(), MAX_DAYS, ANY);
+  return { items: (list.data?.items ?? []).filter((e) => e.host.club?.clubId === clubId) };
+}
+
+const MAX_DAYS = 42;
+const ANY: EventFilter = { kinds: [], genres: [], areas: [] };
+
+/** 동아리 여러 곳의 행사를 한꺼번에 (내가 연 행사의 '동아리 명의') */
+export function useEventsOfClubs(clubIds: string[], when: When) {
+  return useQueries({
+    queries: clubIds.map((clubId) => ({
+      queryKey: eventKeys.club(clubId, when),
+      queryFn: () => unwrap(api.GET('/clubs/{clubId}/events', { params: { path: { clubId }, query: { when } } })),
+    })),
+  });
+}
+
 // ── 신청 양식 · 신청 · 명단 ──
 
 /** 종류 · 질문 · 받을 정보 · 계좌 (로그인 회원) */
@@ -223,10 +253,11 @@ export function useRoster(eventId: string, enabled: boolean) {
 
 // ── 댓글 ──
 
-export function useEventComments(eventId: string) {
+export function useEventComments(eventId: string, enabled = true) {
   return useQuery({
     queryKey: eventKeys.comments(eventId),
     queryFn: () => unwrap(api.GET('/events/{eventId}/comments', { params: { path: { eventId } } })),
+    enabled,
   });
 }
 

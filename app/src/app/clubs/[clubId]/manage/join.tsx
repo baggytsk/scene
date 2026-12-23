@@ -4,8 +4,8 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useJoinSettings, useRoles } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, ErrorText, PickRow, Text } from '../../../../ui/kit';
-import { color, space, type } from '../../../../ui/tokens';
+import { Button, ErrorText, Note, PickRow } from '../../../../ui/kit';
+import { space } from '../../../../ui/tokens';
 
 type Policy = 'APPROVAL' | 'AUTO';
 
@@ -50,9 +50,9 @@ export default function JoinSettings() {
           <PickRow label="가입 방법" options={POLICIES} selected={[policy]} onPick={setPolicy} />
           <PickRow label="가입 기본 역할" options={choices.map((r) => ({ value: r.roleId, label: r.name }))} selected={roleId ? [roleId] : []} onPick={setRoleId} />
         </View>
-        <Text style={[type.rowSub, { color: color.sub }]}>
+        <Note>
           {policy === 'AUTO' ? '신청하면 바로 부원이 돼요.' : '관리자가 승인해야 부원이 돼요. 신청은 30일 동안 기다려요.'} 관리 권한이 있는 역할은 기본 역할로 고를 수 없어요.
-        </Text>
+        </Note>
         <ErrorText>{error ?? (roles.error ? messageOf(roles.error) : undefined)}</ErrorText>
       </ScrollView>
     </ManageScreen>

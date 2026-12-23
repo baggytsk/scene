@@ -131,8 +131,8 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 상세: 공개 (검수 대기 · 반려는 서비스가 행사 관리자 · 서비스 관리자에게만). 공개 ID 모양만
                 .requestMatchers(GET, "/events/{eventId:" + UUID_PATTERN + "}").permitAll()
-                // 행사 목록 · 캘린더 · 댓글 읽기: 공개 (공개 · 취소 행사만, 서비스가 가림)
-                .requestMatchers(GET, "/events", "/events/{eventId:" + UUID_PATTERN + "}/comments").permitAll()
+                // 행사 목록 · 캘린더 · 검색 · 댓글 읽기: 공개 (공개 · 취소 행사만, 서비스가 가림)
+                .requestMatchers(GET, "/events", "/events/search", "/events/{eventId:" + UUID_PATTERN + "}/comments").permitAll()
                 // 행사 좋아요 · 댓글 쓰기 · 지우기 · 댓글 좋아요: 활동 회원 (댓글 지우기는 서비스가 작성자 확인)
                 .requestMatchers(POST, "/events/{eventId}/comments").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/events/{eventId}/like", "/events/{eventId}/comments/{commentId}/like")

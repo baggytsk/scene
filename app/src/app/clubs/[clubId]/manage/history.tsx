@@ -5,6 +5,7 @@ import { useMemberHistory, useRoleHistory, type MemberRecord, type RoleRecord } 
 import { PERMISSIONS } from '../../../../club/codes';
 import { label } from '../../../../reservation/seoul';
 import { ManageScreen, useManaged } from '../../../../club/manage';
+import { ListLoading } from '../../../../ui/blocks';
 import { Empty, ErrorText, Row, Segmented } from '../../../../ui/kit';
 
 const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
@@ -16,9 +17,9 @@ const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
   CANCELED: '신청 취소',
   EXPIRED: '신청 만료',
   LEFT: '나감',
-  KICKED: '강퇴',
+  KICKED: '내보냄',
   ROLE_CHANGED: '역할 바뀜',
-  OWNER_TRANSFERRED: '소유자 넘김',
+  OWNER_TRANSFERRED: '소유자 이전',
   WITHDRAWN: '회원 탈퇴',
   CLUB_DELETED: '동아리 삭제',
 };
@@ -75,7 +76,7 @@ export default function History() {
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
-        ListEmptyComponent={query.isPending ? <Empty>불러오는 중…</Empty> : <Empty>기록이 없어요</Empty>}
+        ListEmptyComponent={query.isPending ? <ListLoading what="기록을" /> : <Empty title="기록이 없어요" />}
       />
     </ManageScreen>
   );

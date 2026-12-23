@@ -18,7 +18,7 @@ export function scheduleLabel(s: PostSchedule): string {
 
 /** 목록 둘째 줄. '고정 공지 · 댓글 12' · '배기 · 1시간 전 · 댓글 8' */
 export function postSub(p: PostSummary): string {
-  const comments = p.commentCount ? `댓글 ${p.commentCount}` : undefined;
+  const comments = p.commentCount ? `댓글 ${p.commentCount}개` : undefined;
   const who = p.pinned ? ['고정 공지'] : [p.kind === 'NOTICE' ? '공지' : undefined, authorName(p.author), ago(p.createdAt)];
   return [...who, comments].filter(Boolean).join(', ');
 }

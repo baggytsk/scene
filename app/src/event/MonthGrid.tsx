@@ -124,7 +124,7 @@ export function TimePicker({ hour, minute, onChange }: { hour: number; minute: n
               onPress={() => onChange(hour, m)}
               style={{ width: 40, height: size.touch, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? color.primary : color.fill }}
             >
-              <Text style={[type.labelStrong, { color: on ? color.onPrimary : color.subOnFill }]}>{String(m).padStart(2, '0')}</Text>
+              <Text style={[type.labelStrong, { color: on ? color.onPrimary : color.sub }]}>{String(m).padStart(2, '0')}</Text>
             </Pressable>
           );
         })}

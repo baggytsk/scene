@@ -5,12 +5,12 @@ export type EventStatus = components['schemas']['EventCard']['status'];
 export type ApplyMethod = components['schemas']['EventDetail']['applyMethod'];
 
 export const EVENT_KINDS: Record<EventKind, string> = {
-  WORKSHOP: '워크숍',
   BATTLE: '배틀',
-  JAM: '잼',
   PERFORMANCE: '공연',
+  WORKSHOP: '워크샵',
   PARTY: '파티',
-  MEETUP: '교류 모임',
+  JAM: '잼',
+  MEETUP: '세션',
 };
 
 export const APPLY_METHODS: Record<ApplyMethod, string> = {
@@ -30,6 +30,13 @@ export function manageStatus(status: EventStatus, review?: { kind: string; statu
   if (review?.kind === 'CHANGE' && review.status === 'REVIEW') return '공개 중, 수정 내용 검수 중';
   if (review?.kind === 'CHANGE' && review.status === 'REJECTED') return '공개 중, 수정 내용 반려';
   return '공개 중';
+}
+
+/** 주최 쪽 목록의 배지 */
+export function manageBadge(status: EventStatus): { label: string; tone: 'strong' | 'default' | 'danger' } {
+  if (status === 'PUBLISHED') return { label: '공개 중', tone: 'strong' };
+  if (status === 'CANCELED') return { label: '취소됨', tone: 'danger' };
+  return { label: status === 'REVIEW' ? '검수 대기' : '반려', tone: 'default' };
 }
 
 /** '무료' · '12,000원' (기기 언어와 상관없이 쉼표) */

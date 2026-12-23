@@ -4,7 +4,7 @@ import { messageOf } from '../../../../api/errors';
 import { useManaged } from '../../../../club/manage';
 import { useClubEvents, type When } from '../../../../event/api';
 import { ManagedList } from '../../../../event/ManagedList';
-import { Empty, ErrorText, Header, HeaderAction, Loading, Screen } from '../../../../ui/kit';
+import { Empty, ErrorText, Header, Loading, Screen } from '../../../../ui/kit';
 
 /** S-46 동아리 행사 ('동아리 정보 · 행사' 권한) */
 export default function ClubEvents() {
@@ -16,9 +16,9 @@ export default function ClubEvents() {
   if (club.isPending) return <Loading />;
   return (
     <Screen>
-      <Header title="동아리 행사" right={allowed ? <HeaderAction label="+ 등록" onPress={register} /> : undefined} />
+      <Header title="동아리 행사" />
       {club.error ? <ErrorText>{messageOf(club.error)}</ErrorText> : null}
-      {club.data && !allowed ? <Empty>이 화면을 쓸 권한이 없어요</Empty> : null}
+      {club.data && !allowed ? <Empty title="이 화면을 쓸 권한이 없어요" /> : null}
       {allowed ? <ManagedList when={when} onWhen={setWhen} query={events} onRegister={register} /> : null}
     </Screen>
   );

@@ -64,8 +64,19 @@ export function takeReturn(): string | null {
   return saved.path;
 }
 
-/** 로그인이 필요한 동작에서: 지금 주소를 기억하고 로그인으로 */
+let ask: (() => void) | undefined;
+
+/** 로그인 안내 시트(LoginHost)가 자리를 잡으면 알려 준다 */
+export function onLoginNeeded(open: (() => void) | undefined) {
+  ask = open;
+}
+
+/** 로그인이 필요한 동작에서: 돌아올 주소를 기억하고 로그인 시트를 연다 */
 export function loginThenReturn(path: string) {
   rememberReturn(path);
-  router.push('/login');
+  if (ask) {
+    ask();
+  } else {
+    router.push('/login');
+  }
 }

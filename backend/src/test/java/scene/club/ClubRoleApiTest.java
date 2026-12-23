@@ -222,7 +222,8 @@ class ClubRoleApiTest {
         jdbc.update("UPDATE clubs SET recruiting = true WHERE public_id = ?::uuid", club);
         TestTokens.Login applicant = login();
         jdbc.update("UPDATE users SET real_name = '홍길동' WHERE public_id = ?", applicant.userPublicId());
-        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON).content("{}"),
+        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"agreed\":true}"),
                 applicant).andExpect(jsonPath("$.status").value("ACTIVE"));
         assertThat(roleName(club, applicant)).isEqualTo("뷰어");
 
@@ -404,7 +405,8 @@ class ClubRoleApiTest {
         jdbc.update("UPDATE clubs SET recruiting = true WHERE public_id = ?::uuid", club);
         TestTokens.Login applicant = login();
         jdbc.update("UPDATE users SET real_name = '홍길동' WHERE public_id = ?", applicant.userPublicId());
-        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON).content("{}"),
+        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"agreed\":true}"),
                 applicant).andExpect(status().isCreated());
         authed(get("/clubs/" + club), applicant)
                 .andExpect(jsonPath("$.myMembership.status").value("PENDING"))

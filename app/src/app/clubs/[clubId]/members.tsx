@@ -1,14 +1,19 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { useMembers, type Member } from '../../../club/api';
-import { Avatar, Empty, ErrorText, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
+import { useManaged } from '../../../club/manage';
+import { memberName, memberRole } from '../../../club/members';
+import { ListLoading } from '../../../ui/blocks';
+import { Avatar, Button, Empty, ErrorState, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
+import { space } from '../../../ui/tokens';
 
-/** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다 */
+/** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다. 권한자는 눌러서 관리한다 */
 export default function Members() {
-  const { clubId } = useLocalSearchParams<{ clubId: string }>();
+  const { clubId, perms } = useManaged();
   const members = useMembers(clubId);
+  const manager = perms.has('MEMBER_MANAGE');
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
   const toggleSearch = () => {
@@ -18,13 +23,13 @@ export default function Members() {
 
   const sections = useMemo(() => {
     const word = q.trim().toLowerCase();
-    const list = (members.data?.items ?? []).filter(
-      (m) => !word || m.nickname.toLowerCase().includes(word) || m.realName?.toLowerCase().includes(word),
-    );
+    const list = (members.data?.items ?? []).filter((m) => !word || [m.nickname, m.realName, memberRole(m)].some((v) => v?.toLowerCase().includes(word)));
     const groups = new Map<string, { title: string; data: Member[] }>();
+    // 소유자는 운영진 묶음의 맨 앞에
+    const staff = list.find((m) => !m.owner && m.role.name === '운영진')?.role.roleId;
     for (const m of list) {
-      const key = m.owner ? 'owner' : m.role.roleId;
-      const group = groups.get(key) ?? { title: m.owner ? '소유자' : m.role.name, data: [] };
+      const key = m.owner ? (staff ?? 'owner') : m.role.roleId;
+      const group = groups.get(key) ?? { title: m.owner ? '운영진' : m.role.name, data: [] };
       group.data.push(m);
       groups.set(key, group);
     }
@@ -34,21 +39,36 @@ export default function Members() {
   return (
     <Screen>
       <Header title="부원" right={<IconButton icon={searching ? 'close' : 'search'} name={searching ? '검색 닫기' : '부원 검색'} onPress={toggleSearch} />} />
-      {searching ? <SearchField autoFocus value={q} onChangeText={setQ} placeholder="이름 검색" accessibilityLabel="부원 검색" /> : null}
-      <ErrorText>{members.error ? messageOf(members.error) : undefined}</ErrorText>
-      <SectionList
-        sections={sections}
-        keyExtractor={(m) => m.userId}
-        renderSectionHeader={({ section }) => (
-          <Section title={section.title} />
-        )}
-        renderItem={({ item }) => (
-          <Row left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />} title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={[item.owner ? '소유자' : item.role.name, item.bio].filter(Boolean).join(', ')} />
-        )}
-        ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
-        stickySectionHeadersEnabled={false}
-        keyboardShouldPersistTaps="handled"
-      />
+      {searching ? <SearchField autoFocus value={q} onChangeText={setQ} placeholder="닉네임, 역할 검색" accessibilityLabel="부원 검색" /> : null}
+      {members.isPending ? (
+        <ListLoading what="부원을" left="round" />
+      ) : !members.data ? (
+        <ErrorState message={messageOf(members.error)} onRetry={() => void members.refetch()} />
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={(m) => m.userId}
+          renderSectionHeader={({ section }) => <Section title={section.title} />}
+          renderItem={({ item }) => (
+            <Row
+              left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />}
+              title={memberName(item)}
+              sub={[memberRole(item), item.bio].filter(Boolean).join(', ')}
+              onPress={manager ? () => router.push(`/clubs/${clubId}/manage/member/${item.userId}`) : undefined}
+            />
+          )}
+          ListEmptyComponent={
+            <Empty title="찾는 부원이 없어요" action={<Button variant="secondary" label="검색 초기화하기" onPress={() => setQ('')} />}>
+              닉네임이나 역할을 다시 확인해 보세요.
+            </Empty>
+          }
+          contentContainerStyle={{ paddingBottom: space.xxl }}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          refreshing={members.isRefetching}
+          onRefresh={() => void members.refetch()}
+        />
+      )}
     </Screen>
   );
 }

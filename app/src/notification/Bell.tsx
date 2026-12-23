@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { Icon, Text } from '../ui/kit';
-import { color, radius, size, type } from '../ui/tokens';
+import { Icon } from '../ui/kit';
+import { color, radius, size } from '../ui/tokens';
 import { useUnreadCount } from './api';
 
-/** 알림 종. 안 읽은 알림이 있으면 숫자 (로그인했을 때만 놓는다) */
+/** 알림 종. 안 읽은 알림이 있으면 빨간 점 (로그인했을 때만 놓는다) */
 export function Bell() {
   const count = useUnreadCount().data ?? 0;
   return (
@@ -17,22 +17,7 @@ export function Bell() {
     >
       <Icon name="bell" />
       {count ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: 4,
-            right: 2,
-            minWidth: 18,
-            height: 18,
-            paddingHorizontal: 4,
-            borderRadius: radius.pill,
-            backgroundColor: color.danger,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text style={[type.micro, { color: color.onPrimary }]}>{count > 99 ? '99+' : String(count)}</Text>
-        </View>
+        <View style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: radius.pill, backgroundColor: color.danger }} />
       ) : null}
     </Pressable>
   );

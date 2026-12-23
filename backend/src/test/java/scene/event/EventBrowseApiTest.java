@@ -104,6 +104,62 @@ class EventBrowseApiTest {
     }
 
     @Test
+    void 지역은_여럿_고를_수_있고_다음_창도_따른다() throws Exception {
+        TestTokens.Login admin = admin();
+        publish(admin, event("BATTLE", "서울", at(1, 19), at(1, 22)));
+        String busan = publish(admin, with(event("BATTLE", "부산", at(1, 20), at(1, 22)), "region", "BUSAN"));
+        String jeju = publish(admin, with(event("JAM", "제주", at(2, 20), at(2, 22)), "region", "JEJU"));
+        publish(admin, with(event("JAM", "제주 뒤", at(9, 20), at(9, 22)), "region", "JEJU"));
+
+        String window = "/events?from=" + day(1) + "&to=" + day(4);
+        mockMvc.perform(get(window + "&region=BUSAN&region=JEJU"))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(busan, jeju)))
+                .andExpect(jsonPath("$.nextDate").value(day(9)));
+        mockMvc.perform(get(window + "&region=JEJU&kind=BATTLE"))
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.nextDate").doesNotExist());
+        mockMvc.perform(get(window + "&region=MARS")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 검색은_안_끝난_공개_행사의_제목_장소_주소_주최_동아리에서_낱말을_모두_찾는다() throws Exception {
+        TestTokens.Login admin = admin();
+        Club club = club(admin);
+        jdbc.update("UPDATE clubs SET name = '포즈' WHERE public_id = ?", UUID.fromString(club.id));
+        // 오래 뒤 행사도 기간 없이 찾는다
+        String far = publish(admin, event("BATTLE", "Locking 50% 배틀", at(200, 19), at(200, 22)));
+        String near = publish(admin, with(event("JAM", "locking 잼", at(1, 19), at(1, 22)), "address", "부산 해운대구 1"));
+        String hosted = publish(admin, event("PARTY", "연말 파티", at(3, 19), at(3, 22)), club.id);
+        String past = publish(admin, event("JAM", "locking 지남", at(1, 10), at(1, 11)));
+        jdbc.update("UPDATE events SET starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days' "
+                + "WHERE public_id = ?", UUID.fromString(past));
+        create(login(), event("BATTLE", "locking 검수 대기", at(2, 19), at(2, 20))).andExpect(status().isCreated());
+        String gone = publish(admin, event("BATTLE", "locking 지움", at(2, 19), at(2, 20)));
+        authed(delete("/events/" + gone), admin).andExpect(status().isNoContent());
+
+        search("LOCKING").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(near, far)))
+                .andExpect(jsonPath("$.truncated").value(false));
+        search("부산  locking").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(near)));
+        search("포즈").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(hosted)));
+        // %는 글자 그대로
+        search("50%").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(far)));
+        search("5%배틀").andExpect(jsonPath("$.items").isEmpty());
+
+        mockMvc.perform(get("/events/search").param("q", "  ")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/events/search").param("q", "가".repeat(51))).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/events/search")).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions search(String q) throws Exception {
+        return mockMvc.perform(get("/events/search").param("q", q)).andExpect(status().isOk());
+    }
+
+    private static Map<String, Object> with(Map<String, Object> event, String key, Object value) {
+        event.put(key, value);
+        return event;
+    }
+
+    @Test
     void 행사_길이_7일은_DB도_지킨다() {
         login();
         assertThatThrownBy(() -> jdbc.update("""

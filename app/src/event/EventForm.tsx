@@ -5,7 +5,7 @@ import { uploadPhoto, type PickedPhoto } from '../photo';
 import { ApiError, messageOf } from '../api/errors';
 import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../club/codes';
 import { addDays, deviceIsNotSeoul, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
-import { Button, ErrorText, Field, Header, HeaderNote, PickRow, Screen, Sub, SwitchRow, goBack } from '../ui/kit';
+import { Button, ErrorText, Field, Header, HeaderNote, Note, PickRow, Screen, SwitchRow, goBack } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
@@ -182,7 +182,7 @@ export function EventForm({
     <Screen
       footer={
         scroll.typing ? undefined : step === 1 ? (
-          <Button label="다음" onPress={goNext} />
+          <Button label="다음, 주최와 참가비" onPress={goNext} />
         ) : (
           <>
             <ErrorText>{errors.form}</ErrorText>
@@ -197,6 +197,7 @@ export function EventForm({
           <>
             <PhotoField photos={posters} name="포스터" note="첫 장이 대표 포스터예요" />
             <ErrorText>{errors.posterIds}</ErrorText>
+            {posters.items.length ? null : <Note>포스터가 없으면 행사명 첫 글자가 적힌 기본 이미지로 보여요. 나중에 수정에서 추가할 수 있어요.</Note>}
             <Field onFocus={scroll.onFocus} label="행사명" value={draft.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={100} />
             <View>
               <PickRow label="형태" options={KINDS} selected={draft.kind ? [draft.kind] : []} onPick={(k) => set('kind', k)} error={errors.kind} />
@@ -205,7 +206,7 @@ export function EventForm({
               <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />
               <PickRow label="지역" options={REGION_OPTIONS} selected={draft.region ? [draft.region] : []} onPick={(r) => set('region', r)} error={errors.region} />
             </View>
-            {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 시각이에요</Sub> : null}
+            {deviceIsNotSeoul() ? <Note>시각은 모두 서울 시각이에요</Note> : null}
             <Field onFocus={scroll.onFocus} label="장소 이름" placeholder="예: 홍대 연습실 B1" value={draft.placeName} onChangeText={(v) => set('placeName', v)} error={errors.placeName} maxLength={100} />
             <Field onFocus={scroll.onFocus} label="주소" placeholder="지도에서 찾을 수 있는 주소" value={draft.address} onChangeText={(v) => set('address', v)} error={errors.address} maxLength={200} />
           </>
@@ -215,7 +216,7 @@ export function EventForm({
               {clubs?.length ? (
                 <PickRow
                   label="주최"
-                  options={[{ value: '', label: '개인' }, ...clubs.map((c) => ({ value: c.clubId, label: c.name }))]}
+                  options={[{ value: '', label: '개인 명의' }, ...clubs.map((c) => ({ value: c.clubId, label: c.name }))]}
                   selected={[draft.hostClubId ?? '']}
                   onPick={(id) => set('hostClubId', id || undefined)}
                 />
@@ -224,7 +225,7 @@ export function EventForm({
               <PickRow label="신청 방식" options={METHODS} selected={draft.applyMethod ? [draft.applyMethod] : []} onPick={(m) => set('applyMethod', m)} error={errors.applyMethod} />
               {draft.applyMethod && draft.applyMethod !== 'ONSITE' ? <SwitchRow label="현장에서도 신청할 수 있어요" value={draft.onsiteAlso} onChange={(v) => set('onsiteAlso', v)} /> : null}
             </View>
-            {draft.applyMethod === 'IN_APP' ? <Sub>{event ? '신청 종류와 질문은 행사 관리의 신청 양식에서 정해요.' : '등록한 다음 신청 종류와 질문을 정해요.'}</Sub> : null}
+            {draft.applyMethod === 'IN_APP' ? <Note>{event ? '신청 종류와 질문은 행사 관리의 신청 양식에서 정해요.' : '등록한 다음 신청 종류와 질문을 정해요.'}</Note> : null}
             {draft.applyMethod === 'EXTERNAL' ? (
               <Field onFocus={scroll.onFocus} label="신청 링크" placeholder="https://" value={draft.externalUrl} onChangeText={(v) => set('externalUrl', v)} error={errors.externalUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             ) : null}
@@ -233,7 +234,7 @@ export function EventForm({
             <Field onFocus={scroll.onFocus} label="참가 자격 (선택)" value={draft.eligibility} onChangeText={(v) => set('eligibility', v)} error={errors.eligibility} maxLength={1000} multiline />
             <Field onFocus={scroll.onFocus} label="유의사항 (선택)" placeholder="현장 가격, 환불, 준비물" value={draft.notes} onChangeText={(v) => set('notes', v)} error={errors.notes} maxLength={1000} multiline />
             <Field onFocus={scroll.onFocus} label="인스타그램 링크 (선택)" placeholder="https://" value={draft.instagramUrl} onChangeText={(v) => set('instagramUrl', v)} error={errors.instagramUrl} maxLength={300} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-            <Sub>{note}</Sub>
+            <Note>{note}</Note>
           </>
         )}
       </ScrollView>

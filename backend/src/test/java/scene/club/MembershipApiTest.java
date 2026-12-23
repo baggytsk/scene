@@ -245,6 +245,38 @@ class MembershipApiTest {
         expectProblem(authed(get("/clubs/" + club + "/applications"), member), 403, "FORBIDDEN");
     }
 
+    @Test
+    void 가입_이유는_운영진의_신청_목록에만_보이고_처리되거나_다시_신청하면_지워진다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = recruitingClub(owner);
+        TestTokens.Login applicant = loginWithRealName();
+        String applications = "/clubs/" + club + "/applications";
+        apply(club, applicant, Map.of("reason", "  락킹을 꾸준히 하고 싶어요 ")).andExpect(status().isCreated());
+        authed(get(applications), owner).andExpect(jsonPath("$.items[0].reason").value("락킹을 꾸준히 하고 싶어요"));
+        assertThat(membership(club, applicant)).containsEntry("consent_version", MembershipService.CONSENT_VERSION);
+
+        cancel(applicant, club).andExpect(status().isNoContent());
+        assertThat(membership(club, applicant)).containsEntry("apply_reason", null);
+        apply(club, applicant, Map.of()).andExpect(status().isCreated());
+        authed(get(applications), owner).andExpect(jsonPath("$.items[0].reason").doesNotExist());
+        cancel(applicant, club).andExpect(status().isNoContent());
+
+        apply(club, applicant, Map.of("reason", "다시")).andExpect(status().isCreated());
+        approve(owner, club, applicant).andExpect(status().isNoContent());
+        assertThat(membership(club, applicant)).containsEntry("status", "ACTIVE").containsEntry("apply_reason", null);
+    }
+
+    @Test
+    void 동의하지_않거나_가입_이유가_100자를_넘으면_400() throws Exception {
+        String club = recruitingClub(login());
+        TestTokens.Login applicant = loginWithRealName();
+        expectProblem(apply(club, applicant, Map.of("agreed", false)), 400, "VALIDATION_FAILED");
+        expectProblem(authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON)
+                .content("{}"), applicant), 400, "VALIDATION_FAILED");
+        expectProblem(apply(club, applicant, Map.of("reason", "가".repeat(101))), 400, "VALIDATION_FAILED");
+        apply(club, applicant, Map.of("reason", "가".repeat(100))).andExpect(status().isCreated());
+    }
+
     // ── 승인 · 거절 ──
 
     @Test
@@ -420,8 +452,10 @@ class MembershipApiTest {
     }
 
     private ResultActions apply(String club, TestTokens.Login login, Map<String, Object> body) throws Exception {
+        Map<String, Object> agreed = new HashMap<>(Map.of("agreed", true));
+        agreed.putAll(body);
         return authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON)
-                .content(ClubApiTest.json(body)), login);
+                .content(ClubApiTest.json(agreed)), login);
     }
 
     private ResultActions cancel(TestTokens.Login login, String club) throws Exception {

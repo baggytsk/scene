@@ -7,9 +7,9 @@ import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../../..
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../../photo';
 import { CoverField } from '../../../../CoverField';
-import { Button, ErrorText, Field, PickRow, SwitchRow, Text } from '../../../../ui/kit';
+import { Button, ChipGroup, ErrorText, Field, Note, PickRow, Section, SwitchRow } from '../../../../ui/kit';
 import { useFormScroll } from '../../../../ui/keyboard';
-import { color, space, type } from '../../../../ui/tokens';
+import { space } from '../../../../ui/tokens';
 
 /** 사진: 그대로 · 새로 고름 · 뺌 */
 type Cover = { kind: 'keep' } | { kind: 'new'; photo: PickedPhoto } | { kind: 'none' };
@@ -72,13 +72,17 @@ export default function EditClubProfile() {
           <CoverField uri={shown} onPress={choosePhoto} />
           {shown ? <Button variant="plain" label="사진 빼기" onPress={() => setCover({ kind: 'none' })} /> : null}
         </View>
+        <Field label="이름" value={data?.name ?? ''} editable={false} />
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
         <View>
-          <PickRow label="지역" options={REGION_OPTIONS} selected={[region]} onPick={setRegion} />
-          <PickRow label="장르" placeholder="선택" multiple options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
-          <SwitchRow label="모집 중" sub="동아리 찾기에서 가입 신청을 받아요" value={recruiting} onChange={setRecruiting} />
+          <Section title="장르, 여러 개 가능" />
+          <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
         </View>
-        <Text style={[type.rowSub, { color: color.sub }]}>이름, 학교, 구분은 바꿀 수 없어요.</Text>
+        <View>
+          <PickRow label="지역" options={REGION_OPTIONS} selected={[region]} onPick={setRegion} />
+          <SwitchRow label="모집 중" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+        </View>
+        <Note>이름, 학교, 구분은 바꿀 수 없어요.</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
     </ManageScreen>

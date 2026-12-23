@@ -1,4 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
@@ -12,7 +13,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Switch,
   Text as RNText,
   TextInput as RNTextInput,
   StyleSheet,
@@ -21,16 +21,19 @@ import {
   type TextProps,
   type TextStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, fontFor, radius, size, space, type } from './tokens';
 
 /**
- * 공통 부품. 색 · 크기는 tokens.ts에만 있고, 모양(그레이스케일 화면 12/23)은 여기서만 바꾼다.
+ * 공통 부품. 색 · 크기는 tokens.ts에만 있고, 모양(그레이스케일 화면 12/24)은 여기서만 바꾼다.
  * 화면은 react-native의 Text · TextInput 대신 여기 Text · TextInput을 쓴다 (Pretendard를 붙이려고).
  */
 
 /** 웹은 브라우저가 한다. Android는 화면이 끝까지 그려져(edge-to-edge) adjustResize가 자리를 줄여 주지 않는다 */
 const AVOID_KEYBOARD = Platform.OS === 'web' ? undefined : 'padding';
+
+/** 한글을 낱말 단위로 줄바꿈 (iOS는 lineBreakStrategyIOS) */
+const KEEP_WORDS = Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as TextStyle) : null;
 
 /** Pretendard를 붙인 Text. 스타일의 fontWeight는 굵기에 맞는 글꼴 이름으로 바꾼다 */
 export function Text({ style, ...props }: TextProps) {
@@ -38,16 +41,17 @@ export function Text({ style, ...props }: TextProps) {
   const merged: TextStyle = {
     ...type.body,
     color: color.text,
+    ...KEEP_WORDS,
     ...own,
     ...(own.fontSize !== undefined && own.lineHeight === undefined ? { lineHeight: Math.round(own.fontSize * 1.4) } : null),
     ...(fontWeight !== undefined ? { fontFamily: fontFor(fontWeight) } : null),
   };
-  return <RNText {...props} style={merged} />;
+  return <RNText lineBreakStrategyIOS="hangul-word" {...props} style={merged} />;
 }
 
 /** Pretendard를 붙인 TextInput (모양 없음. 모양이 필요하면 Field) */
 export function TextInput({ style, ...props }: TextInputProps) {
-  return <RNTextInput placeholderTextColor={color.subOnFill} {...props} style={[styles.inputText, style]} />;
+  return <RNTextInput placeholderTextColor={color.sub} {...props} style={[styles.inputText, style]} />;
 }
 
 const ICONS = {
@@ -68,25 +72,40 @@ const ICONS = {
   share: 'share',
   heart: 'heart',
   image: 'image',
+  clock: 'clock',
+  place: 'map-pin',
+  filter: 'sliders',
+  down: 'chevron-down',
+  comment: 'message-circle',
+  send: 'send',
+  lock: 'lock',
+  download: 'download',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
-export type IconName = keyof typeof ICONS;
+/** Feather에 없는 것 */
+const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
+
+export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS;
 
 /** 선 아이콘. 이름은 쓰임 이름 — 아이콘 세트를 바꾸면 ICONS만 고친다 */
 export function Icon({ name, size: px = size.icon, color: tint = color.text }: { name: IconName; size?: number; color?: string }) {
-  return <Feather name={ICONS[name]} size={px} color={tint} />;
+  return name in MORE_ICONS ? <Ionicons name={MORE_ICONS[name as keyof typeof MORE_ICONS]} size={px} color={tint} /> : <Feather name={ICONS[name as keyof typeof ICONS]} size={px} color={tint} />;
 }
 
 /** 아이콘 글꼴 (루트에서 Pretendard와 같이 읽는다) */
-export const iconFonts = Feather.font;
+export const iconFonts = { ...Feather.font, ...Ionicons.font };
+
+/** 아래 고정 버튼과 화면 끝 사이 (홈 막대가 있으면 그만큼 뺀다) */
+const FOOTER_GAP = 28;
 
 /** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
-export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+export function Screen({ children, footer, bare }: { children: ReactNode; footer?: ReactNode; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean }) {
+  const bottom = Math.max(FOOTER_GAP - useSafeAreaInsets().bottom, space.sm);
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={bare ? ['left', 'right', 'bottom'] : undefined}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
         <View style={styles.body}>{children}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -100,6 +119,11 @@ export function Sub({ children }: { children: ReactNode }) {
   return <Text style={styles.sub}>{children}</Text>;
 }
 
+/** 작은 안내 글 (목록 아래 · 버튼 위) */
+export function Note({ children }: { children: ReactNode }) {
+  return <Text style={[type.note, { color: color.sub }]}>{children}</Text>;
+}
+
 export function ErrorText({ children }: { children?: ReactNode }) {
   return children ? <Text style={styles.error}>{children}</Text> : null;
 }
@@ -109,6 +133,8 @@ const BUTTON = {
   secondary: { box: { backgroundColor: color.fill }, text: color.text },
   kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
+  /** 거절 · 반려 · 신청 취소 (연한 빨강) */
+  soft: { box: { backgroundColor: color.dangerSoft }, text: color.danger },
   plain: { box: { backgroundColor: 'transparent', height: 44 }, text: color.sub },
 } as const;
 
@@ -125,20 +151,21 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
   variant?: keyof typeof BUTTON;
-  /** 줄 안의 낮은 버튼 (승인 · 거절) */
+  /** 낮은 버튼 (확인 창 · 줄 안) */
   small?: boolean;
 }) {
   const off = disabled || busy;
-  const look = BUTTON[variant];
+  // 조건이 안 찬 버튼은 흐리게 하지 않고 회색 면으로 (글이 읽혀야 무엇이 모자란지 안다)
+  const look = disabled && variant !== 'plain' ? BUTTON.secondary : BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       hitSlop={small ? 4 : undefined}
       onPress={off ? undefined : onPress}
-      style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, off && styles.off, pressed && !off && styles.pressed]}
+      style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, disabled && variant === 'plain' && styles.off, pressed && !off && styles.pressed]}
     >
-      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[small || variant === 'plain' ? type.labelStrong : type.button, { color: look.text }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -148,27 +175,30 @@ export function Field({ label, error, hint, onFocus, onBlur, multiline, ...input
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        multiline={multiline}
-        onFocus={(e) => {
-          setFocused(true);
-          onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          onBlur?.(e);
-        }}
-        style={[styles.input, multiline && styles.inputMulti, focused && styles.inputFocus, error ? styles.inputError : null]}
-        {...input}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          multiline={multiline}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, multiline && styles.inputMulti, focused && styles.inputFocus, error ? styles.inputError : null]}
+          {...input}
+        />
+        {multiline && input.value ? <Text style={styles.count}>{`${[...input.value].length}자`}</Text> : null}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
 /** onLabel: 글을 누르면 하는 일이 따로 있을 때 (약관 전문 보기). 그때는 동그라미만 체크한다 */
-export function Check({ label, checked, onToggle, onLabel, left, right }: { label: string; checked: boolean; onToggle: () => void; onLabel?: () => void; left?: ReactNode; right?: ReactNode }) {
+export function Check({ label, sub, checked, onToggle, onLabel, left, right }: { label: string; sub?: string; checked: boolean; onToggle: () => void; onLabel?: () => void; left?: ReactNode; right?: ReactNode }) {
   if (onLabel) {
     return (
       <View style={styles.checkRow}>
@@ -191,7 +221,10 @@ export function Check({ label, checked, onToggle, onLabel, left, right }: { labe
           {checked ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}
         </View>
         {left}
-        <Text style={styles.checkLabel}>{label}</Text>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          <Text style={styles.checkLabel}>{label}</Text>
+          {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+        </View>
       </Pressable>
       {right}
     </View>
@@ -242,7 +275,7 @@ export function HeaderAction({ label, onPress, disabled, busy }: { label: string
   const off = disabled || busy;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress} hitSlop={10} style={[styles.headerAction, disabled && styles.off]}>
-      {busy ? <ActivityIndicator color={color.sub} /> : <Text style={styles.headerNote}>{label}</Text>}
+      {busy ? <ActivityIndicator color={color.text} /> : <Text style={styles.headerNote}>{label}</Text>}
     </Pressable>
   );
 }
@@ -282,7 +315,7 @@ export const FAB_SPACE = size.fab + space.xxl;
 export function IconButton({ icon, name, quiet, onPress }: { icon: IconName; name: string; /** 작고 옅게 (달 · 주 넘기기) */ quiet?: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} hitSlop={6} style={[styles.iconButton, quiet && { width: 32 }]}>
-      <Icon name={icon} size={quiet ? size.iconSm : size.icon} color={quiet ? color.faint : color.text} />
+      <Icon name={icon} size={quiet ? size.iconSm : size.icon} color={quiet ? color.sub : color.text} />
     </Pressable>
   );
 }
@@ -301,7 +334,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
             onPress={() => onChange(o.value)}
             style={[styles.segment, on && styles.segmentOn]}
           >
-            <Text style={[type.labelStrong, { color: on ? color.text : color.subOnFill }]}>{o.label}</Text>
+            <Text numberOfLines={1} style={[on ? type.segmentOn : type.segment, { color: on ? color.text : color.sub }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -323,7 +356,7 @@ export function InfoRow({ label, value, badge, danger, onPress, right }: { label
     >
       <Text style={[type.menu, danger && { color: color.danger }]}>{label}</Text>
       <Text style={styles.infoValue}>{value ?? ''}</Text>
-      {badge ? <Badge label={badge} /> : right !== undefined ? right : onPress ? <Icon name="next" size={size.iconSm} color={color.chevron} /> : null}
+      {badge ? <Badge label={badge} /> : right !== undefined ? right : onPress ? <Icon name="next" size={size.iconSm} color={color.faint} /> : <View style={{ width: size.iconSm }} />}
     </Pressable>
   );
 }
@@ -331,25 +364,51 @@ export function InfoRow({ label, value, badge, danger, onPress, right }: { label
 /** 켜고 끄는 한 줄 */
 export function SwitchRow({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (on: boolean) => void }) {
   return (
-    <View style={styles.switchRow}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={styles.switchRow}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={type.menu}>{label}</Text>
         {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
       </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: color.primary, false: color.fillStrong }}
-        thumbColor={color.bg}
-        ios_backgroundColor={color.fillStrong}
-        {...(Platform.OS === 'web' ? { activeThumbColor: color.bg } : null)}
-      />
+      <Text style={[type.tiny, { color: color.sub }]}>{value ? '켜짐' : '꺼짐'}</Text>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <View style={styles.knob} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** 칩으로 고르기. 여러 줄로 넘어간다 */
+export function ChipGroup<T extends string | number>({ options, selected, onPick }: { options: readonly { value: T; label: string }[]; selected: readonly T[]; onPick: (value: T) => void }) {
+  return (
+    <View style={styles.chips}>
+      {options.map((o) => (
+        <Chip key={o.value} label={o.label} on={selected.includes(o.value)} onPress={() => onPick(o.value)} />
+      ))}
     </View>
   );
 }
 
-/** 누르면 시트에서 고르는 한 줄. 하나만 고르면 바로 닫히고, multiple은 '확인'으로 닫는다 */
+/** 두 줄로 놓인 동그라미 고르기 (보기가 적을 때) */
+export function CheckGroup<T extends string | number>({ options, selected, multiple, onPick }: { options: readonly { value: T; label: string }[]; selected: readonly T[]; multiple?: boolean; onPick: (value: T) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      {options.map((o) => {
+        const on = selected.includes(o.value);
+        return (
+          <Pressable key={o.value} accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityState={{ checked: on }} onPress={() => onPick(o.value)} style={styles.half}>
+            <View style={[styles.circle, styles.circleSm, on && styles.circleOn]}>{on ? <Icon name="check" size={14} color={color.onPrimary} /> : null}</View>
+            <Text numberOfLines={2} style={[on ? type.bodyStrong : type.menu, { flexShrink: 1, color: on ? color.text : color.sub }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 보기가 이보다 많으면 칩으로 */
+const FEW = 4;
+
+/** 누르면 시트에서 고르고 '확인'으로 닫는 한 줄 */
 export function PickRow<T extends string | number>({ label, placeholder = '고르기', options, selected, multiple, error, onPick }: {
   label: string;
   placeholder?: string;
@@ -368,26 +427,9 @@ export function PickRow<T extends string | number>({ label, placeholder = '고�
       {open ? (
         <Sheet title={label} onClose={() => setOpen(false)}>
           <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
-            {options.map((o) => {
-              const on = selected.includes(o.value);
-              return (
-                <Pressable
-                  key={o.value}
-                  accessibilityRole={multiple ? 'checkbox' : 'radio'}
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    onPick(o.value);
-                    if (!multiple) setOpen(false);
-                  }}
-                  style={styles.info}
-                >
-                  <Text style={[on ? type.bodyStrong : type.menu, { flex: 1 }]}>{o.label}</Text>
-                  <Picked on={on} />
-                </Pressable>
-              );
-            })}
+            {options.length > FEW ? <ChipGroup options={options} selected={selected} onPick={onPick} /> : <CheckGroup options={options} selected={selected} multiple={multiple} onPick={onPick} />}
           </ScrollView>
-          {multiple ? <Button label="확인" onPress={() => setOpen(false)} /> : null}
+          <Button label="확인" onPress={() => setOpen(false)} />
         </Sheet>
       ) : null}
     </View>
@@ -421,7 +463,7 @@ export function afterSheet(run: () => void) {
 }
 
 /** 아래에서 올라오는 시트. 배경을 누르면 닫힘 */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, message, onClose, children }: { title: string; message?: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     openSheets += 1;
     return () => {
@@ -433,7 +475,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <KeyboardAvoidingView style={styles.sheetWrap} behavior={AVOID_KEYBOARD}>
         <Pressable accessibilityLabel="닫기" style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} onPress={onClose} />
         <View style={styles.sheet}>
-          <Text style={type.section}>{title}</Text>
+          <View style={styles.handle} />
+          <View style={{ gap: 6 }}>
+            <Text style={type.sheetTitle}>{title}</Text>
+            {message ? <Text style={[type.prose, { color: color.sub }]}>{message}</Text> : null}
+          </View>
           {children}
         </View>
       </KeyboardAvoidingView>
@@ -461,7 +507,7 @@ export function Row({ title, sub, left, right, lines = 1, onPress }: { title: st
           </Text>
         ) : null}
       </View>
-      <View style={left ? undefined : styles.rowRight}>{right !== undefined ? right : onPress ? <Icon name="next" size={size.iconSm} color={color.chevron} /> : null}</View>
+      {right ? <View style={styles.rowRight}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>
   );
 }
@@ -471,16 +517,19 @@ export function RowNote({ children }: { children: ReactNode }) {
   return <Text style={styles.rowNote}>{children}</Text>;
 }
 
-/** 동그란 프로필 사진. 없거나 못 불러오면 닉네임 첫 글자. 옆에 이름이 있으므로 화면 낭독은 건너뛴다 */
-export function Avatar({ uri, name, size: d = size.avatar }: { uri?: string | null; name: string; size?: number }) {
+/** 이니셜. '2026 U.D.L CUP'처럼 숫자로 시작하면 첫 글자는 U */
+const initialOf = (name: string) => [...name.replace(/^[\d\s.,'"()[\]\-]+/, '')][0] ?? [...name][0] ?? '';
+
+/** 동그란 사진 (사람 · 동아리), square는 둥근 네모 (행사). 없거나 못 불러오면 이니셜. 옆에 이름이 있으므로 화면 낭독은 건너뛴다 */
+export function Avatar({ uri, name, square, size: d = size.thumb }: { uri?: string | null; name: string; square?: boolean; size?: number }) {
   const [failed, setFailed] = useState<string>();
-  const round = { width: d, height: d, borderRadius: radius.pill, backgroundColor: color.fillStrong };
+  const round = { width: d, height: d, borderRadius: square ? radius.lg : radius.pill, backgroundColor: square ? color.photo : color.fillStrong };
   if (uri && uri !== failed) {
     return <Image source={{ uri }} onError={() => setFailed(uri)} accessible={false} style={round} />;
   }
   return (
     <View aria-hidden style={[round, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={[d > size.avatar ? type.title : type.bodyStrong, { color: color.subOnFill }]}>{[...name][0] ?? ''}</Text>
+      <Text style={[d > 64 ? type.slogan : d < 48 ? type.bodyStrong : type.initial, { color: color.subStrong }]}>{initialOf(name)}</Text>
     </View>
   );
 }
@@ -497,13 +546,18 @@ export function Card({ children, onPress }: { children: ReactNode; onPress?: () 
   );
 }
 
-/** 카드 안 보조 글 (회색 면 위라 한 단계 진한 색) */
+/** 카드 안 보조 글 */
 export function CardSub({ children }: { children: ReactNode }) {
   return <Text style={styles.cardSub}>{children}</Text>;
 }
 
 const BADGE = {
-  default: { box: { backgroundColor: color.fillStrong }, text: color.text },
+  default: { box: { backgroundColor: color.fill }, text: color.sub },
+  /** 숫자 */
+  count: { box: { backgroundColor: color.fillStrong }, text: color.text },
+  /** 사진 위 */
+  white: { box: { backgroundColor: color.bg }, text: color.text },
+  /** 확정된 것 (예약 확정 · 신청완료 · 공개 중) */
   strong: { box: { backgroundColor: color.primary }, text: color.onPrimary },
   danger: { box: { backgroundColor: color.dangerSoft }, text: color.danger },
 } as const;
@@ -527,17 +581,19 @@ export function Section({ title, right }: { title: string; right?: ReactNode }) 
   );
 }
 
-/** 고르기 칩 */
-export function Chip({ label, name, on, onPress, disabled }: { label: string; /** 화면 낭독 이름 */ name?: string; on?: boolean; onPress?: () => void; disabled?: boolean }) {
+/** 고르기 칩. icon은 앞 아이콘(필터 버튼, 테두리 모양), removable은 뒤 × */
+export function Chip({ label, name, on, icon, removable, onPress, disabled }: { icon?: IconName; removable?: boolean; label: string; /** 화면 낭독 이름 */ name?: string; on?: boolean; onPress?: () => void; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name ?? label}
       accessibilityState={{ selected: on, disabled }}
       onPress={disabled ? undefined : onPress}
-      style={[styles.chip, on && styles.chipOn, disabled && styles.off]}
+      style={[styles.chip, icon && styles.chipOutline, on && styles.chipOn, disabled && styles.off]}
     >
-      <Text style={[type.labelStrong, { color: on ? color.onPrimary : color.subOnFill }]}>{label}</Text>
+      {icon ? <Icon name={icon} size={18} /> : null}
+      <Text style={[icon || on ? type.labelStrong : type.label, { color: on ? color.onPrimary : icon ? color.text : color.subStrong }]}>{label}</Text>
+      {removable ? <Icon name="close" size={14} color={on ? color.onPrimary : color.sub} /> : null}
     </Pressable>
   );
 }
@@ -560,9 +616,9 @@ export function Empty({ children, title, action }: { children?: ReactNode; title
 }
 
 /** 불러오기 실패 + 다시 시도 */
-export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
+export function ErrorState({ title = '불러오지 못했어요', message, onRetry }: { title?: string; message?: string; onRetry?: () => void }) {
   return (
-    <Empty title="불러오지 못했어요" action={onRetry ? <Button label="다시 시도하기" onPress={onRetry} /> : undefined}>
+    <Empty title={title} action={onRetry ? <Button label="다시 시도하기" onPress={onRetry} /> : undefined}>
       {message ?? '연결을 확인하고 다시 시도해 주세요.'}
     </Empty>
   );
@@ -571,11 +627,6 @@ export function ErrorState({ message, onRetry }: { message?: string; onRetry?: (
 /** 입력 · 고르기 묶음 이름 (Field 이름과 같은 모양) */
 export function Label({ children }: { children: ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
-}
-
-/** 얇은 구분선 */
-export function Divider() {
-  return <View style={styles.divider} />;
 }
 
 /** 검색칸: 회색 채움 + 돋보기 */
@@ -621,7 +672,7 @@ export function confirm(title: string, message: string, ok = '확인', tone: Que
       resolve(window.confirm(`${title}\n\n${message}`));
     } else {
       Alert.alert(title, message, [
-        { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+        { text: '돌아가기', style: 'cancel', onPress: () => resolve(false) },
         { text: ok, style: tone === 'danger' ? 'destructive' : 'default', onPress: () => resolve(true) },
       ]);
     }
@@ -662,14 +713,14 @@ export function ConfirmHost() {
     <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.dialogWrap]}>
       <Pressable accessibilityLabel="닫기" style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} onPress={() => close(false)} />
       <View accessibilityRole="alert" style={styles.dialog}>
-        <Text style={type.section}>{question.title}</Text>
-        <Text style={[type.label, { color: color.sub }]}>{question.message}</Text>
+        <Text style={type.sheetTitle}>{question.title}</Text>
+        <Text style={[type.prose, { color: color.sub }]}>{question.message}</Text>
         <View style={styles.dialogButtons}>
           <View style={styles.fill}>
-            <Button variant="secondary" label="취소" onPress={() => close(false)} />
+            <Button small variant="secondary" label="돌아가기" onPress={() => close(false)} />
           </View>
           <View style={styles.fill}>
-            <Button variant={question.tone} label={question.ok} onPress={() => close(true)} />
+            <Button small variant={question.tone} label={question.ok} onPress={() => close(true)} />
           </View>
         </View>
       </View>
@@ -700,7 +751,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.bg },
   body: { flex: 1, paddingHorizontal: space.page, paddingBottom: space.lg, gap: space.lg, maxWidth: 480, width: '100%', alignSelf: 'center' },
-  footer: { paddingHorizontal: space.page, paddingBottom: space.lg, gap: space.sm, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  footer: { paddingHorizontal: space.page, gap: space.sm, maxWidth: 480, width: '100%', alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg },
   sub: { ...type.body, color: color.sub },
   error: { ...type.caption, color: color.danger },
@@ -711,14 +762,15 @@ const styles = StyleSheet.create({
 
   button: { height: size.button, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
 
-  buttonSm: { height: size.buttonSm, borderRadius: radius.md },
+  buttonSm: { height: size.buttonMd, borderRadius: radius.field },
 
   // 한 줄 입력에 lineHeight를 주면 iOS에서 글이 위로 붙는다
   inputText: { fontFamily: type.input.fontFamily, fontSize: type.input.fontSize, letterSpacing: type.input.letterSpacing, color: color.text },
   field: { gap: space.sm },
   input: { height: size.field, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: 18, borderWidth: 1.5, borderColor: color.fill },
   // 더 길어지면 칸 안에서 스크롤한다 (끝없이 자라면 쓰는 줄이 키보드 뒤로 숨는다)
-  inputMulti: { height: undefined, minHeight: 112, maxHeight: 240, paddingTop: space.lg, paddingBottom: space.lg, textAlignVertical: 'top', lineHeight: 24 },
+  count: { ...type.tinySub, position: 'absolute', right: space.lg, bottom: 10, color: color.sub },
+  inputMulti: { height: undefined, minHeight: 112, maxHeight: 240, paddingTop: space.lg, paddingBottom: 30, textAlignVertical: 'top', lineHeight: 24 },
   inputFocus: { borderColor: color.accent },
   inputError: { borderColor: color.danger },
 
@@ -729,8 +781,8 @@ const styles = StyleSheet.create({
     height: size.check,
     borderRadius: size.check / 2,
     borderWidth: 1.5,
-    borderColor: color.faint,
-    backgroundColor: color.bg,
+    borderColor: color.outline,
+    backgroundColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -745,7 +797,7 @@ const styles = StyleSheet.create({
   headerTitle: { ...type.headerTitle, flex: 1, textAlign: 'center' },
 
   headerAction: { minHeight: size.touch, justifyContent: 'center', paddingRight: space.xs },
-  headerNote: { ...type.captionStrong, color: color.sub },
+  headerNote: { ...type.labelStrong, color: color.text },
   headerNotePad: { paddingRight: space.xs },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: size.touch, marginBottom: space.lg },
   topTitle: { flex: 1, minHeight: size.touch, justifyContent: 'center' },
@@ -756,46 +808,56 @@ const styles = StyleSheet.create({
   segment: { flex: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: color.bg },
 
-  info: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 54, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: color.line },
+  info: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 54, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   infoValue: { ...type.label, lineHeight: 20, color: color.sub, flex: 1, textAlign: 'right' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.md },
+  track: { width: 48, height: 28, borderRadius: radius.pill, backgroundColor: color.fillStrong, padding: 3, alignItems: 'flex-start' },
+  trackOn: { backgroundColor: color.primary, alignItems: 'flex-end' },
+  knob: { width: 22, height: 22, borderRadius: radius.pill, backgroundColor: color.bg },
 
   dialogWrap: { alignItems: 'center', justifyContent: 'center', padding: space.page },
   dialog: { width: '100%', maxWidth: 400, borderRadius: radius.xl, backgroundColor: color.bg, padding: space.page, gap: space.sm },
-  dialogButtons: { flexDirection: 'row', gap: space.md, paddingTop: space.lg },
+  dialogButtons: { flexDirection: 'row', gap: space.sm, paddingTop: space.lg },
 
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: color.bg,
-    padding: space.page,
+    paddingHorizontal: space.page,
+    paddingTop: space.md,
     paddingBottom: space.xxl,
-    gap: space.md,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    gap: space.lg,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     maxWidth: 480,
     maxHeight: '90%',
     width: '100%',
     alignSelf: 'center',
   },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: 13, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.pill, backgroundColor: color.outline },
+
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   rowText: { flex: 1, gap: 2 },
   rowSub: { ...type.rowSub, color: color.sub },
-  rowRight: { alignSelf: 'flex-start', minHeight: 22, justifyContent: 'center' },
+  // 배지 · 글은 제목 줄에 맞춘다
+  rowRight: { alignSelf: 'flex-start', marginTop: 6, minHeight: 22, justifyContent: 'center' },
   rowNote: { ...type.captionStrong, color: color.sub },
 
   card: { backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
-  cardSub: { ...type.rowSub, color: color.subOnFill },
+  cardSub: { ...type.rowSub, color: color.sub },
 
-  badge: { height: size.badge, borderRadius: radius.pill, paddingHorizontal: 10, justifyContent: 'center' },
-  badgeText: { ...type.captionStrong, fontSize: 12 },
+  badge: { height: size.badge, borderRadius: radius.pill, paddingHorizontal: 14, justifyContent: 'center', alignSelf: 'flex-start' },
+  badgeText: type.tiny,
 
-  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: space.sm },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: 10 },
 
-  chip: { height: size.chip, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: color.fill, justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: size.chip, minWidth: size.touch, paddingHorizontal: 15, borderRadius: radius.pill, backgroundColor: color.fill },
+  chipOutline: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.outline, paddingHorizontal: 12 },
   chipOn: { backgroundColor: color.primary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 6 },
+  half: { width: '50%', minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: space.sm },
+  circleSm: { width: 22, height: 22 },
 
-  divider: { height: 1, backgroundColor: color.line },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 48, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: '100%', fontSize: type.label.fontSize },
   step: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },

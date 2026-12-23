@@ -10,7 +10,7 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'my', title: '마이', icon: 'my' },
 ];
 
-/** 하단 탭 4개. 선 아이콘 + 글, 켜진 탭은 잉크 · 꺼진 탭은 아이콘 faint · 글 sub (글 대비 4.5) */
+/** 하단 탭 4개. 선 아이콘 + 글, 켜진 탭은 잉크 · 꺼진 탭은 보조색 */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
@@ -21,7 +21,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: color.sub,
         tabBarLabelStyle: { ...type.tab, marginTop: space.xs },
         // 높이를 정하면 아래 안전 영역도 직접 더해야 한다 (기본 49는 글이 잘림)
-        tabBarStyle: { height: 64 + insets.bottom, paddingTop: space.sm, backgroundColor: color.bg, borderTopColor: color.line, borderTopWidth: 1 },
+        tabBarStyle: { height: Math.max(64, 54 + insets.bottom), paddingTop: space.sm, backgroundColor: color.bg, borderTopColor: color.lineStrong, borderTopWidth: 1 },
       }}
     >
       {TABS.map((tab) => (
@@ -30,7 +30,7 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
-            tabBarIcon: ({ focused }) => <Icon name={tab.icon} color={focused ? color.text : color.faint} />,
+            tabBarIcon: ({ focused }) => <Icon name={tab.icon} color={focused ? color.text : color.sub} />,
           }}
         />
       ))}

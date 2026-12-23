@@ -6,7 +6,7 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { CommentInput, CommentList, type CommentItem } from '../../../comment/CommentList';
 import { useEvent, useEventCommentActions, useEventComments } from '../../../event/api';
-import { Button, ErrorState, Header, Loading, Screen, Sub, goBackOr, notify } from '../../../ui/kit';
+import { Button, ErrorState, Header, Loading, Note, Screen, goBackOr, notify } from '../../../ui/kit';
 
 /** 행사 댓글 (FN-69). 읽기는 누구나, 취소된 행사는 보기만 */
 export default function EventComments() {
@@ -61,7 +61,7 @@ export default function EventComments() {
     <Screen
       footer={
         !open ? (
-          <Sub>{event.data?.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : '공개된 행사에만 댓글을 쓸 수 있어요'}</Sub>
+          <Note>{event.data?.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : '공개된 행사에만 댓글을 쓸 수 있어요'}</Note>
         ) : me.data ? (
           <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
         ) : (

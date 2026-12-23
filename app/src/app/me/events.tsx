@@ -1,11 +1,14 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useMe } from '../../auth/session';
-import { useHostedEvents, type When } from '../../event/api';
-import { ManagedList } from '../../event/ManagedList';
-import { Header, HeaderAction, Loading, Screen, Sub } from '../../ui/kit';
+import { useMyClubs } from '../../club/api';
+import { useEventsOfClubs, useHostedEvents, type When } from '../../event/api';
+import { useHostableClubs } from '../../event/hostable';
+import { ManagedList, ManagedRow } from '../../event/ManagedList';
+import { Header, Loading, Screen, Section } from '../../ui/kit';
 
-/** S-54 내가 연 행사 (개인 명의). 동아리 명의는 동아리 관리의 '동아리 행사' */
+/** S-54 내가 연 행사. 개인 명의 다음에 내가 관리하는 동아리 명의 */
 export default function HostedEvents() {
   const me = useMe();
   if (me.isPending) return <Loading />;
@@ -16,12 +19,29 @@ export default function HostedEvents() {
 function Hosted() {
   const [when, setWhen] = useState<When>('UPCOMING');
   const events = useHostedEvents(when);
-  const register = () => router.push('/events/new');
+  const mine = useMyClubs(true);
+  const hostable = useHostableClubs(mine.data?.items ?? []);
+  const byClub = useEventsOfClubs(hostable.items.map((c) => c.clubId), when);
+  const clubEvents = hostable.items.flatMap((c, i) => (byClub[i]?.data?.items ?? []).map((event) => ({ event, host: c.name })));
   return (
     <Screen>
-      <Header title="내가 연 행사" right={<HeaderAction label="+ 등록" onPress={register} />} />
-      <ManagedList when={when} onWhen={setWhen} query={events} onRegister={register} />
-      <Sub>동아리 이름으로 연 행사는 동아리 관리에 있어요</Sub>
+      <Header title="내가 연 행사" />
+      <ManagedList
+        when={when}
+        onWhen={setWhen}
+        query={events}
+        onRegister={() => router.push('/events/new')}
+        more={
+          clubEvents.length ? (
+            <View>
+              <Section title="동아리 명의" />
+              {clubEvents.map(({ event, host }) => (
+                <ManagedRow key={event.eventId} event={event} host={host} />
+              ))}
+            </View>
+          ) : undefined
+        }
+      />
     </Screen>
   );
 }

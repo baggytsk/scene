@@ -80,7 +80,7 @@ export function usePhotos(initial: { photoId: string; thumbnailUrl: string }[] =
 const THUMB = { width: 96, height: 120 };
 
 /** name: '포스터' · '사진' */
-export function PhotoField({ photos, name, note }: { photos: Photos; name: string; note?: string }) {
+export function PhotoField({ photos, name, note, low }: { photos: Photos; name: string; note?: string; /** 낮은 칸 (글쓰기) */ low?: boolean }) {
   const { items } = photos;
   if (!items.length) {
     return (
@@ -88,10 +88,10 @@ export function PhotoField({ photos, name, note }: { photos: Photos; name: strin
         accessibilityRole="button"
         accessibilityLabel={`${name} 추가`}
         onPress={photos.add}
-        style={{ height: 120, borderRadius: radius.xl, backgroundColor: color.photo, alignItems: 'center', justifyContent: 'center', gap: space.sm }}
+        style={{ height: low ? 80 : 120, borderRadius: radius.xl, backgroundColor: color.photo, alignItems: 'center', justifyContent: 'center', gap: space.sm }}
       >
-        <Icon name="image" color={color.subOnFill} />
-        <Text style={[type.captionStrong, { color: color.subOnFill }]}>{`${name} 추가 (선택)`}</Text>
+        <Icon name="image" color={color.subStrong} />
+        <Text style={[type.captionStrong, { color: color.subStrong }]}>{low ? `${name} 추가, 최대 ${MAX_PHOTOS}장` : `${name} 추가 (선택)`}</Text>
       </Pressable>
     );
   }
@@ -131,8 +131,8 @@ export function PhotoField({ photos, name, note }: { photos: Photos; name: strin
             onPress={photos.add}
             style={{ ...THUMB, borderRadius: radius.md, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center', gap: space.xs }}
           >
-            <Icon name="image" color={color.subOnFill} />
-            <Text style={[type.label, { color: color.subOnFill }]}>추가</Text>
+            <Icon name="image" color={color.subStrong} />
+            <Text style={[type.label, { color: color.subStrong }]}>추가</Text>
           </Pressable>
         ) : null}
       </ScrollView>
