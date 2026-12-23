@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { Button, Chip, Empty, ErrorText, SearchField, Text, useDebounced } from '../ui/kit';
-import { color, type, space, radius } from '../ui/tokens';
+import { Chip, Empty, ErrorText, FAB_SPACE, FloatingButton, Row, RowNote, SearchField, useDebounced } from '../ui/kit';
+import { space } from '../ui/tokens';
 import { useClubSearch, type ClubSummary, type School } from './api';
-import { CLUB_TYPES, GENRES, REGIONS, regionCodes, type Region } from './codes';
+import { REGIONS, regionCodes, type Region } from './codes';
 import { SchoolPicker } from './SchoolPicker';
 
 /** S-30 동아리 찾기. /clubs 화면과 내 동아리 탭(소속 없음)이 같이 쓴다 */
@@ -24,7 +24,7 @@ export function ClubFinder({ header }: { header?: ReactElement }) {
   const create = () => (me.data ? router.push('/clubs/new') : loginThenReturn('/clubs/new'));
 
   return (
-    <View style={{ flex: 1, gap: 12 }}>
+    <View style={{ flex: 1, gap: space.md, marginHorizontal: -space.page, paddingHorizontal: space.page }}>
       {header}
       <SearchField
         value={q}
@@ -33,9 +33,9 @@ export function ClubFinder({ header }: { header?: ReactElement }) {
         accessibilityLabel="동아리 이름 검색"
       />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Chip label={school ? `${school.name} ✕` : '학교 ▾'} on={!!school} onPress={() => (school ? setSchool(undefined) : setPicking(true))} />
+        <Chip label={school ? `${school.name} ✕` : '학교'} on={!!school} onPress={() => (school ? setSchool(undefined) : setPicking(true))} />
         <Chip
-          label={region ? `${REGIONS[region]} ✕` : '지역 ▾'}
+          label={region ? `${REGIONS[region]} ✕` : '지역'}
           on={!!region}
           onPress={() => (region ? setRegion(undefined) : setShowRegions((v) => !v))}
         />
@@ -57,15 +57,16 @@ export function ClubFinder({ header }: { header?: ReactElement }) {
       <ErrorText>{search.error ? messageOf(search.error) : undefined}</ErrorText>
       <FlatList
         style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: FAB_SPACE }}
         data={clubs}
         keyExtractor={(c) => c.clubId}
-        renderItem={({ item }) => <ClubCard club={item} />}
+        renderItem={({ item }) => <ClubRow club={item} />}
         onEndReached={() => search.hasNextPage && !search.isFetchingNextPage && search.fetchNextPage()}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={search.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 동아리가 없어요</Empty>}
         keyboardShouldPersistTaps="handled"
       />
-      <Button variant="plain" label="+ 동아리 만들기" onPress={create} />
+      <FloatingButton label="동아리 만들기" onPress={create} />
       <SchoolPicker
         visible={picking}
         onClose={() => setPicking(false)}
@@ -78,31 +79,13 @@ export function ClubFinder({ header }: { header?: ReactElement }) {
   );
 }
 
-function ClubCard({ club }: { club: ClubSummary }) {
-  const place = [club.school?.name ?? CLUB_TYPES[club.type], REGIONS[club.region]].join(' · ');
+function ClubRow({ club }: { club: ClubSummary }) {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Row
+      title={club.name}
+      sub={`${club.school?.name ?? REGIONS[club.region]}, 부원 ${club.memberCount}명`}
+      right={<RowNote>{club.recruiting ? '모집 중' : '모집 마감'}</RowNote>}
       onPress={() => router.push(`/clubs/${club.clubId}`)}
-      style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line }}
-    >
-      {club.coverPhoto ? (
-        <Image source={{ uri: club.coverPhoto.thumbUrl }} style={{ width: 56, height: 56, borderRadius: radius.md }} />
-      ) : (
-        <View style={{ width: 56, height: 56, borderRadius: radius.md, backgroundColor: color.fill }} />
-      )}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={type.rowTitle} numberOfLines={1}>
-          {club.name}
-        </Text>
-        <Text style={[type.label, { color: color.sub }]} numberOfLines={1}>
-          {place} · 부원 {club.memberCount}명
-        </Text>
-        <Text style={[type.label, { color: color.sub }]} numberOfLines={1}>
-          {club.recruiting ? '모집 중' : '모집 마감'}
-          {club.genres.length ? ` · ${club.genres.map((g) => GENRES[g]).join(', ')}` : ''}
-        </Text>
-      </View>
-    </Pressable>
+    />
   );
 }

@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { usePosts, type PostSummary } from '../../../../board/api';
 import { postSub } from '../../../../board/labels';
 import { useBoard } from '../../../../board/useBoard';
-import { Empty, ErrorState, Header, Icon, Loading, Row, Screen, Segmented, Text, goBackOr } from '../../../../ui/kit';
-import { color, radius, size, space, type } from '../../../../ui/tokens';
+import { Empty, ErrorState, FAB_SPACE, FloatingButton, Header, Loading, Row, Screen, Segmented, goBackOr } from '../../../../ui/kit';
 
 const KINDS = [
   { value: 'ALL', label: '전체' },
@@ -15,7 +14,7 @@ const KINDS = [
 
 /** S-37 동아리 공지 · 게시판. 고정 공지가 맨 위, 나머지는 최신순 */
 export default function BoardScreen() {
-  const { clubId, active, blocked, canWrite, canNotice } = useBoard('공지 · 게시판');
+  const { clubId, active, blocked, canWrite, canNotice } = useBoard('공지, 게시판');
   const [kind, setKind] = useState<'ALL' | 'NOTICE'>('ALL');
   const posts = usePosts(clubId, kind === 'NOTICE', active);
   if (blocked) return blocked;
@@ -28,7 +27,7 @@ export default function BoardScreen() {
 
   return (
     <Screen>
-      <Header title="공지 · 게시판" onBack={() => goBackOr('/club')} />
+      <Header title="공지, 게시판" onBack={() => goBackOr('/club')} />
       <Segmented options={KINDS} value={kind} onChange={setKind} />
       {posts.isPending ? (
         <Loading />
@@ -43,33 +42,16 @@ export default function BoardScreen() {
           ListEmptyComponent={<Empty>{kind === 'NOTICE' ? '아직 공지가 없어요' : '아직 글이 없어요'}</Empty>}
           ListFooterComponent={posts.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           // 마지막 줄이 글쓰기 버튼에 가리지 않게
-          contentContainerStyle={write ? { paddingBottom: size.button + space.xxl } : undefined}
+          contentContainerStyle={write ? { paddingBottom: FAB_SPACE } : undefined}
           refreshing={posts.isRefetching && !posts.isFetchingNextPage}
           onRefresh={() => void posts.refetch()}
         />
       )}
-      {write ? <WriteButton onPress={() => router.push(`/clubs/${clubId}/board/new`)} /> : null}
+      {write ? <FloatingButton label="글쓰기" onPress={() => router.push(`/clubs/${clubId}/board/new`)} /> : null}
     </Screen>
   );
 }
 
 function PostRow({ clubId, post }: { clubId: string; post: PostSummary }) {
   return <Row title={post.title} sub={postSub(post)} onPress={() => router.push(`/clubs/${clubId}/board/${post.postId}`)} />;
-}
-
-/** 목록 위에 떠 있는 글쓰기 */
-function WriteButton({ onPress }: { onPress: () => void }) {
-  return (
-    <View style={{ position: 'absolute', right: space.page, bottom: space.xl }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="글쓰기"
-        onPress={onPress}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, height: size.button, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: color.primary }}
-      >
-        <Icon name="plus" size={size.iconSm} color={color.onPrimary} />
-        <Text style={[type.button, { color: color.onPrimary }]}>글쓰기</Text>
-      </Pressable>
-    </View>
-  );
 }

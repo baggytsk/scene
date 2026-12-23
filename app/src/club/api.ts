@@ -161,6 +161,9 @@ export function useUpdateMyClubProfile(clubId: string) {
   });
 }
 
+/** 내 역할 이름 */
+export const roleOf = (club: Pick<MyClub, 'owner' | 'role'>) => (club.owner ? '소유자' : (club.role?.name ?? '부원'));
+
 /** 관리 화면 입구를 보일지 (서버가 매 요청 다시 검사한다) */
 export function canManage(club: ClubPreview | undefined): boolean {
   const my = club?.myMembership;

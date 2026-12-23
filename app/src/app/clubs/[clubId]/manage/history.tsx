@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMemberHistory, useRoleHistory, type MemberRecord, type RoleRecord } from '../../../../club/api';
 import { PERMISSIONS } from '../../../../club/codes';
+import { label } from '../../../../reservation/seoul';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Chip, Empty, ErrorText, Row, shortDate } from '../../../../ui/kit';
+import { Empty, ErrorText, Row, Segmented } from '../../../../ui/kit';
 
 const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
   CREATED: '동아리 만듦',
@@ -24,32 +25,37 @@ const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
 
 const ROLE_ACTIONS: Record<string, string> = { CREATED: '만듦', UPDATED: '고침', DELETED: '지움' };
 
-const when = (iso: string) => shortDate(iso, true);
+const KINDS = [
+  { value: 'members', label: '가입, 역할 지정' },
+  { value: 'roles', label: '역할 변경' },
+] as const;
+
+const when = (iso: string) => label(iso);
 
 function memberLine(r: MemberRecord) {
-  const role = r.fromRole && r.toRole ? ` ${r.fromRole.name} → ${r.toRole.name}` : r.toRole ? ` · ${r.toRole.name}` : '';
+  const role = r.fromRole && r.toRole ? ` ${r.fromRole.name} → ${r.toRole.name}` : r.toRole ? `, ${r.toRole.name}` : '';
   return {
-    title: `${r.user.nickname ?? '(탈퇴한 회원)'} · ${MEMBER_ACTIONS[r.action]}${role}`,
+    title: `${r.user.nickname ?? '(탈퇴한 회원)'}, ${MEMBER_ACTIONS[r.action]}${role}`,
     sub: [when(r.createdAt), r.actor && r.actor.userId !== r.user.userId ? `처리 ${r.actor.nickname ?? '(탈퇴한 회원)'}` : '', r.reason ?? '']
       .filter(Boolean)
-      .join(' · '),
+      .join(', '),
   };
 }
 
 function roleLine(r: RoleRecord) {
   const name = r.after?.name ?? r.before?.name ?? '';
   const renamed = r.before && r.after && r.before.name !== r.after.name ? ` (${r.before.name} → ${r.after.name})` : '';
-  const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(' · ') || '보기만' : '';
+  const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만' : '';
   return {
-    title: `${name} · ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
-    sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(' · '),
+    title: `${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
+    sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(', '),
   };
 }
 
 /** 기록: 가입 · 역할 지정 / 역할 변경. 끝까지 내리면 더 읽는다 */
 export default function History() {
   const { clubId, club } = useManaged();
-  const [kind, setKind] = useState<'members' | 'roles'>('members');
+  const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('members');
   const members = useMemberHistory(clubId);
   const roles = useRoleHistory(clubId);
   const query = kind === 'members' ? members : roles;
@@ -60,10 +66,7 @@ export default function History() {
 
   return (
     <ManageScreen title="기록" club={club} need="MEMBER_MANAGE">
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="가입 · 역할 지정" on={kind === 'members'} onPress={() => setKind('members')} />
-        <Chip label="역할 변경" on={kind === 'roles'} onPress={() => setKind('roles')} />
-      </View>
+      <Segmented options={KINDS} value={kind} onChange={setKind} />
       <ErrorText>{query.error ? messageOf(query.error) : undefined}</ErrorText>
       <FlatList
         data={lines}

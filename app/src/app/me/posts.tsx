@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyPosts, type MyPostType } from '../../board/api';
-import { ago } from '../../board/labels';
+import { ago } from '../../reservation/seoul';
 import { Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../../ui/kit';
 
 const TYPES = [
@@ -43,7 +43,7 @@ function MyPosts() {
           data={mine.data.pages.flatMap((p) => p.items)}
           keyExtractor={(m) => m.post.postId}
           renderItem={({ item: { club, post } }) => (
-            <Row title={post.title} sub={[club.name, ago(post.createdAt), post.commentCount ? `댓글 ${post.commentCount}` : undefined].filter(Boolean).join(' · ')} onPress={() => router.push(`/clubs/${club.clubId}/board/${post.postId}`)} />
+            <Row title={post.title} sub={[club.name, ago(post.createdAt), post.commentCount ? `댓글 ${post.commentCount}` : undefined].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${club.clubId}/board/${post.postId}`)} />
           )}
           onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
           ListEmptyComponent={<Empty>{EMPTY[kind]}</Empty>}

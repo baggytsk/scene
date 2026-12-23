@@ -3,14 +3,18 @@ import { useMemo, useState } from 'react';
 import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { useMembers, type Member } from '../../../club/api';
-import { Avatar, Empty, ErrorText, Header, Row, Screen, SearchField, Text } from '../../../ui/kit';
-import { color, type, space } from '../../../ui/tokens';
+import { Avatar, Empty, ErrorText, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
 
 /** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다 */
 export default function Members() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const members = useMembers(clubId);
   const [q, setQ] = useState('');
+  const [searching, setSearching] = useState(false);
+  const toggleSearch = () => {
+    setSearching((v) => !v);
+    setQ('');
+  };
 
   const sections = useMemo(() => {
     const word = q.trim().toLowerCase();
@@ -29,22 +33,17 @@ export default function Members() {
 
   return (
     <Screen>
-      <Header title="부원" />
-      <SearchField
-        value={q}
-        onChangeText={setQ}
-        placeholder="닉네임 검색"
-        accessibilityLabel="부원 검색"
-      />
+      <Header title="부원" right={<IconButton icon={searching ? 'close' : 'search'} name={searching ? '검색 닫기' : '부원 검색'} onPress={toggleSearch} />} />
+      {searching ? <SearchField autoFocus value={q} onChangeText={setQ} placeholder="이름 검색" accessibilityLabel="부원 검색" /> : null}
       <ErrorText>{members.error ? messageOf(members.error) : undefined}</ErrorText>
       <SectionList
         sections={sections}
         keyExtractor={(m) => m.userId}
         renderSectionHeader={({ section }) => (
-          <Text style={[type.labelStrong, { color: color.sub, paddingTop: space.lg }]}>{section.title}</Text>
+          <Section title={section.title} />
         )}
         renderItem={({ item }) => (
-          <Row left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />} title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={item.bio} />
+          <Row left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />} title={item.realName ? `${item.nickname} (${item.realName})` : item.nickname} sub={[item.owner ? '소유자' : item.role.name, item.bio].filter(Boolean).join(', ')} />
         )}
         ListEmptyComponent={members.isPending ? <Empty>불러오는 중…</Empty> : <Empty>찾는 부원이 없어요</Empty>}
         stickySectionHeadersEnabled={false}

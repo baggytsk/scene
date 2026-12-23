@@ -1344,7 +1344,7 @@ export interface components {
             coverPhoto?: components["schemas"]["Cover"];
             /** Format: date-time */
             createdAt: string;
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             intro?: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
@@ -1371,7 +1371,7 @@ export interface components {
             /** Format: uuid */
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             /** Format: int32 */
             memberCount: number;
             name: string;
@@ -1388,7 +1388,7 @@ export interface components {
             coverPhoto?: components["schemas"]["Cover"];
             /** Format: date-time */
             createdAt: string;
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             intro?: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
@@ -1430,7 +1430,7 @@ export interface components {
         CreateClubRequest: {
             /** Format: uuid */
             coverPhotoId?: string;
-            genres?: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             intro?: string;
             name: string;
             recruiting?: boolean;
@@ -1496,7 +1496,7 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
             externalUrl?: string;
-            genres?: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             instagramUrl?: string;
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
@@ -1517,7 +1517,7 @@ export interface components {
             endsAt: string;
             /** Format: uuid */
             eventId: string;
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             host: components["schemas"]["Host"];
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
@@ -1569,7 +1569,7 @@ export interface components {
             /** Format: uuid */
             eventId: string;
             externalUrl?: string;
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             host: components["schemas"]["Host"];
             instagramUrl?: string;
             /** @enum {string} */
@@ -2364,7 +2364,7 @@ export interface components {
         UpdateProfileRequest: {
             /** Format: uuid */
             coverPhotoId?: string;
-            genres: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             intro?: string;
             recruiting: boolean;
             /** @enum {string} */
@@ -4116,7 +4116,7 @@ export interface operations {
                 from: string;
                 to: string;
                 kind?: ("WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP")[];
-                genre?: ("BREAKING" | "POPPING" | "LOCKING" | "HIPHOP" | "HOUSE" | "KRUMP" | "WAACKING" | "VOGUING" | "CHOREOGRAPHY" | "KPOP_COVER" | "ETC")[];
+                genre?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             };
             header?: never;
             path?: never;

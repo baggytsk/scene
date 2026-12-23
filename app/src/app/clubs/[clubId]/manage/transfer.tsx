@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMembers, useRoles, useTransferOwner } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { Button, Chip, Empty, ErrorText, Picked, Row, Sub, confirm } from '../../../../ui/kit';
+import { Button, Chip, Empty, ErrorText, Picked, Row, Section, confirm } from '../../../../ui/kit';
 
 /** 소유자 넘기기: 받는 사람(활동 부원) · 넘긴 뒤 내 역할(기본 '운영진') */
 export default function Transfer() {
@@ -39,10 +39,10 @@ export default function Transfer() {
   };
 
   return (
-    <ManageScreen title="소유자 넘기기" club={club} need="owner">
+    <ManageScreen title="소유자 넘기기" club={club} need="owner" footer={<Button label="넘기기" onPress={submit} busy={transfer.isPending} disabled={!target || !myRole} />}>
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
-        <Sub>받는 사람</Sub>
         <View>
+          <Section title="받는 사람" />
           {candidates.map((m) => (
             <Row
               key={m.userId}
@@ -54,14 +54,13 @@ export default function Transfer() {
           ))}
           {!candidates.length ? <Empty>{members.isPending ? '불러오는 중…' : '넘길 부원이 없어요'}</Empty> : null}
         </View>
-        <Sub>넘긴 뒤 내 역할</Sub>
+        <Section title="넘긴 뒤 내 역할" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(roles.data?.items ?? []).map((r) => (
             <Chip key={r.roleId} label={r.name} on={myRole === r.roleId} onPress={() => setMyRole(r.roleId)} />
           ))}
         </View>
         <ErrorText>{error}</ErrorText>
-        <Button label="넘기기" onPress={submit} busy={transfer.isPending} disabled={!target || !myRole} />
       </ScrollView>
     </ManageScreen>
   );

@@ -1,18 +1,25 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PhotoField, usePhotos } from '../PhotoField';
 import { uploadPhoto, type PickedPhoto } from '../photo';
 import { ApiError, messageOf } from '../api/errors';
-import { GENRES, REGIONS, genreCodes, regionCodes, type Genre, type Region } from '../club/codes';
-import { addDays, rangeLabel, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
-import { Button, Check, Chip, ErrorText, Field, Header, Label, Screen, Sub, goBack } from '../ui/kit';
+import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../club/codes';
+import { addDays, deviceIsNotSeoul, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
+import { Button, ErrorText, Field, Header, HeaderNote, PickRow, Screen, Sub, SwitchRow, goBack } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
 import type { EventBody, EventDetail } from './api';
 import { APPLY_METHODS, EVENT_KINDS, applyMethods, kindCodes, type ApplyMethod, type EventKind } from './codes';
 import { DateTimeField } from './DateTimeField';
-import { toggled } from './FilterSheet';
+import { toggled } from './filter';
+
+const KINDS = kindCodes.map((value) => ({ value, label: EVENT_KINDS[value] }));
+const METHODS = applyMethods.map((value) => ({ value, label: APPLY_METHODS[value] }));
+const FEES = [
+  { value: 'FREE', label: '무료' },
+  { value: 'PAID', label: '유료' },
+] as const;
 
 type Draft = {
   title: string;
@@ -184,64 +191,47 @@ export function EventForm({
         )
       }
     >
-      <Header title={heading} right={<Sub>{`${step} / 2`}</Sub>} onBack={step === 2 ? () => go(1) : goBack} />
-      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+      <Header title={heading} right={<HeaderNote>{`${step} / 2`}</HeaderNote>} onBack={step === 2 ? () => go(1) : goBack} />
+      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         {step === 1 ? (
           <>
             <PhotoField photos={posters} name="포스터" note="첫 장이 대표 포스터예요" />
             <ErrorText>{errors.posterIds}</ErrorText>
             <Field onFocus={scroll.onFocus} label="행사명" value={draft.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={100} />
-            <Choices label="형태" error={errors.kind}>
-              {kindCodes.map((k) => (
-                <Chip key={k} label={EVENT_KINDS[k]} on={draft.kind === k} onPress={() => set('kind', k)} />
-              ))}
-            </Choices>
-            <Choices label="장르 (선택 · 여러 개)" error={errors.genres}>
-              {genreCodes.map((g) => (
-                <Chip key={g} label={GENRES[g]} on={draft.genres.includes(g)} onPress={() => set('genres', toggled(draft.genres, g))} />
-              ))}
-            </Choices>
-            <DateTimeField label="시작" value={draft.startsAt} onChange={setStart} error={errors.startsAt} />
-            <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />
-            <Sub>{`${rangeLabel(draft.startsAt, draft.endsAt)} · 서울 시각`}</Sub>
-            <Choices label="지역" error={errors.region}>
-              {regionCodes.map((r) => (
-                <Chip key={r} label={REGIONS[r]} on={draft.region === r} onPress={() => set('region', r)} />
-              ))}
-            </Choices>
+            <View>
+              <PickRow label="형태" options={KINDS} selected={draft.kind ? [draft.kind] : []} onPick={(k) => set('kind', k)} error={errors.kind} />
+              <PickRow label="장르" placeholder="선택" multiple options={GENRE_OPTIONS} selected={draft.genres} onPick={(g) => set('genres', toggled(draft.genres, g))} error={errors.genres} />
+              <DateTimeField label="시작" value={draft.startsAt} onChange={setStart} error={errors.startsAt} />
+              <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />
+              <PickRow label="지역" options={REGION_OPTIONS} selected={draft.region ? [draft.region] : []} onPick={(r) => set('region', r)} error={errors.region} />
+            </View>
+            {deviceIsNotSeoul() ? <Sub>시각은 모두 서울 시각이에요</Sub> : null}
             <Field onFocus={scroll.onFocus} label="장소 이름" placeholder="예: 홍대 연습실 B1" value={draft.placeName} onChangeText={(v) => set('placeName', v)} error={errors.placeName} maxLength={100} />
             <Field onFocus={scroll.onFocus} label="주소" placeholder="지도에서 찾을 수 있는 주소" value={draft.address} onChangeText={(v) => set('address', v)} error={errors.address} maxLength={200} />
           </>
         ) : (
           <>
-            {clubs?.length ? (
-              <Choices label="주최">
-                <Chip label="개인" on={!draft.hostClubId} onPress={() => set('hostClubId', undefined)} />
-                {clubs.map((c) => (
-                  <Chip key={c.clubId} label={c.name} on={draft.hostClubId === c.clubId} onPress={() => set('hostClubId', c.clubId)} />
-                ))}
-              </Choices>
-            ) : null}
-            <Choices label="참가비" error={errors.paid}>
-              <Chip label="무료" on={draft.paid === false} onPress={() => set('paid', false)} />
-              <Chip label="유료" on={draft.paid === true} onPress={() => set('paid', true)} />
-            </Choices>
-            <Choices label="신청 방식" error={errors.applyMethod}>
-              {applyMethods.map((m) => (
-                <Chip key={m} label={APPLY_METHODS[m]} on={draft.applyMethod === m} onPress={() => set('applyMethod', m)} />
-              ))}
-            </Choices>
+            <View>
+              {clubs?.length ? (
+                <PickRow
+                  label="주최"
+                  options={[{ value: '', label: '개인' }, ...clubs.map((c) => ({ value: c.clubId, label: c.name }))]}
+                  selected={[draft.hostClubId ?? '']}
+                  onPick={(id) => set('hostClubId', id || undefined)}
+                />
+              ) : null}
+              <PickRow label="참가비" options={FEES} selected={draft.paid === undefined ? [] : [draft.paid ? 'PAID' : 'FREE']} onPick={(v) => set('paid', v === 'PAID')} error={errors.paid} />
+              <PickRow label="신청 방식" options={METHODS} selected={draft.applyMethod ? [draft.applyMethod] : []} onPick={(m) => set('applyMethod', m)} error={errors.applyMethod} />
+              {draft.applyMethod && draft.applyMethod !== 'ONSITE' ? <SwitchRow label="현장에서도 신청할 수 있어요" value={draft.onsiteAlso} onChange={(v) => set('onsiteAlso', v)} /> : null}
+            </View>
             {draft.applyMethod === 'IN_APP' ? <Sub>{event ? '신청 종류와 질문은 행사 관리의 신청 양식에서 정해요.' : '등록한 다음 신청 종류와 질문을 정해요.'}</Sub> : null}
             {draft.applyMethod === 'EXTERNAL' ? (
               <Field onFocus={scroll.onFocus} label="신청 링크" placeholder="https://" value={draft.externalUrl} onChangeText={(v) => set('externalUrl', v)} error={errors.externalUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             ) : null}
-            {draft.applyMethod && draft.applyMethod !== 'ONSITE' ? (
-              <Check label="현장에서도 신청할 수 있어요" checked={draft.onsiteAlso} onToggle={() => set('onsiteAlso', !draft.onsiteAlso)} />
-            ) : null}
-            <Field onFocus={scroll.onFocus} label="소개 (선택)" placeholder="행사 소개를 적어 주세요" value={draft.description} onChangeText={(v) => set('description', v)} error={errors.description} maxLength={5000} multiline />
-            <Field onFocus={scroll.onFocus} label="라인업 (선택)" placeholder="저지 · 게스트 · DJ · MC" value={draft.lineup} onChangeText={(v) => set('lineup', v)} error={errors.lineup} maxLength={1000} multiline />
+            <Field onFocus={scroll.onFocus} label="설명 (선택)" placeholder="행사 소개를 적어주세요" value={draft.description} onChangeText={(v) => set('description', v)} error={errors.description} maxLength={5000} multiline />
+            <Field onFocus={scroll.onFocus} label="라인업 (선택)" placeholder="저지, 게스트, DJ, MC" value={draft.lineup} onChangeText={(v) => set('lineup', v)} error={errors.lineup} maxLength={1000} multiline />
             <Field onFocus={scroll.onFocus} label="참가 자격 (선택)" value={draft.eligibility} onChangeText={(v) => set('eligibility', v)} error={errors.eligibility} maxLength={1000} multiline />
-            <Field onFocus={scroll.onFocus} label="유의사항 (선택)" placeholder="현장 가격 · 환불 · 준비물" value={draft.notes} onChangeText={(v) => set('notes', v)} error={errors.notes} maxLength={1000} multiline />
+            <Field onFocus={scroll.onFocus} label="유의사항 (선택)" placeholder="현장 가격, 환불, 준비물" value={draft.notes} onChangeText={(v) => set('notes', v)} error={errors.notes} maxLength={1000} multiline />
             <Field onFocus={scroll.onFocus} label="인스타그램 링크 (선택)" placeholder="https://" value={draft.instagramUrl} onChangeText={(v) => set('instagramUrl', v)} error={errors.instagramUrl} maxLength={300} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             <Sub>{note}</Sub>
           </>
@@ -280,14 +270,4 @@ function bodyOf(d: Draft, posterIds: string[]): EventBody {
     notes: text(d.notes),
     instagramUrl: text(d.instagramUrl),
   };
-}
-
-function Choices({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.sm }}>
-      <Label>{label}</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{children}</View>
-      <ErrorText>{error}</ErrorText>
-    </View>
-  );
 }

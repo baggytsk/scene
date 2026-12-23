@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { api } from '../../api/client';
 import { ApiError, apiError, messageOf } from '../../api/errors';
 import { signupDraft } from '../../auth/signupDraft';
@@ -8,19 +8,24 @@ import { queryClient } from '../../queryClient';
 import { takeReturn } from '../../auth/returnTo';
 import { saveTokens } from '../../auth/tokens';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
-import { Button, ErrorText, Field, Screen, Sub, Text, Title } from '../../ui/kit';
-import { color, radius } from '../../ui/tokens';
+import { PhotoCircle } from '../../PhotoCircle';
+import { Button, ErrorText, Field, Header, HeaderNote, Screen, Title } from '../../ui/kit';
+import { useFormScroll } from '../../ui/keyboard';
+import { space } from '../../ui/tokens';
 
 type Errors = Partial<Record<'nickname' | 'realName' | 'bio' | 'form', string>>;
 
-/** S-04 프로필 입력 (가입 2/2). 소셜 값으로 미리 채우지 않는다. 사진은 가입 직후 프로필에 붙인다 */
+/** S-04 프로필 입력 (가입 2/3). 소셜 값으로 미리 채우지 않는다. 사진은 가입 직후 프로필에 붙인다 */
 export default function Profile() {
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [realName, setRealName] = useState('');
+  const [withRealName, setWithRealName] = useState(false);
   const [nickname, setNickname] = useState('');
   const [bio, setBio] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+
+  const scroll = useFormScroll();
 
   const choosePhoto = async () => {
     try {
@@ -86,37 +91,39 @@ export default function Profile() {
   };
 
   return (
-    <Screen footer={<Button label="가입하기" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
-      <ScrollView contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
-        <Title>프로필 입력</Title>
-        <Sub>다른 방법으로 가입한 적이 있다면 그 방법으로 로그인해 주세요</Sub>
-        <Pressable accessibilityRole="button" accessibilityLabel="사진 추가" onPress={choosePhoto} style={{ alignSelf: 'center' }}>
-          {photo ? (
-            <Image source={{ uri: photo.uri }} style={{ width: 96, height: 96, borderRadius: radius.pill }} />
-          ) : (
-            <Text style={{ width: 96, height: 96, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: color.fillStrong, textAlign: 'center', lineHeight: 96, color: color.subOnFill }}>
-              사진 추가
-            </Text>
-          )}
-        </Pressable>
+    <Screen footer={<Button label="다음" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
+      <Header title="프로필 입력" right={<HeaderNote>2 / 3</HeaderNote>} />
+      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
+        <Title>어떻게 불러드릴까요?</Title>
+        <View style={{ paddingVertical: space.md }}>
+          <PhotoCircle uri={photo?.uri} name={nickname} onPress={choosePhoto} />
+        </View>
         <Field
-          label="실명 (선택)"
-          value={realName}
-          onChangeText={setRealName}
-          error={errors.realName}
-          hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보입니다 · 한 번만 수정 가능"
-          autoComplete="name"
-        />
-        <Field
-          label="닉네임 (필수 · 2~12자)"
+          label="닉네임"
           value={nickname}
           onChangeText={setNickname}
           error={errors.nickname}
+          placeholder="2~12자"
           maxLength={12}
           autoCapitalize="none"
           autoCorrect={false}
+          onFocus={scroll.onFocus}
         />
-        <Field label="한 줄 소개 (선택 · 30자)" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} />
+        <Field label="한 줄 소개 (선택)" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
+        {withRealName ? (
+          <Field
+            label="실명 (선택)"
+            value={realName}
+            onChangeText={setRealName}
+            error={errors.realName}
+            hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요. 한 번만 고칠 수 있어요."
+            autoComplete="name"
+            autoFocus
+            onFocus={scroll.onFocus}
+          />
+        ) : (
+          <Button variant="plain" label="실명 추가하기" onPress={() => setWithRealName(true)} />
+        )}
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
     </Screen>

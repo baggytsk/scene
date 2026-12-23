@@ -38,7 +38,7 @@ export function DateHourPicker({
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 20, rowGap: 8, flexWrap: 'wrap' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StepButton dir="prev" name={`${label} 앞 날`} disabled={!!minDate && prev < minDate} onPress={() => onChange(prev, h)} />
-          <Text style={{ ...type.bodyStrong, minWidth: 92, textAlign: 'center' }}>{dayLabel(date)}</Text>
+          <Text style={{ ...type.bodyStrong, minWidth: 136, textAlign: 'center' }}>{dayLabel(date)}</Text>
           <StepButton dir="next" name={`${label} 뒤 날`} disabled={!!maxDate && next > maxDate} onPress={() => onChange(next, h)} />
         </View>
         {hour !== undefined ? (

@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useMe } from '../../../auth/session';
 import { useClub, useUpdateMyClubProfile } from '../../../club/api';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../photo';
-import { Avatar, Button, ErrorText, Field, Header, Loading, Screen, Sub, Text } from '../../../ui/kit';
+import { PhotoCircle } from '../../../PhotoCircle';
+import { Button, ErrorText, Field, Header, Loading, Screen, Sub } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
-import { color, size, space, type } from '../../../ui/tokens';
+import { space } from '../../../ui/tokens';
 
 /** 사진: 그대로 · 새로 고름 · 뺌 */
 type Photo = { kind: 'keep' } | { kind: 'new'; photo: PickedPhoto } | { kind: 'none' };
@@ -88,16 +89,16 @@ export default function MyClubProfile() {
         )
       }
     >
-      <Header title={`${club.data?.name ?? ''} 프로필`} />
+      <Header title="동아리 프로필" />
       <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
-        <Sub>이 동아리에서만 보여요. 비우면 내 프로필을 써요</Sub>
-        <View style={{ alignItems: 'center' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="동아리 프로필 사진 바꾸기" onPress={choosePhoto} style={{ alignItems: 'center', gap: space.sm }}>
-            <Avatar uri={clubPhoto ?? me.data?.profilePhoto?.thumbUrl} name={nickname.trim() || me.data?.nickname || ''} size={size.avatarLg} />
-            <Text style={[type.label, { color: color.sub }]}>사진 바꾸기</Text>
-          </Pressable>
-          {clubPhoto ? <Button variant="plain" label="동아리 사진 빼기" onPress={() => setPhoto({ kind: 'none' })} /> : null}
-        </View>
+        <Sub>{`${club.data?.name ?? '이 동아리'}에서만 보여요. 비우면 내 프로필을 써요.`}</Sub>
+        <PhotoCircle
+          uri={clubPhoto ?? me.data?.profilePhoto?.thumbUrl}
+          name={nickname.trim() || me.data?.nickname || ''}
+          label="사진 변경"
+          onPress={choosePhoto}
+          onRemove={clubPhoto ? () => setPhoto({ kind: 'none' }) : undefined}
+        />
         <Field
           onFocus={scroll.onFocus}
           label="동아리 닉네임"
@@ -108,7 +109,7 @@ export default function MyClubProfile() {
           placeholder={me.data?.nickname}
           hint="예: 23기 남진"
         />
-        <Field onFocus={scroll.onFocus} label="한 줄 소개 (30자)" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} placeholder={me.data?.bio} />
+        <Field onFocus={scroll.onFocus} label="한 줄 소개" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} placeholder={me.data?.bio} />
       </ScrollView>
     </Screen>
   );

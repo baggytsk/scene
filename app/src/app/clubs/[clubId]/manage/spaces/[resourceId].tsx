@@ -16,7 +16,7 @@ export default function EditSpace() {
   const current = list.data?.items?.find((r) => r.resourceId === resourceId);
 
   const doDelete = async () => {
-    if (await confirm('공간을 지울까요?', '시작 전 예약 · 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '지우기')) {
+    if (await confirm('공간을 지울까요?', '시작 전 예약, 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '지우기')) {
       remove.mutate(resourceId, { onSuccess: () => router.back() });
     }
   };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { Badge, Button, Empty, Icon, Text, TextInput, confirm, shortDate } from '../ui/kit';
+import { Badge, Button, Empty, Icon, Text, TextInput, confirm } from '../ui/kit';
+import { ago } from '../reservation/seoul';
 import { color, radius, size, space, type } from '../ui/tokens';
 
 /** 댓글 하나 (행사 · 게시판이 함께 쓴다). 답글은 한 단계 */
@@ -74,7 +75,7 @@ function CommentRow({ comment, onReply, onLike, onDelete }: Actions & { comment:
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Text style={type.labelStrong}>{comment.name ?? '(탈퇴한 회원)'}</Text>
         {comment.tag ? <Badge label={comment.tag} /> : null}
-        <Text style={[type.caption, { color: color.sub }]}>{shortDate(comment.createdAt, true)}</Text>
+        <Text style={[type.caption, { color: color.sub }]}>{ago(comment.createdAt)}</Text>
       </View>
       <Text>{comment.body}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
@@ -125,7 +126,7 @@ export function CommentInput({ replyTo, onCancelReply, onSend }: { replyTo: Comm
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
         <TextInput
           accessibilityLabel="댓글"
-          placeholder={replyTo ? '답글을 적어 주세요' : '댓글을 적어 주세요'}
+          placeholder={replyTo ? '답글 입력' : '댓글 입력'}
           value={body}
           onChangeText={setBody}
           maxLength={MAX}

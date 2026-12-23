@@ -4,9 +4,9 @@ import { ApiError, messageOf } from '../../../api/errors';
 import { REGIONS } from '../../../club/codes';
 import { useCancelEvent, useDeleteEvent, useEvent } from '../../../event/api';
 import { manageStatus } from '../../../event/codes';
-import { rangeLabel } from '../../../reservation/seoul';
-import { Button, Card, CardSub, Empty, ErrorState, Header, Loading, Row, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
-import { space, type } from '../../../ui/tokens';
+import { monthDay, seoulDate } from '../../../reservation/seoul';
+import { Card, CardSub, Empty, ErrorState, Header, InfoRow, Loading, Screen, Sub, Text, Title, confirm, goBackOr, notify } from '../../../ui/kit';
+import { color, space, type } from '../../../ui/tokens';
 
 /** S-55 행사 관리 */
 export default function ManageEvent() {
@@ -36,6 +36,15 @@ export default function ManageEvent() {
   // 정원이 없는 종류가 섞이면 합계 정원은 뜻이 없다
   const seats = tickets.length && tickets.every((t) => t.capacity) ? ` / ${tickets.reduce((sum, t) => sum + (t.capacity ?? 0), 0)}` : '명';
 
+  const note =
+    review?.status === 'REJECTED' && review.rejectReason
+      ? `반려 사유: ${review.rejectReason}`
+      : e.status === 'REVIEW'
+        ? '승인되면 행사 탭에 보이고 알림을 보내 드려요.'
+        : e.status === 'PUBLISHED' && review?.kind === 'CHANGE' && review.status === 'REVIEW'
+          ? '승인될 때까지 바꾸기 전 내용이 보여요.'
+          : undefined;
+
   const doCancel = async () => {
     if (!(await confirm('행사를 취소할까요?', "신청한 사람에게 알리고 '취소됨'으로 남아요. 되돌릴 수 없어요.", '행사 취소'))) return;
     try {
@@ -59,29 +68,27 @@ export default function ManageEvent() {
   return (
     <Screen>
       <Header title="행사 관리" />
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+      <ScrollView contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
         <View style={{ gap: space.xs }}>
           <Title>{e.title}</Title>
-          <Sub>{`${rangeLabel(form.startsAt, form.endsAt)} · ${REGIONS[form.region]} ${form.placeName}`}</Sub>
-          <Sub>{e.host.club?.name ?? '개인 행사'}</Sub>
+          <Sub>{[monthDay(seoulDate(form.startsAt)), `${REGIONS[form.region]} ${form.placeName}`, manageStatus(e.status, review)].join(', ')}</Sub>
         </View>
-        <Card>
-          <Text style={type.bodyStrong}>{manageStatus(e.status, review)}</Text>
-          {review?.status === 'REJECTED' && review.rejectReason ? <CardSub>{`사유: ${review.rejectReason}`}</CardSub> : null}
-          {e.status === 'REVIEW' ? <CardSub>승인되면 행사 탭에 보이고 알림을 보내 드려요.</CardSub> : null}
-          {e.status === 'PUBLISHED' && review?.kind === 'CHANGE' && review.status === 'REVIEW' ? <CardSub>승인될 때까지 바꾸기 전 내용이 보여요.</CardSub> : null}
-        </Card>
+        {note ? (
+          <Card>
+            <CardSub>{note}</CardSub>
+          </Card>
+        ) : null}
         <View>
-          <Row title={isPublic ? '행사 보기' : '미리 보기'} onPress={() => router.push(`/events/${eventId}`)} />
-          {e.apply ? <Row title="참가자 명단" sub={`신청 ${applied}${seats}`} onPress={() => router.push(`/events/${eventId}/applicants`)} /> : null}
+          {e.apply ? <InfoRow label="참가자 명단" value={`${applied}${seats}`} onPress={() => router.push(`/events/${eventId}/applicants`)} /> : null}
           {form.applyMethod === 'IN_APP' && e.status !== 'CANCELED' && !ended ? (
-            <Row title="신청 양식" sub={e.apply && e.apply.state !== 'PREPARING' ? tickets.map((t) => t.name).join(' · ') : '양식을 만들어야 신청을 받을 수 있어요'} onPress={() => router.push(`/events/${eventId}/form`)} />
+            <InfoRow label="신청 양식" value={e.apply && e.apply.state !== 'PREPARING' ? '설정됨' : '만들어 주세요'} onPress={() => router.push(`/events/${eventId}/form`)} />
           ) : null}
-          {e.status !== 'CANCELED' && !ended ? <Row title="행사 수정" onPress={() => router.push(`/events/${eventId}/edit`)} /> : null}
+          {e.status !== 'CANCELED' && !ended ? <InfoRow label="행사 수정" onPress={() => router.push(`/events/${eventId}/edit`)} /> : null}
+          <InfoRow label={isPublic ? '행사 보기' : '미리 보기'} onPress={() => router.push(`/events/${eventId}`)} />
         </View>
-        <View style={{ gap: space.sm }}>
-          {e.status === 'PUBLISHED' && !ended ? <Button variant="secondary" label="행사 취소" onPress={doCancel} busy={cancel.isPending} /> : null}
-          {applied > 0 && isPublic ? <Sub>신청한 사람이 있어 삭제할 수 없어요</Sub> : <Button variant="danger" label="행사 삭제" onPress={doDelete} busy={remove.isPending} />}
+        <View>
+          {e.status === 'PUBLISHED' && !ended ? <InfoRow danger label="행사 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
+          {applied > 0 && isPublic ? <Text style={[type.rowSub, { color: color.sub, paddingTop: space.md }]}>신청한 사람이 있어 삭제할 수 없어요</Text> : <InfoRow danger label="행사 삭제" onPress={() => !remove.isPending && void doDelete()} />}
         </View>
       </ScrollView>
     </Screen>

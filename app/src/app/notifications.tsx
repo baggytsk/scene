@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
-import { Button, Empty, ErrorText, Header, Loading, Screen, Sub, Text, notify, shortDate } from '../ui/kit';
-import { color, type, space, radius } from '../ui/tokens';
+import { ago } from '../reservation/seoul';
+import { Button, Empty, ErrorState, Header, Loading, Row, RowNote, Screen, notify } from '../ui/kit';
 
 /** 알림함 '내 알림' (FN-6). 열면 맨 위 알림까지 읽음 */
 export default function Notifications() {
@@ -33,9 +33,9 @@ export default function Notifications() {
     return (
       <Screen>
         <Header title="알림" />
-        <Sub>로그인하면 내 알림이 보여요</Sub>
-        <View style={{ flex: 1 }} />
-        <Button label="로그인" onPress={() => router.push('/login')} />
+        <Empty title="로그인이 필요해요" action={<Button label="로그인" onPress={() => router.push('/login')} />}>
+          로그인하면 내 알림이 보여요.
+        </Empty>
       </Screen>
     );
   }
@@ -49,14 +49,13 @@ export default function Notifications() {
   };
 
   const renderItem = ({ item }: { item: NotificationItem }) => (
-    <Pressable onPress={() => open(item)} style={{ paddingVertical: 14, borderBottomWidth: 1, borderColor: color.line, gap: space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {item.read ? null : <View style={{ width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.danger }} />}
-        <Text style={[type.caption, { color: color.sub }]}>{item.title}</Text>
-      </View>
-      <Text>{item.body}</Text>
-      <Text style={[type.caption, { color: color.sub }]}>{shortDate(item.createdAt, true)}</Text>
-    </Pressable>
+    <Row
+      title={item.body}
+      lines={3}
+      sub={`${item.club?.name ?? item.title}, ${ago(item.createdAt)}`}
+      right={item.read ? null : <RowNote>새 알림</RowNote>}
+      onPress={() => open(item)}
+    />
   );
 
   return (
@@ -65,14 +64,14 @@ export default function Notifications() {
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
-        <ErrorText>{messageOf(list.error)}</ErrorText>
+        <ErrorState message={messageOf(list.error)} onRetry={() => void list.refetch()} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-          ListEmptyComponent={<Empty>최근 90일 동안 온 알림이 없어요</Empty>}
+          ListEmptyComponent={<Empty title="새 알림이 없어요">승인 결과나 공지가 오면 알려드릴게요.</Empty>}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}

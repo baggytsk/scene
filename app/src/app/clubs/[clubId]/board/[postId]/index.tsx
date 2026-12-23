@@ -6,7 +6,8 @@ import { messageOf } from '../../../../../api/errors';
 import type { components } from '../../../../../api/schema';
 import { useMe } from '../../../../../auth/session';
 import { usePost, usePostActions, usePostCommentActions, usePostComments, type PostDetail } from '../../../../../board/api';
-import { ago, authorName, isGone, scheduleLabel } from '../../../../../board/labels';
+import { authorName, isGone, scheduleLabel } from '../../../../../board/labels';
+import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
 import { CommentInput, CommentList, type CommentItem } from '../../../../../comment/CommentList';
 import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Row, Screen, Sheet, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
@@ -113,7 +114,7 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
       <View style={{ gap: space.sm }}>
         <Title>{p.title}</Title>
         <Sub>
-          {[authorName(p.author), p.author.roleName, p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : undefined, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(' · ')}
+          {[authorName(p.author), p.author.roleName, p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : undefined, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}
         </Sub>
       </View>
       {p.schedule ? (
@@ -122,7 +123,9 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
           {p.schedule.place ? <CardSub>{p.schedule.place}</CardSub> : null}
         </Card>
       ) : null}
-      <Text selectable>{p.body}</Text>
+      <Text selectable style={[type.label, { lineHeight: 22, color: color.sub }]}>
+        {p.body}
+      </Text>
       <PhotoPager photos={p.photos} label="첨부 사진" onError={onPhotoError} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <Pressable

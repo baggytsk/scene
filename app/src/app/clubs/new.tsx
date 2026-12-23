@@ -1,14 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
-import { CLUB_TYPES, GENRES, REGIONS, genreCodes, regionCodes, type ClubType, type Genre, type Region } from '../../club/codes';
+import { CLUB_TYPES, GENRE_OPTIONS, REGION_OPTIONS, type ClubType, type Genre, type Region } from '../../club/codes';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
-import { Button, Check, Chip, ErrorText, Field, Header, Screen, Sub, Text } from '../../ui/kit';
-import { color, radius } from '../../ui/tokens';
+import { CoverField } from '../../CoverField';
+import { Button, ErrorText, Field, Header, InfoRow, PickRow, Screen, SwitchRow, Text } from '../../ui/kit';
+import { useFormScroll } from '../../ui/keyboard';
+import { color, space, type as text } from '../../ui/tokens';
+
+const TYPES = (Object.keys(CLUB_TYPES) as ClubType[]).map((value) => ({ value, label: CLUB_TYPES[value] }));
 
 type Errors = Partial<Record<'name' | 'schoolId' | 'intro' | 'form', string>>;
 
@@ -26,6 +30,7 @@ export default function NewClub() {
   const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const scroll = useFormScroll();
 
   const ready = name.trim().length >= 2 && !!region && (type === 'CREW' || !!school);
 
@@ -71,54 +76,21 @@ export default function NewClub() {
   const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
 
   return (
-    <Screen footer={<Button label="만들기 — 내가 소유자가 됩니다" onPress={submit} busy={busy} disabled={!ready} />}>
+    <Screen footer={<Button label="동아리 만들기" onPress={submit} busy={busy} disabled={!ready} />}>
       <Header title="동아리 만들기" />
-      <ScrollView contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" accessibilityLabel="대표 사진" onPress={choosePhoto}>
-          {photo ? (
-            <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.lg }} />
-          ) : (
-            <View style={{ aspectRatio: 16 / 9, borderRadius: radius.lg, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: color.subOnFill }}>+ 대표 사진 (선택)</Text>
-            </View>
-          )}
-        </Pressable>
-        <View style={{ gap: 6 }}>
-          <Sub>구분</Sub>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(Object.keys(CLUB_TYPES) as ClubType[]).map((t) => (
-              <Chip key={t} label={CLUB_TYPES[t]} on={type === t} onPress={() => setType(t)} />
-            ))}
-          </View>
-          {type === 'CREW' ? <Sub>크루는 학교를 묻지 않아요</Sub> : null}
+      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <Field label="이름" value={name} onChangeText={setName} error={errors.name} placeholder="2~30자" maxLength={30} onFocus={scroll.onFocus} />
+        <View>
+          <PickRow label="구분" options={TYPES} selected={[type]} onPick={setType} />
+          {type === 'CLUB' ? <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} /> : null}
+          <ErrorText>{errors.schoolId}</ErrorText>
+          <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
+          <PickRow label="장르" placeholder="선택" multiple options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
+          <SwitchRow label="모집 중" sub="동아리 찾기에서 가입 신청을 받아요" value={recruiting} onChange={setRecruiting} />
         </View>
-        <Field label="이름 (필수 · 2~30자)" value={name} onChangeText={setName} error={errors.name} maxLength={30} hint="같은 학교에 같은 이름이 있으면 만들 수 없어요" />
-        {type === 'CLUB' ? (
-          <View style={{ gap: 6 }}>
-            <Sub>학교 (필수)</Sub>
-            <Chip label={school ? school.name : '학교 고르기 ▾'} on={!!school} onPress={() => setPicking(true)} />
-            <ErrorText>{errors.schoolId}</ErrorText>
-          </View>
-        ) : null}
-        <View style={{ gap: 6 }}>
-          <Sub>지역 (필수)</Sub>
-          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-            {regionCodes.map((code) => (
-              <Chip key={code} label={REGIONS[code]} on={region === code} onPress={() => setRegion(code)} />
-            ))}
-          </View>
-        </View>
-        <View style={{ gap: 6 }}>
-          <Sub>장르 (선택)</Sub>
-          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-            {genreCodes.map((g) => (
-              <Chip key={g} label={GENRES[g]} on={genres.includes(g)} onPress={() => toggleGenre(g)} />
-            ))}
-          </View>
-        </View>
-        <Field label="소개 (선택 · 500자)" value={intro} onChangeText={setIntro} error={errors.intro} maxLength={500} multiline />
-        <Check label="모집 중으로 열기" checked={recruiting} onToggle={() => setRecruiting((v) => !v)} />
-        <Sub>역할 운영진 · 멤버 · 뷰어가 생기고, 가입은 승인 후 '멤버'로 들어와요. 나중에 관리에서 바꿀 수 있어요</Sub>
+        <CoverField uri={photo?.uri} onPress={choosePhoto} />
+        <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
+        <Text style={[text.rowSub, { color: color.sub }]}>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요.</Text>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
       <SchoolPicker

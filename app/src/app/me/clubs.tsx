@@ -1,0 +1,75 @@
+import { Redirect, router } from 'expo-router';
+import { ScrollView, View } from 'react-native';
+import { messageOf } from '../../api/errors';
+import { useMe } from '../../auth/session';
+import { roleOf, useCancelApplication, useMyClubs, type MyClub } from '../../club/api';
+import { monthDay, seoulDate } from '../../reservation/seoul';
+import { Button, Empty, ErrorState, ErrorText, Header, HeaderAction, Loading, Row, Screen, Section, Text, confirm } from '../../ui/kit';
+import { color, space, type } from '../../ui/tokens';
+
+/** S-68 가입 신청 현황: 기다리는 신청(취소할 수 있음)과 승인된 동아리 */
+export default function MyClubApplications() {
+  const me = useMe();
+  if (me.isPending) return <Loading />;
+  if (!me.data) return <Redirect href="/login" />;
+  return <Applications />;
+}
+
+function Applications() {
+  const mine = useMyClubs(true);
+  const pending = mine.data?.items?.filter((c) => c.status === 'PENDING') ?? [];
+  const active = mine.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  return (
+    <Screen>
+      <Header title="가입 신청 현황" />
+      {mine.isPending ? (
+        <Loading />
+      ) : !mine.data ? (
+        <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
+      ) : pending.length + active.length === 0 ? (
+        <Empty title="가입 신청이 없어요" action={<Button label="동아리 찾기" onPress={() => router.push('/clubs')} />}>
+          동아리를 찾아 신청해 보세요.
+        </Empty>
+      ) : (
+        <ScrollView contentContainerStyle={{ gap: space.md }}>
+          {pending.length ? (
+            <View>
+              {pending.map((c) => (
+                <Pending key={c.clubId} club={c} />
+              ))}
+            </View>
+          ) : null}
+          {active.length ? (
+            <View>
+              <Section title="승인된 동아리" />
+              {active.map((c) => (
+                <Row key={c.clubId} title={c.name} sub={`승인됨, ${roleOf(c)}`} onPress={() => router.navigate(`/club?clubId=${c.clubId}`)} />
+              ))}
+            </View>
+          ) : null}
+          <Text style={[type.rowSub, { color: color.sub }]}>승인 결과는 알림으로 알려드려요.</Text>
+        </ScrollView>
+      )}
+    </Screen>
+  );
+}
+
+function Pending({ club }: { club: MyClub }) {
+  const cancel = useCancelApplication(club.clubId);
+  const ask = async () => {
+    if (await confirm('가입 신청을 취소할까요?', club.name, '신청 취소')) {
+      cancel.mutate();
+    }
+  };
+  return (
+    <View>
+      <Row
+        title={club.name}
+        sub={`${club.appliedAt ? `${monthDay(seoulDate(club.appliedAt))} 신청, ` : ''}승인 대기 중`}
+        right={<HeaderAction label="취소" busy={cancel.isPending} onPress={ask} />}
+        onPress={() => router.push(`/clubs/${club.clubId}`)}
+      />
+      <ErrorText>{cancel.error ? messageOf(cancel.error) : undefined}</ErrorText>
+    </View>
+  );
+}

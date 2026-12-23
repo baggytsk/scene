@@ -1,14 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useClubSchedule, usePosts } from '../../board/api';
 import { postSub, scheduleLabel } from '../../board/labels';
 import { ClubFinder } from '../../club/ClubFinder';
-import { canManage, useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
+import { canManage, roleOf, useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
 import { CLUB_TYPES } from '../../club/codes';
-import { Button, ErrorText, Loading, Picked, Row, Screen, Section, Sub, Title, confirm } from '../../ui/kit';
+import { useMyReservations } from '../../reservation/api';
+import { STATUSES } from '../../reservation/codes';
+import { seoulDate, soonLabel, todaySeoul } from '../../reservation/seoul';
+import { Button, ErrorText, HeaderAction, InfoRow, Loading, Picked, Row, Screen, Section, Sheet, TopBar, confirm } from '../../ui/kit';
+import { space } from '../../ui/tokens';
 
 /**
  * 내 동아리 탭. 활동 동아리가 없으면 찾기(S-30), 있으면 S-34 자리.
@@ -32,9 +36,8 @@ export default function ClubTab() {
       <Screen>
         <ClubFinder
           header={
-            <View style={{ gap: 8 }}>
-              <Title>동아리 찾기</Title>
-              {!me.data ? <Sub>로그인하면 내 동아리가 보여요</Sub> : null}
+            <View>
+              <TopBar title="동아리 찾기" />
               <ErrorText>{mine.error ? messageOf(mine.error) : undefined}</ErrorText>
               <PendingRows pending={pending} />
             </View>
@@ -62,8 +65,11 @@ function PendingRows({ pending }: { pending: MyClub[] }) {
 function ClubHome({ current, active, pending }: { current: MyClub; active: MyClub[]; pending: MyClub[] }) {
   const club = useClub(current.clubId);
   const leave = useLeave(current.clubId);
+  const today = todaySeoul();
+  const reservations = useMyReservations(true).data?.items ?? [];
   const [choosing, setChoosing] = useState(false);
   const id = current.clubId;
+  const next = reservations.find((r) => r.club.clubId === id && seoulDate(r.reservation.startsAt) === today);
 
   const doLeave = async () => {
     if (await confirm('동아리를 나갈까요?', `${current.name}에서 나갑니다. 다시 들어오려면 가입 신청을 해야 해요.`, '나가기')) {
@@ -74,48 +80,64 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
 
   return (
     <Screen>
-      <Pressable accessibilityRole="button" onPress={() => setChoosing((v) => !v)} disabled={active.length < 2}>
-        <Title>
-          {current.name}
-          {active.length > 1 ? ' ▾' : ''}
-        </Title>
-      </Pressable>
-      {choosing ? (
+      <TopBar
+        title={active.length + pending.length > 1 ? `${current.name} ▾` : current.name}
+        onTitle={active.length + pending.length > 1 ? () => setChoosing(true) : undefined}
+        right={canManage(club.data) ? <HeaderAction label="관리" onPress={() => router.push(`/clubs/${id}/manage`)} /> : null}
+      />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg }}>
         <View>
-          {active.map((c) => (
+          {next ? (
             <Row
-              key={c.clubId}
-              title={c.name}
-              sub={c.school?.name ?? CLUB_TYPES[c.type]}
-              right={c.clubId === id ? <Picked on /> : undefined}
-              onPress={() => {
-                setChoosing(false);
-                router.setParams({ clubId: c.clubId });
-              }}
+              title={`${soonLabel(next.reservation.startsAt)} ${next.reservation.memo ?? '예약'}`}
+              sub={`${next.resourceName}, ${next.reservation.status === 'PENDING' ? STATUSES.PENDING : '내 예약'}`}
+              onPress={() => router.push(`/clubs/${id}/reservations/${next.reservation.reservationId}`)}
             />
-          ))}
-          <PendingRows pending={pending} />
+          ) : null}
+          <InfoRow label="연습실 예약" onPress={() => router.push(`/clubs/${id}/reservations`)} />
+          <InfoRow label="공지, 게시판" onPress={() => router.push(`/clubs/${id}/board`)} />
+          <InfoRow label="부원" badge={club.data ? `${club.data.memberCount}명` : undefined} onPress={() => router.push(`/clubs/${id}/members`)} />
         </View>
-      ) : null}
-      <ScrollView contentContainerStyle={{ gap: 4 }}>
-        <Sub>
-          {current.owner ? '소유자' : (current.role?.name ?? '')}
-          {club.data ? ` · 부원 ${club.data.memberCount}명` : ''}
-        </Sub>
-        <Row title="연습실 · 예약" onPress={() => router.push(`/clubs/${id}/reservations`)} />
-        <Row title="공지 · 게시판" onPress={() => router.push(`/clubs/${id}/board`)} />
-        <Row title="부원" onPress={() => router.push(`/clubs/${id}/members`)} />
-        <Row title="내 동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
-        <Row title="동아리 소개 보기" onPress={() => router.push(`/clubs/${id}`)} />
-        {canManage(club.data) ? <Row title="관리" onPress={() => router.push(`/clubs/${id}/manage`)} /> : null}
         <Board clubId={id} />
-        <ErrorText>{leave.error ? messageOf(leave.error) : undefined}</ErrorText>
-        {current.owner ? (
-          <Sub>소유자를 넘긴 뒤 나갈 수 있어요</Sub>
-        ) : (
-          <Button variant="plain" label="동아리 나가기" onPress={doLeave} busy={leave.isPending} />
-        )}
+        <View>
+          <Section title="내 활동" />
+          <InfoRow label="내 역할" value={roleOf(current)} />
+          <InfoRow label="동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
+          <InfoRow label="동아리 소개" onPress={() => router.push(`/clubs/${id}`)} />
+          <InfoRow label="다른 동아리 찾기" onPress={() => router.push('/clubs')} />
+          <ErrorText>{leave.error ? messageOf(leave.error) : undefined}</ErrorText>
+          {current.owner ? null : <Button variant="plain" label="동아리 나가기" onPress={doLeave} busy={leave.isPending} />}
+        </View>
       </ScrollView>
+      {choosing ? (
+        <Sheet title="내 동아리" onClose={() => setChoosing(false)}>
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
+            {active.map((c) => (
+              <Row
+                key={c.clubId}
+                title={c.name}
+                sub={c.school?.name ?? CLUB_TYPES[c.type]}
+                right={<Picked on={c.clubId === id} />}
+                onPress={() => {
+                  setChoosing(false);
+                  router.setParams({ clubId: c.clubId });
+                }}
+              />
+            ))}
+            {pending.map((c) => (
+              <Row
+                key={c.clubId}
+                title={c.name}
+                sub="승인 대기 중"
+                onPress={() => {
+                  setChoosing(false);
+                  router.push(`/clubs/${c.clubId}`);
+                }}
+              />
+            ))}
+          </ScrollView>
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }
@@ -129,14 +151,22 @@ function Board({ clubId }: { clubId: string }) {
   const open = (postId: string) => router.push(`/clubs/${clubId}/board/${postId}`);
   return (
     <>
-      {pinned.length ? <Section title="공지" /> : null}
-      {pinned.map((p) => (
-        <Row key={p.postId} title={p.title} sub={postSub(p)} onPress={() => open(p.postId)} />
-      ))}
-      {schedule.length ? <Section title="다가오는 일정" /> : null}
-      {schedule.map((s) => (
-        <Row key={s.postId} title={s.title} sub={[scheduleLabel(s.schedule), s.schedule.place].filter(Boolean).join(' · ')} onPress={() => open(s.postId)} />
-      ))}
+      {pinned.length ? (
+        <View>
+          <Section title="공지" />
+          {pinned.map((p) => (
+            <Row key={p.postId} title={p.title} sub={postSub(p)} onPress={() => open(p.postId)} />
+          ))}
+        </View>
+      ) : null}
+      {schedule.length ? (
+        <View>
+          <Section title="다가오는 일정" />
+          {schedule.map((x) => (
+            <Row key={x.postId} title={x.title} sub={[scheduleLabel(x.schedule), x.schedule.place].filter(Boolean).join(', ')} onPress={() => open(x.postId)} />
+          ))}
+        </View>
+      ) : null}
     </>
   );
 }

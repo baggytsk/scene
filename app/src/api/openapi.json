@@ -2457,7 +2457,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           }
         } ],
@@ -3680,7 +3680,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
           "intro" : {
@@ -3754,7 +3754,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
           "memberCount" : {
@@ -3799,7 +3799,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
           "intro" : {
@@ -3919,7 +3919,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             },
             "uniqueItems" : true
           },
@@ -4111,9 +4111,9 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             },
-            "maxItems" : 11,
+            "maxItems" : 13,
             "minItems" : 0
           },
           "instagramUrl" : {
@@ -4189,7 +4189,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
           "host" : {
@@ -4331,7 +4331,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
           "host" : {
@@ -6566,7 +6566,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "BREAKING", "POPPING", "LOCKING", "HIPHOP", "HOUSE", "KRUMP", "WAACKING", "VOGUING", "CHOREOGRAPHY", "KPOP_COVER", "ETC" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             },
             "uniqueItems" : true
           },

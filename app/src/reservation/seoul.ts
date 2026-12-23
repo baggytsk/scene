@@ -96,16 +96,32 @@ export function plusMonths(date: string, months: number): string {
   return `${ny}-${pad(nm + 1)}-${pad(Math.min(d, last))}`;
 }
 
-/** '12/14(일)' */
-export function dayLabel(date: string): string {
+/** '12월 14일' */
+export function monthDay(date: string): string {
   const [, m, d] = date.split('-').map(Number);
-  return `${m}/${d}(${WEEKDAYS[weekday(date) % 7]})`;
+  return `${m}월 ${d}일`;
 }
 
 /** '12월 14일 일요일' */
-export function longDayLabel(date: string): string {
-  const [, m, d] = date.split('-').map(Number);
-  return `${m}월 ${d}일 ${WEEKDAYS[weekday(date) % 7]}요일`;
+export function dayLabel(date: string): string {
+  return `${monthDay(date)} ${WEEKDAYS[weekday(date) % 7]}요일`;
+}
+
+/** '12월 14일 – 20일', 달이 바뀌면 '12월 28일 – 1월 3일' */
+export function daysLabel(from: string, to: string): string {
+  return from === to ? monthDay(from) : `${monthDay(from)} – ${from.slice(0, 7) === to.slice(0, 7) ? `${Number(to.slice(8))}일` : monthDay(to)}`;
+}
+
+/** '방금' · '5분 전' · '3시간 전' · '어제' · '12월 16일' (서울 날짜) */
+export function ago(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return '방금';
+  if (minutes < 60) return `${minutes}분 전`;
+  const date = seoulDate(iso);
+  const today = todaySeoul(now);
+  if (date === today) return `${Math.floor(minutes / 60)}시간 전`;
+  if (date === addDays(today, -1)) return '어제';
+  return date.slice(0, 4) === today.slice(0, 4) ? monthDay(date) : `${Number(date.slice(0, 4))}년 ${monthDay(date)}`;
 }
 
 /** 그 달 1일 */
@@ -113,17 +129,59 @@ export function monthOf(date: string): string {
   return `${date.slice(0, 8)}01`;
 }
 
-/** '12/14(일) 19:00' (push.md 알림 문구와 같은 모양) */
+/** '12월 14일 일' (뒤에 시각이 붙는 짧은 날짜) */
+const shortDay = (date: string) => `${monthDay(date)} ${WEEKDAYS[weekday(date) % 7]}`;
+
+/** 예약 시각: '12월 14일 일 19:00' */
 export function label(iso: string): string {
-  return `${dayLabel(seoulDate(iso))} ${timeLabel(iso)}`;
+  return `${shortDay(seoulDate(iso))} ${timeLabel(iso)}`;
 }
 
-/** '12/14(일) 19:00 ~ 21:00', 날을 넘기면 끝에도 날짜 */
-export function rangeLabel(startsAt: string, endsAt: string): string {
+/** 가까운 예약: '오늘 19:00' · '내일 19:00' · '12월 14일 일 19:00' */
+export function soonLabel(iso: string, now = Date.now()): string {
+  const date = seoulDate(iso);
+  const today = todaySeoul(now);
+  const day = date === today ? '오늘' : date === addDays(today, 1) ? '내일' : shortDay(date);
+  return `${day} ${timeLabel(iso)}`;
+}
+
+/** 시작 · 끝을 잇는다. 날을 넘기면 끝에도 날짜 */
+function joinRange(startsAt: string, endsAt: string, full: (iso: string) => string, clock: (iso: string) => string, midnightText: string): string {
   const untilMidnight = timeLabel(endsAt) === '00:00' && seoulDate(endsAt) === addDays(seoulDate(startsAt), 1);
-  const sameDay = untilMidnight || seoulDate(startsAt) === seoulDate(endsAt);
-  const end = untilMidnight ? '24:00' : timeLabel(endsAt);
-  return `${label(startsAt)} ~ ${sameDay ? end : label(endsAt)}`;
+  if (untilMidnight) return `${full(startsAt)}–${midnightText}`;
+  return seoulDate(startsAt) === seoulDate(endsAt) ? `${full(startsAt)}–${clock(endsAt)}` : `${full(startsAt)} – ${full(endsAt)}`;
+}
+
+/** 'D-1' · 'D-day'. 지났으면 undefined */
+export function dDay(iso: string, now = Date.now()): string | undefined {
+  if (Date.parse(iso) <= now) return undefined;
+  const days = Math.round((Date.parse(seoulDate(iso)) - Date.parse(todaySeoul(now))) / 86400_000);
+  return days ? `D-${days}` : 'D-day';
+}
+
+/** 몇 시간짜리인가 */
+export const hoursBetween = (startsAt: string, endsAt: string) => Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 3600_000);
+
+/** 예약 시간: '12월 14일 일 19:00–21:00' */
+export function rangeLabel(startsAt: string, endsAt: string): string {
+  return joinRange(startsAt, endsAt, label, timeLabel, '24:00');
+}
+
+/** 행사 시각: '오후 2시' · '오전 11시 30분' */
+export function clockLabel(iso: string): string {
+  const h = seoulHour(iso);
+  const m = seoulMinute(iso);
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
+}
+
+/** 행사 시각: '12월 19일 토 오후 2시' */
+export function eventLabel(iso: string): string {
+  return `${shortDay(seoulDate(iso))} ${clockLabel(iso)}`;
+}
+
+/** 행사 기간: '12월 19일 토 오후 2시–오후 6시' */
+export function eventRangeLabel(startsAt: string, endsAt: string): string {
+  return joinRange(startsAt, endsAt, eventLabel, clockLabel, '밤 12시');
 }
 
 /** 기기 시간대가 서울(+9)과 다른가. 다르면 화면에 '서울 시각' 한 줄 */

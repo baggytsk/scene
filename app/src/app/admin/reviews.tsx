@@ -4,7 +4,8 @@ import { ActivityIndicator, FlatList } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useReviews, type ReviewItem } from '../../event/api';
-import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Segmented, shortDate } from '../../ui/kit';
+import { label, monthDay, seoulDate } from '../../reservation/seoul';
+import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Section, Segmented } from '../../ui/kit';
 
 const TABS = [
   { value: 'PENDING', label: '대기' },
@@ -39,6 +40,7 @@ export default function Reviews() {
       ) : (
         <FlatList
           data={items}
+          ListHeaderComponent={tab === 'PENDING' && items.length ? <Section title={`검수 대기 ${items.length}${reviews.hasNextPage ? '+' : ''}건`} /> : undefined}
           keyExtractor={(r) => r.reviewId}
           renderItem={({ item }) => (
             <Row
@@ -61,7 +63,7 @@ export default function Reviews() {
 
 function subOf(r: ReviewItem): string {
   const host = r.event.host.club?.name ?? r.event.host.nickname ?? '(탈퇴한 회원)';
-  if (r.status === 'REVIEW') return `등록 ${host} · ${shortDate(r.submittedAt, true)}`;
+  if (r.status === 'REVIEW') return `등록 ${host}, ${monthDay(seoulDate(r.submittedAt))}`;
   const result = r.status === 'APPROVED' ? '승인' : `반려${r.rejectReason ? ` (${r.rejectReason})` : ''}`;
-  return `${result} · ${r.reviewer?.nickname ?? '(탈퇴한 회원)'} · ${r.reviewedAt ? shortDate(r.reviewedAt, true) : ''}`;
+  return `${result}, ${r.reviewer?.nickname ?? '(탈퇴한 회원)'}, ${r.reviewedAt ? label(r.reviewedAt) : ''}`;
 }

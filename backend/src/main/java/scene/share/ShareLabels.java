@@ -27,11 +27,13 @@ final class ShareLabels {
             Map.entry(Region.JEONNAM, "전남"), Map.entry(Region.GYEONGBUK, "경북"), Map.entry(Region.GYEONGNAM, "경남"),
             Map.entry(Region.JEJU, "제주"));
 
-    private static final Map<Genre, String> GENRES = Map.ofEntries(Map.entry(Genre.BREAKING, "브레이킹"),
-            Map.entry(Genre.POPPING, "팝핑"), Map.entry(Genre.LOCKING, "락킹"), Map.entry(Genre.HIPHOP, "힙합"),
-            Map.entry(Genre.HOUSE, "하우스"), Map.entry(Genre.KRUMP, "크럼프"), Map.entry(Genre.WAACKING, "왁킹"),
-            Map.entry(Genre.VOGUING, "보깅"), Map.entry(Genre.CHOREOGRAPHY, "코레오"),
-            Map.entry(Genre.KPOP_COVER, "K-POP 커버"), Map.entry(Genre.ETC, "기타"));
+    private static final Map<Genre, String> GENRES = Map.ofEntries(Map.entry(Genre.HIPHOP, "힙합"),
+            Map.entry(Genre.BREAKING, "브레이킹"), Map.entry(Genre.LOCKING, "락킹"),
+            Map.entry(Genre.WAACKING, "왁킹"), Map.entry(Genre.HOUSE, "하우스"),
+            Map.entry(Genre.POPPING, "팝핑"), Map.entry(Genre.KRUMP, "크럼프"),
+            Map.entry(Genre.VOGUING, "보깅"), Map.entry(Genre.CHOREOGRAPHY, "코레오그래피"),
+            Map.entry(Genre.GIRLS_HIPHOP, "걸스힙합"), Map.entry(Genre.DANCEHALL, "댄스홀"),
+            Map.entry(Genre.SOUL, "소울"), Map.entry(Genre.TUTTING, "텃팅"));
 
     private static final Map<EventKind, String> KINDS = Map.of(EventKind.WORKSHOP, "워크숍", EventKind.BATTLE, "배틀",
             EventKind.JAM, "잼", EventKind.PERFORMANCE, "공연", EventKind.PARTY, "파티", EventKind.MEETUP, "모임");

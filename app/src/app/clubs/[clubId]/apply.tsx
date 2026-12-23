@@ -5,7 +5,10 @@ import { ApiError, messageOf } from '../../../api/errors';
 import { useMe, useRefreshMe } from '../../../auth/session';
 import { useApply, useClub } from '../../../club/api';
 import { askAfterAction } from '../../../notification/push';
-import { Button, ErrorText, Field, Header, Loading, Screen, Sub, notify } from '../../../ui/kit';
+import { REGIONS } from '../../../club/codes';
+import { Button, ErrorText, Field, Header, Loading, Row, Screen, Text, notify } from '../../../ui/kit';
+import { useFormScroll } from '../../../ui/keyboard';
+import { color, space, type } from '../../../ui/tokens';
 
 type Errors = Partial<Record<'realName' | 'nickname' | 'bio' | 'form', string>>;
 
@@ -19,6 +22,7 @@ export default function Apply() {
   const [realName, setRealName] = useState('');
   const [nickname, setNickname] = useState('');
   const [bio, setBio] = useState('');
+  const scroll = useFormScroll();
   const [errors, setErrors] = useState<Errors>({});
 
   if (me.isPending || club.isPending) {
@@ -55,18 +59,21 @@ export default function Apply() {
     }
   };
 
+  const auto = club.data?.joinPolicy === 'AUTO';
   return (
-    <Screen footer={<Button label="가입 신청" onPress={submit} busy={apply.isPending} disabled={needsRealName && realName.trim().length === 0} />}>
-      <Header title={`${club.data?.name ?? ''} 가입 신청`} />
-      <ScrollView contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
+    <Screen footer={<Button label="가입 신청하기" onPress={submit} busy={apply.isPending} disabled={needsRealName && realName.trim().length === 0} />}>
+      <Header title="가입 신청" />
+      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
+        {club.data ? <Row title={club.data.name} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, ${club.data.recruiting ? '모집 중' : '모집 마감'}`} /> : null}
         {needsRealName ? (
           <Field
-            label="실명 (필수)"
+            label="실명"
             value={realName}
             onChangeText={setRealName}
             error={errors.realName}
-            hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보입니다 · 회원 정보에 저장돼요"
+            hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요. 회원 정보에 저장돼요."
             autoComplete="name"
+            onFocus={scroll.onFocus}
           />
         ) : null}
         <Field
@@ -75,11 +82,11 @@ export default function Apply() {
           onChangeText={setNickname}
           error={errors.nickname}
           maxLength={12}
-          placeholder={me.data?.nickname}
-          hint="비우면 내 닉네임이 쓰여요 · 예: 23기 남진"
+          placeholder="비우면 내 닉네임을 써요"
+          onFocus={scroll.onFocus}
         />
-        <Field label="한 줄 소개 (선택 · 30자)" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} />
-        <Sub>30일 안에 처리되지 않으면 신청이 자동으로 취소돼요</Sub>
+        <Field label="한 줄 소개 (선택)" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
+        <Text style={[type.rowSub, { color: color.sub }]}>{auto ? '신청하면 바로 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Text>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
     </Screen>

@@ -82,9 +82,22 @@ const THUMB = { width: 96, height: 120 };
 /** name: '포스터' · '사진' */
 export function PhotoField({ photos, name, note }: { photos: Photos; name: string; note?: string }) {
   const { items } = photos;
+  if (!items.length) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name} 추가`}
+        onPress={photos.add}
+        style={{ height: 120, borderRadius: radius.xl, backgroundColor: color.photo, alignItems: 'center', justifyContent: 'center', gap: space.sm }}
+      >
+        <Icon name="image" color={color.subOnFill} />
+        <Text style={[type.captionStrong, { color: color.subOnFill }]}>{`${name} 추가 (선택)`}</Text>
+      </Pressable>
+    );
+  }
   return (
     <View style={{ gap: space.sm }}>
-      <Label>{`${name} (선택 · ${items.length}/${MAX_PHOTOS})`}</Label>
+      <Label>{`${name} (선택, ${items.length}/${MAX_PHOTOS})`}</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         {items.map((p, i) => (
           <View key={p.key}>

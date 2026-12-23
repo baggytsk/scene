@@ -9,7 +9,7 @@ export function PhotoPager({ photos, label, onError }: { photos: { photoId: stri
   const [page, setPage] = useState(0);
   if (!photos.length) return null;
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.fillStrong }}>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: color.fillStrong }}>
       <ScrollView
         horizontal
         pagingEnabled

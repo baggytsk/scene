@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { addDays, longDayLabel, mondayOf, monthOf, plusMonths, weekdayName } from '../reservation/seoul';
+import { addDays, dayLabel, mondayOf, monthOf, plusMonths, weekdayName } from '../reservation/seoul';
 import { IconButton, StepButton, Text } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 
@@ -8,6 +8,7 @@ export const GRID_DAYS = 42;
 export const gridStart = (month: string) => mondayOf(monthOf(month));
 
 const DAY = 34;
+const CELL = 52;
 const MAX_DOTS = 3;
 
 /**
@@ -39,22 +40,22 @@ export function MonthGrid({
   // 다음 달만 남은 줄은 그리지 않는다
   const weeks = Array.from({ length: GRID_DAYS / 7 }, (_, w) => addDays(first, w * 7)).filter((monday) => monday < next);
   return (
-    <View style={{ gap: space.sm }}>
+    <View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[type.section, { flex: 1 }]}>{`${year}년 ${m}월`}</Text>
-        <IconButton icon="back" name="앞 달" onPress={() => onMonth(plusMonths(monthOf(month), -1))} />
-        <IconButton icon="next" name="다음 달" onPress={() => onMonth(next)} />
+        <IconButton quiet icon="back" name="앞 달" onPress={() => onMonth(plusMonths(monthOf(month), -1))} />
+        <IconButton quiet icon="next" name="다음 달" onPress={() => onMonth(next)} />
       </View>
-      <View style={{ flexDirection: 'row' }}>
+      <View style={{ flexDirection: 'row', paddingBottom: space.sm }}>
         {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-          <Text key={d} style={[type.caption, { flex: 1, textAlign: 'center', color: color.sub }]}>
+          <Text key={d} style={[type.captionStrong, { flex: 1, textAlign: 'center', color: color.sub }]}>
             {weekdayName(d)}
           </Text>
         ))}
       </View>
       {weeks.map((monday) => (
         <View key={monday} style={{ flexDirection: 'row' }}>
-          {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
+          {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date, i) => {
             if (monthOf(date) !== monthOf(month)) {
               return <View key={date} style={{ flex: 1 }} />;
             }
@@ -66,11 +67,11 @@ export function MonthGrid({
               <Pressable
                 key={date}
                 accessibilityRole="button"
-                accessibilityLabel={`${longDayLabel(date)}${date === today ? ', 오늘' : ''}${n ? `, 행사 ${n}건` : ''}${mine ? ', 신청한 행사 있음' : ''}`}
+                accessibilityLabel={`${dayLabel(date)}${date === today ? ', 오늘' : ''}${n ? `, 행사 ${n}건` : ''}${mine ? ', 신청한 행사 있음' : ''}`}
                 accessibilityState={{ selected: on, disabled: off }}
                 disabled={off}
                 onPress={() => onSelect(date)}
-                style={{ flex: 1, minHeight: size.touch + space.xs, alignItems: 'center', gap: space.xs, opacity: off ? 0.3 : 1 }}
+                style={{ flex: 1, height: CELL, alignItems: 'center', gap: space.xs, opacity: off ? 0.3 : 1 }}
               >
                 <View
                   style={{
@@ -82,7 +83,7 @@ export function MonthGrid({
                     backgroundColor: on ? color.primary : date === today ? color.fillStrong : undefined,
                   }}
                 >
-                  <Text style={[type.labelStrong, { color: on ? color.onPrimary : color.text }]}>{String(Number(date.slice(8)))}</Text>
+                  <Text style={[on || date === today ? type.bodyStrong : type.menu, { color: on ? color.onPrimary : i >= 5 ? color.sub : color.text }]}>{String(Number(date.slice(8)))}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 2, height: 8, alignItems: 'center' }}>
                   {Array.from({ length: Math.min(n, MAX_DOTS) }, (_, i) => (

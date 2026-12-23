@@ -63,7 +63,7 @@ export function MemberPicker({
             placeholder="닉네임 찾기"
             accessibilityLabel="닉네임 찾기"
           />
-          {multiple ? <Sub>{`${picked.length}명 고름 · 최대 ${max}명`}</Sub> : null}
+          {multiple ? <Sub>{`${picked.length}명 고름, 최대 ${max}명`}</Sub> : null}
           <ErrorText>{members.error ? messageOf(members.error) : undefined}</ErrorText>
           <FlatList
             data={list}

@@ -78,7 +78,7 @@ export default function ManageMembers() {
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder="닉네임 · 실명 검색"
+        placeholder="닉네임, 실명 검색"
         accessibilityLabel="부원 검색"
       />
       <ErrorText>{error ?? (members.error ? messageOf(members.error) : undefined)}</ErrorText>
@@ -94,7 +94,7 @@ export default function ManageMembers() {
               {photo}
               <View style={{ flex: 1 }}>
                 <Text>{name}</Text>
-                <Sub>{item.owner ? why : `${item.role.name} · ${why}`}</Sub>
+                <Sub>{item.owner ? why : `${item.role.name}, ${why}`}</Sub>
               </View>
             </View>
           ) : (
@@ -105,7 +105,7 @@ export default function ManageMembers() {
         keyboardShouldPersistTaps="handled"
       />
       <View style={{ gap: 8, paddingVertical: 8, borderTopWidth: 1, borderColor: color.line }}>
-        <Sub>{picked.size}명 고름 · 바꿀 역할</Sub>
+        <Sub>{picked.size}명 고름, 바꿀 역할</Sub>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {(roles.data?.items ?? []).map((r) => (
             <Chip

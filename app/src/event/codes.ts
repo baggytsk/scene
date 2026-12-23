@@ -14,7 +14,7 @@ export const EVENT_KINDS: Record<EventKind, string> = {
 };
 
 export const APPLY_METHODS: Record<ApplyMethod, string> = {
-  IN_APP: '앱에서 신청',
+  IN_APP: '앱 안 신청',
   EXTERNAL: '외부 링크',
   ONSITE: '현장 접수',
 };
@@ -26,9 +26,9 @@ export const applyMethods = Object.keys(APPLY_METHODS) as ApplyMethod[];
 export function manageStatus(status: EventStatus, review?: { kind: string; status: string }): string {
   if (status === 'CANCELED') return '취소됨';
   if (status === 'REVIEW') return '검수 대기';
-  if (status === 'REJECTED') return '반려 · 고쳐서 다시 신청할 수 있어요';
-  if (review?.kind === 'CHANGE' && review.status === 'REVIEW') return '공개 중 · 수정 내용 검수 중';
-  if (review?.kind === 'CHANGE' && review.status === 'REJECTED') return '공개 중 · 수정 내용 반려';
+  if (status === 'REJECTED') return '반려, 수정 후 재신청 가능';
+  if (review?.kind === 'CHANGE' && review.status === 'REVIEW') return '공개 중, 수정 내용 검수 중';
+  if (review?.kind === 'CHANGE' && review.status === 'REJECTED') return '공개 중, 수정 내용 반려';
   return '공개 중';
 }
 
@@ -44,6 +44,14 @@ export function seatLabel(t: { capacity?: number; remaining?: number }): string 
   if (t.capacity == null) return '정원 제한 없음';
   const left = t.remaining ?? t.capacity;
   return left === 0 ? '정원 마감' : `${t.capacity - left} / ${t.capacity}명 신청 중`;
+}
+
+/** 모든 종류에 정원이 있을 때만 '24 / 30명' (하나라도 없으면 합계 정원은 뜻이 없다) */
+export function seatsLabel(tickets: { capacity?: number; remaining?: number }[]): string | undefined {
+  if (!tickets.length || tickets.some((t) => t.capacity == null)) return undefined;
+  const all = tickets.reduce((sum, t) => sum + t.capacity!, 0);
+  const left = tickets.reduce((sum, t) => sum + (t.remaining ?? t.capacity!), 0);
+  return `${all - left} / ${all}명`;
 }
 
 export const isFull = (t: { capacity?: number; remaining?: number }) => t.capacity != null && t.remaining === 0;

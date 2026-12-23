@@ -31,26 +31,21 @@ export default function Login() {
   };
 
   return (
-    <Screen
-      footer={
-        <>
-          <ErrorText>{message}</ErrorText>
-          <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
-          <Button
-            variant="plain"
-            label="로그인 없이 둘러보기"
-            onPress={() => {
-              forgetReturn();
-              router.replace('/home');
-            }}
-          />
-        </>
-      }
-    >
-      <View style={{ flex: 1, paddingTop: 96, gap: space.sm }}>
+    <Screen>
+      <View style={{ paddingTop: 112, paddingBottom: 158, gap: space.sm }}>
         <Title>SCENE</Title>
         <Sub>대학 댄스씬을 한 곳에서</Sub>
       </View>
+      <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
+      <ErrorText>{message}</ErrorText>
+      <Button
+        variant="plain"
+        label="로그인 없이 둘러보기"
+        onPress={() => {
+          forgetReturn();
+          router.replace('/home');
+        }}
+      />
     </Screen>
   );
 }

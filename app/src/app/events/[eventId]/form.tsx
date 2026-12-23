@@ -10,7 +10,7 @@ import { commonQuestions, templateOf } from '../../../event/formTemplates';
 import { QuestionSheet, TicketSheet, type QuestionDraft, type TicketDraft } from '../../../event/TicketSheet';
 import { askAfterAction } from '../../../notification/push';
 import { label as timeText } from '../../../reservation/seoul';
-import { Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, HeaderAction, Loading, Row, Screen, Section, Sub, Text, goBackOr, notify } from '../../../ui/kit';
+import { Button, Card, CardSub, Chip, Empty, ErrorState, ErrorText, Field, Header, InfoRow, Loading, Row, RowNote, Screen, Section, SheetRow, Sub, SwitchRow, Text, goBackOr, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { useConfirmLeave } from '../../../ui/leave';
 import { space, type } from '../../../ui/tokens';
@@ -115,7 +115,7 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
     else if (draft.tickets.some((t) => t.price === undefined)) found.tickets = '가격을 정하지 않은 종류가 있어요. 눌러서 적어 주세요';
     if (draft.closesAt && Date.parse(draft.closesAt) > Date.parse(event.startsAt)) found.closesAt = '마감은 행사 시작보다 앞이어야 해요';
     const parts = Object.values(draft.bank).map((v) => v.trim());
-    if (charges ? !parts.every(Boolean) : parts.some(Boolean) && !parts.every(Boolean)) found.bankAccount = '은행 · 계좌번호 · 예금주를 모두 적어 주세요';
+    if (charges ? !parts.every(Boolean) : parts.some(Boolean) && !parts.every(Boolean)) found.bankAccount = '은행, 계좌번호, 예금주를 모두 적어 주세요';
     else if (parts[1] && !/^[0-9-]+$/.test(draft.bank.accountNumber.trim())) found.bankAccount = '계좌번호는 숫자와 -만 쓸 수 있어요';
     return found;
   };
@@ -151,7 +151,7 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
       } else if (code === 'FORM_LOCKED') {
         const fresh = await latest.refetch();
         if (fresh.data?.manage) setOpened(fresh.data);
-        setErrors({ form: '그사이 신청한 사람이 생겨 가격 · 질문 · 받을 정보는 바꿀 수 없어요. 나갔다가 다시 열어 주세요.' });
+        setErrors({ form: '그사이 신청한 사람이 생겨 가격, 질문, 받을 정보는 바꿀 수 없어요. 나갔다가 다시 열어 주세요.' });
       } else {
         const next: Errors = {};
         for (const { field, reason } of (e instanceof ApiError && e.problem.errors) || []) {
@@ -162,6 +162,7 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
     }
   };
 
+  const basics = ['실명', draft.collectContact && '연락처', draft.collectAffiliation && '소속 동아리'].filter(Boolean).join(', ');
   const asked = new Set(draft.questions.map((q) => q.label));
   const problems = Object.values(errors).filter(Boolean).length;
   return (
@@ -176,78 +177,85 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
       }
     >
       <Header title="신청 양식" onBack={() => goBackOr(`/events/${event.eventId}/manage`)} />
-      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
+      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.sm, paddingBottom: space.xxl }}>
         {first ? <Sub>행사 형태에 맞춘 예시를 채워 뒀어요. 필요한 만큼 고쳐 주세요.</Sub> : null}
         {locked ? (
           <Card>
             <Text style={type.bodyStrong}>신청한 사람이 있어요</Text>
-            <CardSub>가격 · 질문 · 받을 정보는 바꿀 수 없어요. 종류를 더하거나 정원 · 마감을 바꾸는 것은 돼요.</CardSub>
+            <CardSub>가격, 질문, 받을 정보는 바꿀 수 없어요. 종류를 더하거나 정원, 마감을 바꾸는 것은 돼요.</CardSub>
           </Card>
         ) : null}
         <View>
-          <Section title="신청 종류" right={draft.tickets.length < MAX_TICKETS ? <HeaderAction label="+ 종류 추가" onPress={() => setTicket({ key: newKey(), name: '', price: event.paid ? undefined : 0, applied: 0 })} /> : undefined} />
+          <Section title="신청 종류" />
           {draft.tickets.map((t) => (
-            <Row key={t.key} title={t.name} sub={`${t.price === undefined ? '가격을 정해 주세요' : priceLabel(t.price)} · ${t.capacity ? `정원 ${t.capacity}명` : '정원 제한 없음'}`} onPress={() => setTicket(t)} />
+            <Row
+              key={t.key}
+              title={t.name}
+              sub={`${t.price === undefined ? '가격을 정해 주세요' : priceLabel(t.price)}, ${t.capacity ? `정원 ${t.capacity}명` : '정원 제한 없음'}`}
+              right={<RowNote>수정</RowNote>}
+              onPress={() => setTicket(t)}
+            />
           ))}
+          {draft.tickets.length < MAX_TICKETS ? <Button variant="plain" label="종류 추가하기" onPress={() => setTicket({ key: newKey(), name: '', price: event.paid ? undefined : 0, applied: 0 })} /> : null}
           <ErrorText>{errors.tickets}</ErrorText>
         </View>
         <View>
           <Section title="받을 정보" />
-          <Sub>실명은 늘 받아요</Sub>
           {locked ? (
-            <Sub>{[draft.collectContact && '연락처', draft.collectAffiliation && '소속 동아리'].filter(Boolean).join(' · ') || '더 받는 정보 없음'}</Sub>
+            <InfoRow label="기본 정보" value={basics} />
           ) : (
-            <>
-              <Check label="연락처" checked={draft.collectContact} onToggle={() => set({ collectContact: !draft.collectContact })} />
-              <Check label="소속 동아리" checked={draft.collectAffiliation} onToggle={() => set({ collectAffiliation: !draft.collectAffiliation })} />
-            </>
+            <SheetRow label="기본 정보" value={basics}>
+              <View>
+                <SwitchRow label="연락처" value={draft.collectContact} onChange={(collectContact) => set({ collectContact })} />
+                <SwitchRow label="소속 동아리" value={draft.collectAffiliation} onChange={(collectAffiliation) => set({ collectAffiliation })} />
+              </View>
+              <Sub>실명은 늘 받아요</Sub>
+            </SheetRow>
           )}
-        </View>
-        <View>
-          <Section title="질문" right={!locked && draft.questions.length < MAX_QUESTIONS ? <HeaderAction label="+ 질문 추가" onPress={() => setQuestion({ key: newKey(), kind: 'SHORT', label: '', options: [], required: true })} /> : undefined} />
-          {draft.questions.length === 0 ? <Sub>질문 없음</Sub> : null}
-          {draft.questions.map((q) => (
-            <Row key={q.key} title={q.label} sub={`${q.kind === 'CHOICE' ? q.options.join(' / ') : '직접 적기'} · ${q.required ? '필수' : '선택'}`} onPress={locked ? undefined : () => setQuestion(q)} />
-          ))}
-          <ErrorText>{errors.questions}</ErrorText>
-          {locked || draft.questions.length >= MAX_QUESTIONS ? null : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.md }}>
-              {commonQuestions(event)
-                .filter((q) => !asked.has(q.label))
-                .map((q) => (
-                  <Chip key={q.label} label={`+ ${q.label}`} onPress={() => set({ questions: [...draft.questions, { key: newKey(), kind: q.kind, label: q.label, options: q.options ?? [], required: q.required }] })} />
-                ))}
-            </View>
-          )}
-        </View>
-        <View style={{ gap: space.sm }}>
-          <Section title="신청 마감" />
-          <Check
-            label={`행사 시작까지 받기 (${timeText(event.startsAt)})`}
-            checked={!draft.closesAt}
-            onToggle={() => set({ closesAt: draft.closesAt ? undefined : dayBefore(event.startsAt) })}
-          />
-          {draft.closesAt ? <DateTimeField label="마감" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} error={errors.closesAt} /> : null}
-        </View>
-        {event.paid || opened.bankAccount ? (
-          <View style={{ gap: space.md }}>
-            <Section title="입금 계좌" />
-            {accountLocked ? (
+          {event.paid || opened.bankAccount ? (
+            accountLocked ? (
               <>
-                <Text>{`${draft.bank.bankName} ${draft.bank.accountNumber}\n${draft.bank.accountHolder}`}</Text>
+                <InfoRow label="입금 계좌" value={`${draft.bank.bankName} ${draft.bank.accountNumber}\n${draft.bank.accountHolder}`} />
                 <Sub>공개된 행사의 계좌는 직접 바꿀 수 없어요. 바꿔야 하면 SCENE에 문의해 주세요.</Sub>
               </>
             ) : (
-              <>
-                <Field onFocus={scroll.onFocus} label="은행" placeholder="예: 국민" value={draft.bank.bankName} onChangeText={(v) => set({ bank: { ...draft.bank, bankName: v } })} maxLength={20} />
-                <Field onFocus={scroll.onFocus} label="계좌번호" value={draft.bank.accountNumber} onChangeText={(v) => set({ bank: { ...draft.bank, accountNumber: v } })} maxLength={30} keyboardType="numbers-and-punctuation" />
-                <Field onFocus={scroll.onFocus} label="예금주" value={draft.bank.accountHolder} onChangeText={(v) => set({ bank: { ...draft.bank, accountHolder: v } })} maxLength={30} />
-                <ErrorText>{errors.bankAccount}</ErrorText>
+              <SheetRow label="입금 계좌" value={draft.bank.accountNumber.trim() ? '설정됨' : '없음'} error={errors.bankAccount}>
+                <Field label="은행" placeholder="예: 국민" value={draft.bank.bankName} onChangeText={(v) => set({ bank: { ...draft.bank, bankName: v } })} maxLength={20} />
+                <Field label="계좌번호" value={draft.bank.accountNumber} onChangeText={(v) => set({ bank: { ...draft.bank, accountNumber: v } })} maxLength={30} keyboardType="numbers-and-punctuation" />
+                <Field label="예금주" value={draft.bank.accountHolder} onChangeText={(v) => set({ bank: { ...draft.bank, accountHolder: v } })} maxLength={30} />
                 <Sub>신청하는 사람에게 보여요. 행사가 공개된 뒤에는 바꿀 수 없으니 꼭 확인해 주세요.</Sub>
-              </>
-            )}
-          </View>
-        ) : null}
+              </SheetRow>
+            )
+          ) : null}
+          <SwitchRow label="행사 시작까지 받기" sub={timeText(event.startsAt)} value={!draft.closesAt} onChange={(on) => set({ closesAt: on ? undefined : dayBefore(event.startsAt) })} />
+          {draft.closesAt ? <DateTimeField label="신청 마감" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} error={errors.closesAt} /> : null}
+        </View>
+        <View>
+          <Section title="추가 질문" />
+          {draft.questions.length === 0 ? <InfoRow label="질문" value="없음" /> : null}
+          {draft.questions.map((q) => (
+            <Row
+              key={q.key}
+              title={q.label}
+              sub={`${q.kind === 'CHOICE' ? q.options.join(' / ') : '직접 적기'}, ${q.required ? '필수' : '선택'}`}
+              right={locked ? null : <RowNote>수정</RowNote>}
+              onPress={locked ? undefined : () => setQuestion(q)}
+            />
+          ))}
+          <ErrorText>{errors.questions}</ErrorText>
+          {locked || draft.questions.length >= MAX_QUESTIONS ? null : (
+            <>
+              <Button variant="plain" label="질문 추가하기" onPress={() => setQuestion({ key: newKey(), kind: 'SHORT', label: '', options: [], required: true })} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {commonQuestions(event)
+                  .filter((q) => !asked.has(q.label))
+                  .map((q) => (
+                    <Chip key={q.label} label={`+ ${q.label}`} onPress={() => set({ questions: [...draft.questions, { key: newKey(), kind: q.kind, label: q.label, options: q.options ?? [], required: q.required }] })} />
+                  ))}
+              </View>
+            </>
+          )}
+        </View>
       </ScrollView>
       {ticket ? (
         <TicketSheet

@@ -125,7 +125,7 @@ class EventController {
             @NotBlank @Size(max = 200) @Pattern(regexp = LINE) String address,
             @NotNull Boolean paid, @NotNull ApplyMethod applyMethod, @Nullable Boolean onsiteAlso,
             @Nullable @Size(max = 500) @Pattern(regexp = URL) String externalUrl,
-            @Nullable @Size(max = 11) List<@NotNull Genre> genres,
+            @Nullable @Size(max = 13) List<@NotNull Genre> genres,
             @Nullable @Size(max = 10) List<@NotNull UUID> posterIds,
             @Nullable @Size(max = 5000) String description,
             @Nullable @Size(max = 1000) String eligibility,

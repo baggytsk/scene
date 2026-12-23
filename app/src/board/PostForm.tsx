@@ -5,7 +5,7 @@ import { ApiError, messageOf } from '../api/errors';
 import { DateTimeField } from '../event/DateTimeField';
 import { uploadPhoto, type PickedPhoto } from '../photo';
 import { addDays, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
-import { Button, Check, ErrorText, Field, Header, Screen, Sub } from '../ui/kit';
+import { ErrorText, Field, Header, HeaderAction, Screen, Sub, SwitchRow } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
@@ -146,47 +146,40 @@ export function PostForm({
   };
 
   return (
-    <Screen
-      footer={
-        scroll.typing ? undefined : (
-          <>
-            <ErrorText>{errors.form}</ErrorText>
-            <Button label={photos.pending ? '사진을 올리는 중이에요' : submitLabel} onPress={submit} busy={busy} disabled={photos.pending} />
-          </>
-        )
-      }
-    >
-      <Header title={heading} />
-      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
+    <Screen footer={errors.form ? <ErrorText>{errors.form}</ErrorText> : undefined}>
+      <Header title={heading} right={<HeaderAction label={submitLabel} onPress={submit} busy={busy || photos.pending} />} />
+      <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <Field onFocus={scroll.onFocus} label="제목" value={draft.title} onChangeText={(title) => set({ title })} error={errors.title} maxLength={100} />
         <Field onFocus={scroll.onFocus} label="본문" value={draft.body} onChangeText={(body) => set({ body })} error={errors.body} maxLength={5000} multiline />
         <PhotoField photos={photos} name="사진" />
-        {!post && canNotice ? (
-          <View style={{ gap: space.xs }}>
-            {canPost ? <Check label="공지로 올리기" checked={draft.notice} onToggle={() => set({ notice: !draft.notice })} /> : null}
-            <Sub>공지는 부원 모두에게 알림이 가요</Sub>
-          </View>
-        ) : null}
-        {draft.notice ? (
+        <View>
+          {!post && canNotice && canPost ? <SwitchRow label="공지로 올리기" sub="부원 전원에게 푸시" value={draft.notice} onChange={(notice) => set({ notice })} /> : null}
+          {!post && canNotice && !canPost ? <Sub>공지는 부원 모두에게 알림이 가요</Sub> : null}
+          {draft.notice ? (
+            <>
+              {post ? null : pinFull ? (
+                <Sub>고정 공지가 3개라 더 고정할 수 없어요. 하나를 풀면 고정할 수 있어요.</Sub>
+              ) : (
+                <SwitchRow label="목록 맨 위에 고정" value={draft.pinned} onChange={(pinned) => set({ pinned })} />
+              )}
+              <SwitchRow label="일정 넣기" value={draft.scheduled} onChange={(scheduled) => set({ scheduled })} />
+              {draft.scheduled ? (
+                <>
+                  <SwitchRow label="종일" value={draft.allDay} onChange={(allDay) => set({ allDay })} />
+                  <DateTimeField label={draft.allDay ? '첫날' : '시작'} dateOnly={draft.allDay} value={draft.startsAt} onChange={setStart} />
+                  {draft.allDay ? null : <SwitchRow label="끝나는 시각도 넣기" value={draft.hasEnd} onChange={(hasEnd) => set({ hasEnd })} />}
+                  {draft.allDay || draft.hasEnd ? (
+                    <DateTimeField label={draft.allDay ? '마지막 날' : '끝'} dateOnly={draft.allDay} value={draft.endsAt} minDate={seoulDate(draft.startsAt)} onChange={(endsAt) => set({ endsAt })} error={errors.endsAt} />
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </View>
+        {draft.notice && draft.scheduled ? (
           <>
-            {post ? null : pinFull ? (
-              <Sub>고정 공지가 3개라 더 고정할 수 없어요. 하나를 풀면 고정할 수 있어요.</Sub>
-            ) : (
-              <Check label="목록 맨 위에 고정" checked={draft.pinned} onToggle={() => set({ pinned: !draft.pinned })} />
-            )}
-            <Check label="일정 넣기" checked={draft.scheduled} onToggle={() => set({ scheduled: !draft.scheduled })} />
-            {draft.scheduled ? (
-              <>
-                <Check label="종일" checked={draft.allDay} onToggle={() => set({ allDay: !draft.allDay })} />
-                <DateTimeField label={draft.allDay ? '첫날' : '시작'} dateOnly={draft.allDay} value={draft.startsAt} onChange={setStart} />
-                {draft.allDay ? null : <Check label="끝나는 시각도 넣기" checked={draft.hasEnd} onToggle={() => set({ hasEnd: !draft.hasEnd })} />}
-                {draft.allDay || draft.hasEnd ? (
-                  <DateTimeField label={draft.allDay ? '마지막 날' : '끝'} dateOnly={draft.allDay} value={draft.endsAt} minDate={seoulDate(draft.startsAt)} onChange={(endsAt) => set({ endsAt })} error={errors.endsAt} />
-                ) : null}
-                <Field onFocus={scroll.onFocus} label="장소 (선택)" value={draft.place} onChangeText={(place) => set({ place })} error={errors.place} maxLength={50} />
-                {post ? <Sub>날짜나 시각을 바꾸면 부원 모두에게 알림이 가요</Sub> : null}
-              </>
-            ) : null}
+            <Field onFocus={scroll.onFocus} label="장소 (선택)" value={draft.place} onChangeText={(place) => set({ place })} error={errors.place} maxLength={50} />
+            {post ? <Sub>날짜나 시각을 바꾸면 부원 모두에게 알림이 가요</Sub> : null}
           </>
         ) : null}
       </ScrollView>
