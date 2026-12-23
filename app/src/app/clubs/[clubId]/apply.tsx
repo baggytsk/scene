@@ -32,6 +32,9 @@ export default function Apply() {
     return <Loading />;
   }
   const needsRealName = !me.data?.realName;
+  // 바로 가입되는 동아리는 읽을 사람이 없어 서버가 가입 이유를 바로 지운다. 그래서 묻지 않는다
+  // (강퇴됐던 사람만 승인을 거치며, 이때도 이유 없이 신청된다)
+  const auto = club.data?.joinPolicy === 'AUTO';
 
   const submit = async () => {
     setErrors({});
@@ -39,7 +42,7 @@ export default function Apply() {
       const result = await apply.mutateAsync({
         realName: needsRealName ? realName : undefined,
         nickname: nickname || undefined,
-        reason: reason || undefined,
+        reason: auto ? undefined : reason || undefined,
         agreed: true,
       });
       if (needsRealName) {
@@ -78,7 +81,6 @@ export default function Apply() {
     );
   }
 
-  const auto = club.data?.joinPolicy === 'AUTO';
   return (
     <Screen footer={<Button label={agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
       <Header title="가입 신청" />
@@ -106,15 +108,21 @@ export default function Apply() {
           placeholder="비우면 내 닉네임을 써요"
           onFocus={scroll.onFocus}
         />
-        <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
+        {auto ? null : (
+          <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
+        )}
         {/* 서버의 MembershipService.CONSENT_VERSION '2026-12'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
         <View style={{ gap: space.sm }}>
           <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)} />
           <Card>
             <CardSub>받는 사람: 이 동아리의 운영진</CardSub>
             <CardSub>쓰는 곳: 가입 확인 · 부원 관리</CardSub>
-            <CardSub>항목: 실명 · 닉네임 · 소개 · 프로필 사진 · 가입 이유</CardSub>
-            <CardSub>기간: 가입 이유는 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.</CardSub>
+            <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유'}`}</CardSub>
+            <CardSub>
+              {auto
+                ? '기간: 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'
+                : '기간: 가입 이유는 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'}
+            </CardSub>
             <CardSub>동의하지 않을 수 있지만, 그러면 가입을 신청할 수 없어요.</CardSub>
           </Card>
         </View>

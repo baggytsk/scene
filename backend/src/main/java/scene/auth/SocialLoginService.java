@@ -1,5 +1,6 @@
 package scene.auth;
 
+import java.time.Duration;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +20,15 @@ public class SocialLoginService {
     private final LoginSessionService sessions;
     private final SignupTokens signupTokens;
     private final ExchangeCodes exchangeCodes;
+    private final UsedNonces usedNonces;
 
     SocialLoginService(LoginMethodRepository loginMethods, LoginSessionService sessions, SignupTokens signupTokens,
-            ExchangeCodes exchangeCodes) {
+            ExchangeCodes exchangeCodes, UsedNonces usedNonces) {
         this.loginMethods = loginMethods;
         this.sessions = sessions;
         this.signupTokens = signupTokens;
         this.exchangeCodes = exchangeCodes;
+        this.usedNonces = usedNonces;
     }
 
     /**
@@ -42,6 +45,15 @@ public class SocialLoginService {
             return new Outcome.Rejected();
         }
         return new Outcome.LoggedIn(sessions.start(method.get().getUser(), client));
+    }
+
+    /** 앱이 ID 토큰을 직접 보내는 로그인 (애플). 검증을 마친 뒤 부른다. 이미 쓴 nonce면 같은 토큰을 다시 보낸 것이라 거절 */
+    @Transactional
+    public Outcome loginOnce(String nonce, Duration keepNonceFor, LoginProvider provider, String providerUserId) {
+        if (!usedNonces.use(nonce, keepNonceFor)) {
+            return new Outcome.Rejected();
+        }
+        return login(provider, providerUserId, ClientType.APP);
     }
 
     /** 앱: 콜백은 토큰 대신 일회용 코드를 준다 */
