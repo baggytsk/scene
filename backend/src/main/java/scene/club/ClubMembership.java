@@ -49,6 +49,14 @@ public class ClubMembership {
 
     private Instant appliedAt;
 
+    /** 가입 이유. 대기일 때만 (DB CHECK). 처리되면 비운다 */
+    @Column(length = 100)
+    private String applyReason;
+
+    /** 마지막 신청 때 동의한 개인정보 제공 문구의 판 */
+    @Column(length = 10)
+    private String consentVersion;
+
     private Instant joinedAt;
 
     @Enumerated(EnumType.STRING)
@@ -97,12 +105,19 @@ public class ClubMembership {
         this.appliedAt = now;
     }
 
+    /** 이번 신청의 가입 이유와 동의 (예전 신청의 것은 남기지 않는다) */
+    public void applyWith(@Nullable String reason, String consentVersion) {
+        this.applyReason = reason;
+        this.consentVersion = consentVersion;
+    }
+
     /** 승인 · 바로 가입: 활동 + 가입 기본 역할 */
     public void activate(Long roleId, Instant now) {
         this.status = MembershipStatus.ACTIVE;
         this.roleId = roleId;
         this.endReason = null;
         this.joinedAt = now;
+        this.applyReason = null;
     }
 
     /** 활동 아님으로. 역할은 비우고(이전 역할은 이력에), 강퇴면 그 시각을 남긴다 */
@@ -110,6 +125,7 @@ public class ClubMembership {
         this.status = MembershipStatus.INACTIVE;
         this.roleId = null;
         this.endReason = reason;
+        this.applyReason = null;
         if (reason == MembershipEndReason.KICKED) {
             this.kickedAt = now;
         }

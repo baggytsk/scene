@@ -28,6 +28,9 @@ import scene.user.UserStatus;
 @Service
 public class MembershipService {
 
+    /** 앱 가입 신청 화면의 개인정보 제공 동의 문구 판. 문구의 뜻이 바뀌면 같이 올린다 */
+    static final String CONSENT_VERSION = "2026-12";
+
     private static final String CHECK_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey IMMEDIATE";
     private static final String DEFER_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey DEFERRED";
 
@@ -58,7 +61,8 @@ public class MembershipService {
     }
 
     /** 신청 양식. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
-    public record Application(@Nullable String realName, @Nullable String nickname, @Nullable String bio) {
+    public record Application(@Nullable String realName, @Nullable String nickname, @Nullable String bio,
+            @Nullable String reason) {
     }
 
     /** 가입 신청. 승인 필요(또는 강퇴된 적 있음)면 대기, 바로 가입이면 활동 */
@@ -95,6 +99,7 @@ public class MembershipService {
             membership = memberships.save(ClubMembership.applicant(club.getId(), userId, now));
         }
         membership.fillProfile(input.nickname(), input.bio());
+        membership.applyWith(input.reason(), CONSENT_VERSION);
 
         if (club.getJoinPolicy() == JoinPolicy.AUTO && membership.getKickedAt() == null) {
             ClubRole role = role(club, club.getDefaultJoinRoleId());

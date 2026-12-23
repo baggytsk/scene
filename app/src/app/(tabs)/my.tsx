@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { clearRecent } from '../../search/recent';
 import { useMe } from '../../auth/session';
 import { isWeb, logout } from '../../auth/tokens';
 import { roleOf, useMyClubs } from '../../club/api';
@@ -44,6 +45,7 @@ export default function My() {
   const signOut = async () => {
     setBusy(true);
     await logout();
+    await clearRecent();
     // 화면을 먼저 옮긴 뒤 비운다: 떠 있는 탭이 토큰 없이 다시 읽지 않게
     router.replace('/login');
     queryClient.clear();

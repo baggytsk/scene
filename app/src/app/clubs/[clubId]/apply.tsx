@@ -11,7 +11,7 @@ import { Badge, Button, Check, ErrorText, Field, Header, Loading, Note, Row, Scr
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
-type Errors = Partial<Record<'realName' | 'nickname' | 'bio' | 'form', string>>;
+type Errors = Partial<Record<'realName' | 'nickname' | 'reason' | 'form', string>>;
 
 /** S-33 가입 신청. 실명은 회원에 없을 때만 묻는다 (동아리 가입엔 실명이 필요) */
 export default function Apply() {
@@ -22,7 +22,7 @@ export default function Apply() {
   const apply = useApply(clubId);
   const [realName, setRealName] = useState('');
   const [nickname, setNickname] = useState('');
-  const [bio, setBio] = useState('');
+  const [reason, setReason] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [done, setDone] = useState(false);
   const scroll = useFormScroll();
@@ -39,7 +39,8 @@ export default function Apply() {
       const result = await apply.mutateAsync({
         realName: needsRealName ? realName : undefined,
         nickname: nickname || undefined,
-        bio: bio || undefined,
+        reason: reason || undefined,
+        agreed: true,
       });
       if (needsRealName) {
         await refreshMe();
@@ -53,7 +54,7 @@ export default function Apply() {
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === 'VALIDATION_FAILED' && e.problem.errors?.length) {
-        setErrors({ realName: e.fieldError('realName'), nickname: e.fieldError('nickname'), bio: e.fieldError('bio') });
+        setErrors({ realName: e.fieldError('realName'), nickname: e.fieldError('nickname'), reason: e.fieldError('reason') });
       } else if (e instanceof ApiError && e.code === 'REAL_NAME_REQUIRED') {
         setErrors({ realName: e.message });
       } else {
@@ -105,8 +106,9 @@ export default function Apply() {
           placeholder="비우면 내 닉네임을 써요"
           onFocus={scroll.onFocus}
         />
-        <Field label="한 줄 소개 (선택)" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
-        <Check label="개인정보 제공 동의 (필수)" sub={`${club.data?.name ?? '동아리'} 운영진에게 실명, 소개, 탈퇴 때까지`} checked={agreed} onToggle={() => setAgreed(!agreed)} />
+        <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
+        {/* 서버의 MembershipService.CONSENT_VERSION '2026-12'에 묶인 문구. 뜻이 바뀌면 판도 올린다 */}
+        <Check label="개인정보 제공 동의 (필수)" sub={`${club.data?.name ?? '동아리'} 운영진에게 실명, 닉네임, 가입 이유, 탈퇴 때까지`} checked={agreed} onToggle={() => setAgreed(!agreed)} />
         <Note>{auto ? '신청하면 바로 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>

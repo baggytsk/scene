@@ -71,6 +71,7 @@ public final class ConstraintErrorCodes {
             "club_roles_name_length_check", "club_roles_name_nfc_check",
             "club_role_permissions_permission_check",
             "club_memberships_status_check", "club_memberships_role_by_status_check",
+            "club_memberships_apply_reason_check",
             "club_memberships_end_reason_check",
             "club_memberships_nickname_length_check", "club_memberships_nickname_nfc_check",
             "membership_history_action_check", "club_role_history_action_check",

@@ -29,7 +29,7 @@ export default function Applications() {
         <FlatList
           data={items}
           keyExtractor={(a) => a.userId}
-          renderItem={({ item }) => <Row title={item.nickname} sub={[`${monthDay(seoulDate(item.appliedAt))} 신청`, item.bio].filter(Boolean).join(', ')} right={<Badge label="상세 보기" />} onPress={() => setOpen(item)} />}
+          renderItem={({ item }) => <Row title={item.nickname} sub={[`${monthDay(seoulDate(item.appliedAt))} 신청`, item.reason].filter(Boolean).join(', ')} right={<Badge label="상세 보기" />} onPress={() => setOpen(item)} />}
           ListHeaderComponent={items.length ? <Section title={`승인 대기 ${items.length}명`} /> : undefined}
           ListEmptyComponent={<Empty title="기다리는 신청이 없어요">새 신청이 오면 알림으로 알려드려요.</Empty>}
           ListFooterComponent={<Recent clubId={clubId} />}
@@ -93,6 +93,7 @@ function Detail({ clubId, applicant: a, onBack }: { clubId: string; applicant: A
         <View>
           <InfoRow label="실명" value={a.realName} />
           <InfoRow label="동아리 닉네임" value={a.nickname} />
+          {a.reason ? <InfoRow label="가입 이유" value={a.reason} /> : null}
           {a.bio ? <InfoRow label="소개" value={a.bio} /> : null}
           {a.previouslyKicked ? <InfoRow label="지난 활동" value="내보낸 적이 있어요" /> : null}
         </View>

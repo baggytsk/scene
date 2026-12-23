@@ -12,9 +12,9 @@ import { REGIONS, regionCodes, type Region } from './codes';
 import { SchoolPicker } from './SchoolPicker';
 
 /** S-30 동아리 찾기. /clubs 화면과 내 동아리 탭(소속 없음)이 같이 쓴다 */
-export function ClubFinder({ header }: { header?: ReactElement }) {
+export function ClubFinder({ header, initial = '' }: { header?: ReactElement; initial?: string }) {
   const me = useMe();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initial);
   const [school, setSchool] = useState<School | undefined>();
   const [region, setRegion] = useState<Region | undefined>();
   const [picking, setPicking] = useState(false);

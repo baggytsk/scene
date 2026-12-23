@@ -52,15 +52,28 @@ class EventController {
 
     /**
      * 목록 · 캘린더: 서울 날짜 {@code [from, to)}(최대 42일)와 겹치는 공개 · 취소 행사, 시작순.
-     * {@code kind} · {@code genre}는 여러 번 줄 수 있다 (같은 칸끼리 '또는', 형태와 장르는 '그리고')
+     * {@code kind} · {@code genre} · {@code region}은 여러 번 줄 수 있다 (같은 칸끼리 '또는', 다른 칸은 '그리고')
      */
     @GetMapping("/events")
     ResponseEntity<EventQueryService.EventList> list(@RequestParam LocalDate from, @RequestParam LocalDate to,
             @RequestParam(name = "kind", required = false) @Nullable List<EventKind> kinds,
-            @RequestParam(name = "genre", required = false) @Nullable List<Genre> genres) {
+            @RequestParam(name = "genre", required = false) @Nullable List<Genre> genres,
+            @RequestParam(name = "region", required = false) @Nullable List<Region> regions) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
-                .body(queries.list(from, to, kinds == null ? List.of() : kinds, genres == null ? List.of() : genres));
+                .body(queries.list(from, to, new EventQueryService.Filter(orEmpty(kinds), orEmpty(genres), orEmpty(regions))));
+    }
+
+    private static <T> List<T> orEmpty(@Nullable List<T> values) {
+        return values == null ? List.of() : values;
+    }
+
+    /** 검색: 아직 안 끝난 공개 · 취소 행사, 시작순 50개까지. 띄어 쓴 낱말이 제목 · 장소 · 주소 · 주최 동아리에 모두 있어야 한다 */
+    @GetMapping("/events/search")
+    ResponseEntity<EventQueryService.EventSearch> search(@RequestParam @NotBlank @Size(max = 50) String q) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(queries.search(q));
     }
 
     /** 공개 행사는 누구나. 보는 사람에 따라 달라 공유 캐시에 두지 않는다 */

@@ -193,7 +193,8 @@ class ClubMemberApiTest {
         String club = club(owner, cover, name);
         TestTokens.Login applicant = login("홍길동");
         jdbc.update("UPDATE clubs SET recruiting = true WHERE public_id = ?::uuid", club);
-        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON).content("{}"),
+        authed(post("/clubs/" + club + "/applications").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"agreed\":true}"),
                 applicant).andExpect(status().isCreated());
 
         authed(delete("/clubs/" + club), owner).andExpect(status().isNoContent());

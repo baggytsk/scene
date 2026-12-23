@@ -66,7 +66,7 @@ class ConcurrentApprovalTest {
                 SELECT c.id, u.id, 'ACTIVE', r.id, now() FROM clubs c JOIN club_roles r ON r.club_id = c.id
                 JOIN users u ON u.public_id = ? WHERE c.public_id = ?::uuid AND r.name = ?
                 """, manager.userPublicId(), club, ClubCreationService.MANAGER_ROLE);
-        assertThat(http.send(request(applicant, "POST", "/clubs/" + club + "/applications", "{}"),
+        assertThat(http.send(request(applicant, "POST", "/clubs/" + club + "/applications", "{\"agreed\":true}"),
                 HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(201);
 
         String path = "/clubs/" + club + "/applications/" + applicant.userPublicId() + "/approve";

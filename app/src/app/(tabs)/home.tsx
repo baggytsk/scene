@@ -49,7 +49,7 @@ function MemberHome() {
         title="SCENE."
         right={
           <>
-            <IconButton icon="search" name="동아리 찾기" onPress={() => router.push('/clubs')} />
+            <IconButton icon="search" name="검색" onPress={() => router.push('/search')} />
             <Bell />
           </>
         }
@@ -104,7 +104,7 @@ function GuestHome() {
   const items = clubs.data?.pages[0]?.items ?? [];
   return (
     <Screen>
-      <TopBar brand title="SCENE." right={<IconButton icon="search" name="동아리 찾기" onPress={() => router.push('/clubs')} />} />
+      <TopBar brand title="SCENE." right={<IconButton icon="search" name="검색" onPress={() => router.push('/search')} />} />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         <View style={{ gap: space.sm, paddingBottom: space.sm }}>
           <Title>{'대학 댄스씬을\n한 곳에서'}</Title>

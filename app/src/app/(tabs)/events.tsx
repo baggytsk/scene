@@ -4,16 +4,16 @@ import { ActivityIndicator, Pressable, ScrollView, SectionList, View } from 'rea
 import { messageOf } from '../../api/errors';
 import { loginThenReturn } from '../../auth/returnTo';
 import { useMe } from '../../auth/session';
-import { GENRES } from '../../club/codes';
+import { AREAS, GENRES } from '../../club/codes';
 import { useAppliedEvents, useEventList, useEventWindow, type EventCard, type EventFilter } from '../../event/api';
 import { EVENT_KINDS } from '../../event/codes';
 import { EventRow } from '../../event/EventRow';
-import { NO_FILTER, filterOf, filterQuery } from '../../event/filter';
+import { NO_FILTER, filterOf, filterQuery, type FilterParams } from '../../event/filter';
 import { GRID_DAYS, MonthGrid, gridStart } from '../../event/MonthGrid';
 import { Bell } from '../../notification/Bell';
 import { addDays, dayLabel, monthOf, seoulDate, todaySeoul } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
-import { Button, Chip, Empty, ErrorState, Icon, Loading, Note, Screen, Section, Segmented, TopBar } from '../../ui/kit';
+import { Button, Chip, Empty, ErrorState, Icon, IconButton, Loading, Note, Screen, Section, Segmented, TopBar } from '../../ui/kit';
 import { color, radius, size, space } from '../../ui/tokens';
 
 const MODES = [
@@ -26,8 +26,8 @@ export default function Events() {
   const me = useMe();
   const [mode, setMode] = useState<'calendar' | 'list'>('calendar');
   // 필터는 주소에 둔다 (필터 화면이 고른 값을 들고 이리로 돌아온다)
-  const filter = filterOf(useLocalSearchParams<{ kinds?: string; genres?: string }>());
-  const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join() });
+  const filter = filterOf(useLocalSearchParams<FilterParams>());
+  const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join(), areas: next.areas.join() });
   const [today, setToday] = useState(todaySeoul());
   const mine = useAppliedEvents(!!me.data);
   const applied = new Set(mine.map((a) => a.event.eventId));
@@ -38,6 +38,7 @@ export default function Events() {
   const chosen = [
     ...filter.kinds.map((k) => ({ key: k, label: EVENT_KINDS[k], drop: () => setFilter({ ...filter, kinds: filter.kinds.filter((x) => x !== k) }) })),
     ...filter.genres.map((g) => ({ key: g, label: GENRES[g], drop: () => setFilter({ ...filter, genres: filter.genres.filter((x) => x !== g) }) })),
+    ...filter.areas.map((a) => ({ key: `area-${a}`, label: AREAS[a].label, drop: () => setFilter({ ...filter, areas: filter.areas.filter((x) => x !== a) }) })),
   ];
   const empty = (none: string) =>
     chosen.length ? (
@@ -57,6 +58,7 @@ export default function Events() {
         title="SCENE."
         right={
           <>
+            <IconButton icon="search" name="행사 검색" onPress={() => router.push('/search?only=events')} />
             {me.data ? <Bell /> : null}
             <Pressable
               accessibilityRole="button"
@@ -131,7 +133,7 @@ function Calendar({ today, filter, applied }: Omit<Part, 'empty'>) {
       ) : !settled ? (
         <ActivityIndicator color={color.sub} />
       ) : monthEmpty ? (
-        <Note>{filter.kinds.length || filter.genres.length ? '이 달에는 필터에 맞는 행사가 없어요' : '이 달에는 행사가 없어요'}</Note>
+        <Note>{filter.kinds.length || filter.genres.length || filter.areas.length ? '이 달에는 필터에 맞는 행사가 없어요' : '이 달에는 행사가 없어요'}</Note>
       ) : (
         <View>
           <Section title={dayLabel(selected)} />

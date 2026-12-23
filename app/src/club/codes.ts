@@ -54,6 +54,27 @@ export const PERMISSIONS: Record<Permission, string> = {
   CLUB_MANAGE: '동아리 정보, 행사',
 };
 
+/** 행사 필터의 지역 묶음 (S-28). 도는 남북을 합친다 */
+export const AREAS = {
+  SEOUL: { label: '서울', regions: ['SEOUL'] },
+  GYEONGGI: { label: '경기', regions: ['GYEONGGI'] },
+  INCHEON: { label: '인천', regions: ['INCHEON'] },
+  BUSAN: { label: '부산', regions: ['BUSAN'] },
+  DAEGU: { label: '대구', regions: ['DAEGU'] },
+  GWANGJU: { label: '광주', regions: ['GWANGJU'] },
+  DAEJEON: { label: '대전', regions: ['DAEJEON'] },
+  ULSAN: { label: '울산', regions: ['ULSAN'] },
+  SEJONG: { label: '세종', regions: ['SEJONG'] },
+  GANGWON: { label: '강원', regions: ['GANGWON'] },
+  CHUNGCHEONG: { label: '충청', regions: ['CHUNGBUK', 'CHUNGNAM'] },
+  JEOLLA: { label: '전라', regions: ['JEONBUK', 'JEONNAM'] },
+  GYEONGSANG: { label: '경상', regions: ['GYEONGBUK', 'GYEONGNAM'] },
+  JEJU: { label: '제주', regions: ['JEJU'] },
+} satisfies Record<string, { label: string; regions: Region[] }>;
+export type Area = keyof typeof AREAS;
+export const areaCodes = Object.keys(AREAS) as Area[];
+export const AREA_OPTIONS = areaCodes.map((value) => ({ value, label: AREAS[value].label }));
+
 export const regionCodes = Object.keys(REGIONS) as Region[];
 export const genreCodes = Object.keys(GENRES) as Genre[];
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];

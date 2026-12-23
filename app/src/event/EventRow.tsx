@@ -12,7 +12,7 @@ type EventLine = Pick<EventCard, 'eventId' | 'title' | 'startsAt' | 'placeName' 
  * 행사 한 줄. date: 이 줄이 놓인 날 (여러 날 행사면 시작일을 함께 보인다).
  * poster면 왼쪽에 포스터(없으면 이니셜), 아니면 날짜 칸. dated면 둘째 줄에 날짜도 적는다 (날짜 묶음 밖)
  */
-export function EventRow({ event, date, applied, poster, dated }: { event: EventLine; date: string; applied?: boolean; poster?: boolean; dated?: boolean }) {
+export function EventRow({ event, date, applied, poster, dated, onOpen }: { event: EventLine; date: string; applied?: boolean; poster?: boolean; dated?: boolean; onOpen?: () => void }) {
   const started = seoulDate(event.startsAt);
   const when = dated ? `${dayLabel(started)} ${clockLabel(event.startsAt)}` : started === date ? clockLabel(event.startsAt) : `${monthDay(started)}부터`;
   return (
@@ -21,7 +21,10 @@ export function EventRow({ event, date, applied, poster, dated }: { event: Event
       title={event.title}
       sub={`${when}, ${event.region ? `${REGIONS[event.region]} ` : ''}${event.placeName}`}
       right={event.status === 'CANCELED' ? <Badge label="취소됨" tone="danger" /> : applied ? <Badge label="신청완료" tone="strong" /> : undefined}
-      onPress={() => router.push(`/events/${event.eventId}`)}
+      onPress={() => {
+        onOpen?.();
+        router.push(`/events/${event.eventId}`);
+      }}
     />
   );
 }

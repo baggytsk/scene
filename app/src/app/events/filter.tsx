@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { GENRE_OPTIONS } from '../../club/codes';
+import { AREA_OPTIONS, GENRE_OPTIONS } from '../../club/codes';
 import { useEventWindow } from '../../event/api';
 import { EVENT_KINDS, kindCodes, type EventKind } from '../../event/codes';
-import { NO_FILTER, filterOf, filterQuery, toggled } from '../../event/filter';
+import { NO_FILTER, filterOf, filterQuery, toggled, type FilterParams } from '../../event/filter';
 import { GRID_DAYS } from '../../event/MonthGrid';
 import { todaySeoul } from '../../reservation/seoul';
 import { Button, ChipGroup, Header, HeaderAction, Screen, Section } from '../../ui/kit';
@@ -12,9 +12,9 @@ import { space } from '../../ui/tokens';
 
 const KINDS: { value: EventKind | 'ALL'; label: string }[] = [{ value: 'ALL', label: '전체' }, ...kindCodes.map((value) => ({ value, label: EVENT_KINDS[value] }))];
 
-/** S-28 필터: 형태 · 장르 여러 개 (지역은 서버에 없다). 버튼을 눌러야 바뀐다 */
+/** S-28 필터: 형태 · 장르 · 지역 여러 개. 버튼을 눌러야 바뀐다 */
 export default function Filter() {
-  const [draft, setDraft] = useState(filterOf(useLocalSearchParams<{ kinds?: string; genres?: string }>()));
+  const [draft, setDraft] = useState(filterOf(useLocalSearchParams<FilterParams>()));
   // 앞으로 6주(한 번에 부를 수 있는 가장 긴 기간)의 건수
   const found = useEventWindow(todaySeoul(), GRID_DAYS, draft);
   const count = found.data && !found.isPlaceholderData ? `${found.data.items.length}${found.data.truncated ? '+' : ''}건 ` : '';
@@ -33,6 +33,10 @@ export default function Filter() {
         <View>
           <Section title="장르, 여러 개 가능" />
           <ChipGroup options={GENRE_OPTIONS} selected={draft.genres} onPick={(g) => setDraft((d) => ({ ...d, genres: toggled(d.genres, g) }))} />
+        </View>
+        <View>
+          <Section title="지역" />
+          <ChipGroup options={AREA_OPTIONS} selected={draft.areas} onPick={(a) => setDraft((d) => ({ ...d, areas: toggled(d.areas, a) }))} />
         </View>
       </ScrollView>
     </Screen>

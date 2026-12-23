@@ -46,7 +46,7 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
   return data as T;
 }
 
-export function useClubSearch(filter: SearchFilter) {
+export function useClubSearch(filter: SearchFilter, enabled = true) {
   return useInfiniteQuery({
     queryKey: keys.search(filter),
     initialPageParam: undefined as string | undefined,
@@ -65,6 +65,7 @@ export function useClubSearch(filter: SearchFilter) {
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

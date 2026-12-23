@@ -1,6 +1,8 @@
 package scene.club;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -34,12 +36,12 @@ class MembershipController {
         return query.myClubs(user.userId());
     }
 
-    /** 실명이 회원 정보에 없으면 필수. 닉네임 · 소개는 비우면 예전 동아리 값(없으면 전역 값) */
+    /** 실명이 회원 정보에 없으면 필수. 닉네임 · 소개는 비우면 예전 동아리 값(없으면 전역 값). 동의는 필수 */
     @PostMapping("/clubs/{clubId}/applications")
     @ResponseStatus(HttpStatus.CREATED)
     ApplyResponse apply(SceneAuthentication user, @PathVariable UUID clubId, @Valid @RequestBody ApplyRequest body) {
         return new ApplyResponse(memberships.apply(clubId, user.userId(),
-                new MembershipService.Application(body.realName(), body.nickname(), body.bio())));
+                new MembershipService.Application(body.realName(), body.nickname(), body.bio(), body.reason())));
     }
 
     @DeleteMapping("/clubs/{clubId}/applications/me")
@@ -80,12 +82,14 @@ class MembershipController {
     }
 
     record ApplyRequest(@Nullable @RealName String realName, @Nullable @Nickname String nickname,
-            @Nullable @Size(max = 30) String bio) {
+            @Nullable @Size(max = 30) String bio, @Nullable @Size(max = 100) String reason,
+            @NotNull @AssertTrue Boolean agreed) {
 
         ApplyRequest {
             realName = ProfileText.clean(realName);
             nickname = ProfileText.clean(nickname);
             bio = ProfileText.clean(bio);
+            reason = ProfileText.clean(reason);
         }
     }
 

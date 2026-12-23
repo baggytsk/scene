@@ -42,7 +42,7 @@ public class MembershipQueryService {
 
     /** 가입 신청 한 줄. 닉네임은 동아리 닉네임, 없으면 전역 닉네임 */
     public record Applicant(UUID userId, String nickname, String realName, @Nullable String bio,
-            @Nullable String profilePhotoUrl, Instant appliedAt, boolean previouslyKicked) {
+            @Nullable String reason, @Nullable String profilePhotoUrl, Instant appliedAt, boolean previouslyKicked) {
     }
 
     /** 활동 먼저(최근 가입순), 그 뒤 30일 안 대기(최근 신청순). 지운 동아리는 빠진다 */
@@ -93,7 +93,7 @@ public class MembershipQueryService {
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
         List<Applicant> items = jdbc.sql("""
                         SELECT u.public_id, coalesce(m.nickname, u.nickname) AS nickname, u.real_name,
-                               coalesce(m.bio, u.bio) AS bio, p.public_id AS photo_public_id, m.applied_at,
+                               coalesce(m.bio, u.bio) AS bio, m.apply_reason, p.public_id AS photo_public_id, m.applied_at,
                                m.kicked_at IS NOT NULL AS kicked
                         FROM club_memberships m
                         JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
@@ -106,7 +106,7 @@ public class MembershipQueryService {
                 .query((rs, n) -> {
                     UUID photo = rs.getObject("photo_public_id", UUID.class);
                     return new Applicant(rs.getObject("public_id", UUID.class), rs.getString("nickname"),
-                            rs.getString("real_name"), rs.getString("bio"),
+                            rs.getString("real_name"), rs.getString("bio"), rs.getString("apply_reason"),
                             photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
                             rs.getTimestamp("applied_at").toInstant(), rs.getBoolean("kicked"));
                 })
