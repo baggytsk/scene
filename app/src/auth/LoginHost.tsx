@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { afterSheet, Button, Sheet, notify } from '../ui/kit';
+import { AppleButton, startAppleLogin } from './AppleLogin';
 import { startKakaoLogin } from './kakao';
 import { forgetReturn, onLoginNeeded } from './returnTo';
 
@@ -19,9 +20,19 @@ export function LoginHost() {
     setOpen(false);
     afterSheet(() => void startKakaoLogin().catch(() => notify('서버에 연결하지 못했어요', '잠시 뒤 다시 해 주세요.')));
   };
+  const apple = () => {
+    setOpen(false);
+    afterSheet(() => void (async () => {
+      const failed = await startAppleLogin();
+      if (failed) {
+        notify('로그인하지 못했어요', failed);
+      }
+    })());
+  };
   return (
     <Sheet title="로그인이 필요해요" message="로그인하면 보던 화면으로 바로 돌아와요." onClose={close}>
       <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} />
+      <AppleButton onPress={apple} />
       <Button variant="plain" label="계속 둘러보기" onPress={close} />
     </Sheet>
   );

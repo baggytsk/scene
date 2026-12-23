@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/apple/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/kakao/authorize": {
         parameters: {
             query?: never;
@@ -1307,6 +1323,10 @@ export interface components {
         Agreement: {
             type?: string;
             version?: string;
+        };
+        AppleTokenRequest: {
+            identityToken?: string;
+            nonce?: string;
         };
         Applicant: {
             /** Format: date-time */
@@ -2565,6 +2585,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description 회원이면 토큰, 처음 온 사람이면 가입 토큰 (signupToken이 있는지로 가른다) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"] | components["schemas"]["SignupResponse"];
+                };
+            };
+        };
+    };
+    token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppleTokenRequest"];
             };
         };
         responses: {

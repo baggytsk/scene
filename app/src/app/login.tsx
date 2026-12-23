@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { AppleButton, startAppleLogin } from '../auth/AppleLogin';
 import { startKakaoLogin } from '../auth/kakao';
 import { forgetReturn } from '../auth/returnTo';
 import { IconCircle } from '../ui/blocks';
@@ -18,23 +19,30 @@ const FEATURES = [
   { icon: 'clock', title: '연습실 예약', sub: '빈 시간을 보고 바로 신청해요' },
 ] as const;
 
-/** S-02 로그인 · 회원가입. 카카오만 동작 (네이버 · 구글 · 애플은 그 기능 때 버튼을 보인다) */
+/** S-02 로그인 · 회원가입. 카카오 + iOS 앱은 애플 (네이버 · 구글은 그 기능 때 버튼을 보인다) */
 export default function Login() {
   const { error } = useLocalSearchParams<{ error?: string }>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'kakao' | 'apple' | undefined>();
   const [failed, setFailed] = useState<string | undefined>();
   const message = failed ?? (error ? (ERRORS[error] ?? '로그인하지 못했어요. 다시 해 주세요.') : undefined);
 
   const kakao = async () => {
-    setBusy(true);
+    setBusy('kakao');
     setFailed(undefined);
     try {
       await startKakaoLogin();
     } catch {
       setFailed('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.');
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
+  };
+
+  const apple = async () => {
+    setBusy('apple');
+    setFailed(undefined);
+    setFailed(await startAppleLogin());
+    setBusy(undefined);
   };
 
   return (
@@ -42,7 +50,8 @@ export default function Login() {
       footer={
         <>
           <ErrorText>{message}</ErrorText>
-          <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy} />
+          <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy === 'kakao'} disabled={busy === 'apple'} />
+          <AppleButton onPress={apple} busy={busy !== undefined} />
           <Button
             variant="plain"
             label="로그인 없이 둘러보기"

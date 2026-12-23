@@ -11,6 +11,8 @@ export type TokenResponse = components['schemas']['TokenResponse'];
 
 export const isWeb = Platform.OS === 'web';
 const REFRESH_KEY = 'scene.refresh';
+/** 애플로 로그인한 기기에만 있는 애플 사용자 ID. 연결을 끊었는지 물어볼 때 쓴다 (apple.ts) */
+export const APPLE_USER_KEY = 'scene.apple-user';
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
@@ -35,6 +37,7 @@ export async function clearTokens() {
   accessToken = null;
   if (!isWeb) {
     await SecureStore.deleteItemAsync(REFRESH_KEY);
+    await SecureStore.deleteItemAsync(APPLE_USER_KEY);
   }
 }
 

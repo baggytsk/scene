@@ -89,7 +89,12 @@ class AuthController {
         if (body.code() == null || body.codeVerifier() == null) {
             throw new SceneException(ErrorCode.UNAUTHORIZED);
         }
-        return switch (socialLogin.exchange(body.code(), body.codeVerifier())) {
+        return appResponse(socialLogin.exchange(body.code(), body.codeVerifier()));
+    }
+
+    /** 앱 소셜 로그인의 응답 (카카오 코드 교환 · 애플 ID 토큰이 같은 모양) */
+    static ResponseEntity<?> appResponse(SocialLoginService.Outcome outcome) {
+        return switch (outcome) {
             case SocialLoginService.Outcome.LoggedIn loggedIn -> ResponseEntity.ok(TokenResponse.forApp(loggedIn.tokens()));
             case SocialLoginService.Outcome.Signup signup -> ResponseEntity.ok(
                     new SignupResponse(signup.signupToken().token(), signup.signupToken().expiresAt()));

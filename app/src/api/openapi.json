@@ -137,6 +137,38 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/auth/apple/token" : {
+      "post" : {
+        "operationId" : "token",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppleTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "oneOf" : [ {
+                    "$ref" : "#/components/schemas/TokenResponse"
+                  }, {
+                    "$ref" : "#/components/schemas/SignupResponse"
+                  } ]
+                }
+              }
+            },
+            "description" : "회원이면 토큰, 처음 온 사람이면 가입 토큰 (signupToken이 있는지로 가른다)"
+          }
+        },
+        "tags" : [ "apple-login-controller" ]
+      }
+    },
     "/auth/kakao/authorize" : {
       "get" : {
         "operationId" : "authorize",
@@ -3526,6 +3558,17 @@
             "type" : "string"
           },
           "version" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AppleTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "identityToken" : {
+            "type" : "string"
+          },
+          "nonce" : {
             "type" : "string"
           }
         }

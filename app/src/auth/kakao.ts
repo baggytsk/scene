@@ -1,14 +1,12 @@
-import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { api } from '../api/client';
 import { ApiError, apiError } from '../api/errors';
 import { API_URL, APP_REDIRECT } from '../config';
-import { queryClient } from '../queryClient';
-import { takeReturn } from './returnTo';
-import { signupDraft } from './signupDraft';
-import { isWeb, saveTokens } from './tokens';
+import { finishLogin } from './finishLogin';
+import { randomValue, sha256 } from './pkce';
+import { isWeb } from './tokens';
 
 /**
  * 카카오 로그인. 웹은 서버로 이동하고 서버가 쿠키를 구워 돌려보낸다.
@@ -22,10 +20,8 @@ export async function startKakaoLogin(): Promise<void> {
     window.location.assign(`${API_URL}/auth/kakao/authorize?client=web`);
     return;
   }
-  const verifier = base64url(Crypto.getRandomBytes(32));
-  const challenge = base64url(
-    new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, new TextEncoder().encode(verifier))),
-  );
+  const verifier = randomValue();
+  const challenge = await sha256(verifier);
   await SecureStore.setItemAsync(VERIFIER_KEY, verifier);
   const url =
     `${API_URL}/auth/kakao/authorize?client=app` +
@@ -70,22 +66,5 @@ async function exchange(code: string): Promise<void> {
     }
     return;
   }
-  if ('signupToken' in data && data.signupToken) {
-    signupDraft.start(data.signupToken);
-    router.replace('/signup');
-    return;
-  }
-  await saveTokens(data as Parameters<typeof saveTokens>[0]);
-  // 앞 사람의 동아리 · 권한 캐시가 남지 않게 (질의 키에 회원 구분이 없다).
-  // clear()는 아래에 깔린 화면의 질의를 끊어 놓아 다시 읽지 않으므로, 비우고 다시 읽는 reset
-  void queryClient.resetQueries();
-  router.replace((takeReturn() ?? '/home') as '/home');
-}
-
-function base64url(bytes: Uint8Array): string {
-  let binary = '';
-  bytes.forEach((b) => {
-    binary += String.fromCharCode(b);
-  });
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  await finishLogin(data);
 }

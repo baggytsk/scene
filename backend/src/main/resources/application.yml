@@ -68,6 +68,10 @@ scene:
     client-id: ${SCENE_KAKAO_CLIENT_ID:}
     client-secret: ${SCENE_KAKAO_CLIENT_SECRET:}
     redirect-uri: ${SCENE_KAKAO_REDIRECT_URI:}
+  # 애플 로그인 (iOS 앱). 받아 줄 앱 ID. 비밀값이 없어 여기에 둔다
+  apple:
+    client-ids:
+      - kr.co.thescene.app
   # 사진. 공개 사진 주소 앞부분 (운영은 CloudFront) · 저장소 (운영은 S3, local은 폴더)
   photos:
     cdn-url: ${SCENE_PHOTOS_CDN_URL:}

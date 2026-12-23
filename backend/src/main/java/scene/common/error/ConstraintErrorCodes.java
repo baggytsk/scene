@@ -81,6 +81,8 @@ public final class ConstraintErrorCodes {
             "login_sessions_revoked_check", "login_sessions_expiry_check",
             "oauth_exchange_codes_code_hash_length_check", "oauth_exchange_codes_code_challenge_length_check",
             "oauth_exchange_codes_provider_check",
+            // 쓴 로그인 nonce: SHA-256만 넣고, 겹치면 ON CONFLICT로 넘어간다
+            "used_login_nonces_pkey", "used_login_nonces_nonce_hash_length_check",
             // 사진: 용도 · 공개 여부 · 상태는 서버가 정한다
             "photos_purpose_check", "photos_visibility_check", "photos_visibility_by_purpose_check",
             "photos_club_by_visibility_check", "photos_status_check", "photos_used_by_status_check",
