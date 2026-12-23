@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
+import { useClubSchedule, usePosts } from '../../board/api';
+import { postSub, scheduleLabel } from '../../board/labels';
 import { ClubFinder } from '../../club/ClubFinder';
 import { canManage, useClub, useLeave, useMyClubs, type MyClub } from '../../club/api';
 import { CLUB_TYPES } from '../../club/codes';
-import { Button, ErrorText, Loading, Picked, Row, Screen, Sub, Title, confirm } from '../../ui/kit';
+import { Button, ErrorText, Loading, Picked, Row, Screen, Section, Sub, Title, confirm } from '../../ui/kit';
 
 /**
  * 내 동아리 탭. 활동 동아리가 없으면 찾기(S-30), 있으면 S-34 자리.
@@ -56,7 +58,7 @@ function PendingRows({ pending }: { pending: MyClub[] }) {
   );
 }
 
-/** S-34 내 동아리 홈 자리. 연습실 · 공지는 그 묶음에서 */
+/** S-34 내 동아리 홈 */
 function ClubHome({ current, active, pending }: { current: MyClub; active: MyClub[]; pending: MyClub[] }) {
   const club = useClub(current.clubId);
   const leave = useLeave(current.clubId);
@@ -101,11 +103,12 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
           {club.data ? ` · 부원 ${club.data.memberCount}명` : ''}
         </Sub>
         <Row title="연습실 · 예약" onPress={() => router.push(`/clubs/${id}/reservations`)} />
-        <Row title="공지 · 게시판" sub="준비 중이에요" />
+        <Row title="공지 · 게시판" onPress={() => router.push(`/clubs/${id}/board`)} />
         <Row title="부원" onPress={() => router.push(`/clubs/${id}/members`)} />
         <Row title="내 동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
         <Row title="동아리 소개 보기" onPress={() => router.push(`/clubs/${id}`)} />
         {canManage(club.data) ? <Row title="관리" onPress={() => router.push(`/clubs/${id}/manage`)} /> : null}
+        <Board clubId={id} />
         <ErrorText>{leave.error ? messageOf(leave.error) : undefined}</ErrorText>
         {current.owner ? (
           <Sub>소유자를 넘긴 뒤 나갈 수 있어요</Sub>
@@ -114,5 +117,26 @@ function ClubHome({ current, active, pending }: { current: MyClub; active: MyClu
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+const MAX_SCHEDULE = 3;
+
+/** 고정 공지와 다가오는 공지 일정. 없으면 아무것도 그리지 않는다 */
+function Board({ clubId }: { clubId: string }) {
+  const pinned = usePosts(clubId).data?.pages[0]?.pinned ?? [];
+  const schedule = useClubSchedule(clubId).data?.items.slice(0, MAX_SCHEDULE) ?? [];
+  const open = (postId: string) => router.push(`/clubs/${clubId}/board/${postId}`);
+  return (
+    <>
+      {pinned.length ? <Section title="공지" /> : null}
+      {pinned.map((p) => (
+        <Row key={p.postId} title={p.title} sub={postSub(p)} onPress={() => open(p.postId)} />
+      ))}
+      {schedule.length ? <Section title="다가오는 일정" /> : null}
+      {schedule.map((s) => (
+        <Row key={s.postId} title={s.title} sub={[scheduleLabel(s.schedule), s.schedule.place].filter(Boolean).join(' · ')} onPress={() => open(s.postId)} />
+      ))}
+    </>
   );
 }

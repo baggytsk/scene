@@ -479,7 +479,8 @@ const styles = StyleSheet.create({
   inputText: { ...type.body, color: color.text },
   field: { gap: space.sm },
   input: { height: size.field, borderRadius: radius.lg, backgroundColor: color.fill, paddingHorizontal: 18, borderWidth: 1.5, borderColor: color.fill },
-  inputMulti: { height: undefined, minHeight: 112, paddingTop: space.lg, paddingBottom: space.lg, textAlignVertical: 'top' },
+  // 더 길어지면 칸 안에서 스크롤한다 (끝없이 자라면 쓰는 줄이 키보드 뒤로 숨는다)
+  inputMulti: { height: undefined, minHeight: 112, maxHeight: 240, paddingTop: space.lg, paddingBottom: space.lg, textAlignVertical: 'top' },
   inputFocus: { borderColor: color.accent },
   inputError: { borderColor: color.danger },
 
