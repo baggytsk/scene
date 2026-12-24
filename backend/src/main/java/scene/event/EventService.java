@@ -228,6 +228,18 @@ public class EventService {
         if ((f.applyMethod() == ApplyMethod.EXTERNAL) != (f.externalUrl() != null)) {
             throw invalid("externalUrl", "외부 신청이면 링크가 필요하고, 아니면 넣지 않습니다");
         }
+        Instant closesAt = in.externalClosesAt();
+        if (closesAt != null) {
+            if (f.applyMethod() != ApplyMethod.EXTERNAL) {
+                throw invalid("externalClosesAt", "외부 신청일 때만 넣습니다");
+            }
+            if (!onMinute(closesAt)) {
+                throw invalid("externalClosesAt", "시각은 분 단위입니다");
+            }
+            if (closesAt.isAfter(f.endsAt())) {
+                throw invalid("externalClosesAt", "신청 마감은 행사가 끝나기 전이어야 합니다");
+            }
+        }
         if (f.applyMethod() == ApplyMethod.ONSITE && f.onsiteAlso()) {
             throw invalid("onsiteAlso", "현장 접수만인 행사입니다");
         }

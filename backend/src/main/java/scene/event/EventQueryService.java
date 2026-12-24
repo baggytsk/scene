@@ -94,7 +94,7 @@ public class EventQueryService {
         return new EventDetail(row.publicId(), row.status(), row.kind(), row.title(), f.startsAt(), f.endsAt(),
                 f.region(), f.placeName(), f.address(), row.paid(), f.applyMethod(), f.onsiteAlso(), f.externalUrl(),
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
-                row.lineup(), host(row), row.publishedAt(), row.canceledAt(), likeCount(row.id()),
+                row.lineup(), row.externalClosesAt(), host(row), row.publishedAt(), row.canceledAt(), likeCount(row.id()),
                 commentCount(row.id(), user == null ? 0L : user.userId()), user != null && liked(row.id(), user.userId()),
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
                 shareLinks.event(row.publicId()));

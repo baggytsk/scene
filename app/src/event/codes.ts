@@ -61,4 +61,7 @@ export function seatsLabel(tickets: { capacity?: number; remaining?: number }[])
   return `${all - left} / ${all}명`;
 }
 
+/** 신청 링크가 인스타 게시물인가 (신청 페이지가 따로 없는 행사). 출처가 아니라 신청 링크로 고른다 */
+export const isInstagram = (url: string | undefined) => /^https?:\/\/([\w-]+\.)*instagram\.com([/?#]|$)/i.test(url ?? '');
+
 export const isFull = (t: { capacity?: number; remaining?: number }) => t.capacity != null && t.remaining === 0;

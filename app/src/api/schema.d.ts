@@ -1738,6 +1738,8 @@ export interface components {
             eligibility?: string;
             /** Format: date-time */
             endsAt: string;
+            /** Format: date-time */
+            externalClosesAt?: string;
             externalUrl?: string;
             genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             instagramUrl?: string;
@@ -1812,6 +1814,8 @@ export interface components {
             endsAt: string;
             /** Format: uuid */
             eventId: string;
+            /** Format: date-time */
+            externalClosesAt?: string;
             externalUrl?: string;
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             host: components["schemas"]["Host"];

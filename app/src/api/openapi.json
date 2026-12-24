@@ -4599,6 +4599,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "externalClosesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "externalUrl" : {
             "type" : "string",
             "maxLength" : 500,
@@ -4824,6 +4828,10 @@
           "eventId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "externalClosesAt" : {
+            "type" : "string",
+            "format" : "date-time"
           },
           "externalUrl" : {
             "type" : "string"

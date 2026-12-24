@@ -31,7 +31,7 @@ class EventStore {
     static final String EVENT_COLUMNS = """
             e.id, e.public_id, e.status, e.version, e.created_by_user_id, e.host_club_id, e.kind, e.title,
             e.starts_at, e.ends_at, e.region, e.place_name, e.address, e.paid, e.apply_method, e.onsite_also,
-            e.external_url, e.description, e.eligibility, e.notes, e.instagram_url, e.lineup,
+            e.external_url, e.description, e.eligibility, e.notes, e.instagram_url, e.lineup, e.external_closes_at,
             e.published_at, e.canceled_at, e.deleted_at
             """;
 
@@ -47,7 +47,8 @@ class EventStore {
     record Row(long id, UUID publicId, EventStatus status, int version, long createdBy, @Nullable Long hostClubId,
             EventKind kind, String title, EventFields fields, boolean paid, @Nullable String description,
             @Nullable String eligibility, @Nullable String notes, @Nullable String instagramUrl,
-            @Nullable String lineup, @Nullable Instant publishedAt, @Nullable Instant canceledAt, boolean deleted) {
+            @Nullable String lineup, @Nullable Instant externalClosesAt, @Nullable Instant publishedAt,
+            @Nullable Instant canceledAt, boolean deleted) {
     }
 
     /** 잠근 행사 + 지금 내용 (고치기 비교용) */
@@ -65,8 +66,8 @@ class EventStore {
                         rs.getString("place_name"), rs.getString("address"),
                         ApplyMethod.valueOf(rs.getString("apply_method")), rs.getBoolean("onsite_also"), externalUrl),
                 rs.getBoolean("paid"), rs.getString("description"), rs.getString("eligibility"), rs.getString("notes"),
-                rs.getString("instagram_url"), rs.getString("lineup"), nullableInstant(rs, "published_at"),
-                nullableInstant(rs, "canceled_at"), rs.getTimestamp("deleted_at") != null);
+                rs.getString("instagram_url"), rs.getString("lineup"), nullableInstant(rs, "external_closes_at"),
+                nullableInstant(rs, "published_at"), nullableInstant(rs, "canceled_at"), rs.getTimestamp("deleted_at") != null);
     }
 
     /** 행사 행을 잠근다 (고치기 · 승인 · 반려 · 취소 · 지우기가 모두 먼저 잡는다). 없거나 지웠으면 404 */
@@ -129,7 +130,7 @@ class EventStore {
     private EventInput content(Row row) {
         return new EventInput(row.kind(), row.title(), row.fields(), row.paid(), genres(row.id()),
                 posters(row.id()).stream().map(Poster::publicId).toList(), row.description(), row.eligibility(),
-                row.notes(), row.instagramUrl(), row.lineup());
+                row.notes(), row.instagramUrl(), row.lineup(), row.externalClosesAt());
     }
 
     List<Genre> genres(long eventId) {
@@ -206,11 +207,12 @@ class EventStore {
         return jdbc.sql("""
                         INSERT INTO events (created_by_user_id, host_club_id, status, kind, title, starts_at, ends_at,
                                             region, place_name, address, paid, apply_method, onsite_also, external_url,
-                                            description, eligibility, notes, instagram_url, lineup, published_at,
-                                            created_at, updated_at)
+                                            description, eligibility, notes, instagram_url, lineup,
+                                            external_closes_at, published_at, created_at, updated_at)
                         VALUES (:createdBy, :hostClub, :status, :kind, :title, :startsAt, :endsAt,
                                 :region, :placeName, :address, :paid, :applyMethod, :onsiteAlso, :externalUrl,
-                                :description, :eligibility, :notes, :instagramUrl, :lineup, :publishedAt, :now, :now)
+                                :description, :eligibility, :notes, :instagramUrl, :lineup,
+                                :externalClosesAt, :publishedAt, :now, :now)
                         RETURNING id, public_id
                         """)
                 .param("createdBy", createdBy)
@@ -232,6 +234,7 @@ class EventStore {
                 .param("notes", in.notes())
                 .param("instagramUrl", in.instagramUrl())
                 .param("lineup", in.lineup())
+                .param("externalClosesAt", timestamp(in.externalClosesAt()))
                 .param("publishedAt", status == EventStatus.PUBLISHED ? Timestamp.from(now) : null)
                 .param("now", Timestamp.from(now))
                 .query((rs, n) -> new Created(rs.getLong("id"), rs.getObject("public_id", UUID.class)))
@@ -250,6 +253,7 @@ class EventStore {
                         UPDATE events
                         SET %s kind = :kind, title = :title, paid = :paid, description = :description,
                             eligibility = :eligibility, notes = :notes, instagram_url = :instagramUrl, lineup = :lineup,
+                            external_closes_at = :externalClosesAt,
                             status = :status, version = version + 1, updated_at = :now
                         WHERE id = :id
                         """.formatted(fieldColumns))
@@ -261,6 +265,7 @@ class EventStore {
                 .param("notes", in.notes())
                 .param("instagramUrl", in.instagramUrl())
                 .param("lineup", in.lineup())
+                .param("externalClosesAt", timestamp(in.externalClosesAt()))
                 .param("status", status.name())
                 .param("now", Timestamp.from(now))
                 .param("id", eventId);
@@ -469,6 +474,10 @@ class EventStore {
                 .param("except", except)
                 .query(Long.class)
                 .list();
+    }
+
+    private static @Nullable Timestamp timestamp(@Nullable Instant at) {
+        return at == null ? null : Timestamp.from(at);
     }
 
     static Instant instant(ResultSet rs, String column) throws SQLException {

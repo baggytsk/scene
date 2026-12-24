@@ -130,7 +130,7 @@ class EventController {
 
     /**
      * 행사 칸. 글자는 NFC · 앞뒤 공백 정리 뒤 검사하고 빈 문자열은 없음으로 본다.
-     * 시각은 분 단위 · 끝 > 시작 · 7일까지, 외부 링크는 외부 신청일 때만 (서비스가 확인)
+     * 시각은 분 단위 · 끝 > 시작 · 7일까지, 외부 링크 · 외부 마감은 외부 신청일 때만 (서비스가 확인)
      */
     record EventBody(@NotNull EventKind kind,
             @NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String title,
@@ -145,7 +145,8 @@ class EventController {
             @Nullable @Size(max = 1000) @CleanText String eligibility,
             @Nullable @Size(max = 1000) @CleanText String notes,
             @Nullable @Size(max = 300) @Pattern(regexp = URL) String instagramUrl,
-            @Nullable @Size(max = 1000) @CleanText String lineup) {
+            @Nullable @Size(max = 1000) @CleanText String lineup,
+            @Nullable Instant externalClosesAt) {
 
         EventBody {
             title = ProfileText.clean(title);
@@ -163,7 +164,7 @@ class EventController {
             return new EventInput(kind, title, new EventFields(startsAt, endsAt, region, placeName, address,
                     applyMethod, Boolean.TRUE.equals(onsiteAlso), externalUrl), paid,
                     genres == null ? List.of() : genres, posterIds == null ? List.of() : posterIds,
-                    description, eligibility, notes, instagramUrl, lineup);
+                    description, eligibility, notes, instagramUrl, lineup, externalClosesAt);
         }
     }
 }

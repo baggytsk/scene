@@ -127,6 +127,25 @@ class SharePageApiTest {
     }
 
     @Test
+    void 외부_신청은_마감_전에는_마감일을_지나면_현장_접수_여부를_보인다() throws Exception {
+        TestTokens.Login admin = admin();
+        Map<String, Object> body = event("BATTLE", "외부 배틀", at(2, 19), at(2, 22), "LOCKING");
+        body.put("applyMethod", "EXTERNAL");
+        body.put("externalUrl", "https://forms.example.com/a");
+        body.put("externalClosesAt", at(1, 12));
+        String closing = publish(admin, body, null);
+        mockMvc.perform(get("/e/" + closing)).andExpect(content().string(containsString("신청 마감 · ")));
+
+        body.put("externalClosesAt", at(-1, 12));
+        String closed = publish(admin, body, null);
+        mockMvc.perform(get("/e/" + closed)).andExpect(content().string(containsString("사전 예매 종료")))
+                .andExpect(content().string(not(containsString("현장 접수만"))));
+        body.put("onsiteAlso", true);
+        String onsite = publish(admin, body, null);
+        mockMvc.perform(get("/e/" + onsite)).andExpect(content().string(containsString("현장 접수만 가능해요")));
+    }
+
+    @Test
     void 볼_수_없는_행사와_동아리는_모두_같은_404이고_OG가_없다() throws Exception {
         TestTokens.Login admin = admin();
         String pending = id(create(login(), event("JAM", "검수 대기", at(1, 19), at(1, 22)), null)

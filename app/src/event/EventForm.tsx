@@ -35,6 +35,8 @@ type Draft = {
   applyMethod?: ApplyMethod;
   onsiteAlso: boolean;
   externalUrl: string;
+  /** 없으면 마감 없음 */
+  externalClosesAt?: string;
   description: string;
   lineup: string;
   eligibility: string;
@@ -60,7 +62,7 @@ function draftOf(e: EventDetail): Draft {
   return {
     title: e.title, kind: e.kind, genres: e.genres, startsAt: f.startsAt, endsAt: f.endsAt, region: f.region,
     placeName: f.placeName, address: f.address, paid: e.paid, applyMethod: f.applyMethod, onsiteAlso: f.onsiteAlso,
-    externalUrl: f.externalUrl ?? '', description: e.description ?? '', lineup: e.lineup ?? '', eligibility: e.eligibility ?? '',
+    externalUrl: f.externalUrl ?? '', externalClosesAt: e.externalClosesAt, description: e.description ?? '', lineup: e.lineup ?? '', eligibility: e.eligibility ?? '',
     notes: e.notes ?? '', instagramUrl: e.instagramUrl ?? '',
   };
 }
@@ -87,6 +89,7 @@ function checkSecond(d: Draft): Errors {
   if (d.paid === undefined) e.paid = '참가비를 골라 주세요';
   if (!d.applyMethod) e.applyMethod = '신청 방식을 골라 주세요';
   if (d.applyMethod === 'EXTERNAL' && !isUrl(d.externalUrl)) e.externalUrl = 'http:// 또는 https://로 시작하는 주소를 넣어 주세요';
+  if (d.applyMethod === 'EXTERNAL' && d.externalClosesAt && Date.parse(d.externalClosesAt) > Date.parse(d.endsAt)) e.externalClosesAt = '신청 마감은 행사가 끝나기 전이어야 해요';
   if (d.instagramUrl.trim() && !isUrl(d.instagramUrl)) e.instagramUrl = 'http:// 또는 https://로 시작하는 주소를 넣어 주세요';
   return e;
 }
@@ -227,7 +230,13 @@ export function EventForm({
             </View>
             {draft.applyMethod === 'IN_APP' ? <Note>{event ? '신청 종류와 질문은 행사 관리의 신청 양식에서 정해요.' : '등록한 다음 신청 종류와 질문을 정해요.'}</Note> : null}
             {draft.applyMethod === 'EXTERNAL' ? (
-              <Field onFocus={scroll.onFocus} label="신청 링크" placeholder="https://" value={draft.externalUrl} onChangeText={(v) => set('externalUrl', v)} error={errors.externalUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+              <>
+                <Field onFocus={scroll.onFocus} label="신청 링크" placeholder="https://" value={draft.externalUrl} onChangeText={(v) => set('externalUrl', v)} error={errors.externalUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+                <View>
+                  <SwitchRow label="신청 마감이 있어요" value={!!draft.externalClosesAt} onChange={(on) => set('externalClosesAt', on ? draft.startsAt : undefined)} />
+                  {draft.externalClosesAt ? <DateTimeField label="신청 마감" value={draft.externalClosesAt} onChange={(v) => set('externalClosesAt', v)} error={errors.externalClosesAt} /> : null}
+                </View>
+              </>
             ) : null}
             <Field onFocus={scroll.onFocus} label="설명 (선택)" placeholder="행사 소개를 적어주세요" value={draft.description} onChangeText={(v) => set('description', v)} error={errors.description} maxLength={5000} multiline />
             <Field onFocus={scroll.onFocus} label="라인업 (선택)" placeholder="저지, 게스트, DJ, MC" value={draft.lineup} onChangeText={(v) => set('lineup', v)} error={errors.lineup} maxLength={1000} multiline />
@@ -264,6 +273,7 @@ function bodyOf(d: Draft, posterIds: string[]): EventBody {
     // 현장 접수만인 행사에는 '현장도 가능'을, 외부 신청이 아니면 링크를 보내지 않는다 (서버 400)
     onsiteAlso: d.applyMethod !== 'ONSITE' && d.onsiteAlso,
     externalUrl: d.applyMethod === 'EXTERNAL' ? text(d.externalUrl) : undefined,
+    externalClosesAt: d.applyMethod === 'EXTERNAL' ? d.externalClosesAt : undefined,
     posterIds,
     description: text(d.description),
     lineup: text(d.lineup),
