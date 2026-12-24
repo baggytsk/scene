@@ -82,12 +82,15 @@ class EventBrowseApiTest {
                 .andExpect(jsonPath("$.items[0].genres[0]").value("LOCKING"))
                 .andExpect(jsonPath("$.items[0].host.nickname").isNotEmpty())
                 .andExpect(jsonPath("$.truncated").value(false))
-                .andExpect(jsonPath("$.nextDate").value(day(10)));
+                .andExpect(jsonPath("$.nextDate").value(day(10)))
+                // 창 뒤의 행사까지 센다
+                .andExpect(jsonPath("$.total").value(5));
         // 앞 창에서 시작해 걸친 행사는 나오고, 끝이 창 시작(0시)과 같은 행사는 빠진다
         mockMvc.perform(get("/events?from=" + day(4) + "&to=" + day(5)))
                 .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(b)));
         // 형태끼리는 '또는', 형태와 장르는 '그리고'
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(5) + "&kind=BATTLE&kind=JAM"))
+                .andExpect(jsonPath("$.total").value(3))
                 .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(a, b)));
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(5) + "&kind=BATTLE&genre=LOCKING&genre=HIPHOP"))
                 .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(a)));
@@ -96,11 +99,26 @@ class EventBrowseApiTest {
                 .andExpect(jsonPath("$.nextDate").doesNotExist());
         mockMvc.perform(get("/events?from=" + day(11) + "&to=" + day(12)))
                 .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.nextDate").doesNotExist());
 
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(44))).andExpect(status().isBadRequest());
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(1))).andExpect(status().isBadRequest());
         mockMvc.perform(get("/events?from=" + day(1))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 외부_신청_카드는_적힌_마감을_싣고_가격은_비운다() throws Exception {
+        TestTokens.Login admin = admin();
+        Map<String, Object> body = with(event("BATTLE", "외부", at(1, 19), at(1, 22)), "applyMethod", "EXTERNAL");
+        body.put("externalUrl", "https://forms.example.com/a");
+        body.put("externalClosesAt", at(1, 12));
+        publish(admin, body);
+        mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(4)))
+                .andExpect(jsonPath("$.items[0].applyMethod").value("EXTERNAL"))
+                .andExpect(jsonPath("$.items[0].closesAt").value(at(1, 12)))
+                .andExpect(jsonPath("$.items[0].applyClosed").value(false))
+                .andExpect(jsonPath("$.items[0].minPrice").isEmpty());
     }
 
     @Test

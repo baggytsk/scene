@@ -48,5 +48,8 @@ export function ReportSheet({ title, ...rows }: { title: string; target: Reporta
   );
 }
 
-export const confirmBlock = (name?: string) =>
-  confirm(name ? `${name}님을 차단할까요?` : '이 회원을 차단할까요?', '이 회원의 글과 댓글이 보이지 않고, 이 회원은 내 글에 댓글을 쓸 수 없어요. 상대에게 알리지 않아요. 마이페이지의 차단 목록에서 풀 수 있어요.', '차단하기');
+/** 차단하기 전에 묻는 말 (confirm에 그대로 넘긴다) */
+export const blockQuestion = (name?: string) =>
+  [name ? `${name}님을 차단할까요?` : '이 회원을 차단할까요?', '이 회원의 글과 댓글이 보이지 않고, 이 회원은 내 글에 댓글을 쓸 수 없어요. 상대에게 알리지 않아요. 마이페이지의 차단 목록에서 풀 수 있어요.', '차단하기'] as const;
+
+export const confirmBlock = (name?: string) => confirm(...blockQuestion(name));

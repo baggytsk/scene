@@ -132,19 +132,27 @@ public class EventQueryService {
     /** 정상이면 닿지 않는 안전 칸 */
     static final int LIST_LIMIT = 300;
 
-    /** 목록 카드 */
+    /**
+     * 목록 카드.
+     *
+     * @param closesAt    신청 마감. 앱 신청은 {@code min(운영진 마감, 행사 시작)}(종류가 있을 때), 외부 신청은 적힌 마감. 모르면 비움
+     * @param applyClosed 신청 마감이 지났다
+     * @param minPrice    앱 신청의 가장 싼 종류 가격 ({@code maxPrice}는 가장 비싼 것). 종류가 없으면 비움
+     */
     public record EventCard(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
             Instant endsAt, Region region, String placeName, boolean paid, List<Genre> genres,
             @Nullable String posterThumbnailUrl, EventDetail.Host host,
-            EventDetail.@Nullable Source source) {
+            EventDetail.@Nullable Source source, ApplyMethod applyMethod, @Nullable Instant closesAt,
+            boolean applyClosed, @Nullable Integer minPrice, @Nullable Integer maxPrice) {
     }
 
     /**
      * @param truncated 300개를 넘어 잘렸다 (앱: 기간을 좁혀 다시)
      * @param nextDate  다음 창을 부를 서울 날짜: {@code to} 뒤에 시작하는 첫 행사의 시작일(같은 필터), 없으면 비움.
      *                  잘렸으면 마지막 항목의 시작일
+     * @param total     {@code from}부터 앞으로의 행사 수 (같은 필터, {@code to}에서 끊지 않음)
      */
-    public record EventList(List<EventCard> items, boolean truncated, @Nullable LocalDate nextDate) {
+    public record EventList(List<EventCard> items, boolean truncated, @Nullable LocalDate nextDate, int total) {
     }
 
     /** 고른 것이 없으면 모두. 같은 칸끼리는 '또는', 다른 칸은 '그리고' */
@@ -169,13 +177,23 @@ public class EventQueryService {
             SELECT e.id, e.public_id, e.status, e.kind, e.title, e.starts_at, e.ends_at, e.region,
                    e.place_name, e.paid, c.public_id AS club_public_id, c.name AS club_name,
                    u.nickname AS creator_nickname, e.host_name, e.source_checked_on, e.price_note, e.time_known,
-                   e.instagram_url, e.external_url,
+                   e.instagram_url, e.external_url, e.apply_method,
+                   CASE e.apply_method
+                       WHEN 'EXTERNAL' THEN e.external_closes_at
+                       WHEN 'IN_APP' THEN CASE WHEN t.min_price IS NOT NULL THEN LEAST(e.starts_at,
+                           (SELECT f.closes_at FROM event_application_forms f WHERE f.event_id = e.id)) END
+                   END AS closes_at,
+                   t.min_price, t.max_price,
                    (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
                     WHERE ep.event_id = e.id ORDER BY ep.position LIMIT 1) AS poster
             FROM events e
             LEFT JOIN clubs c ON c.id = e.host_club_id
             LEFT JOIN users u ON u.id = e.created_by_user_id AND e.host_club_id IS NULL
                              AND u.status IN ('ACTIVE', 'SUSPENDED')
+            LEFT JOIN LATERAL (SELECT min(tt.price) AS min_price, max(tt.price) AS max_price
+                               FROM event_ticket_types tt
+                               WHERE tt.event_id = e.id AND tt.deleted_at IS NULL
+                                 AND e.apply_method = 'IN_APP') t ON true
             """;
 
     /**
@@ -208,7 +226,13 @@ public class EventQueryService {
                         .optional()
                         .map(SceneTime::date)
                         .orElse(null);
-        return new EventList(items, truncated, nextDate);
+        int total = filtered(jdbc.sql("SELECT count(*) FROM events e WHERE " + PUBLIC_FILTER
+                        + " AND e.starts_at >= :earliest AND e.ends_at > :from"), filter)
+                .param("earliest", Timestamp.from(start.minus(EventService.MAX_LENGTH)))
+                .param("from", Timestamp.from(start))
+                .query(Integer.class)
+                .single();
+        return new EventList(items, truncated, nextDate, total);
     }
 
     static final int SEARCH_LIMIT = 50;
@@ -239,7 +263,9 @@ public class EventQueryService {
     private List<EventCard> cards(JdbcClient.StatementSpec spec) {
         record Card(long id, EventCard card) {
         }
+        Instant now = clock.instant();
         List<Card> rows = spec.query((rs, n) -> {
+            Instant closesAt = EventStore.nullableInstant(rs, "closes_at");
             UUID poster = rs.getObject("poster", UUID.class);
             UUID club = rs.getObject("club_public_id", UUID.class);
             CollectedSource source = EventStore.source(rs);
@@ -252,7 +278,10 @@ public class EventQueryService {
                     EventStore.instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
                     rs.getString("place_name"), rs.getBoolean("paid"), List.of(),
                     poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host,
-                    EventDetail.Source.of(source, rs.getString("instagram_url"), rs.getString("external_url"))));
+                    EventDetail.Source.of(source, rs.getString("instagram_url"), rs.getString("external_url")),
+                    ApplyMethod.valueOf(rs.getString("apply_method")), closesAt,
+                    closesAt != null && !now.isBefore(closesAt), rs.getObject("min_price", Integer.class),
+                    rs.getObject("max_price", Integer.class)));
         }).list();
         Map<Long, List<Genre>> genres = store.genres(rows.stream().map(Card::id).toList());
         return rows.stream()
@@ -260,7 +289,8 @@ public class EventQueryService {
                     EventCard e = c.card();
                     return new EventCard(e.eventId(), e.status(), e.kind(), e.title(), e.startsAt(), e.endsAt(),
                             e.region(), e.placeName(), e.paid(), genres.getOrDefault(c.id(), List.of()),
-                            e.posterThumbnailUrl(), e.host(), e.source());
+                            e.posterThumbnailUrl(), e.host(), e.source(), e.applyMethod(), e.closesAt(),
+                            e.applyClosed(), e.minPrice(), e.maxPrice());
                 })
                 .toList();
     }
