@@ -43,7 +43,7 @@ export default function Notifications() {
   }
 
   const open = (item: NotificationItem) => {
-    if (!item.target) {
+    if (!item.target || item.target.kind === 'NOTIFICATIONS') {
       notify('삭제된 내용입니다');
       return;
     }
@@ -94,6 +94,7 @@ function iconOf(kind: NotificationItem['type']): IconName {
   if (kind.startsWith('EVENT_')) return kind.includes('COMMENT') ? 'comment' : 'ticket';
   if (kind.startsWith('NOTICE_')) return 'megaphone';
   if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';
+  if (kind === 'REPORT_RECEIVED' || kind === 'CONTENT_REMOVED') return 'alert';
   return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' ? 'clock' : 'events';
 }
 

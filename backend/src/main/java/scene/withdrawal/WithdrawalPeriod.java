@@ -12,6 +12,9 @@ final class WithdrawalPeriod {
     /** 이 안에 다시 로그인하면 취소 */
     static final Duration GRACE = Duration.ofDays(30);
 
+    /** 아직 소유자인 회원: 끝나기 7일 전부터 날마다 서비스 관리자에게 다시 알린다 */
+    static final Duration REMIND_OWNER_AFTER = GRACE.minusDays(7);
+
     /** 카카오 연결 끊기가 계속 실패해도 신청 뒤 이만큼 지나면 끊기 없이 완료 (파기가 끝없이 밀리지 않게) */
     static final Duration UNLINK_GIVE_UP = GRACE.plusDays(3);
 

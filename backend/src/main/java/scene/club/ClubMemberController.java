@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.Nickname;
 import scene.user.ProfileText;
@@ -26,11 +28,15 @@ class ClubMemberController {
         this.members = members;
     }
 
-    /** 활동 부원 전체. 찾기 · 역할 거르기는 앱이 한다. 실명은 부원 · 역할 관리 권한자에게만 */
+    /**
+     * 활동 부원 전체. 찾기 · 역할 거르기는 앱이 한다. 실명은 부원 · 역할 관리 권한자에게만.
+     *
+     * @param invitable 예약에 함께하는 사람으로 넣을 수 있는 부원만 (나를 차단한 사람은 빠진다)
+     */
     @GetMapping("/clubs/{clubId}/members")
     MembershipQueryService.Items<ClubMemberService.Member> list(SceneAuthentication user,
-            @PathVariable UUID clubId) {
-        return members.members(clubId, user.userId());
+            @PathVariable UUID clubId, @RequestParam(defaultValue = "false") boolean invitable) {
+        return members.members(clubId, user.userId(), invitable);
     }
 
     /** 닉네임 · 소개는 통째로(비우면 전역 값). 사진은 {@code photoId}로 바꾸고 {@code removePhoto}로 뺀다. 둘 다 없으면 그대로 */
@@ -48,7 +54,7 @@ class ClubMemberController {
         members.delete(clubId, user.userId());
     }
 
-    record ClubProfileRequest(@Nullable @Nickname String nickname, @Nullable @Size(max = 30) String bio,
+    record ClubProfileRequest(@Nullable @Nickname @CleanText String nickname, @Nullable @Size(max = 30) @CleanText String bio,
             @Nullable UUID photoId, @Nullable Boolean removePhoto) {
 
         ClubProfileRequest {

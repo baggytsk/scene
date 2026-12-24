@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 
 /**
@@ -48,7 +49,7 @@ class MeController {
     record MeSettingsRequest(@NotNull Boolean pushEnabled) {
     }
 
-    record ProfileRequest(@NotNull @Nickname String nickname, @Nullable @Size(max = 30) String bio,
+    record ProfileRequest(@NotNull @Nickname @CleanText String nickname, @Nullable @Size(max = 30) @CleanText String bio,
             @Nullable UUID photoId) {
 
         ProfileRequest {

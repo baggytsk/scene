@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -73,7 +74,7 @@ class RecurringReservationController {
     }
 
     /** 요일 1(월) ~ 7(일), 시각은 서울 기준 시작 0~23 · 끝 1~24, 기간은 최대 6개월 */
-    record NewRecurrenceRequest(@NotNull UUID resourceId, @NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
+    record NewRecurrenceRequest(@NotNull UUID resourceId, @NotNull @CleanText @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
             @NotNull @Min(1) @Max(7) Integer weekday, @NotNull @Min(0) @Max(23) Integer startHour,
             @NotNull @Min(1) @Max(24) Integer endHour, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn,
             @Nullable UUID ownerId, @Nullable @Size(max = 30) Set<LocalDate> skipDates) {
@@ -87,7 +88,7 @@ class RecurringReservationController {
         }
     }
 
-    record RecurrenceUpdateRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
+    record RecurrenceUpdateRequest(@NotNull @CleanText @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
             @NotNull @Min(1) @Max(7) Integer weekday, @NotNull @Min(0) @Max(23) Integer startHour,
             @NotNull @Min(1) @Max(24) Integer endHour, @NotNull LocalDate endsOn, @NotNull UUID ownerId,
             @Nullable @Size(max = 30) Set<LocalDate> skipDates) {

@@ -4,11 +4,14 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.EnumSet;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 
 /**
  * 알림함에 알림 행을 쓴다. 상태를 바꾸는 트랜잭션 안에서 부르므로, 그 일이 되돌려지면 알림도 남지 않는다.
@@ -17,11 +20,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class NotificationWriter {
 
+    /** 받는 사람이 그 일을 한 사람을 차단했으면 보내지 않는 알림 */
+    private static final Set<NotificationType> FROM_PEOPLE = EnumSet.of(NotificationType.POST_COMMENTED,
+            NotificationType.COMMENT_REPLIED, NotificationType.EVENT_COMMENTED, NotificationType.EVENT_COMMENT_REPLIED);
+
     private final JdbcClient jdbc;
+    private final UserBlocks blocks;
     private final Clock clock;
 
-    NotificationWriter(JdbcClient jdbc, Clock clock) {
+    NotificationWriter(JdbcClient jdbc, UserBlocks blocks, Clock clock) {
         this.jdbc = jdbc;
+        this.blocks = blocks;
         this.clock = clock;
     }
 
@@ -49,7 +58,12 @@ public class NotificationWriter {
     private void insert(Collection<Long> recipients, NotificationType type, NotificationTarget target,
             @Nullable Long subjectUserId, @Nullable Long actorUserId, Instant basis, boolean read) {
         Timestamp now = Timestamp.from(clock.instant());
+        Set<Long> blockers = actorUserId != null && FROM_PEOPLE.contains(type)
+                ? blocks.blockersOf(actorUserId, recipients) : Set.of();
         for (Long recipient : recipients) {
+            if (blockers.contains(recipient)) {
+                continue;
+            }
             jdbc.sql("""
                             INSERT INTO notifications (user_id, type, target_type, target_id, actor_user_id, dedupe_key,
                                                        read_at, created_at)

@@ -11,6 +11,7 @@ import { EVENT_KINDS, manageStatus, priceLabel, seatsLabel } from '../../../even
 import { PhotoViewer } from '../../../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../../../event/ReviewBar';
 import { dDay, deviceIsNotSeoul, eventLabel, eventRangeLabel, monthDay, seoulDate } from '../../../reservation/seoul';
+import { ReportSheet } from '../../../report/ReportMenu';
 import { shareLink } from '../../../share/shareLink';
 import { Hero, InfoCards, RoundAction, type Info } from '../../../ui/blocks';
 import { Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, Note, Row, Screen, Text, confirm, goBackOr, notify } from '../../../ui/kit';
@@ -24,6 +25,7 @@ export default function EventScreen() {
   const like = useLikeEvent(eventId);
   const [viewing, setViewing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const toComments = () => router.push(`/events/${eventId}/comments`);
 
   if (event.isPending) return <Loading />;
@@ -68,7 +70,16 @@ export default function EventScreen() {
 
   return (
     <Screen footer={reviewing && review ? <ApproveBar event={e} review={review} onDone={done} onReject={() => setRejecting(true)} /> : <ApplyBar event={e} loggedIn={!!me.data} />}>
-      <Header title={reviewing ? '검수' : '행사 상세'} onBack={() => goBackOr('/events')} right={share ? <IconButton icon="share" name="공유" onPress={() => void shareLink(e.title, share)} /> : undefined} />
+      <Header
+        title={reviewing ? '검수' : '행사 상세'}
+        onBack={() => goBackOr('/events')}
+        right={
+          <View style={{ flexDirection: 'row' }}>
+            {share ? <IconButton icon="share" name="공유" onPress={() => void shareLink(e.title, share)} /> : null}
+            {isPublic && !reviewing && !e.manage ? <IconButton icon="more" name="더 보기" onPress={() => (me.data ? setReporting(true) : loginThenReturn(`/events/${eventId}`))} /> : null}
+          </View>
+        }
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: space.xxl }}>
         {!reviewing && e.manage && !isPublic ? (
           <Notice title={manageStatus(e.status, review)} sub={review?.status === 'REJECTED' && review.rejectReason ? `사유: ${review.rejectReason}` : undefined} />
@@ -98,6 +109,7 @@ export default function EventScreen() {
         ) : null}
         {isPublic && !reviewing ? <Comments event={e} loggedIn={!!me.data} onOpen={toComments} /> : null}
       </ScrollView>
+      {reporting ? <ReportSheet title="행사" target={{ type: 'EVENT', id: eventId }} onClose={() => setReporting(false)} /> : null}
       {viewing ? <PhotoViewer photos={e.posters} label={`${e.title} 포스터`} onClose={() => setViewing(false)} /> : null}
     </Screen>
   );
@@ -154,7 +166,7 @@ function Notes({ event: e }: { event: EventDetail }) {
 
 /** 첫 댓글 하나와 댓글 화면으로 가는 버튼 */
 function Comments({ event: e, loggedIn, onOpen }: { event: EventDetail; loggedIn: boolean; onOpen: () => void }) {
-  const first = useEventComments(e.eventId, e.commentCount > 0).data?.items?.find((c) => !c.deleted);
+  const first = useEventComments(e.eventId, e.commentCount > 0).data?.items?.find((c) => !c.deleted && !c.blocked);
   const canWrite = loggedIn && e.status === 'PUBLISHED';
   if (!e.commentCount) {
     return canWrite ? (

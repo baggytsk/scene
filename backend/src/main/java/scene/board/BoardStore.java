@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import scene.block.UserBlocks;
 import scene.club.ClubPermission;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
@@ -42,14 +43,18 @@ class BoardStore {
                    u.public_id AS author_public_id, coalesce(m.nickname, u.nickname) AS author_nickname,
                    r.name AS author_role,
                    (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
-                   (SELECT count(*) FROM post_comments pc WHERE pc.post_id = p.id AND pc.deleted_at IS NULL)
+                   (SELECT count(*) FROM post_comments pc WHERE pc.post_id = p.id AND pc.deleted_at IS NULL
+                                                        AND NOT {blockedComment})
                        AS comment_count,
                    EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = :viewer) AS liked
             FROM posts p
             JOIN club_memberships m ON m.club_id = p.club_id AND m.user_id = p.author_user_id
             JOIN users u ON u.id = p.author_user_id
             LEFT JOIN club_roles r ON r.id = m.role_id
-            """;
+            """.replace("{blockedComment}", UserBlocks.blockedByViewer("pc.author_user_id"));
+
+    /** {@code :viewer}가 차단한 사람의 자유 글이 아님. 공지는 운영 정보라 차단해도 보인다 */
+    static final String VISIBLE = "(p.kind = 'NOTICE' OR NOT " + UserBlocks.blockedByViewer("p.author_user_id") + ")";
 
     private final JdbcClient jdbc;
     private final PhotoService photos;
@@ -136,15 +141,20 @@ class BoardStore {
                 .orElseThrow(() -> new SceneException(ErrorCode.POST_NOT_FOUND));
     }
 
-    /** 댓글을 다는 글 {@code FOR SHARE} (지우기와 겹치게). 글 ID와 작성자 */
-    long[] sharePost(long clubId, UUID postPublicId) {
+    /** 댓글을 다는 글 */
+    record SharedPost(long id, long authorId, boolean notice) {
+    }
+
+    /** 댓글을 다는 글 {@code FOR SHARE} (지우기와 겹치게) */
+    SharedPost sharePost(long clubId, UUID postPublicId) {
         return jdbc.sql("""
-                        SELECT id, author_user_id FROM posts
+                        SELECT id, author_user_id, kind = 'NOTICE' AS notice FROM posts
                         WHERE club_id = :club AND public_id = :post AND deleted_at IS NULL FOR SHARE
                         """)
                 .param("club", clubId)
                 .param("post", postPublicId)
-                .query((rs, n) -> new long[] {rs.getLong("id"), rs.getLong("author_user_id")})
+                .query((rs, n) -> new SharedPost(rs.getLong("id"), rs.getLong("author_user_id"),
+                        rs.getBoolean("notice")))
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.POST_NOT_FOUND));
     }
@@ -232,7 +242,7 @@ class BoardStore {
 
     PostDetail detail(long clubId, UUID postPublicId, long viewer) {
         return jdbc.sql(POST_SELECT.replace("{body}", "p.body")
-                        + " WHERE p.club_id = :club AND p.public_id = :post AND p.deleted_at IS NULL")
+                        + " WHERE p.club_id = :club AND p.public_id = :post AND p.deleted_at IS NULL AND " + VISIBLE)
                 .param("viewer", viewer)
                 .param("club", clubId)
                 .param("post", postPublicId)
@@ -296,9 +306,14 @@ class BoardStore {
         }
     }
 
+    /** 글에 붙은 사진 (순서대로) */
+    List<Long> photoIds(long postId) {
+        return attached(postId).stream().map(Attached::id).toList();
+    }
+
     /** 지운 글의 사진. 행은 기록으로 남긴다 */
     void discardPhotos(long postId) {
-        photos.discardPostPhotos(postId, attached(postId).stream().map(Attached::id).toList());
+        photos.discardPostPhotos(postId, photoIds(postId));
     }
 
     static PostAuthor author(ResultSet rs) throws SQLException {

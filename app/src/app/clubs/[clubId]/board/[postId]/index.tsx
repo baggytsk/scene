@@ -7,9 +7,10 @@ import type { components } from '../../../../../api/schema';
 import { useMe } from '../../../../../auth/session';
 import { usePost, usePostActions, usePostCommentActions, usePostComments, type PostDetail } from '../../../../../board/api';
 import { authorName, isGone, scheduleLabel } from '../../../../../board/labels';
+import { ReportRows, ReportSheet, type Reportable } from '../../../../../report/ReportMenu';
 import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
-import { CommentInput, CommentList, type CommentItem } from '../../../../../comment/CommentList';
+import { CommentInput, CommentList, commentTarget, type CommentItem } from '../../../../../comment/CommentList';
 import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Row, Screen, Sheet, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
 import { color, size, space, type } from '../../../../../ui/tokens';
 
@@ -27,6 +28,7 @@ export default function PostScreen() {
   const [sent, setSent] = useState(0);
   const failedPhotos = useRef(new Set<string>());
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState<CommentItem | null>(null);
   const board = `/clubs/${clubId}/board` as const;
 
   if (blocked) return blocked;
@@ -62,10 +64,13 @@ export default function PostScreen() {
     commentId: c.commentId,
     body: c.body,
     name: c.author ? authorName(c.author) : undefined,
+    authorId: c.author?.userId,
+    mine: !!myId && c.author?.userId === myId,
     removable: canNotice || (!!myId && c.author?.userId === myId),
     tag: c.author?.roleName,
     createdAt: c.createdAt,
     deleted: c.deleted,
+    blocked: c.blocked,
     likeCount: c.likeCount,
     likedByMe: c.likedByMe,
     replies: c.replies.map(toItem),
@@ -87,7 +92,7 @@ export default function PostScreen() {
       <Header
         title={p.kind === 'NOTICE' ? '공지' : '글'}
         onBack={() => goBackOr(board)}
-        right={actions.edit || actions.pin || actions.remove ? <IconButton icon="more" name="더 보기" onPress={() => setMenu(true)} /> : undefined}
+        right={<IconButton icon="more" name="더 보기" onPress={() => setMenu(true)} />}
       />
       <CommentList
         sent={sent}
@@ -102,7 +107,9 @@ export default function PostScreen() {
           if (replyTo?.commentId === c.commentId) setReplyTo(null);
           remove.mutate(c.commentId, { onError: fail });
         }}
+        onReport={setReporting}
       />
+      {reporting ? <ReportSheet title="댓글" target={commentTarget(reporting, 'POST_COMMENT')} onClose={() => setReporting(null)} /> : null}
       {menu ? <PostMenu clubId={clubId} post={p} mine={mine} actions={actions} onClose={() => setMenu(false)} /> : null}
     </Screen>
   );
@@ -145,7 +152,7 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
   );
 }
 
-/** 고치기 · 고정 · 지우기. 실패하면 시트를 닫지 않는다 */
+/** 고치기 · 고정 · 지우기 · 신고 · 차단. 실패하면 시트를 닫지 않는다 */
 function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string; post: PostDetail; mine: boolean; actions: { edit: boolean; pin: boolean; remove: boolean }; onClose: () => void }) {
   const { pin, remove } = usePostActions(clubId, p.postId);
   const doRemove = async () => {
@@ -159,8 +166,11 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
       },
     });
   };
+  const target: Reportable = { type: 'POST', id: p.postId, author: p.author.userId ? { userId: p.author.userId, name: authorName(p.author) } : undefined };
+  // 차단하면 자유 글은 볼 수 없게 되고 공지는 그대로 보인다
+  const blocked = () => (p.kind === 'NOTICE' ? undefined : goBackOr(`/clubs/${clubId}/board`));
   return (
-    <Sheet title="글 관리" onClose={onClose}>
+    <Sheet title={p.kind === 'NOTICE' ? '공지' : '글'} onClose={onClose}>
       <View>
         {actions.edit ? (
           <Row
@@ -174,6 +184,7 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
         {actions.pin ? <Row title={p.pinned ? '공지 고정 해제하기' : '공지 고정하기'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
         {actions.remove ? <Row title="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
       </View>
+      {mine ? null : <ReportRows target={target} onClose={onClose} onBlocked={blocked} />}
       <Button variant="plain" label="닫기" onPress={onClose} />
     </Sheet>
   );

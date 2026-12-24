@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import scene.block.UserBlocks;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 
@@ -20,6 +21,7 @@ class BoardQueries {
     private static final String COMMENT_SELECT = """
             SELECT pc.id, pc.public_id, pc.parent_comment_id, pc.body, pc.created_at,
                    pc.deleted_at IS NOT NULL AS deleted,
+                   {blocked} AS blocked,
                    m.status = 'ACTIVE' AND u.status IN ('ACTIVE', 'SUSPENDED') AS author_active,
                    u.public_id AS author_public_id, coalesce(m.nickname, u.nickname) AS author_nickname,
                    r.name AS author_role,
@@ -30,7 +32,7 @@ class BoardQueries {
             JOIN club_memberships m ON m.club_id = pc.club_id AND m.user_id = pc.author_user_id
             JOIN users u ON u.id = pc.author_user_id
             LEFT JOIN club_roles r ON r.id = m.role_id
-            """;
+            """.replace("{blocked}", UserBlocks.blockedByViewer("pc.author_user_id"));
 
     private final JdbcClient jdbc;
 
@@ -56,19 +58,19 @@ class BoardQueries {
         for (Row row : rows) {
             if (row.parentId() == null) {
                 tops.put(row.id(), row);
-            } else if (!row.view().deleted()) {
+            } else if (!row.view().deleted() && !row.view().blocked()) {
                 replies.computeIfAbsent(row.parentId(), k -> new ArrayList<>()).add(row.view());
             }
         }
         List<CommentView> result = new ArrayList<>();
         for (Row top : tops.values()) {
             List<CommentView> mine = replies.getOrDefault(top.id(), List.of());
-            if (top.view().deleted() && mine.isEmpty()) {
+            if ((top.view().deleted() || top.view().blocked()) && mine.isEmpty()) {
                 continue;
             }
             CommentView v = top.view();
             result.add(new CommentView(v.commentId(), v.body(), v.author(), v.createdAt(), v.deleted(),
-                    v.likeCount(), v.likedByMe(), mine));
+                    v.blocked(), v.likeCount(), v.likedByMe(), mine));
         }
         return result;
     }
@@ -99,8 +101,10 @@ class BoardQueries {
 
     private static CommentView view(ResultSet rs) throws SQLException {
         boolean deleted = rs.getBoolean("deleted");
-        return new CommentView(rs.getObject("public_id", UUID.class), deleted ? null : rs.getString("body"),
-                deleted ? null : BoardStore.author(rs), rs.getTimestamp("created_at").toInstant(), deleted,
+        boolean blocked = rs.getBoolean("blocked");
+        boolean hidden = deleted || blocked;
+        return new CommentView(rs.getObject("public_id", UUID.class), hidden ? null : rs.getString("body"),
+                hidden ? null : BoardStore.author(rs), rs.getTimestamp("created_at").toInstant(), deleted, blocked,
                 rs.getLong("like_count"), rs.getBoolean("liked"), List.of());
     }
 }

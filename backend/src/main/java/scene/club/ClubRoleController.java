@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -102,7 +103,7 @@ class ClubRoleController {
     }
 
     /** 이름은 NFC · 앞뒤 공백 정리 뒤 1~20자(코드 포인트), 제어 문자 없음. 권한은 Set이라 겹치면 하나로 */
-    record RoleRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,20}") String name,
+    record RoleRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,20}") @CleanText String name,
             @NotNull Set<ClubPermission> permissions) {
 
         RoleRequest {

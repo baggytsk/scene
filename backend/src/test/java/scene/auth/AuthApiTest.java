@@ -382,6 +382,22 @@ class AuthApiTest {
         assertThat(revokeReason(web)).isEqualTo("LOGOUT");
     }
 
+    @Test
+    void 끊긴_웹_세션의_쿠키는_401과_함께_지워_둘러보기로_돌아간다() throws Exception {
+        TestTokens.Login web = testTokens.login(UserStatus.ACTIVE, ClientType.WEB);
+        Cookie access = new Cookie(AuthCookies.ACCESS, web.accessToken());
+        mockMvc.perform(post("/auth/logout")
+                .cookie(new Cookie(AuthCookies.REFRESH, web.refreshToken()))
+                .header(HttpHeaders.ORIGIN, WEB)).andExpect(status().isNoContent());
+
+        MvcResult result = mockMvc.perform(get("/clubs").cookie(access)).andExpect(status().isUnauthorized())
+                .andReturn();
+
+        List<String> cookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
+        assertThat(cookie(cookies, AuthCookies.ACCESS)).contains("Path=/;", "Max-Age=0");
+        assertThat(cookie(cookies, AuthCookies.REFRESH)).contains("Path=/auth;", "Max-Age=0");
+    }
+
     // ── 카카오 키가 없을 때 ──
 
     @Test

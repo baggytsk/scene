@@ -195,6 +195,16 @@ public class PhotoService {
                 .update();
     }
 
+    /** 이 회원의 프로필 사진 전부 (전체 · 동아리별). 탈퇴 완료 · 신고 처리 */
+    public void discardProfilePhotos(long userId) {
+        jdbc.sql("""
+                        UPDATE photos SET status = 'DELETED'
+                        WHERE owner_user_id = :user AND purpose IN ('USER_PROFILE', 'MEMBER_PROFILE') AND status = 'IN_USE'
+                        """)
+                .param("user", userId)
+                .update();
+    }
+
     /** 붙인 사진의 공개 ID (주소를 만들 때) */
     public UUID publicIdOf(long photoId) {
         return photos.findById(photoId).map(Photo::publicId).orElseThrow();

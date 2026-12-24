@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { appleWithdrawalCode } from '../../auth/AppleLogin';
+import { useMe } from '../../auth/session';
 import { APPLE_USER_KEY, clearTokens, isWeb } from '../../auth/tokens';
 import { useWithdraw, useWithdrawalPreview } from '../../auth/withdrawal';
 import { queryClient } from '../../queryClient';
@@ -15,6 +16,7 @@ import { space } from '../../ui/tokens';
 /** 회원 탈퇴. 소유자인 동아리가 있으면 먼저 넘기거나 지우게 한다 */
 export default function Withdraw() {
   const preview = useWithdrawalPreview();
+  const suspended = useMe().data?.status === 'SUSPENDED';
   const withdraw = useWithdraw();
   const [deletePosts, setDeletePosts] = useState(false);
   const [club, setClub] = useState<{ clubId: string; name: string }>();
@@ -72,7 +74,8 @@ export default function Withdraw() {
     }
   };
 
-  if (ownedClubs.length) {
+  // 정지된 회원은 직접 넘길 수 없어 막지 않는다 (서비스 관리자가 새 소유자를 정한다)
+  if (ownedClubs.length && !suspended) {
     return (
       <Screen>
         <Header title="회원 탈퇴" />
@@ -127,6 +130,7 @@ export default function Withdraw() {
           <RadioCard title="이름 없이 남기기" sub="글은 남고 작성자는 보이지 않아요" on={!deletePosts} onPress={() => setDeletePosts(false)} />
           <RadioCard title="모두 지우기" sub="글, 댓글, 사진, 지난 개인 행사까지 계정과 함께 지워요" on={deletePosts} onPress={() => setDeletePosts(true)} />
         </View>
+        {ownedClubs.length ? <Note>{`${ownedClubs.map((c) => c.name).join(', ')}의 소유자는 다른 부원에게 넘어가요. 부원이 나뿐이면 동아리도 지워져요.`}</Note> : null}
         {apple ? <Note>탈퇴하기를 누르면 Apple 확인 창이 떠요. SCENE과 Apple 계정의 연결을 끊는 데 써요.</Note> : null}
         <ErrorText>{error}</ErrorText>
       </ScrollView>

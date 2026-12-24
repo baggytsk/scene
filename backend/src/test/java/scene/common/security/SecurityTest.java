@@ -211,8 +211,9 @@ class SecurityTest {
 
     @Test
     @WithSceneUser(status = UserStatus.SUSPENDED)
-    void 정지_회원은_탈퇴_신청에서_403_ACCOUNT_SUSPENDED() throws Exception {
-        expectProblem(mockMvc.perform(get("/me/withdrawal")), 403, "ACCOUNT_SUSPENDED");
+    void 정지_회원은_탈퇴는_할_수_있고_나머지는_403_ACCOUNT_SUSPENDED() throws Exception {
+        mockMvc.perform(get("/me/withdrawal")).andExpect(status().isOk());
+        expectProblem(mockMvc.perform(get("/me/blocks")), 403, "ACCOUNT_SUSPENDED");
     }
 
     // ── 메서드 검사 ──

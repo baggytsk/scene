@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 import scene.user.RealName;
@@ -129,7 +130,7 @@ class EventApplicationController {
     }
 
     record TicketRequest(@Nullable UUID ticketId,
-            @NotBlank @Size(max = 30) @Pattern(regexp = EventController.LINE) String name,
+            @NotBlank @Size(max = 30) @Pattern(regexp = EventController.LINE) @CleanText String name,
             @NotNull @Min(0) @Max(10_000_000) Integer price, @Nullable @Min(1) @Max(100_000) Integer capacity) {
 
         TicketRequest {
@@ -138,9 +139,9 @@ class EventApplicationController {
     }
 
     record QuestionRequest(@Nullable UUID questionId,
-            @NotBlank @Size(max = 100) @Pattern(regexp = EventController.LINE) String label,
+            @NotBlank @Size(max = 100) @Pattern(regexp = EventController.LINE) @CleanText String label,
             @NotNull ApplicationForm.QuestionKind kind,
-            @Nullable List<@NotBlank @Size(max = 50) @Pattern(regexp = EventController.LINE) String> options,
+            @Nullable @CleanText List<@NotBlank @Size(max = 50) @Pattern(regexp = EventController.LINE) String> options,
             @NotNull Boolean required) {
 
         QuestionRequest {

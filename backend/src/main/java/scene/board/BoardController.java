@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -164,8 +165,8 @@ class BoardController {
 
     /** 제목 1~100자 · 본문 1~5000자 (앞뒤 공백을 지운 뒤). 제목에 줄바꿈 같은 제어 문자는 안 됨 */
     record NewPostRequest(@NotNull PostKind kind,
-            @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") String title,
-            @NotNull @Size(min = 1, max = 5000) String body,
+            @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") @CleanText String title,
+            @NotNull @Size(min = 1, max = 5000) @CleanText String body,
             @Nullable Boolean pinned,
             @Nullable @Valid ScheduleRequest schedule,
             @Nullable @Size(max = 10) @UniqueElements List<@NotNull UUID> photoIds) {
@@ -178,8 +179,8 @@ class BoardController {
 
     /** {@code photoIds}를 안 보내면 사진은 그대로, 빈 목록이면 모두 뺀다 */
     record PostEditRequest(
-            @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") String title,
-            @NotNull @Size(min = 1, max = 5000) String body,
+            @NotNull @jakarta.validation.constraints.Pattern(regexp = "[^\\p{Cntrl}]{1,100}") @CleanText String title,
+            @NotNull @Size(min = 1, max = 5000) @CleanText String body,
             @Nullable @Valid ScheduleRequest schedule,
             @Nullable @Size(max = 10) @UniqueElements List<@NotNull UUID> photoIds) {
 
@@ -194,7 +195,7 @@ class BoardController {
      * (12/20~12/22 = 12/20T00:00+09:00 ~ 12/23T00:00+09:00)
      */
     record ScheduleRequest(boolean allDay, @NotNull Instant startsAt, @Nullable Instant endsAt,
-            @Nullable @Size(max = 50) String place) {
+            @Nullable @Size(max = 50) @CleanText String place) {
 
         ScheduleRequest {
             place = ProfileText.clean(place);
@@ -202,7 +203,7 @@ class BoardController {
     }
 
     /** 1~1000자 */
-    record CommentRequest(@NotNull @Size(min = 1, max = 1000) String body, @Nullable UUID parentId) {
+    record CommentRequest(@NotNull @Size(min = 1, max = 1000) @CleanText String body, @Nullable UUID parentId) {
 
         CommentRequest {
             body = ProfileText.clean(body);

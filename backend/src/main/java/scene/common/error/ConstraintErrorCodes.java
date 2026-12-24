@@ -186,7 +186,18 @@ public final class ConstraintErrorCodes {
             "event_applications_event_fkey", "event_applications_ticket_fkey", "event_applications_user_fkey",
             "event_applications_status_check", "event_applications_cancel_check", "event_applications_price_check",
             "event_applications_answers_check",
-            "event_roster_exports_pkey", "event_roster_exports_event_fkey", "event_roster_exports_user_fkey");
+            "event_roster_exports_pkey", "event_roster_exports_event_fkey", "event_roster_exports_user_fkey",
+            // 차단 (V25): ON CONFLICT DO NOTHING으로 쓰고 나 자신은 서비스가 먼저 막는다
+            "user_blocks_pkey", "user_blocks_blocker_fkey", "user_blocks_blocked_fkey", "user_blocks_self_check",
+            // 신고 · 이용 정지 (V25): 겹친 신고는 ON CONFLICT DO NOTHING, 정지는 회원 행을 잠근 뒤 확인한다
+            "reports_pkey", "reports_public_id_key", "reports_public_id_v7_check", "reports_reporter_fkey",
+            "reports_target_user_fkey", "reports_club_fkey", "reports_handled_by_fkey", "reports_target_type_check",
+            "reports_reason_check", "reports_detail_check", "reports_status_check", "reports_handled_check",
+            "reports_one_open_idx",
+            "user_suspensions_pkey", "user_suspensions_public_id_key", "user_suspensions_public_id_v7_check",
+            "user_suspensions_user_fkey", "user_suspensions_report_fkey", "user_suspensions_suspended_by_fkey",
+            "user_suspensions_lifted_by_fkey", "user_suspensions_reason_check", "user_suspensions_period_check",
+            "user_suspensions_lifted_check", "user_suspensions_one_open_idx");
 
     /** 유일 · 외래 키 · CHECK · 배타 제약 위반 (SQLState 23xxx 중 제약 이름이 있는 것) */
     private static final Set<String> CONSTRAINT_STATES = Set.of("23505", "23503", "23514", "23P01");

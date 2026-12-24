@@ -24,6 +24,12 @@ export function hrefOf(target: Target | null | undefined): Href {
   if (target.kind === 'ADMIN_REVIEWS') {
     return '/admin/reviews';
   }
+  if (target.kind === 'ADMIN_REPORTS') {
+    return '/admin/reports';
+  }
+  if (target.kind === 'TERMS') {
+    return '/me/policies';
+  }
   if (!target.clubId) {
     return '/notifications';
   }

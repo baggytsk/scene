@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.common.moderation.CleanText;
 import scene.common.security.AuthCookies;
 import scene.user.Nickname;
 import scene.user.ProfileText;
@@ -70,8 +71,8 @@ class SignupController {
     }
 
     record SignupRequest(@Nullable String signupToken, @NotNull @Size(max = 10) List<@NotNull Agreement> agreements,
-            @NotNull @Nickname String nickname, @Nullable @RealName String realName,
-            @Nullable @Size(max = 30) String bio) {
+            @NotNull @Nickname @CleanText String nickname, @Nullable @RealName String realName,
+            @Nullable @Size(max = 30) @CleanText String bio) {
 
         SignupRequest {
             nickname = ProfileText.clean(nickname);

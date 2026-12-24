@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubMember;
 import scene.club.RequiresClubPermission;
@@ -40,12 +41,15 @@ public class ReservationService {
 
     private final ReservationStore store;
     private final ReservationReturnService returns;
+    private final UserBlocks blocks;
     private final JdbcClient jdbc;
     private final Clock clock;
 
-    ReservationService(ReservationStore store, ReservationReturnService returns, JdbcClient jdbc, Clock clock) {
+    ReservationService(ReservationStore store, ReservationReturnService returns, UserBlocks blocks, JdbcClient jdbc,
+            Clock clock) {
         this.store = store;
         this.returns = returns;
+        this.blocks = blocks;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -97,6 +101,10 @@ public class ReservationService {
         long ownerId = input.ownerId() == null ? userId : store.userIds(Set.of(input.ownerId())).get(input.ownerId());
         Set<Long> participants = new HashSet<>(store.userIds(input.participantIds()).values());
         participants.remove(ownerId);
+        if (!blocks.blockersOf(userId, participants).isEmpty()) {
+            // 고르는 목록에 나오지 않는 사람: 부원이 아닌 것과 같은 답
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
         Set<Long> people = new HashSet<>(participants);
         people.add(ownerId);
         // 멤버십 → 공간 순서 (나가기 · 강퇴와 같은 순서)

@@ -2,6 +2,10 @@ package scene.notification;
 
 /** 알림 종류 (FN-6). 앱이 종류 + 대상으로 문구와 이동할 화면을 정한다. 기능마다 더한다 */
 public enum NotificationType {
+    /** 소유자가 탈퇴해 동아리를 넘겨받음 → 새 소유자 */
+    CLUB_OWNER_ASSIGNED,
+    /** 정지된 소유자가 탈퇴를 신청함: 소유자를 바꿔야 함 → 서비스 관리자 */
+    CLUB_OWNER_WITHDRAWING,
     /** 가입 신청이 들어옴 → 부원 · 역할 관리 권한자 */
     CLUB_APPLIED,
     /** 가입 승인 → 신청자 */
@@ -59,5 +63,9 @@ public enum NotificationType {
     /** 행사 취소 → 신청 중인 사람 */
     EVENT_CANCELED,
     /** 행사 일시 · 장소가 바뀜 (수정본 승인 · 서비스 관리자 직접 수정) → 신청 중인 사람 */
-    EVENT_CHANGED
+    EVENT_CHANGED,
+    /** 신고가 들어옴 (같은 대상에 기다리는 신고가 없을 때) → 서비스 관리자 */
+    REPORT_RECEIVED,
+    /** 신고를 처리하며 내용을 지움 → 작성자 */
+    CONTENT_REMOVED
 }

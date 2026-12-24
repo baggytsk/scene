@@ -9,6 +9,119 @@
     "description" : "Generated server url"
   } ],
   "paths" : {
+    "/admin/reports" : {
+      "get" : {
+        "operationId" : "listReports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "DONE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/admin/reports/{reportId}" : {
+      "get" : {
+        "operationId" : "reportDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reportId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/admin/reports/{reportId}/dismiss" : {
+      "post" : {
+        "operationId" : "dismissReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reportId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/admin/reports/{reportId}/resolve" : {
+      "post" : {
+        "operationId" : "resolveReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "reportId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportResolveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
     "/admin/reviews" : {
       "get" : {
         "operationId" : "list_6",
@@ -103,6 +216,26 @@
           }
         },
         "tags" : [ "admin-review-controller" ]
+      }
+    },
+    "/admin/suspensions/{suspensionId}" : {
+      "delete" : {
+        "operationId" : "liftSuspension",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "suspensionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
       }
     },
     "/auth/app/exchange" : {
@@ -815,6 +948,14 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "invitable",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         } ],
         "responses" : {
@@ -3187,6 +3328,62 @@
         "tags" : [ "event-application-controller" ]
       }
     },
+    "/me/blocks" : {
+      "get" : {
+        "operationId" : "blocks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlockedUsers"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "block-controller" ]
+      }
+    },
+    "/me/blocks/{userId}" : {
+      "delete" : {
+        "operationId" : "unblock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "block-controller" ]
+      },
+      "put" : {
+        "operationId" : "block",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "block-controller" ]
+      }
+    },
     "/me/clubs" : {
       "get" : {
         "operationId" : "myClubs",
@@ -3543,6 +3740,27 @@
         "tags" : [ "photo-controller" ]
       }
     },
+    "/reports" : {
+      "post" : {
+        "operationId" : "report",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "report-controller" ]
+      }
+    },
     "/schools" : {
       "get" : {
         "operationId" : "search_1",
@@ -3895,6 +4113,38 @@
         },
         "required" : [ "endsAt", "startsAt" ]
       },
+      "BlockedUser" : {
+        "type" : "object",
+        "properties" : {
+          "blockedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "blockedAt", "userId" ]
+      },
+      "BlockedUsers" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlockedUser"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
       "Change" : {
         "type" : "object",
         "properties" : {
@@ -4095,6 +4345,9 @@
           "author" : {
             "$ref" : "#/components/schemas/PostAuthor"
           },
+          "blocked" : {
+            "type" : "boolean"
+          },
           "body" : {
             "type" : "string"
           },
@@ -4123,7 +4376,7 @@
             }
           }
         },
-        "required" : [ "commentId", "createdAt", "deleted", "likeCount", "likedByMe", "replies" ]
+        "required" : [ "blocked", "commentId", "createdAt", "deleted", "likeCount", "likedByMe", "replies" ]
       },
       "Comments" : {
         "type" : "object",
@@ -4492,6 +4745,9 @@
           "author" : {
             "$ref" : "#/components/schemas/Author"
           },
+          "blocked" : {
+            "type" : "boolean"
+          },
           "body" : {
             "type" : "string"
           },
@@ -4520,7 +4776,7 @@
             }
           }
         },
-        "required" : [ "commentId", "createdAt", "deleted", "likeCount", "likedByMe", "replies" ]
+        "required" : [ "blocked", "commentId", "createdAt", "deleted", "likeCount", "likedByMe", "replies" ]
       },
       "EventComments" : {
         "type" : "object",
@@ -4809,6 +5065,22 @@
         },
         "required" : [ "collectAffiliation", "collectContact", "questions", "tickets", "version" ]
       },
+      "Handling" : {
+        "type" : "object",
+        "properties" : {
+          "contentRemoved" : {
+            "type" : "boolean"
+          },
+          "handledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handler" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "contentRemoved", "handledAt" ]
+      },
       "HistoryPageMemberRecord" : {
         "type" : "object",
         "properties" : {
@@ -5052,6 +5324,9 @@
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
+          },
+          "suspension" : {
+            "$ref" : "#/components/schemas/Suspension"
           }
         },
         "required" : [ "createdAt", "nickname", "publicId", "pushEnabled", "realNameEditable", "serviceAdmin", "status" ]
@@ -5468,7 +5743,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED" ]
+            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -5486,7 +5761,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS" ]
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "TERMS", "NOTIFICATIONS" ]
           },
           "postId" : {
             "type" : "string",
@@ -5556,6 +5831,35 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "PastSuspension" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fromThisReport" : {
+            "type" : "boolean"
+          },
+          "liftedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "SEXUAL", "IMPERSONATION", "PRIVACY", "FRAUD", "OTHER" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "suspensionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "fromThisReport", "reason", "startsAt", "suspensionId" ]
       },
       "Person" : {
         "type" : "object",
@@ -6073,6 +6377,197 @@
             "minLength" : 0
           }
         }
+      },
+      "ReportAuthor" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          },
+          "recentHandled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serviceAdmin" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
+          },
+          "suspensions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PastSuspension"
+            }
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "recentHandled", "serviceAdmin", "status", "suspensions" ]
+      },
+      "ReportDetail" : {
+        "type" : "object",
+        "properties" : {
+          "author" : {
+            "$ref" : "#/components/schemas/ReportAuthor"
+          },
+          "clubName" : {
+            "type" : "string"
+          },
+          "contentState" : {
+            "type" : "string",
+            "enum" : [ "SAME", "CHANGED", "REMOVED" ]
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportEntry"
+            }
+          },
+          "handling" : {
+            "$ref" : "#/components/schemas/Handling"
+          },
+          "reportId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "RESOLVED", "DISMISSED" ]
+          },
+          "targetType" : {
+            "type" : "string",
+            "enum" : [ "POST", "POST_COMMENT", "EVENT", "EVENT_COMMENT", "CLUB", "USER" ]
+          }
+        },
+        "required" : [ "author", "contentState", "entries", "reportId", "status", "targetType" ]
+      },
+      "ReportEntry" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "photos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "SEXUAL", "IMPERSONATION", "PRIVACY", "FRAUD", "OTHER" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "photos", "reason", "text" ]
+      },
+      "ReportItem" : {
+        "type" : "object",
+        "properties" : {
+          "authorNickname" : {
+            "type" : "string"
+          },
+          "clubName" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "preview" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "SEXUAL", "IMPERSONATION", "PRIVACY", "FRAUD", "OTHER" ]
+          },
+          "reportId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "RESOLVED", "DISMISSED" ]
+          },
+          "targetType" : {
+            "type" : "string",
+            "enum" : [ "POST", "POST_COMMENT", "EVENT", "EVENT_COMMENT", "CLUB", "USER" ]
+          }
+        },
+        "required" : [ "count", "createdAt", "preview", "reason", "reportId", "status", "targetType" ]
+      },
+      "ReportPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "detail" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "SEXUAL", "IMPERSONATION", "PRIVACY", "FRAUD", "OTHER" ]
+          },
+          "targetId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "targetType" : {
+            "type" : "string",
+            "enum" : [ "POST", "POST_COMMENT", "EVENT", "EVENT_COMMENT", "CLUB", "USER" ]
+          }
+        },
+        "required" : [ "reason", "targetId", "targetType" ]
+      },
+      "ReportResolveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "removeContent" : {
+            "type" : "boolean"
+          },
+          "suspension" : {
+            "type" : "string",
+            "enum" : [ "DAYS_7", "DAYS_30", "PERMANENT" ]
+          }
+        },
+        "required" : [ "removeContent" ]
       },
       "ReservationDetail" : {
         "type" : "object",
@@ -6772,6 +7267,24 @@
           }
         },
         "required" : [ "signupToken", "signupTokenExpiresAt" ]
+      },
+      "Suspension" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "SEXUAL", "IMPERSONATION", "PRIVACY", "FRAUD", "OTHER" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "reason", "startsAt" ]
       },
       "TermsItem" : {
         "type" : "object",

@@ -65,7 +65,13 @@ public class NotificationContents {
             /** 행사 하나 */
             EVENT,
             /** 서비스 관리자의 검수 대기 목록 */
-            ADMIN_REVIEWS
+            ADMIN_REVIEWS,
+            /** 서비스 관리자의 신고 처리 목록 */
+            ADMIN_REPORTS,
+            /** 약관 보기 */
+            TERMS,
+            /** 이동할 내용은 없지만 푸시로 알려야 하는 것 (지워진 내용). 앱은 알림함을 연다 */
+            NOTIFICATIONS
         }
     }
 
@@ -84,6 +90,7 @@ public class NotificationContents {
         Map<Long, PostRow> posts = posts(ids(sources, NotificationTarget.Kind.POST));
         Map<Long, ReviewRow> reviews = reviews(ids(sources, NotificationTarget.Kind.EVENT_REVIEW));
         Map<Long, EventRow> events = events(ids(sources, NotificationTarget.Kind.EVENT));
+        Map<Long, String> reports = reports(ids(sources, NotificationTarget.Kind.REPORT));
         Map<Long, String> actors = nicknames(sources.stream().map(Source::actorUserId)
                 .filter(id -> id != null).toList());
         Map<String, String> clubNicknames = clubNicknames(sources, posts);
@@ -97,6 +104,7 @@ public class NotificationContents {
                 case POST -> post(source, posts.get(source.targetId()), actors, clubNicknames);
                 case EVENT_REVIEW -> eventReview(source, reviews.get(source.targetId()));
                 case EVENT -> event(source, events.get(source.targetId()), actors);
+                case REPORT -> report(source, reports.get(source.targetId()));
             });
         }
         return result;
@@ -107,6 +115,8 @@ public class NotificationContents {
             case CLUB_APPLIED -> nickname(actors.get(source.actorUserId())) + "님이 가입을 신청했어요";
             case CLUB_APPROVED -> "가입이 승인됐어요";
             case CLUB_REJECTED -> "가입 신청이 거절됐어요";
+            case CLUB_OWNER_ASSIGNED -> "소유자가 탈퇴해 이 동아리의 소유자가 됐어요";
+            case CLUB_OWNER_WITHDRAWING -> "탈퇴를 신청한 소유자가 있어요. 새 소유자를 정해 주세요";
             case CLUB_EXPIRED -> "가입 신청이 30일 동안 처리되지 않아 끝났어요";
             default -> throw unexpected(source);
         };
@@ -239,9 +249,37 @@ public class NotificationContents {
             default -> throw unexpected(source);
         };
         NotificationClub club = e.club() == null || e.club().deleted() ? null : e.club().ref();
-        NotificationLink link = e.deleted() ? null
+        // 신고 처리로 지운 행사의 취소 알림: 갈 곳은 없어도 신청자에게 푸시는 가야 한다
+        NotificationLink link = e.deleted() ? source.type() == NotificationType.EVENT_CANCELED ? link(
+                NotificationLink.Kind.NOTIFICATIONS) : null
                 : new NotificationLink(NotificationLink.Kind.EVENT, null, null, null, null, e.publicId());
         return new Content(SERVICE_TITLE, body, club, link);
+    }
+
+    /** @param targetType 신고 대상 종류. 신고가 지워졌으면 없음 */
+    private static Content report(Source source, @Nullable String targetType) {
+        String what = switch (targetType == null ? "" : targetType) {
+            case "POST" -> "글";
+            case "POST_COMMENT", "EVENT_COMMENT" -> "댓글";
+            case "EVENT" -> "행사";
+            case "CLUB" -> "동아리";
+            case "USER" -> "프로필";
+            default -> "내용";
+        };
+        return switch (source.type()) {
+            case REPORT_RECEIVED -> new Content(SERVICE_TITLE, "새 신고가 들어왔어요 (" + what + ")", null,
+                    link(NotificationLink.Kind.ADMIN_REPORTS));
+            case CONTENT_REMOVED -> new Content(SERVICE_TITLE, switch (what) {
+                case "동아리" -> "신고를 확인해 내 동아리의 소개와 대표 사진을 지웠어요";
+                case "프로필" -> "신고를 확인해 내 닉네임 · 소개 · 사진을 지웠어요. 닉네임을 새로 정해 주세요";
+                default -> "신고를 확인해 내 " + what + (what.equals("행사") ? "를" : "을") + " 지웠어요";
+            }, null, link(NotificationLink.Kind.TERMS));
+            default -> throw unexpected(source);
+        };
+    }
+
+    private static NotificationLink link(NotificationLink.Kind kind) {
+        return new NotificationLink(kind, null, null, null, null, null);
     }
 
     static String shortTitle(String title) {
@@ -396,6 +434,17 @@ public class NotificationContents {
                                 clubId == null ? null : new ClubRow(clubId, rs.getString("club_name"),
                                         rs.getBoolean("deleted"))));
                     })
+                    .list();
+        }
+        return result;
+    }
+
+    private Map<Long, String> reports(Set<Long> ids) {
+        Map<Long, String> result = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("SELECT id, target_type FROM reports WHERE id IN (:ids)")
+                    .param("ids", ids)
+                    .query((rs, n) -> result.put(rs.getLong("id"), rs.getString("target_type")))
                     .list();
         }
         return result;

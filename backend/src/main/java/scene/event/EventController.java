@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.code.Region;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -132,19 +133,19 @@ class EventController {
      * 시각은 분 단위 · 끝 > 시작 · 7일까지, 외부 링크는 외부 신청일 때만 (서비스가 확인)
      */
     record EventBody(@NotNull EventKind kind,
-            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) String title,
+            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String title,
             @NotNull Instant startsAt, @NotNull Instant endsAt, @NotNull Region region,
-            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) String placeName,
-            @NotBlank @Size(max = 200) @Pattern(regexp = LINE) String address,
+            @NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String placeName,
+            @NotBlank @Size(max = 200) @Pattern(regexp = LINE) @CleanText String address,
             @NotNull Boolean paid, @NotNull ApplyMethod applyMethod, @Nullable Boolean onsiteAlso,
             @Nullable @Size(max = 500) @Pattern(regexp = URL) String externalUrl,
             @Nullable @Size(max = 13) List<@NotNull Genre> genres,
             @Nullable @Size(max = 10) List<@NotNull UUID> posterIds,
-            @Nullable @Size(max = 5000) String description,
-            @Nullable @Size(max = 1000) String eligibility,
-            @Nullable @Size(max = 1000) String notes,
+            @Nullable @Size(max = 5000) @CleanText String description,
+            @Nullable @Size(max = 1000) @CleanText String eligibility,
+            @Nullable @Size(max = 1000) @CleanText String notes,
             @Nullable @Size(max = 300) @Pattern(regexp = URL) String instagramUrl,
-            @Nullable @Size(max = 1000) String lineup) {
+            @Nullable @Size(max = 1000) @CleanText String lineup) {
 
         EventBody {
             title = ProfileText.clean(title);

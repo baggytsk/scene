@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.Nickname;
 import scene.user.ProfileText;
@@ -81,8 +82,8 @@ class MembershipController {
         memberships.kick(clubId, user.userId(), userId);
     }
 
-    record ApplyRequest(@Nullable @RealName String realName, @Nullable @Nickname String nickname,
-            @Nullable @Size(max = 30) String bio, @Nullable @Size(max = 100) String reason,
+    record ApplyRequest(@Nullable @RealName String realName, @Nullable @Nickname @CleanText String nickname,
+            @Nullable @Size(max = 30) @CleanText String bio, @Nullable @Size(max = 100) String reason,
             @NotNull @AssertTrue Boolean agreed) {
 
         ApplyRequest {

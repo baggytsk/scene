@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reportDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{reportId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{reportId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reviews": {
         parameters: {
             query?: never;
@@ -47,6 +111,22 @@ export interface paths {
         put?: never;
         post: operations["reject_1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/suspensions/{suspensionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["liftSuspension"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1108,6 +1188,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["block"];
+        post?: never;
+        delete: operations["unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/clubs": {
         parameters: {
             query?: never;
@@ -1300,6 +1412,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/schools": {
         parameters: {
             query?: never;
@@ -1437,6 +1565,17 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
         };
+        BlockedUser: {
+            /** Format: date-time */
+            blockedAt: string;
+            nickname?: string;
+            photoUrl?: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        BlockedUsers: {
+            items: components["schemas"]["BlockedUser"][];
+        };
         Change: {
             after: components["schemas"]["EventFields"];
             before: components["schemas"]["EventFields"];
@@ -1510,6 +1649,7 @@ export interface components {
         };
         CommentView: {
             author?: components["schemas"]["PostAuthor"];
+            blocked: boolean;
             body?: string;
             /** Format: uuid */
             commentId: string;
@@ -1642,6 +1782,7 @@ export interface components {
         };
         EventCommentView: {
             author?: components["schemas"]["Author"];
+            blocked: boolean;
             body?: string;
             /** Format: uuid */
             commentId: string;
@@ -1750,6 +1891,12 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Handling: {
+            contentRemoved: boolean;
+            /** Format: date-time */
+            handledAt: string;
+            handler?: string;
+        };
         HistoryPageMemberRecord: {
             items?: components["schemas"]["MemberRecord"][];
             nextCursor?: string;
@@ -1838,6 +1985,7 @@ export interface components {
             serviceAdmin: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
+            suspension?: components["schemas"]["Suspension"];
         };
         MeSettingsRequest: {
             pushEnabled: boolean;
@@ -1989,7 +2137,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -1997,7 +2145,7 @@ export interface components {
             /** Format: uuid */
             eventId?: string;
             /** @enum {string} */
-            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS";
+            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "TERMS" | "NOTIFICATIONS";
             /** Format: uuid */
             postId?: string;
             /** Format: uuid */
@@ -2022,6 +2170,19 @@ export interface components {
         Page: {
             items: components["schemas"]["ClubSummary"][];
             nextCursor?: string;
+        };
+        PastSuspension: {
+            /** Format: date-time */
+            endsAt?: string;
+            fromThisReport: boolean;
+            /** Format: date-time */
+            liftedAt?: string;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "IMPERSONATION" | "PRIVACY" | "FRAUD" | "OTHER";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: uuid */
+            suspensionId: string;
         };
         Person: {
             nickname?: string;
@@ -2205,6 +2366,79 @@ export interface components {
         };
         RejectRequest: {
             reason?: string;
+        };
+        ReportAuthor: {
+            nickname?: string;
+            /** Format: int32 */
+            recentHandled: number;
+            serviceAdmin: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
+            suspensions: components["schemas"]["PastSuspension"][];
+            /** Format: uuid */
+            userId?: string;
+        };
+        ReportDetail: {
+            author: components["schemas"]["ReportAuthor"];
+            clubName?: string;
+            /** @enum {string} */
+            contentState: "SAME" | "CHANGED" | "REMOVED";
+            entries: components["schemas"]["ReportEntry"][];
+            handling?: components["schemas"]["Handling"];
+            /** Format: uuid */
+            reportId: string;
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED" | "DISMISSED";
+            /** @enum {string} */
+            targetType: "POST" | "POST_COMMENT" | "EVENT" | "EVENT_COMMENT" | "CLUB" | "USER";
+        };
+        ReportEntry: {
+            /** Format: date-time */
+            createdAt: string;
+            detail?: string;
+            photos: string[];
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "IMPERSONATION" | "PRIVACY" | "FRAUD" | "OTHER";
+            text: string;
+        };
+        ReportItem: {
+            authorNickname?: string;
+            clubName?: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string;
+            preview: string;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "IMPERSONATION" | "PRIVACY" | "FRAUD" | "OTHER";
+            /** Format: uuid */
+            reportId: string;
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED" | "DISMISSED";
+            /** @enum {string} */
+            targetType: "POST" | "POST_COMMENT" | "EVENT" | "EVENT_COMMENT" | "CLUB" | "USER";
+        };
+        ReportPage: {
+            items: components["schemas"]["ReportItem"][];
+            nextCursor?: string;
+        };
+        ReportRequest: {
+            /** Format: uuid */
+            clubId?: string;
+            detail?: string;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "IMPERSONATION" | "PRIVACY" | "FRAUD" | "OTHER";
+            /** Format: uuid */
+            targetId: string;
+            /** @enum {string} */
+            targetType: "POST" | "POST_COMMENT" | "EVENT" | "EVENT_COMMENT" | "CLUB" | "USER";
+        };
+        ReportResolveRequest: {
+            removeContent: boolean;
+            /** @enum {string} */
+            suspension?: "DAYS_7" | "DAYS_30" | "PERMANENT";
         };
         ReservationDetail: {
             reservation: components["schemas"]["ReservationView"];
@@ -2451,6 +2685,14 @@ export interface components {
             /** Format: date-time */
             signupTokenExpiresAt: string;
         };
+        Suspension: {
+            /** Format: date-time */
+            endsAt?: string;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "IMPERSONATION" | "PRIVACY" | "FRAUD" | "OTHER";
+            /** Format: date-time */
+            startsAt: string;
+        };
         TermsItem: {
             required: boolean;
             title: string;
@@ -2555,6 +2797,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listReports: {
+        parameters: {
+            query: {
+                status: "PENDING" | "DONE";
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+        };
+    };
+    reportDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+        };
+    };
+    dismissReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_6: {
         parameters: {
             query: {
@@ -2616,6 +2947,26 @@ export interface operations {
                 "application/json": components["schemas"]["ReviewRejectRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    liftSuspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suspensionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -3106,7 +3457,9 @@ export interface operations {
     };
     list_5: {
         parameters: {
-            query?: never;
+            query?: {
+                invitable?: boolean;
+            };
             header?: never;
             path: {
                 clubId: string;
@@ -4870,6 +5223,66 @@ export interface operations {
             };
         };
     };
+    blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedUsers"];
+                };
+            };
+        };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     myClubs: {
         parameters: {
             query?: never;
@@ -5182,6 +5595,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadResponse"];
                 };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
