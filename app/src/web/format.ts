@@ -1,5 +1,5 @@
 import type { EventCard, EventDetail } from '../event/api';
-import { priceLabel } from '../event/codes';
+import { priceLabel, priceNoteLabel } from '../event/codes';
 import { addDays, dayLabel, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
 import { REGIONS } from '../club/codes';
 
@@ -57,7 +57,7 @@ export const placeLine = (e: Pick<EventCard, 'placeName'> & Partial<Pick<EventCa
 
 /** 카드의 참가비. 금액을 모르면 주최자가 고른 무료 · 유료만 */
 export function priceLine(e: Pick<EventCard, 'source' | 'paid' | 'minPrice' | 'maxPrice'>): string {
-  if (e.source?.priceNote) return e.source.priceNote;
+  if (e.source?.priceNote) return priceNoteLabel(e.source.priceNote);
   if (e.minPrice == null) return e.paid ? '유료' : '무료';
   return e.maxPrice != null && e.maxPrice !== e.minPrice ? `${priceLabel(e.minPrice)}부터` : priceLabel(e.minPrice);
 }

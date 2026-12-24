@@ -11,7 +11,7 @@ import { seoulDate, todaySeoul } from '../reservation/seoul';
 import { TodayCard } from '../reservation/TodayCard';
 import { UpcomingList } from '../reservation/UpcomingList';
 import { ListLoading, More } from '../ui/blocks';
-import { Avatar, Badge, Button, IconButton, Loading, Note, Row, Screen, Section, Sub, Text, Title, TopBar } from '../ui/kit';
+import { Avatar, Badge, Button, IconButton, Loading, Note, Row, Screen, SearchLink, Section, Sub, Text, Title, TopBar } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 const MAX_ROWS = 3;
@@ -64,14 +64,11 @@ function MemberHome() {
         </View>
         {upcoming.isSuccess ? <TodayCard next={next} showClub onReserve={clubs.length ? () => router.push(`/clubs/${clubs[0].clubId}/reservations`) : undefined} /> : null}
         <View>
-          <Section title="다가오는 행사" right={<More onPress={() => (applied.length ? router.push('/me/applications') : router.navigate('/events'))} />} />
-          {applied.length ? (
-            applied.slice(0, MAX_ROWS).map((a) => (
-              <EventRow key={a.applicationId} event={a.event} date={seoulDate(a.event.startsAt)} applied />
-            ))
-          ) : (
-            <SoonEvents />
-          )}
+          <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
+          {applied.slice(0, MAX_ROWS).map((a) => (
+            <EventRow key={a.applicationId} poster dated event={a.event} date={seoulDate(a.event.startsAt)} applied />
+          ))}
+          {applied.length < MAX_ROWS ? <SoonEvents skip={applied.map((a) => a.event.eventId)} /> : null}
         </View>
         <View>
           <Section title="내 동아리" right={clubs.length ? <More onPress={() => router.push('/me/clubs')} /> : undefined} />
@@ -102,17 +99,20 @@ function MemberHome() {
 function GuestHome() {
   const clubs = useClubSearch({ q: '' });
   const items = clubs.data?.pages[0]?.items ?? [];
+  const total = clubs.data?.pages[0]?.total;
+  const events = useSoon().data?.total;
   return (
     <Screen>
       <TopBar brand title="SCENE." right={<IconButton icon="search" name="검색" onPress={() => router.push('/search')} />} />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         <View style={{ gap: space.sm, paddingBottom: space.sm }}>
           <Title>{'대학 댄스씬을\n한 곳에서'}</Title>
-          <Sub>로그인 없이 행사와 동아리를 둘러볼 수 있어요.</Sub>
+          <Sub>{events && total ? `행사 ${events}개와 동아리 ${total}개를 둘러볼 수 있어요.` : '로그인 없이 행사와 동아리를 둘러볼 수 있어요.'}</Sub>
         </View>
+        <SearchLink label="행사, 동아리 이름, 학교 검색" onPress={() => router.push('/search')} />
         <View>
           <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
-          <SoonEvents poster />
+          <SoonEvents />
         </View>
         <View style={{ paddingBottom: space.lg }}>
           <Section title="동아리" right={<More onPress={() => router.push('/clubs')} />} />
@@ -123,7 +123,7 @@ function GuestHome() {
               left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
               title={c.name}
               sub={[c.school?.name, `부원 ${c.memberCount}명`].filter(Boolean).join(', ')}
-              right={c.recruiting ? <Badge label="모집 중" /> : undefined}
+              right={c.recruiting ? undefined : <Badge label="모집 마감" />}
               onPress={() => router.push(`/clubs/${c.clubId}`)}
             />
           ))}
@@ -134,12 +134,14 @@ function GuestHome() {
   );
 }
 
-/** 곧 열리는 공개 행사 몇 개 */
-function SoonEvents({ poster }: { poster?: boolean }) {
-  const soon = useEventWindow(todaySeoul(), SOON_DAYS, NO_FILTER);
+const useSoon = () => useEventWindow(todaySeoul(), SOON_DAYS, NO_FILTER);
+
+/** 곧 열리는 공개 행사 몇 개. skip은 위에 이미 보인 신청한 행사 */
+function SoonEvents({ skip = [] }: { skip?: string[] }) {
+  const soon = useSoon();
   if (soon.isPending) return <ListLoading what="행사를" left="square" />;
   const now = Date.now();
-  const items = (soon.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && Date.parse(e.startsAt) > now);
-  if (!items.length) return <Note>아직 다가오는 행사가 없어요.</Note>;
-  return items.slice(0, MAX_ROWS).map((e) => <EventRow key={e.eventId} event={e} date={seoulDate(e.startsAt)} poster={poster} dated={poster} />);
+  const items = (soon.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && Date.parse(e.startsAt) > now && !skip.includes(e.eventId));
+  if (!items.length) return skip.length ? null : <Note>아직 다가오는 행사가 없어요.</Note>;
+  return items.slice(0, MAX_ROWS - skip.length).map((e) => <EventRow key={e.eventId} poster dated event={e} date={seoulDate(e.startsAt)} />);
 }

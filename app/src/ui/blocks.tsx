@@ -100,6 +100,55 @@ export function Hero({ photo, name, title = name, sub, badge, corner, emptyLabel
   );
 }
 
+/**
+ * 행사 상세의 커버. 포스터 한 장을 자르지 않고 담고, 상태 · 장수 · 출처는 포스터를 가리지 않게 그 아래 양쪽에 둔다.
+ * 여러 장이면 첫 장만 보이고 나머지는 눌러서 본다. 없으면 회색 자리 안에 상태를 적는다
+ */
+export function Cover({ photo, count = 1, badge, source, onPhoto }: { photo?: string; count?: number; badge?: string; /** 출처 링크 */ source?: { label: string; onPress: () => void }; onPhoto: () => void }) {
+  const [failed, setFailed] = useState<string>();
+  const [room, setRoom] = useState(0);
+  const [ratio, setRatio] = useState<number>();
+  const shown = photo && photo !== failed ? photo : undefined;
+  const pills = (
+    <View style={[styles.coverLine, { gap: space.sm }]}>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {badge ? <CoverPill label={badge} white={!shown} /> : null}
+        {!shown ? <CoverPill icon label="포스터 없음" white /> : count > 1 ? <CoverPill icon label={`${count}장`} /> : null}
+      </View>
+      {source ? (
+        <Pressable accessibilityRole="link" onPress={source.onPress} hitSlop={8} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+          <CoverPill label={source.label} white={!shown} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+  if (!shown) return <View style={styles.cover}>{pills}</View>;
+  // 비율을 알기 전에는 자리 전체에 맞춰 두고, 알면 사진 크기의 둥근 카드로
+  const fitted = ratio && room ? { width: Math.min(room, COVER_PHOTO * ratio), height: Math.min(COVER_PHOTO, room / ratio) } : { width: room, height: COVER_PHOTO };
+  return (
+    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ gap: space.md }}>
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel="포스터 크게 보기" onPress={onPhoto} style={{ alignSelf: 'center' }}>
+        <Image source={{ uri: shown }} resizeMode="contain" onLoad={(e) => setRatio(ratioOf(e.nativeEvent.source))} onError={() => setFailed(shown)} style={[fitted, { borderRadius: radius.lg }]} />
+        {ratio ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.photoEdge]} /> : null}
+      </Pressable>
+      {badge || count > 1 || source ? pills : null}
+    </View>
+  );
+}
+
+function CoverPill({ label, icon, white }: { label: string; icon?: boolean; white?: boolean }) {
+  return (
+    <View style={[styles.coverPill, white && { backgroundColor: color.bg }]}>
+      {icon ? <Icon name="image" size={size.iconXs} color={color.subStrong} /> : null}
+      <Text style={type.tiny}>{label}</Text>
+    </View>
+  );
+}
+
+/** 커버 포스터의 높이 */
+const COVER_PHOTO = 220;
+const ratioOf = (s?: { width: number; height: number }) => (s?.width && s.height ? s.width / s.height : undefined);
+
 export type Info = { icon: IconName; label: string; value: string; onPress?: () => void; hint?: string };
 
 /** 정보 카드 (한 줄에 둘) */
@@ -213,12 +262,10 @@ export function Finished({ icon = 'check', title, children, action }: { icon?: I
 }
 
 /** 좋아요 · 댓글 버튼 */
-export function RoundAction({ icon, label, name, on, onPress }: { icon: IconName; label: string; name?: string; on?: boolean; onPress: () => void }) {
+export function CountAction({ icon, label, name, on, onPress }: { icon: IconName; label: string; name?: string; on?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} accessibilityState={{ selected: on }} onPress={onPress} style={styles.roundAction}>
-      <View style={styles.circle}>
-        <Icon name={icon} size={size.iconMd} color={on ? color.danger : color.text} />
-      </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} accessibilityState={{ selected: on }} onPress={onPress} style={({ pressed }) => [styles.countAction, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={size.icon} color={on ? color.danger : color.text} />
       <Text style={type.labelStrong}>{label}</Text>
     </Pressable>
   );
@@ -255,6 +302,12 @@ const styles = StyleSheet.create({
   heroEmpty: { position: 'absolute', left: 0, right: -8, top: 72, textAlign: 'center', color: color.subStrong },
   heroCorner: { position: 'absolute', right: 20, top: 12 },
 
+  cover: { height: 128, borderRadius: radius.sheet, backgroundColor: color.photo, padding: space.lg },
+  coverLine: { flexDirection: 'row', justifyContent: 'space-between' },
+  coverPill: { flexDirection: 'row', alignItems: 'center', gap: space.xs, height: size.badge, borderRadius: radius.pill, paddingHorizontal: space.md, backgroundColor: color.fill },
+  // 바탕이 흰 포스터도 끝이 보이게
+  photoEdge: { borderRadius: radius.lg, borderWidth: 1, borderColor: color.lineStrong },
+
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   infoCard: { flexGrow: 1, flexBasis: '45%', minHeight: 84, borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: space.lg, paddingVertical: 13, gap: 6 },
 
@@ -264,7 +317,7 @@ const styles = StyleSheet.create({
 
   band: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58, borderRadius: 18, backgroundColor: color.fill, paddingHorizontal: space.xl, paddingVertical: 10 },
   roundItem: { flex: 1, alignItems: 'center', gap: 2 },
-  roundAction: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  countAction: { minWidth: 112, minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: space.sm },
 
   boneRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, borderBottomWidth: 1, borderBottomColor: color.line },
   bonePic: { width: size.thumb, height: size.thumb, borderRadius: radius.lg, backgroundColor: color.fill },

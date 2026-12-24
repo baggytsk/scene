@@ -4,7 +4,7 @@ import { Icon } from '../ui/kit';
 import { color, radius, size } from '../ui/tokens';
 import { useUnreadCount } from './api';
 
-/** 알림 종. 안 읽은 알림이 있으면 빨간 점 (로그인했을 때만 놓는다) */
+/** 알림 종. 안 읽은 알림이 있으면 검정 점 (로그인했을 때만 놓는다) */
 export function Bell() {
   const count = useUnreadCount().data ?? 0;
   return (
@@ -17,7 +17,7 @@ export function Bell() {
     >
       <Icon name="bell" />
       {count ? (
-        <View style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: radius.pill, backgroundColor: color.danger }} />
+        <View style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: radius.pill, backgroundColor: color.primary }} />
       ) : null}
     </Pressable>
   );
