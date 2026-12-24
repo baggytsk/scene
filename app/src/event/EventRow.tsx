@@ -22,7 +22,7 @@ export function EventRow({ event, date, applied, poster, dated, onOpen }: { even
       title={event.title}
       sub={`${when}, ${event.region ? `${REGIONS[event.region]} ` : ''}${event.placeName}`}
       strongSub={dated}
-      right={event.status === 'CANCELED' ? <Badge label="취소됨" tone="danger" /> : applied ? <Badge label="신청완료" tone="strong" /> : undefined}
+      right={event.status === 'CANCELED' ? <Badge label="취소됨" /> : applied ? <Badge label="신청완료" tone="strong" /> : undefined}
       onPress={() => {
         onOpen?.();
         router.push(`/events/${event.eventId}`);

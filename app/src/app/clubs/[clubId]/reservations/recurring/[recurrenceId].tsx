@@ -47,7 +47,7 @@ export default function EditRecurrence() {
               router.back();
             }}
           >
-            <InfoRow danger label="남은 회차 취소하기" onPress={() => !cancel.isPending && void doCancel()} />
+            <InfoRow label="남은 회차 취소하기" onPress={() => !cancel.isPending && void doCancel()} />
           </RecurrenceForm>
       ) : null}
     </ManageScreen>

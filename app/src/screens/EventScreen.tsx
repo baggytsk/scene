@@ -13,10 +13,10 @@ import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, feeOf, fieldsOf, not
 import { PhotoViewer } from '../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { eventLabel } from '../reservation/seoul';
-import { whenLabel } from '../event/when';
+import { inLines, whenLabel } from '../event/when';
 import { ReportSheet } from '../report/ReportMenu';
 import { shareLink } from '../share/shareLink';
-import { CountAction, Cover, InfoCards, type Info } from '../ui/blocks';
+import { CountAction, EventHead, InfoCards, type Info } from '../ui/blocks';
 import { Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, Note, Row, Screen, Text, confirm, goBackOr, notify } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
@@ -90,20 +90,21 @@ export default function EventScreen() {
           <Notice title={manageStatus(e.status, review)} sub={review?.status === 'REJECTED' && review.rejectReason ? `사유: ${review.rejectReason}` : undefined} />
         ) : null}
         {e.manage && review?.kind === 'CHANGE' && review.status === 'REVIEW' ? <ChangeCard title="검수 중인 수정 내용" before={fieldsOf(e)} after={e.manage.form} /> : null}
-        <Cover
+        <EventHead
           photo={e.posters[0]?.url}
           count={e.posters.length}
           badge={badgeOf(e)}
           source={e.source?.url ? { label: '출처, 원본 보기', onPress: () => openLink(e.source?.url) } : undefined}
           onPhoto={() => setViewing(true)}
-        />
-        <View style={{ gap: space.xs }}>
-          <Text accessibilityRole="header" style={type.coverTitle}>
-            {e.title}
-          </Text>
-          <Text style={[type.rowSub, { color: color.sub }]}>{[EVENT_KINDS[e.kind], ...(e.genres.length ? e.genres.map((g) => GENRES[g]) : ['모든 장르'])].join(', ')}</Text>
-          {people ? <Text style={[type.rowSub, { color: color.sub }]}>{people}</Text> : null}
-        </View>
+        >
+          <View style={{ gap: space.xs }}>
+            <Text accessibilityRole="header" style={type.coverTitle}>
+              {e.title}
+            </Text>
+            <Text style={[type.rowSub, { color: color.sub }]}>{[EVENT_KINDS[e.kind], ...(e.genres.length ? e.genres.map((g) => GENRES[g]) : ['모든 장르'])].join(', ')}</Text>
+            {people ? <Text style={[type.rowSub, { color: color.sub }]}>{people}</Text> : null}
+          </View>
+        </EventHead>
         <InfoCards items={cardsOf(e, copyAddress)} />
         <Notes event={e} />
         {reviewing && e.paid && e.manage?.form.applyMethod === 'IN_APP' ? <AccountCheck eventId={eventId} /> : null}
@@ -135,12 +136,12 @@ function cardsOf(e: EventDetail, copyAddress: () => void): Info[] {
   const host: Info = { icon: 'club', label: '주최', value: club?.name ?? nickname ?? '(탈퇴한 회원)', onPress: club ? () => router.push(`/clubs/${club.clubId}`) : undefined };
   const running = e.manage?.manageable && e.status === 'PUBLISHED' && tickets.length > 0;
   return [
-    { icon: 'events', label: '일시', value: whenLabel(e) },
+    { icon: 'events', label: '일시', value: inLines(whenLabel(e)) },
     { icon: 'place', label: '장소', value: `${e.placeName}\n${e.address}`, onPress: copyAddress, hint: '주소 복사' },
     ...(running
       ? ([
           { icon: 'club', label: '신청 현황', value: seats, onPress: () => router.push(`/events/${e.eventId}/applicants`) },
-          { icon: 'clock', label: '신청 마감', value: e.apply?.closesAt ? eventLabel(e.apply.closesAt) : '행사 시작까지' },
+          { icon: 'clock', label: '신청 마감', value: e.apply?.closesAt ? inLines(eventLabel(e.apply.closesAt)) : '행사 시작까지' },
         ] satisfies Info[])
       : [host, { icon: 'ticket', label: '참가비', value: fee.replace(/, /g, '\n') } satisfies Info]),
     ...(e.instagramUrl && !e.source ? [{ icon: 'share', label: '출처', value: '인스타그램에서 보기', onPress: () => openLink(e.instagramUrl) } satisfies Info] : []),

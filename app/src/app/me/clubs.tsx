@@ -72,7 +72,7 @@ function Pending({ club }: { club: MyClub }) {
       {asking ? (
         <Sheet title="가입 신청을 취소할까요?" message={`${club.name}에 다시 신청할 수 있어요.`} onClose={() => setAsking(false)}>
           <Button
-            variant="soft"
+            variant="danger"
             label="신청 취소하기"
             onPress={() => {
               setAsking(false);

@@ -62,7 +62,7 @@ function ApplicationRow({ application: a }: { application: MyApplication }) {
     <Row
       title={a.event.title}
       sub={`${monthDay(seoulDate(a.event.startsAt))}, ${a.ticketName}`}
-      right={gone ? <Badge label={gone} tone={a.event.status === 'CANCELED' ? 'danger' : 'default'} /> : <Badge label="신청완료" tone="strong" />}
+      right={gone ? <Badge label={gone} /> : <Badge label="신청완료" tone="strong" />}
       onPress={() => router.push(`/events/${a.event.eventId}`)}
     />
   );

@@ -36,11 +36,10 @@ export function manageStatus(status: EventStatus, review?: { kind: string; statu
   return '공개 중';
 }
 
-/** 주최 쪽 목록의 배지 */
-export function manageBadge(status: EventStatus): { label: string; tone: 'strong' | 'default' | 'danger' } {
-  if (status === 'PUBLISHED') return { label: '공개 중', tone: 'strong' };
-  if (status === 'CANCELED') return { label: '취소됨', tone: 'danger' };
-  return { label: status === 'REVIEW' ? '검수 대기' : '반려', tone: 'default' };
+/** 주최 쪽 목록의 배지. 공개 중은 기본 상태라 적지 않는다 */
+export function manageBadge(status: EventStatus): string | undefined {
+  if (status === 'PUBLISHED') return undefined;
+  return status === 'CANCELED' ? '취소됨' : status === 'REVIEW' ? '검수 대기' : '반려';
 }
 
 /** '무료' · '12,000원' (기기 언어와 상관없이 쉼표) */

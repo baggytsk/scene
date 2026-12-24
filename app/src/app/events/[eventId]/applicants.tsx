@@ -78,7 +78,7 @@ export default function Applicants() {
           <Row
             title={nameOf(a)}
             sub={[a.ticketName, a.depositorName && `입금자 ${a.depositorName}`, `${ago(a.appliedAt)} 신청`].filter(Boolean).join(', ')}
-            right={a.status === 'CANCELED' && a.price > 0 ? <Badge label="환불 대상" tone="danger" /> : null}
+            right={a.status === 'CANCELED' && a.price > 0 ? <Badge label="환불 대상" /> : null}
             onPress={() => setOpen(a)}
           />
         )}

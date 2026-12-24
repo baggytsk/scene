@@ -16,13 +16,12 @@ import {
   overlaps,
   rangeLabel,
   slotRange,
-  timeLabel,
-  toIso,
   todaySeoul,
 } from './seoul';
+import { HoursPicker, longestFrom } from './HoursPicker';
 import { hoursLabel } from './recurrence';
 import { WeekGrid } from './WeekGrid';
-import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Section, Sheet, Text, goBackOr } from '../ui/kit';
+import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Sheet, Text, goBackOr } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 type Slot = { date: string; hour: number };
@@ -87,16 +86,9 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
     setPicked(null);
     setDate(to);
   };
-  // 고른 칸부터 이어서 쓸 수 있는 시간 (다음 예약 앞까지, 공간의 1회 최대 안에서)
-  const longest = approver ? 24 : Math.min(resource.maxHours ?? 24, 24);
-  const free = (length: number) => {
-    if (!picked) return false;
-    const [from] = slotRange(picked.date, picked.hour);
-    return !items.some((r) => overlaps(r.startsAt, r.endsAt, from, from + length * 3600_000));
-  };
-  const lengths: number[] = [];
-  for (let n = 1; n <= longest && free(n); n++) lengths.push(n);
-  const time = picked ? `${hoursLabel(picked.hour, picked.hour + 1).slice(0, 5)}–${timeLabel(toIso(picked.date, picked.hour + hours))}` : '';
+  // 고른 칸부터 이어서 쓸 수 있는 시간 (다음 예약 앞까지, 공간의 최대 예약 시간 안에서)
+  const limit = approver ? 24 : Math.min(resource.maxHours ?? 24, 24);
+  const longest = picked ? longestFrom(items, picked.date, picked.hour, limit) : 0;
   const week = monday === mondayOf(today) ? '' : monday === addDays(mondayOf(today), 7) ? '다음 주, ' : '';
   const spaces = resources.data?.items ?? [];
 
@@ -108,7 +100,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
         ) : picked ? (
           <>
             {approver ? <Button variant="plain" label="이 시간 차단하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/block?date=${picked.date}&hour=${picked.hour}`)} /> : null}
-            {canCreate ? <Button label={`${time} 예약 신청하기`} onPress={() => router.push(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${picked.date}&hour=${picked.hour}&hours=${hours}`)} /> : null}
+            {canCreate ? <Button label="예약 신청하기" onPress={() => router.push(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${picked.date}&hour=${picked.hour}&hours=${hours}`)} /> : null}
           </>
         ) : (
           <Note>빈 시간을 누르면 예약할 수 있어요.</Note>
@@ -143,14 +135,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
       <ErrorText>{table.error ? messageOf(table.error) : undefined}</ErrorText>
       <WeekGrid monday={monday} items={items} dimmed={dimmed} selected={picked && { ...picked, hours }} onPressSlot={press} />
       {picked ? (
-        <View>
-          <Section title="몇 시간 쓸까요?" right={<Text style={[type.rowSub, { color: color.sub }]}>{`${hoursLabel(picked.hour, picked.hour + 1).slice(0, 5)} 시작`}</Text>} />
-          <Chips>
-            {lengths.map((n) => (
-              <Chip key={n} label={`${n}시간`} on={n === hours} onPress={() => setHours(n)} />
-            ))}
-          </Chips>
-        </View>
+        <HoursPicker date={picked.date} hour={picked.hour} hours={hours} limit={limit} longest={longest} note={!approver && !!resource.maxHours} onChange={setHours} />
       ) : (
         <Legend />
       )}

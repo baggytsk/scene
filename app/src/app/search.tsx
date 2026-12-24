@@ -101,7 +101,7 @@ export default function Search() {
                     left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
                     title={c.name}
                     sub={`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount}명`}
-                    right={mine.has(c.clubId) ? <Badge label="가입됨" /> : c.recruiting ? <Badge label="모집 중" /> : undefined}
+                    right={mine.has(c.clubId) ? <Badge label="가입됨" /> : c.recruiting ? undefined : <Badge label="모집 마감" />}
                     onPress={() => open(() => router.push(`/clubs/${c.clubId}`))}
                   />
                 ))}

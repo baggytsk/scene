@@ -5,13 +5,14 @@ import { ApiError, messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { myPermissions, useClub, useInvalidateClub, type Member } from '../../../../club/api';
 import { askAfterAction } from '../../../../notification/push';
-import { useReserve, useResources } from '../../../../reservation/api';
+import { useReserve, useResources, useTimetable } from '../../../../reservation/api';
+import { HoursPicker, longestFrom } from '../../../../reservation/HoursPicker';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
-import { hourNow, isDate, rangeLabel, timeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
+import { addDays, hourNow, isDate, mondayOf, rangeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
 import { Finished } from '../../../../ui/blocks';
-import { Badge, Button, Chip, Empty, ErrorText, Field, Header, InfoRow, Loading, Note, Row, Screen, Section, Sub, Text, Title, goBackOr } from '../../../../ui/kit';
+import { Badge, Button, Empty, ErrorText, Field, Header, InfoRow, Loading, Note, Row, Screen, Sub, Title, goBackOr } from '../../../../ui/kit';
 import { useFormScroll } from '../../../../ui/keyboard';
-import { color, space, type } from '../../../../ui/tokens';
+import { space } from '../../../../ui/tokens';
 
 /** 주소의 날짜 · 시가 틀리면 오늘(서울)의 다음 시각 */
 function slotOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -33,6 +34,8 @@ export default function NewReservation() {
   const me = useMe();
   const club = useClub(clubId);
   const resources = useResources(clubId);
+  const monday = mondayOf(start.date);
+  const table = useTimetable(clubId, resourceId, monday, addDays(monday, 6));
   const reserve = useReserve(clubId);
   const invalidate = useInvalidateClub();
   const [hours, setHours] = useState(() => Math.min(24, Math.max(1, Math.floor(Number(params.hours)) || 1)));
@@ -47,6 +50,8 @@ export default function NewReservation() {
   const resource = resources.data?.items?.find((r) => r.resourceId === resourceId);
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
   const maxHours = approver ? 24 : Math.min(resource?.maxHours ?? 24, 24);
+  // 시작 칸에 이미 대기 신청이 있으면 0이다. 그때는 다음 예약을 따지지 않고 서버가 정한다
+  const longest = longestFrom(table.data?.items ?? [], start.date, start.hour, maxHours) || maxHours;
   const auto = approver || resource?.approvalMode === 'AUTO';
   const toTable = () => goBackOr(`/clubs/${clubId}/reservations`);
   const startsAt = toIso(start.date, start.hour);
@@ -116,15 +121,7 @@ export default function NewReservation() {
             <Sub>{`${rangeLabel(startsAt, endsAt)}, ${hours}시간`}</Sub>
           </View>
           {nextDay ? <Row title="날짜가 바뀌는 예약이에요" sub={`${rangeLabel(startsAt, endsAt).split(' – ')[1]}에 끝나요`} right={<Badge label="자정 넘김" />} /> : null}
-          <View>
-            <Section title="몇 시간 쓸까요?" right={<Text style={[type.rowSub, { color: color.sub }]}>{`${timeLabel(startsAt)} 시작`}</Text>} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-              {Array.from({ length: maxHours }, (_, i) => i + 1).map((n) => (
-                <Chip key={n} label={`${n}시간`} on={n === hours} onPress={() => setHours(n)} />
-              ))}
-            </ScrollView>
-          </View>
-          {!approver && resource.maxHours ? <Note>{`이 공간은 한 번에 최대 ${resource.maxHours}시간까지 쓸 수 있어요.`}</Note> : null}
+          <HoursPicker date={start.date} hour={start.hour} hours={hours} limit={maxHours} longest={longest} note={!approver && !!resource.maxHours} onChange={setHours} />
           <Field label="예약 목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="루틴 연습" onFocus={scroll.onFocus} />
           <View>
             <InfoRow label="승인 방식" value={auto ? '바로 예약' : '운영진 승인 필요'} />

@@ -28,7 +28,7 @@ export function ReasonScreen({ heading, title, sub, reasons, placeholder, maxLen
   const leave = useConfirmLeave(false, onBack);
   const reason = [picked === OTHER ? '' : picked, text.trim()].filter(Boolean).join(': ');
   return (
-    <Screen footer={<Button variant="soft" label={submitLabel} onPress={() => onSubmit(reason, leave)} disabled={!reason} busy={busy} />}>
+    <Screen footer={<Button variant="secondary" label={submitLabel} onPress={() => onSubmit(reason, leave)} disabled={!reason} busy={busy} />}>
       <Header title={heading} onBack={onBack} />
       <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
         <View style={{ gap: space.sm }}>

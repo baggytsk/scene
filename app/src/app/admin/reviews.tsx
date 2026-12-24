@@ -47,7 +47,7 @@ export default function Reviews() {
             <Row
               title={item.event.title}
               sub={subOf(item)}
-              right={item.kind === 'CHANGE' ? <Badge label="수정" /> : item.ended && tab === 'PENDING' ? <Badge label="끝남" tone="danger" /> : <Badge label={item.status === 'REVIEW' ? '검수 대기' : item.status === 'APPROVED' ? '승인됨' : '반려'} tone={item.status === 'APPROVED' ? 'strong' : 'default'} />}
+              right={item.kind === 'CHANGE' ? <Badge label="수정" /> : item.ended && tab === 'PENDING' ? <Badge label="끝남" /> : <Badge label={item.status === 'REVIEW' ? '검수 대기' : item.status === 'APPROVED' ? '승인됨' : '반려'} tone={item.status === 'APPROVED' ? 'strong' : 'default'} />}
               onPress={() => router.push(`/events/${item.event.eventId}`)}
             />
           )}

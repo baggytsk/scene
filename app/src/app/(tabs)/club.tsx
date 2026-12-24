@@ -12,7 +12,7 @@ import { UpcomingRow, upcomingOf } from '../../club/upcoming';
 import { TodayCard } from '../../reservation/TodayCard';
 import { useMyReservations, usePendingReservations } from '../../reservation/api';
 import { seoulDate, todaySeoul } from '../../reservation/seoul';
-import { Band, Finished, Hero, More, RoundMenu } from '../../ui/blocks';
+import { Band, ClubHead, Finished, More, RoundMenu } from '../../ui/blocks';
 import { Badge, Button, ErrorState, InfoRow, Loading, Row, Screen, Section, Text, TopBar } from '../../ui/kit';
 import { color, radius, size, space, type } from '../../ui/tokens';
 
@@ -100,14 +100,14 @@ function ClubHome({ current }: { current: MyClub }) {
   return (
     <Screen bare>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingTop: top, paddingBottom: space.xxl }}>
-        <Hero
-          plain
-          photo={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
+        <ClubHead
+          low
+          photo={club.data?.coverPhoto?.url}
+          preview={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
           name={current.name}
-          sub={[current.school?.name ?? CLUB_TYPES[current.type], members].filter(Boolean).join(', ')}
-          badge={roleOf(current)}
-          onTitle={() => router.push(`/clubs/switch?clubId=${id}`)}
-          corner={
+          sub={[current.school?.name ?? CLUB_TYPES[current.type], members, roleOf(current) === '부원' ? undefined : roleOf(current)].filter(Boolean).join(', ')}
+          onName={() => router.push(`/clubs/switch?clubId=${id}`)}
+          right={
             canManage(club.data) ? (
               <Pressable
                 accessibilityRole="button"
@@ -124,6 +124,7 @@ function ClubHome({ current }: { current: MyClub }) {
         <RoundMenu
           items={[
             { icon: 'events', label: perms.has('RESERVATION_CREATE') ? '연습실 예약' : '일정 보기', sub: todays.length ? `오늘 ${todays.length}건` : '오늘 없음', onPress: timetable },
+            { icon: 'schedule', label: '동아리 일정', sub: '다가오는 일정', onPress: () => router.push(`/clubs/${id}/upcoming`) },
             { icon: 'megaphone', label: '공지, 게시판', sub: pinned.length ? `고정 ${pinned.length}개` : undefined, onPress: () => router.push(`/clubs/${id}/board`) },
             { icon: 'club', label: '부원', sub: club.data ? `${club.data.memberCount}명` : undefined, onPress: () => router.push(`/clubs/${id}/members`) },
           ]}

@@ -110,7 +110,7 @@ export function PhotoField({ photos, name, note, low }: { photos: Photos; name: 
                 onPress={() => photos.retry(p.key)}
                 style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: size.touch, alignItems: 'center', justifyContent: 'center', backgroundColor: color.dangerSoft, borderRadius: radius.md }}
               >
-                <Text style={[type.labelStrong, { color: color.danger }]}>다시 올리기</Text>
+                <Text style={[type.labelStrong, { color: color.onDangerSoft }]}>다시 올리기</Text>
               </Pressable>
             ) : null}
             <Pressable

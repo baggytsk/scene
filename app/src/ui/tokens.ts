@@ -17,7 +17,8 @@ export const palette = {
   grey700: '#4E5968',
   grey800: '#333D4B',
   grey900: '#191F28',
-  red: '#CD2B31',
+  red: '#D92D20',
+  redDeep: '#B42318',
   redSoft: '#FDECEC',
   kakao: '#FEE500',
 } as const;
@@ -54,7 +55,10 @@ export const color = {
   primarySoft: palette.grey800,
   /** 포인트 색 자리. 확정 전까지 잉크 */
   accent: palette.grey900,
+  /** 탈퇴 · 삭제 · 확인 창의 되돌릴 수 없는 버튼 · 입력 오류만. 그 밖의 취소 · 거절은 회색 버튼 */
   danger: palette.red,
+  /** 연한 빨강 바탕 위 글자 (대비 4.5 이상) */
+  onDangerSoft: palette.redDeep,
   dangerSoft: palette.redSoft,
   kakao: palette.kakao,
   onKakao: palette.grey900,
@@ -92,7 +96,7 @@ export const type = {
   pageTitle: t(font.bold, 21, 26),
   /** 커버 아래 이름 (행사 상세) */
   coverTitle: t(font.bold, 22, 30),
-  section: t(font.bold, 17, 22),
+  section: t(font.semibold, 17, 22),
   headerTitle: t(font.bold, 17, 22),
   /** 시트 · 확인 창 제목 */
   sheetTitle: t(font.bold, 18, 24),
@@ -131,7 +135,7 @@ export const type = {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 } as const;
 
-export const radius = { sm: 8, md: 12, field: 14, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, field: 56, chip: 44, badge: 28, check: 26, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, avatarLg: 96 } as const;
+export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, avatarLg: 96 } as const;

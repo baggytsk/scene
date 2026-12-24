@@ -68,7 +68,7 @@ export function ManagedRow({ event: e, host }: { event: ManagedEvent; host?: str
     <Row
       title={e.title}
       sub={e.status === 'REJECTED' ? '반려 사유 확인 후 수정해 주세요' : [host, monthDay(seoulDate(e.startsAt)), change].filter(Boolean).join(', ')}
-      right={<Badge label={badge.label} tone={badge.tone} />}
+      right={badge ? <Badge label={badge} /> : undefined}
       onPress={() => router.push(`/events/${e.eventId}/manage`)}
     />
   );

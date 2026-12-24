@@ -102,7 +102,7 @@ export default function ManageEvent() {
           <InfoRow label={isPublic ? '행사 보기' : '미리 보기'} onPress={() => router.push(`/events/${eventId}`)} />
         </View>
         <View style={{ paddingTop: space.lg }}>
-          {e.status === 'PUBLISHED' && !ended ? <InfoRow danger label="행사 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
+          {e.status === 'PUBLISHED' && !ended ? <InfoRow label="행사 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
           {applied > 0 && isPublic ? <Note>신청한 사람이 있어 삭제할 수 없어요</Note> : <InfoRow danger label="행사 삭제" onPress={() => !remove.isPending && void doDelete()} />}
         </View>
       </ScrollView>

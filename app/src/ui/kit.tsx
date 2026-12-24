@@ -65,6 +65,7 @@ const ICONS = {
   bell: 'bell',
   camera: 'camera',
   plus: 'plus',
+  minus: 'minus',
   check: 'check',
   close: 'x',
   more: 'more-horizontal',
@@ -83,7 +84,7 @@ const ICONS = {
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
-const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
+const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS;
 
@@ -133,8 +134,6 @@ const BUTTON = {
   secondary: { box: { backgroundColor: color.fill }, text: color.text },
   kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
-  /** 거절 · 반려 · 신청 취소 (연한 빨강) */
-  soft: { box: { backgroundColor: color.dangerSoft }, text: color.danger },
   plain: { box: { backgroundColor: 'transparent', height: 44 }, text: color.sub },
 } as const;
 
@@ -155,8 +154,8 @@ export function Button({
   small?: boolean;
 }) {
   const off = disabled || busy;
-  // 조건이 안 찬 버튼은 흐리게 하지 않고 회색 면으로 (글이 읽혀야 무엇이 모자란지 안다)
-  const look = disabled && variant !== 'plain' ? BUTTON.secondary : BUTTON[variant];
+  // 조건이 안 찬 버튼은 흐리게 하지 않고 회색 면으로 (글이 읽혀야 무엇이 모자란지 안다). 글자도 옅게 해 회색 버튼과 가른다
+  const look = disabled && variant !== 'plain' ? { box: BUTTON.secondary.box, text: color.sub } : BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -197,8 +196,10 @@ export function Field({ label, error, hint, onFocus, onBlur, multiline, ...input
   );
 }
 
+const CHECK_GAP = 14;
+
 /** onLabel: 글을 누르면 하는 일이 따로 있을 때 (약관 전문 보기). 그때는 동그라미만 체크한다 */
-export function Check({ label, sub, checked, onToggle, onLabel, left, right }: { label: string; sub?: string; checked: boolean; onToggle: () => void; onLabel?: () => void; left?: ReactNode; right?: ReactNode }) {
+export function Check({ label, sub, checked, onToggle, onLabel, left, right, children }: { label: string; sub?: string; /** 이름 아래 긴 설명. 동그라미 오른쪽 열 안에서만 줄이 바뀐다 */ children?: ReactNode; checked: boolean; onToggle: () => void; onLabel?: () => void; left?: ReactNode; right?: ReactNode }) {
   if (onLabel) {
     return (
       <View style={styles.checkRow}>
@@ -214,7 +215,7 @@ export function Check({ label, sub, checked, onToggle, onLabel, left, right }: {
       </View>
     );
   }
-  return (
+  const row = (
     <View style={styles.checkRow}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={[styles.checkHit, left ? { paddingVertical: space.sm } : null]}>
         <View style={[styles.circle, checked && styles.circleOn]}>
@@ -227,6 +228,13 @@ export function Check({ label, sub, checked, onToggle, onLabel, left, right }: {
         </View>
       </Pressable>
       {right}
+    </View>
+  );
+  if (!children) return row;
+  return (
+    <View>
+      {row}
+      <View style={{ paddingLeft: size.check + CHECK_GAP, gap: space.xs }}>{children}</View>
     </View>
   );
 }
@@ -358,6 +366,15 @@ export function InfoRow({ label, value, badge, danger, onPress, right }: { label
       <Text style={styles.infoValue}>{value ?? ''}</Text>
       {badge ? <Badge label={badge} /> : right !== undefined ? right : onPress ? <Icon name="next" size={size.iconSm} color={color.faint} /> : <View style={{ width: size.iconSm }} />}
     </Pressable>
+  );
+}
+
+/** 메뉴 줄 묶음 (옅은 회색 면). 마지막 줄의 선은 면 끝에 가려진다 */
+export function MenuCard({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.menuCard}>
+      <View style={{ marginBottom: -1 }}>{children}</View>
+    </View>
   );
 }
 
@@ -512,7 +529,7 @@ export function Row({ title, sub, strongSub, left, right, lines = 1, onPress }: 
   );
 }
 
-/** 줄 오른쪽 글 ('모집 중' · '수정') */
+/** 줄 오른쪽 글 ('수정') */
 export function RowNote({ children }: { children: ReactNode }) {
   return <Text style={styles.rowNote}>{children}</Text>;
 }
@@ -558,9 +575,8 @@ const BADGE = {
   count: { box: { backgroundColor: color.fillStrong }, text: color.text },
   /** 사진 위 */
   white: { box: { backgroundColor: color.bg }, text: color.text },
-  /** 확정된 것 (예약 확정 · 신청완료 · 공개 중) */
+  /** 확정된 것 (예약 확정 · 신청완료) */
   strong: { box: { backgroundColor: color.primary }, text: color.onPrimary },
-  danger: { box: { backgroundColor: color.dangerSoft }, text: color.danger },
 } as const;
 
 /** 상태 표시 알약 ('예약됨' · '승인 대기') */
@@ -576,7 +592,7 @@ export function Badge({ label, tone = 'default' }: { label: string; tone?: keyof
 export function Section({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text style={type.section}>{title}</Text>
+      <Text style={[type.section, { flexShrink: 1 }]}>{title}</Text>
       {right}
     </View>
   );
@@ -788,7 +804,7 @@ const styles = StyleSheet.create({
   inputError: { borderColor: color.danger },
 
   checkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, gap: space.md },
-  checkHit: { flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 1 },
+  checkHit: { flexDirection: 'row', alignItems: 'center', gap: CHECK_GAP, flexShrink: 1 },
   circle: {
     width: size.check,
     height: size.check,
@@ -823,6 +839,7 @@ const styles = StyleSheet.create({
 
   info: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 54, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   infoValue: { ...type.label, lineHeight: 20, color: color.sub, flex: 1, textAlign: 'right' },
+  menuCard: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: space.lg, overflow: 'hidden' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.md },
   track: { width: 48, height: 28, borderRadius: radius.pill, backgroundColor: color.fillStrong, padding: 3, alignItems: 'flex-start' },
   trackOn: { backgroundColor: color.primary, alignItems: 'flex-end' },

@@ -14,6 +14,16 @@ export function whenLabel({ startsAt, endsAt, kind, source }: Timed): string {
   return eventRangeLabel(startsAt, endsAt);
 }
 
+/** 좁은 정보 카드용: 날짜와 시간을 줄로 나눈다 ('오후'와 '2시'가 갈라지지 않게). 분까지 있는 긴 시간대는 끝 시각도 다음 줄로 */
+export function inLines(label: string): string {
+  return label
+    .replace(/요일 (?=오)/g, '요일\n')
+    .replace(', 시간 미정', '\n시간 미정')
+    .replace(' – ', ' –\n')
+    .replace(/(분)–|–(?=.*분)/, '$1–\n')
+    .replace(/(오전|오후|밤) /g, '$1\u00A0');
+}
+
 /** 목록 줄의 시각 */
 export function clockOf({ startsAt, kind, source }: Pick<Timed, 'startsAt' | 'source'> & { kind?: EventKind }): string {
   return source?.timeKnown === 'DATE_ONLY' ? '시간 미정' : `${clockLabel(startsAt)}${from(kind)}`;

@@ -117,7 +117,6 @@ export default function PostScreen() {
 
 function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: PostDetail; onPhotoError: (url: string) => void }) {
   const { like } = usePostActions(clubId, p.postId);
-  const heart = p.likedByMe ? color.danger : color.subStrong;
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
@@ -143,7 +142,7 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
           onPress={() => like.mutate(!p.likedByMe, { onError: fail })}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch }}
         >
-          <Icon name="heart" size={size.iconMd} color={heart} />
+          <Icon name={p.likedByMe ? 'heartOn' : 'heart'} size={size.iconMd} color={p.likedByMe ? color.text : color.subStrong} />
           <Text style={type.section}>{`좋아요 ${p.likeCount}개,`}</Text>
         </Pressable>
         <Text style={type.section}>{`댓글 ${p.commentCount}개`}</Text>

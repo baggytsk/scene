@@ -119,7 +119,7 @@ function Detail({ report: r, onBack }: { report: ReportDetail; onBack: () => voi
           {author.suspensions.map((s) => (
             <View key={s.suspensionId}>
               <InfoRow label={`정지, ${REASONS[s.reason]}`} value={s.liftedAt ? `${label(s.liftedAt)}에 풀림` : suspendedUntil(s.endsAt)} />
-              {s.fromThisReport && !s.liftedAt ? <Button variant="soft" label="정지 풀기" onPress={() => void doLift(s.suspensionId)} busy={lift.isPending} /> : null}
+              {s.fromThisReport && !s.liftedAt ? <Button variant="secondary" label="정지 풀기" onPress={() => void doLift(s.suspensionId)} busy={lift.isPending} /> : null}
             </View>
           ))}
         </View>

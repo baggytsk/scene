@@ -7,7 +7,7 @@ import { useApply, useClub } from '../../../club/api';
 import { askAfterAction } from '../../../notification/push';
 import { REGIONS } from '../../../club/codes';
 import { Finished } from '../../../ui/blocks';
-import { Badge, Button, Card, CardSub, Check, ErrorText, Field, Header, Loading, Note, Row, Screen, notify } from '../../../ui/kit';
+import { Badge, Button, CardSub, Check, ErrorText, Field, Header, Loading, Note, Row, Screen, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
@@ -84,8 +84,8 @@ export default function Apply() {
   return (
     <Screen footer={<Button label={agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
       <Header title="가입 신청" />
-      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
-        {club.data ? <Row title={club.data.name} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, 부원 ${club.data.memberCount}명`} right={<Badge label={club.data.recruiting ? '모집 중' : '모집 마감'} />} /> : null}
+      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        {club.data ? <Row title={club.data.name} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, 부원 ${club.data.memberCount}명`} right={club.data.recruiting ? undefined : <Badge label="모집 마감" />} /> : null}
         {needsRealName ? (
           <Field
             label="실명"
@@ -112,21 +112,20 @@ export default function Apply() {
           <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
         )}
         {/* 서버의 MembershipService.CONSENT_VERSION '2026-12'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
-        <View style={{ gap: space.sm }}>
-          <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)} />
-          <Card>
-            <CardSub>받는 사람: 이 동아리의 운영진</CardSub>
-            <CardSub>쓰는 곳: 가입 확인 · 부원 관리</CardSub>
-            <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유'}`}</CardSub>
-            <CardSub>
-              {auto
-                ? '기간: 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'
-                : '기간: 가입 이유는 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'}
-            </CardSub>
-            <CardSub>동의하지 않을 수 있지만, 그러면 가입을 신청할 수 없어요.</CardSub>
-          </Card>
-        </View>
-        <Note>{auto ? '신청하면 바로 활동할 수 있어요. 내보내진 적이 있으면 운영진이 승인한 뒤 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Note>
+        <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)}>
+          <CardSub>받는 사람: 이 동아리의 운영진</CardSub>
+          <CardSub>쓰는 곳: 가입 확인 · 부원 관리</CardSub>
+          <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유'}`}</CardSub>
+          <CardSub>
+            {auto
+              ? '기간: 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'
+              : '기간: 가입 이유는 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'}
+          </CardSub>
+          <CardSub>동의하지 않을 수 있지만, 그러면 가입을 신청할 수 없어요.</CardSub>
+          <View style={{ paddingTop: space.sm }}>
+            <Note>{auto ? '신청하면 바로 활동할 수 있어요. 내보내진 적이 있으면 운영진이 승인한 뒤 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Note>
+          </View>
+        </Check>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
     </Screen>

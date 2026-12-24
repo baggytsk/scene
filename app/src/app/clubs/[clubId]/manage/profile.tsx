@@ -80,7 +80,7 @@ export default function EditClubProfile() {
         </View>
         <View>
           <PickRow label="지역" options={REGION_OPTIONS} selected={[region]} onPick={setRegion} />
-          <SwitchRow label="모집 중" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
         </View>
         <Note>이름, 학교, 구분은 바꿀 수 없어요.</Note>
         <ErrorText>{errors.form}</ErrorText>
