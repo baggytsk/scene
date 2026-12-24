@@ -1,5 +1,6 @@
 package scene.event;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -9,7 +10,7 @@ import scene.common.code.Genre;
 /** 만들기 · 고치기 본문 (통째로). 글자는 컨트롤러 요청에서 정규화 · 길이 검사를 마쳤다 */
 public record EventInput(EventKind kind, String title, EventFields fields, boolean paid, List<Genre> genres,
         List<UUID> posterIds, @Nullable String description, @Nullable String eligibility, @Nullable String notes,
-        @Nullable String instagramUrl, @Nullable String lineup) {
+        @Nullable String instagramUrl, @Nullable String lineup, @Nullable Instant externalClosesAt) {
 
     public EventInput {
         genres = List.copyOf(genres);
@@ -24,6 +25,7 @@ public record EventInput(EventKind kind, String title, EventFields fields, boole
                 && java.util.Objects.equals(eligibility, other.eligibility)
                 && java.util.Objects.equals(notes, other.notes)
                 && java.util.Objects.equals(instagramUrl, other.instagramUrl)
-                && java.util.Objects.equals(lineup, other.lineup);
+                && java.util.Objects.equals(lineup, other.lineup)
+                && java.util.Objects.equals(externalClosesAt, other.externalClosesAt);
     }
 }

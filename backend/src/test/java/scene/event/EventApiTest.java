@@ -154,6 +154,34 @@ class EventApiTest {
     }
 
     @Test
+    void 외부_신청_마감은_외부_신청에만_넣고_공개_뒤에는_검수_없이_바로_바뀐다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login author = login();
+        expectInvalid(author, Map.of("externalClosesAt", at(1, 12)));
+        Map<String, Object> body = with(Map.of("applyMethod", "EXTERNAL", "externalUrl", "https://forms.example.com/a"));
+        body.put("externalClosesAt", at(2, 0));
+        expectProblem(create(author, body), 400, "VALIDATION_FAILED");
+        body.put("externalClosesAt", instant(1, 12).plusSeconds(30).toString());
+        expectProblem(create(author, body), 400, "VALIDATION_FAILED");
+
+        // 끝나는 시각과 같으면 된다
+        body.put("externalClosesAt", at(1, 22));
+        String eventId = id(create(author, body).andExpect(status().isCreated()));
+        approve(admin, pending(admin)).andExpect(status().is2xxSuccessful());
+
+        body.put("externalClosesAt", at(1, 12));
+        edit(author, eventId, version(author, eventId), body).andExpect(status().isOk());
+        mockMvc.perform(get("/events/" + eventId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.externalClosesAt").value(at(1, 12)));
+        assertThat(count("SELECT count(*) FROM event_revisions WHERE kind = 'CHANGE'")).isZero();
+
+        // 비우면 마감이 없어진다
+        body.remove("externalClosesAt");
+        edit(author, eventId, version(author, eventId), body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.externalClosesAt").doesNotExist());
+    }
+
+    @Test
     void 회원이_만들면_검수_대기와_관리자_알림_서비스_관리자가_만들면_바로_공개() throws Exception {
         TestTokens.Login admin = admin();
         TestTokens.Login admin2 = admin();

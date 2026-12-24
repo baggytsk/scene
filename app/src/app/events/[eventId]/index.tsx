@@ -7,7 +7,7 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { GENRES } from '../../../club/codes';
 import { useCancelApplication, useEvent, useEventComments, useLikeEvent, type EventDetail } from '../../../event/api';
-import { EVENT_KINDS, manageStatus, priceLabel, seatsLabel } from '../../../event/codes';
+import { EVENT_KINDS, isInstagram, manageStatus, priceLabel, seatsLabel } from '../../../event/codes';
 import { PhotoViewer } from '../../../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../../../event/ReviewBar';
 import { dDay, deviceIsNotSeoul, eventLabel, eventRangeLabel, monthDay, seoulDate } from '../../../reservation/seoul';
@@ -115,12 +115,16 @@ export default function EventScreen() {
   );
 }
 
+/** 외부 신청 마감이 지났나. 신청 방식이 검수 중이면 마감만 먼저 와 있을 수 있어 방식도 본다 */
+const externalClosed = (e: EventDetail) => e.applyMethod === 'EXTERNAL' && !!e.externalClosesAt && Date.parse(e.externalClosesAt) <= Date.now();
+
 /** 포스터 위 배지: 취소 · 지난 행사 · 신청 마감이 먼저다 */
 function badgeOf(e: EventDetail): string | undefined {
   if (e.status === 'CANCELED') return '취소된 행사';
   if (e.status !== 'PUBLISHED') return manageStatus(e.status).split(',')[0];
   if (Date.parse(e.endsAt) <= Date.now()) return '지난 행사';
-  const closesAt = e.apply?.closesAt;
+  if (externalClosed(e)) return '사전 예매 종료';
+  const closesAt = e.applyMethod === 'EXTERNAL' ? e.externalClosesAt : e.apply?.closesAt;
   if (e.apply?.state === 'CLOSED' || e.apply?.state === 'FULL') return '신청 마감';
   if (closesAt) {
     const left = dDay(closesAt);
@@ -154,11 +158,14 @@ function cardsOf(e: EventDetail, copyAddress: () => void): Info[] {
 /** 카드 아래 안내 */
 function Notes({ event: e }: { event: EventDetail }) {
   const closed = e.status !== 'PUBLISHED' || Date.parse(e.endsAt) <= Date.now();
+  const applyClosed = externalClosed(e);
   const lines = [
-    !closed && e.applyMethod === 'EXTERNAL' && '신청은 주최자 원본 게시물에서 해요.',
+    !closed && e.applyMethod === 'EXTERNAL' && !applyClosed && (isInstagram(e.externalUrl) ? '신청 방법은 인스타그램 게시물에서 확인해 주세요.' : '신청은 주최자의 신청 페이지에서 해요.'),
+    !closed && applyClosed && (e.onsiteAlso ? '사전 예매 종료, 현장 접수만 가능해요.' : '사전 예매가 끝났어요.'),
     !closed && e.applyMethod === 'ONSITE' && '신청은 현장에서 받아요.',
-    !closed && e.applyMethod !== 'ONSITE' && e.onsiteAlso && '현장에서도 신청할 수 있어요.',
+    !closed && !applyClosed && e.applyMethod !== 'ONSITE' && e.onsiteAlso && '현장에서도 신청할 수 있어요.',
     !closed && e.apply?.closesAt && e.apply.state === 'OPEN' && `신청은 ${eventLabel(e.apply.closesAt)}까지 받아요.`,
+    !closed && !applyClosed && e.applyMethod === 'EXTERNAL' && e.externalClosesAt && `신청은 ${eventLabel(e.externalClosesAt)}까지 받아요.`,
     deviceIsNotSeoul() && '시각은 모두 서울 시각이에요.',
   ].filter((v): v is string => !!v);
   return lines.length ? <Note>{lines.join(' ')}</Note> : null;
@@ -240,7 +247,9 @@ function ApplyBar({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolea
   if (ended) return <Button label="끝난 행사예요" onPress={() => undefined} disabled />;
   switch (e.applyMethod) {
     case 'EXTERNAL':
-      return <Button label="원본 게시물에서 신청하기" onPress={() => open(e.externalUrl)} />;
+      // 마감 뒤에도 원본은 볼 수 있게 (참가 마감 뒤 관람 예매만 받는 행사도 있다)
+      if (externalClosed(e)) return <Button variant="secondary" label="원본 보기" onPress={() => open(e.instagramUrl ?? e.externalUrl)} />;
+      return <Button label={isInstagram(e.externalUrl) ? '인스타그램에서 확인하기' : '신청 페이지 열기'} onPress={() => open(e.externalUrl)} />;
     case 'ONSITE':
       return null;
     default:

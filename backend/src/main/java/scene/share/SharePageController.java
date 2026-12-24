@@ -23,6 +23,7 @@ import scene.common.error.SceneException;
 import scene.common.web.ShareLinks;
 import scene.common.web.ShareProperties;
 import scene.event.ApplicationView;
+import scene.event.ApplyMethod;
 import scene.event.EventDetail;
 import scene.event.EventQueryService;
 import scene.event.EventStatus;
@@ -90,7 +91,7 @@ class SharePageController {
                 share.appStoreUrl(), share.playStoreUrl());
         SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + " · " + e.address(),
                 ShareLabels.kind(e.kind()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
-                price(e, apply), canceled || ended ? null : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
+                price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
                 posters, canceled, ended);
         headers(response, CACHE);
         return new ModelAndView("share/event", "page", page);
@@ -201,6 +202,17 @@ class SharePageController {
             case CLOSED -> "신청을 마감했어요";
             case PREPARING -> null;
         };
+    }
+
+    /** 외부 신청: 마감을 모르면 줄을 넣지 않는다 */
+    private @Nullable String externalLine(EventDetail e) {
+        if (e.externalClosesAt() == null) {
+            return null;
+        }
+        if (e.externalClosesAt().isAfter(clock.instant())) {
+            return "신청 마감 · " + ShareLabels.dayTime(e.externalClosesAt());
+        }
+        return e.onsiteAlso() ? "사전 예매 종료 · 현장 접수만 가능해요" : "사전 예매 종료";
     }
 
     private static @Nullable String absolute(@Nullable String url) {
