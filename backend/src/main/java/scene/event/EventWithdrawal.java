@@ -9,10 +9,11 @@ import org.springframework.stereotype.Component;
 import scene.notification.NotificationTarget;
 import scene.notification.NotificationType;
 import scene.notification.NotificationWriter;
+import scene.user.MemberSuspended;
 import scene.user.WithdrawalCompleted;
 import scene.user.WithdrawalRequested;
 
-/** 탈퇴할 때 행사 신청 · 내 개인 행사 · 댓글. 동아리 이름으로 올린 행사는 동아리 것이라 건드리지 않는다 */
+/** 탈퇴하거나 정지될 때 행사 신청 · 내 개인 행사 · 댓글. 동아리 이름으로 올린 행사는 동아리 것이라 건드리지 않는다 */
 @Component
 class EventWithdrawal {
 
@@ -37,12 +38,20 @@ class EventWithdrawal {
 
     @EventListener
     void requested(WithdrawalRequested event) {
-        cancelApplications(event.userId(), event.at());
+        cancelApplications(event.userId(), ApplicationView.CancelReason.WITHDRAWAL, event.at());
         closeHosted(event.userId(), event.at());
     }
 
+    @EventListener
+    void suspended(MemberSuspended event) {
+        cancelApplications(event.userId(), ApplicationView.CancelReason.SUSPENSION, event.at());
+        if (event.permanent()) {
+            closeHosted(event.userId(), event.at());
+        }
+    }
+
     /** 시작 전 행사의 내 신청. 자리를 돌려주고, 유료면 주최자에게 환불 대상으로 알린다 (본인 취소와 같음) */
-    private void cancelApplications(long userId, Instant now) {
+    private void cancelApplications(long userId, ApplicationView.CancelReason reason, Instant now) {
         List<Long> applied = jdbc.sql("""
                         SELECT e.id FROM events e
                         WHERE e.id IN (SELECT event_id FROM event_applications WHERE user_id = :user AND status = 'APPLIED')
@@ -55,7 +64,7 @@ class EventWithdrawal {
                 .list();
         for (long eventId : applied) {
             applications.mine(eventId, userId, true).ifPresent(mine -> {
-                applications.cancel(mine.id(), ApplicationView.CancelReason.WITHDRAWAL.name(), now);
+                applications.cancel(mine.id(), reason.name(), now);
                 applications.release(mine.ticketId());
                 if (mine.price() > 0) {
                     notifications.write(access.managers(eventId), NotificationType.EVENT_APPLICATION_CANCELED,

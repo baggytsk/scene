@@ -47,6 +47,8 @@ public class BoardQueryService {
         List<PostSummary> items = store.summaries("""
                          WHERE p.club_id = :club AND p.deleted_at IS NULL AND p.id < :before
                            AND (CAST(:kind AS varchar) IS NULL OR p.kind = :kind)
+                           AND\s""" + BoardStore.VISIBLE + """
+
                          ORDER BY p.id DESC LIMIT :limit
                         """, userId, "club", club, "before", before, "kind", kind == null ? null : kind.name(),
                 "limit", PAGE_SIZE + 1);
@@ -114,7 +116,7 @@ public class BoardQueryService {
                         JOIN club_memberships me ON me.club_id = p.club_id AND me.user_id = :viewer
                                                 AND me.status = 'ACTIVE'
                         WHERE p.deleted_at IS NULL AND p.id < :before AND
-                        """ + condition + " ORDER BY p.id DESC LIMIT :limit")
+                        """ + BoardStore.VISIBLE + " AND " + condition + " ORDER BY p.id DESC LIMIT :limit")
                 .param("viewer", userId)
                 .param("before", before)
                 .param("limit", PAGE_SIZE + 1)

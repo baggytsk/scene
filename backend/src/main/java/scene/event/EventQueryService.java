@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.club.ClubPermission;
 import scene.club.NoClubPermission;
 import scene.club.RequiresClubPermission;
@@ -93,16 +94,25 @@ public class EventQueryService {
         return new EventDetail(row.publicId(), row.status(), row.kind(), row.title(), f.startsAt(), f.endsAt(),
                 f.region(), f.placeName(), f.address(), row.paid(), f.applyMethod(), f.onsiteAlso(), f.externalUrl(),
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
-                row.lineup(), host(row), row.publishedAt(), row.canceledAt(), count("event_likes", row.id()),
-                count("event_comments", row.id()), user != null && liked(row.id(), user.userId()),
+                row.lineup(), host(row), row.publishedAt(), row.canceledAt(), likeCount(row.id()),
+                commentCount(row.id(), user == null ? 0L : user.userId()), user != null && liked(row.id(), user.userId()),
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
                 shareLinks.event(row.publicId()));
     }
 
-    private long count(String table, long eventId) {
-        String live = table.equals("event_comments") ? " AND deleted_at IS NULL" : "";
-        return jdbc.sql("SELECT count(*) FROM " + table + " WHERE event_id = :event" + live)
+    private long likeCount(long eventId) {
+        return jdbc.sql("SELECT count(*) FROM event_likes WHERE event_id = :event")
                 .param("event", eventId)
+                .query(Long.class)
+                .single();
+    }
+
+    /** 내가 차단한 사람의 댓글은 뺀다 (비로그인은 0) */
+    private long commentCount(long eventId, long viewer) {
+        return jdbc.sql("SELECT count(*) FROM event_comments WHERE event_id = :event AND deleted_at IS NULL AND NOT "
+                        + UserBlocks.blockedByViewer("author_user_id"))
+                .param("event", eventId)
+                .param("viewer", viewer)
                 .query(Long.class)
                 .single();
     }

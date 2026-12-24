@@ -13,7 +13,9 @@ public record NotificationTarget(Kind kind, long id) {
         /** 행사 검수 회차 (새 행사 · 수정본) */
         EVENT_REVIEW,
         /** 행사 (댓글 · 답글) */
-        EVENT
+        EVENT,
+        /** 신고 */
+        REPORT
     }
 
     public static NotificationTarget club(long clubId) {
@@ -34,6 +36,10 @@ public record NotificationTarget(Kind kind, long id) {
 
     public static NotificationTarget event(long eventId) {
         return new NotificationTarget(Kind.EVENT, eventId);
+    }
+
+    public static NotificationTarget report(long reportId) {
+        return new NotificationTarget(Kind.REPORT, reportId);
     }
 
     public static NotificationTarget recurringReservation(long recurrenceId) {

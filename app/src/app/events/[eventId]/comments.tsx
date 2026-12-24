@@ -4,8 +4,9 @@ import { messageOf } from '../../../api/errors';
 import type { components } from '../../../api/schema';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
-import { CommentInput, CommentList, type CommentItem } from '../../../comment/CommentList';
+import { CommentInput, CommentList, commentTarget, type CommentItem } from '../../../comment/CommentList';
 import { useEvent, useEventCommentActions, useEventComments } from '../../../event/api';
+import { ReportSheet } from '../../../report/ReportMenu';
 import { Button, ErrorState, Header, Loading, Note, Screen, goBackOr, notify } from '../../../ui/kit';
 
 /** 행사 댓글 (FN-69). 읽기는 누구나, 취소된 행사는 보기만 */
@@ -17,6 +18,7 @@ export default function EventComments() {
   const { create, remove, like } = useEventCommentActions(eventId);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [sent, setSent] = useState(0);
+  const [reporting, setReporting] = useState<CommentItem | null>(null);
 
   if (comments.isPending || event.isPending) return <Loading />;
   const failed = comments.error ?? event.error;
@@ -33,10 +35,13 @@ export default function EventComments() {
     commentId: c.commentId,
     body: c.body,
     name: c.author?.nickname,
+    authorId: c.author?.userId,
+    mine: !!me.data && c.author?.userId === me.data.publicId,
     removable: !!me.data && c.author?.userId === me.data.publicId,
     tag: c.author?.host ? '주최' : undefined,
     createdAt: c.createdAt,
     deleted: c.deleted,
+    blocked: c.blocked,
     likeCount: c.likeCount,
     likedByMe: c.likedByMe,
     replies: c.replies.map(toItem),
@@ -82,7 +87,9 @@ export default function EventComments() {
           if (replyTo?.commentId === c.commentId) setReplyTo(null);
           remove.mutate(c.commentId, { onError: fail });
         }}
+        onReport={(c) => (me.data ? setReporting(c) : login())}
       />
+      {reporting ? <ReportSheet title="댓글" target={commentTarget(reporting, 'EVENT_COMMENT')} onClose={() => setReporting(null)} /> : null}
     </Screen>
   );
 }

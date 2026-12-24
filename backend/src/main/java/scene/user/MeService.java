@@ -15,6 +15,7 @@ import scene.photo.PhotoKeys;
 import scene.photo.PhotoPurpose;
 import scene.photo.PhotoService;
 import scene.photo.PhotoUrls;
+import scene.report.Suspensions;
 
 /** 내 정보 보기 · 프로필 고치기 · 실명 입력 (FN-1) */
 @Service
@@ -26,12 +27,14 @@ public class MeService {
     private final UserRepository users;
     private final PhotoService photos;
     private final PhotoUrls photoUrls;
+    private final Suspensions suspensions;
     private final Clock clock;
 
-    MeService(UserRepository users, PhotoService photos, PhotoUrls photoUrls, Clock clock) {
+    MeService(UserRepository users, PhotoService photos, PhotoUrls photoUrls, Suspensions suspensions, Clock clock) {
         this.users = users;
         this.photos = photos;
         this.photoUrls = photoUrls;
+        this.suspensions = suspensions;
         this.clock = clock;
     }
 
@@ -118,18 +121,20 @@ public class MeService {
         }
         return new Me(user.getPublicId(), user.getStatus(), user.getNickname(), user.getBio(), user.getRealName(),
                 user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
-                nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), me.serviceAdmin(), user.getCreatedAt());
+                nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), me.serviceAdmin(), user.getCreatedAt(),
+                user.getStatus() == UserStatus.SUSPENDED ? suspensions.current(user.getId()).orElse(null) : null);
     }
 
     /**
      * 내 정보. 실명은 본인에게만 이렇게 나간다.
      *
      * @param serviceAdmin 앱이 검수 메뉴를 보일지만 정한다. 판정은 요청마다 서버가 다시 한다
+     * @param suspension   정지된 회원만: 사유와 기간
      */
     public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
             @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
             @Nullable Instant nicknameChangeableAt, boolean pushEnabled, boolean serviceAdmin,
-            Instant createdAt) {
+            Instant createdAt, Suspensions.@Nullable Suspension suspension) {
     }
 
     public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {

@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -186,8 +187,8 @@ class ReservationController {
     }
 
     /** 이름은 NFC · 앞뒤 공백 정리 뒤 1~30자, 제어 문자 없음. 최대 시간을 비우면 제한 없음 */
-    record ResourceRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
-            @Nullable @Size(max = 500) String notice,
+    record ResourceRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") @CleanText String name,
+            @Nullable @Size(max = 500) @CleanText String notice,
             @Nullable @Min(1) @Max(999) Integer capacity,
             @NotNull ApprovalMode approvalMode,
             @NotNull @Min(1) @Max(90) Integer bookingWindowDays,

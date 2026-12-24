@@ -31,7 +31,7 @@ export function MemberPicker({
   onDone: (picked: Member[]) => void;
   onClose: () => void;
 }) {
-  const members = useMembers(clubId);
+  const members = useMembers(clubId, multiple);
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Member[]>(initial);
   const word = q.trim().toLowerCase();

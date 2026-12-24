@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
@@ -34,6 +35,7 @@ public class EventCommentService {
     private static final String COMMENT_SELECT = """
             SELECT ec.id, ec.public_id, ec.parent_comment_id, ec.body, ec.created_at, ec.by_host,
                    ec.deleted_at IS NOT NULL AS deleted,
+                   {blocked} AS blocked,
                    CASE WHEN u.status IN ('ACTIVE', 'SUSPENDED') THEN u.public_id END AS author_public_id,
                    CASE WHEN u.status IN ('ACTIVE', 'SUSPENDED') THEN u.nickname END AS author_nickname,
                    (SELECT count(*) FROM event_comment_likes l WHERE l.comment_id = ec.id) AS like_count,
@@ -41,16 +43,19 @@ public class EventCommentService {
                        AS liked
             FROM event_comments ec
             JOIN users u ON u.id = ec.author_user_id
-            """;
+            """.replace("{blocked}", UserBlocks.blockedByViewer("ec.author_user_id"));
 
     private final JdbcClient jdbc;
     private final EventAccess access;
+    private final UserBlocks blocks;
     private final NotificationWriter notifications;
     private final Clock clock;
 
-    EventCommentService(JdbcClient jdbc, EventAccess access, NotificationWriter notifications, Clock clock) {
+    EventCommentService(JdbcClient jdbc, EventAccess access, UserBlocks blocks,
+            NotificationWriter notifications, Clock clock) {
         this.jdbc = jdbc;
         this.access = access;
+        this.blocks = blocks;
         this.notifications = notifications;
         this.clock = clock;
     }
@@ -102,19 +107,19 @@ public class EventCommentService {
         for (Row row : rows) {
             if (row.parentId() == null) {
                 tops.put(row.id(), row);
-            } else if (!row.view().deleted()) {
+            } else if (!row.view().deleted() && !row.view().blocked()) {
                 replies.computeIfAbsent(row.parentId(), k -> new ArrayList<>()).add(row.view());
             }
         }
         List<EventCommentView> result = new ArrayList<>();
         for (Row top : tops.values()) {
             List<EventCommentView> mine = replies.getOrDefault(top.id(), List.of());
-            if (top.view().deleted() && mine.isEmpty()) {
+            if ((top.view().deleted() || top.view().blocked()) && mine.isEmpty()) {
                 continue;
             }
             EventCommentView v = top.view();
             result.add(new EventCommentView(v.commentId(), v.body(), v.author(), v.createdAt(), v.deleted(),
-                    v.likeCount(), v.likedByMe(), mine));
+                    v.blocked(), v.likeCount(), v.likedByMe(), mine));
         }
         return new EventCommentView.EventComments(result);
     }
@@ -149,6 +154,14 @@ public class EventCommentService {
             }
             parent = p.id();
             parentAuthor = p.authorId();
+        }
+        Set<Long> authors = new HashSet<>(personalHost(event));
+        if (parent != null) {
+            authors.add(parentAuthor);
+        }
+        if (!blocks.blockersOf(userId, authors).isEmpty()) {
+            // 차단됐다고 알리지 않는다
+            throw new SceneException(ErrorCode.COMMENT_NOT_ALLOWED);
         }
         Set<Long> managers = access.managers(event);
         boolean byHost = managers.contains(userId);
@@ -280,6 +293,14 @@ public class EventCommentService {
                 .orElseThrow(() -> new SceneException(ErrorCode.COMMENT_NOT_FOUND));
     }
 
+    /** 개인이 연 행사면 연 사람 (동아리 행사는 빈 목록) */
+    private List<Long> personalHost(long eventId) {
+        return jdbc.sql("SELECT created_by_user_id FROM events WHERE id = :event AND host_club_id IS NULL")
+                .param("event", eventId)
+                .query(Long.class)
+                .list();
+    }
+
     private boolean isActive(long userId) {
         return jdbc.sql("SELECT status = 'ACTIVE' FROM users WHERE id = :user")
                 .param("user", userId)
@@ -289,11 +310,13 @@ public class EventCommentService {
 
     private static EventCommentView view(ResultSet rs) throws SQLException {
         boolean deleted = rs.getBoolean("deleted");
+        boolean blocked = rs.getBoolean("blocked");
+        boolean hidden = deleted || blocked;
         UUID authorId = rs.getObject("author_public_id", UUID.class);
-        EventCommentView.Author author = deleted ? null
+        EventCommentView.Author author = hidden ? null
                 : new EventCommentView.Author(authorId, rs.getString("author_nickname"), rs.getBoolean("by_host"));
-        return new EventCommentView(rs.getObject("public_id", UUID.class), deleted ? null : rs.getString("body"),
-                author, rs.getTimestamp("created_at").toInstant(), deleted, rs.getLong("like_count"),
+        return new EventCommentView(rs.getObject("public_id", UUID.class), hidden ? null : rs.getString("body"),
+                author, rs.getTimestamp("created_at").toInstant(), deleted, blocked, rs.getLong("like_count"),
                 rs.getBoolean("liked"), List.of());
     }
 }

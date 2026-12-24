@@ -333,7 +333,11 @@ class WithdrawalTest {
         request(stuck, false, null).andExpect(status().isOk());
         request(me, false, null).andExpect(status().isOk());
         // 신청 뒤 어떤 경로로든 소유자가 됐다
-        fixtures.club("남은크루", stuck.id());
+        long club = fixtures.club("남은크루", stuck.id());
+        // 넘겨받을 활동 회원이 없다: 남은 부원이 정지 중
+        Person paused = person("정지부원");
+        fixtures.join(club, paused.id());
+        jdbc.update("UPDATE users SET status = 'SUSPENDED' WHERE id = ?", paused.id());
         clock.advance(DAY.multipliedBy(30));
         // 바로 앞 시험이 남긴 1분 잠금 (ShedLock)
         jdbc.update("UPDATE shedlock SET lock_until = locked_at");

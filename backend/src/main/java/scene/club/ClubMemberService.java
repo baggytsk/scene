@@ -62,8 +62,8 @@ public class ClubMemberService {
     /** 활동 부원 전체: 소유자 먼저 → 역할 만든 순 → 닉네임. 페이지 · 서버 찾기 없음 (앱이 거른다) */
     @RequiresClubMember
     @Transactional(readOnly = true)
-    public MembershipQueryService.Items<Member> members(UUID clubId, long viewerId) {
-        return new MembershipQueryService.Items<>(query(clubId, viewerId, null));
+    public MembershipQueryService.Items<Member> members(UUID clubId, long viewerId, boolean invitable) {
+        return new MembershipQueryService.Items<>(query(clubId, viewerId, null, invitable));
     }
 
     /**
@@ -94,7 +94,7 @@ public class ClubMemberService {
             }
         }
         em.flush();
-        return query(clubId, userId, userId).getFirst();
+        return query(clubId, userId, userId, false).getFirst();
     }
 
     /**
@@ -130,7 +130,8 @@ public class ClubMemberService {
         events.publishEvent(new ClubDeleted(club.getId(), actorId, clock.instant()));
     }
 
-    private List<Member> query(UUID clubId, long viewerId, @Nullable Long onlyUserId) {
+    private List<Member> query(UUID clubId, long viewerId, @Nullable Long onlyUserId,
+            boolean invitable) {
         boolean seesRealName = jdbc.sql("""
                         SELECT c.owner_user_id = :viewer
                                OR EXISTS (SELECT 1 FROM club_memberships m
@@ -157,11 +158,14 @@ public class ClubMemberService {
                         LEFT JOIN photos p ON p.id = u.profile_photo_id
                         LEFT JOIN photos cp ON cp.id = m.profile_photo_id
                         WHERE c.public_id = :club AND c.deleted_at IS NULL AND m.status = 'ACTIVE'
-                        """ + (onlyUserId == null ? "" : " AND m.user_id = :only") + """
+                        """ + (onlyUserId == null ? "" : " AND m.user_id = :only") + (!invitable ? "" : """
+                         AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                                         WHERE ub.blocker_user_id = m.user_id AND ub.blocked_user_id = :viewer)""") + """
 
                         ORDER BY owner DESC, r.id, nickname, m.user_id
                         """)
                 .param("club", clubId)
+                .param("viewer", viewerId)
                 .params(onlyUserId == null ? Map.of() : Map.of("only", onlyUserId))
                 .query((rs, n) -> {
                     UUID photo = rs.getObject("photo_public_id", UUID.class);

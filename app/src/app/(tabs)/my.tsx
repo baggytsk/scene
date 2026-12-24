@@ -1,24 +1,23 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { clearRecent } from '../../search/recent';
 import { useMe } from '../../auth/session';
-import { isWeb, logout } from '../../auth/tokens';
+import { signOut } from '../../auth/signOut';
+import { isWeb } from '../../auth/tokens';
+import { CONTACT_EMAIL, contactUs } from '../../contact';
 import { roleOf, useMyClubs } from '../../club/api';
 import { useAppliedEvents, useHostedEvents } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
-import { queryClient } from '../../queryClient';
 import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
 import { color, space, type } from '../../ui/tokens';
 import { messageOf } from '../../api/errors';
 
 const STATUS: Record<string, string> = {
   WITHDRAWAL_PENDING: '탈퇴 대기 중인 계정이에요',
-  SUSPENDED: '이용이 정지된 계정이에요',
 };
 
-/** S-50 마이페이지. 행사 검수는 서비스 관리자만 */
+/** S-50 마이페이지. 행사 검수 · 신고 처리는 서비스 관리자만 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -41,15 +40,6 @@ export default function My() {
       </Screen>
     );
   }
-
-  const signOut = async () => {
-    setBusy(true);
-    await logout();
-    await clearRecent();
-    // 화면을 먼저 옮긴 뒤 비운다: 떠 있는 탭이 토큰 없이 다시 읽지 않게
-    router.replace('/login');
-    queryClient.clear();
-  };
 
   // 켤 때는 폰 권한부터 받는다 (거절하면 설정으로 안내하고 서버 값은 그대로)
   const togglePush = async (on: boolean) => {
@@ -90,12 +80,15 @@ export default function My() {
           <View>
             <Section title="서비스 관리" />
             <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
+            <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
           </View>
         ) : null}
         <View>
           <Section title="설정" />
           {isWeb ? null : <SwitchRow label="알림 받기" value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onChange={togglePush} />}
           <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
+          <InfoRow label="차단 목록" onPress={() => router.push('/me/blocks')} />
+          <InfoRow label="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
           <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />
         </View>
         <View style={{ flexDirection: 'row' }}>
@@ -115,6 +108,7 @@ export default function My() {
             label="로그아웃하기"
             onPress={() => {
               setLeaving(false);
+              setBusy(true);
               afterSheet(() => void signOut());
             }}
           />

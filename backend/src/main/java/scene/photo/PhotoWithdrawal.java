@@ -1,7 +1,6 @@
 package scene.photo;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import scene.user.WithdrawalCompleted;
 
@@ -12,19 +11,14 @@ import scene.user.WithdrawalCompleted;
 @Component
 class PhotoWithdrawal {
 
-    private final JdbcClient jdbc;
+    private final PhotoService photos;
 
-    PhotoWithdrawal(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    PhotoWithdrawal(PhotoService photos) {
+        this.photos = photos;
     }
 
     @EventListener
     void completed(WithdrawalCompleted event) {
-        jdbc.sql("""
-                        UPDATE photos SET status = 'DELETED'
-                        WHERE owner_user_id = :user AND purpose IN ('USER_PROFILE', 'MEMBER_PROFILE') AND status = 'IN_USE'
-                        """)
-                .param("user", event.userId())
-                .update();
+        photos.discardProfilePhotos(event.userId());
     }
 }

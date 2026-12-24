@@ -33,6 +33,17 @@ public enum ErrorCode {
 
     // 회원
     ALREADY_SIGNED_UP(HttpStatus.CONFLICT, "이미 가입한 계정입니다."),
+    // 신고 · 이용 정지
+    REPORT_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "이미 지워졌거나 볼 수 없는 내용입니다."),
+    REPORT_OWN_CONTENT(HttpStatus.CONFLICT, "내 것은 신고할 수 없습니다."),
+    ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고했습니다. 확인하고 있으니 기다려 주세요."),
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다."),
+    REPORT_ALREADY_DONE(HttpStatus.CONFLICT, "다른 관리자가 이미 처리한 신고입니다."),
+    SERVICE_ADMIN_PROTECTED(HttpStatus.CONFLICT, "서비스 관리자는 정지할 수 없습니다."),
+    ALREADY_SUSPENDED(HttpStatus.CONFLICT, "이미 같거나 더 긴 기간으로 정지되어 있습니다."),
+    SUSPENSION_NOT_FOUND(HttpStatus.NOT_FOUND, "정지 기록을 찾을 수 없습니다."),
+
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
     NICKNAME_TAKEN(HttpStatus.CONFLICT, "이미 쓰고 있는 닉네임입니다."),
     TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요."),
     NICKNAME_CHANGE_TOO_SOON(HttpStatus.CONFLICT, "닉네임은 30일에 한 번 바꿀 수 있습니다."),
@@ -78,6 +89,7 @@ public enum ErrorCode {
 
     // 게시판
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
+    COMMENT_NOT_ALLOWED(HttpStatus.FORBIDDEN, "댓글을 쓸 수 없는 글입니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     POST_NOT_NOTICE(HttpStatus.CONFLICT, "공지만 고정할 수 있습니다."),
     PIN_LIMIT(HttpStatus.CONFLICT, "고정 공지는 3개까지입니다. 하나를 풀고 다시 고정해 주세요."),

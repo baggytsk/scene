@@ -35,10 +35,14 @@ export async function readProblem(response: Response): Promise<Problem> {
   return { status: response.status, code: response.status >= 500 ? 'INTERNAL_ERROR' : 'MALFORMED_REQUEST' };
 }
 
+/** 서버의 금칙어 문구 (CleanText) */
+const BLOCKED_WORD = '쓸 수 없는 표현이 있어요.';
+
 /** 사람에게 보일 한 줄 */
 export function messageOf(error: unknown): string {
   if (error instanceof ApiError) {
-    return error.message;
+    // 칸 옆에 오류를 보이지 않는 화면에서도 까닭을 알 수 있게
+    return error.problem.errors?.some((e) => e.reason === BLOCKED_WORD) ? `${BLOCKED_WORD} 고친 뒤 다시 해 주세요.` : error.message;
   }
   return '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.';
 }

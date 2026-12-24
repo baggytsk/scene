@@ -3,12 +3,15 @@ package scene.board;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubMember;
 import scene.club.RequiresClubPermission;
@@ -26,14 +29,16 @@ public class CommentService {
     private final BoardQueries queries;
     private final JdbcClient jdbc;
     private final NotificationWriter notifications;
+    private final UserBlocks blocks;
     private final Clock clock;
 
     CommentService(BoardStore store, BoardQueries queries, JdbcClient jdbc, NotificationWriter notifications,
-            Clock clock) {
+            UserBlocks blocks, Clock clock) {
         this.store = store;
         this.queries = queries;
         this.jdbc = jdbc;
         this.notifications = notifications;
+        this.blocks = blocks;
         this.clock = clock;
     }
 
@@ -46,13 +51,24 @@ public class CommentService {
     public CommentView create(UUID clubId, long userId, UUID postId, String body, @Nullable UUID parentId) {
         long club = store.lockClub(clubId, false);
         store.writer(club, userId).require(ClubPermission.POST_WRITE);
-        long[] post = store.sharePost(club, postId);
+        BoardStore.SharedPost post = store.sharePost(club, postId);
         BoardStore.LockedComment parent = null;
         if (parentId != null) {
-            parent = store.lockComment(post[0], parentId, true);
+            parent = store.lockComment(post.id(), parentId, true);
             if (parent.parentId() != null) {
                 throw new SceneException(ErrorCode.REPLY_DEPTH);
             }
+        }
+        // 나를 차단한 사람의 글 · 댓글에는 달 수 없다. 공지는 운영 정보라 괜찮다. 차단됐다고 알리지 않는다
+        Set<Long> authors = new HashSet<>();
+        if (!post.notice()) {
+            authors.add(post.authorId());
+        }
+        if (parent != null) {
+            authors.add(parent.authorId());
+        }
+        if (!blocks.blockersOf(userId, authors).isEmpty()) {
+            throw new SceneException(ErrorCode.COMMENT_NOT_ALLOWED);
         }
         Instant now = clock.instant();
         record Created(long id, UUID publicId) {
@@ -63,7 +79,7 @@ public class CommentService {
                         RETURNING id, public_id
                         """)
                 .param("club", club)
-                .param("post", post[0])
+                .param("post", post.id())
                 .param("parent", parent == null ? null : parent.id())
                 .param("author", userId)
                 .param("body", body)
@@ -71,8 +87,8 @@ public class CommentService {
                 .query((rs, n) -> new Created(rs.getLong("id"), rs.getObject("public_id", UUID.class)))
                 .single();
 
-        long postAuthor = post[1];
-        NotificationTarget target = NotificationTarget.post(post[0]);
+        long postAuthor = post.authorId();
+        NotificationTarget target = NotificationTarget.post(post.id());
         if (parent != null && parent.authorId() != userId && store.isActiveMember(club, parent.authorId())) {
             notifications.write(List.of(parent.authorId()), NotificationType.COMMENT_REPLIED, target, created.id(),
                     userId, now);
@@ -91,7 +107,7 @@ public class CommentService {
     public void delete(UUID clubId, long userId, UUID postId, UUID commentId) {
         long club = store.lockClub(clubId, false);
         BoardStore.Writer writer = store.writer(club, userId);
-        long post = store.sharePost(club, postId)[0];
+        long post = store.sharePost(club, postId).id();
         BoardStore.LockedComment comment = store.lockComment(post, commentId, false);
         if (comment.authorId() != userId) {
             writer.require(ClubPermission.NOTICE_MANAGE);

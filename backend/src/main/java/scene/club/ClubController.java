@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.code.Region;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -79,7 +80,7 @@ class ClubController {
      */
     record UpdateProfileRequest(@NotNull Region region,
             @NotNull Set<Genre> genres,
-            @Nullable @Size(max = 500) String intro,
+            @Nullable @Size(max = 500) @CleanText String intro,
             @NotNull Boolean recruiting,
             @Nullable UUID coverPhotoId) {
 
@@ -94,11 +95,11 @@ class ClubController {
      */
     @SchoolMatchesType
     record CreateClubRequest(@NotNull ClubType type,
-            @NotNull @Pattern(regexp = "[^\\p{Cntrl}]{2,30}") String name,
+            @NotNull @Pattern(regexp = "[^\\p{Cntrl}]{2,30}") @CleanText String name,
             @Nullable UUID schoolId,
             @NotNull Region region,
             @Nullable Set<Genre> genres,
-            @Nullable @Size(max = 500) String intro,
+            @Nullable @Size(max = 500) @CleanText String intro,
             @Nullable Boolean recruiting,
             @Nullable UUID coverPhotoId) {
 

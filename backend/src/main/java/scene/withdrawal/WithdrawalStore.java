@@ -7,6 +7,9 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import scene.notification.NotificationTarget;
+import scene.notification.NotificationType;
+import scene.notification.NotificationWriter;
 import scene.user.UserStatus;
 
 /** 탈퇴 신청 · 완료가 함께 쓰는 읽기 · 잠금 */
@@ -14,9 +17,11 @@ import scene.user.UserStatus;
 class WithdrawalStore {
 
     private final JdbcClient jdbc;
+    private final NotificationWriter notifications;
 
-    WithdrawalStore(JdbcClient jdbc) {
+    WithdrawalStore(JdbcClient jdbc, NotificationWriter notifications) {
         this.jdbc = jdbc;
+        this.notifications = notifications;
     }
 
     record Member(long id, UUID publicId, UserStatus status, @Nullable Instant requestedAt, boolean deletePosts) {
@@ -55,7 +60,7 @@ class WithdrawalStore {
                 .single();
     }
 
-    /** 내가 회장인 동아리. 하나라도 있으면 신청도 완료도 못 한다 */
+    /** 내가 소유자인 동아리 */
     List<OwnedClub> ownedClubs(long userId) {
         return jdbc.sql("""
                         SELECT public_id, name FROM clubs WHERE owner_user_id = :user AND deleted_at IS NULL
@@ -64,6 +69,27 @@ class WithdrawalStore {
                 .param("user", userId)
                 .query((rs, n) -> new OwnedClub(rs.getObject("public_id", UUID.class), rs.getString("name")))
                 .list();
+    }
+
+    /** 탈퇴를 신청한 사람이 아직 소유자인 동아리마다 서비스 관리자에게 알린다 (트랜잭션 안에서) */
+    void askForNewOwner(long userId, Instant now) {
+        List<Long> clubs = jdbc.sql("SELECT id FROM clubs WHERE owner_user_id = :user AND deleted_at IS NULL ORDER BY id")
+                .param("user", userId)
+                .query(Long.class)
+                .list();
+        if (clubs.isEmpty()) {
+            return;
+        }
+        List<Long> admins = jdbc.sql("""
+                        SELECT a.user_id FROM service_admins a JOIN users u ON u.id = a.user_id
+                        WHERE u.status = 'ACTIVE'
+                        """)
+                .query(Long.class)
+                .list();
+        for (long club : clubs) {
+            notifications.write(admins, NotificationType.CLUB_OWNER_WITHDRAWING, NotificationTarget.club(club), null,
+                    null, now);
+        }
     }
 
     record OwnedClub(UUID clubId, String name) {

@@ -7,6 +7,7 @@ import { covers, useAssignRoles, useKick, useMembers, useRoles, type Member, typ
 import { PERMISSIONS } from '../../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { lockedReason, memberRole } from '../../../../../club/members';
+import { ReportRows } from '../../../../../report/ReportMenu';
 import { monthDay, seoulDate } from '../../../../../reservation/seoul';
 import { RadioCard } from '../../../../../ui/blocks';
 import { Avatar, Button, Empty, Header, InfoRow, Loading, Note, Screen, Section, Sub, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
@@ -70,6 +71,7 @@ export default function ManageMember() {
               <Note>실명은 부원을 관리하는 사람에게만 보여요.</Note>
             </View>
           )}
+          {locked === '나' ? null : <ReportRows target={{ type: 'USER', id: m.userId, clubId, author: { userId: m.userId, name: m.nickname } }} onClose={() => undefined} />}
         </ScrollView>
       )}
     </ManageScreen>

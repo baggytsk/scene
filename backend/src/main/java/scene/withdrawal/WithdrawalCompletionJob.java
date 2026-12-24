@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import scene.auth.kakao.KakaoClient;
 import scene.auth.kakao.KakaoLoginException;
+import scene.club.OwnerSuccession;
 import scene.common.batch.BatchRuns;
 import scene.user.LoginProvider;
 import scene.user.UserStatus;
@@ -36,16 +37,18 @@ public class WithdrawalCompletionJob {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
+    private final OwnerSuccession succession;
     private final KakaoClient kakao;
     private final BatchRuns batchRuns;
     private final Clock clock;
 
     WithdrawalCompletionJob(WithdrawalStore store, JdbcClient jdbc, TransactionTemplate tx,
-            ApplicationEventPublisher events, KakaoClient kakao, BatchRuns batchRuns, Clock clock) {
+            ApplicationEventPublisher events, OwnerSuccession succession, KakaoClient kakao, BatchRuns batchRuns, Clock clock) {
         this.store = store;
         this.jdbc = jdbc;
         this.tx = tx;
         this.events = events;
+        this.succession = succession;
         this.kakao = kakao;
         this.batchRuns = batchRuns;
         this.clock = clock;
@@ -59,6 +62,7 @@ public class WithdrawalCompletionJob {
     }
 
     int completeAll() {
+        remindOwners();
         List<Long> due = jdbc.sql("""
                         SELECT id FROM users
                         WHERE status = 'WITHDRAWAL_PENDING' AND withdrawal_requested_at <= :cutoff ORDER BY id
@@ -84,15 +88,34 @@ public class WithdrawalCompletionJob {
         return done;
     }
 
+    private void remindOwners() {
+        Instant now = clock.instant();
+        List<Long> owners = jdbc.sql("""
+                        SELECT u.id FROM users u
+                        WHERE u.status = 'WITHDRAWAL_PENDING' AND u.withdrawal_requested_at <= :since
+                          AND u.withdrawal_requested_at > :due
+                          AND EXISTS (SELECT 1 FROM clubs c WHERE c.owner_user_id = u.id AND c.deleted_at IS NULL)
+                        """)
+                .param("since", Timestamp.from(now.minus(WithdrawalPeriod.REMIND_OWNER_AFTER)))
+                .param("due", Timestamp.from(now.minus(WithdrawalPeriod.GRACE)))
+                .query(Long.class)
+                .list();
+        for (long owner : owners) {
+            tx.executeWithoutResult(s -> store.askForNewOwner(owner, now));
+        }
+    }
+
     private boolean complete(long userId) {
         Instant now = clock.instant();
+        List<Long> owned = succession.lockOwned(userId);
         WithdrawalStore.Member member = store.lock(userId);
         if (member.status() != UserStatus.WITHDRAWAL_PENDING
                 || member.requestedAt().plus(WithdrawalPeriod.GRACE).isAfter(now)) {
             return false;
         }
+        succession.handOver(owned, userId, now);
         if (!store.ownedClubs(userId).isEmpty()) {
-            throw new IllegalStateException("회장인 동아리가 있어 완료하지 못함");
+            throw new IllegalStateException("동아리를 넘길 활동 회원이 없어 완료하지 못함");
         }
         // 신청 때 정리한 것을 한 번 더: 운영자가 대신 신청을 넣은 회원은 여기서 처음 정리된다
         events.publishEvent(new WithdrawalRequested(userId, now));

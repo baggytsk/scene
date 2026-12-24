@@ -21,6 +21,7 @@ import scene.user.WithdrawalRequested;
 
 /**
  * 탈퇴 신청 (FN-1). 신청하면 바로 이용이 끝나고 30일 뒤 {@link WithdrawalCompletionJob}이 개인 정보를 지운다.
+ * 정지된 회원도 신청할 수 있다. 직접 소유자를 넘길 수 없으므로 소유한 동아리가 있어도 받고 서비스 관리자에게 알린다.
  * 그 안에 다시 로그인하면 취소된다 ({@link scene.auth.SocialLoginService}).
  */
 @Service
@@ -48,7 +49,7 @@ public class WithdrawalService {
     /**
      * 신청 화면이 미리 보여 줄 것.
      *
-     * @param ownedClubs 먼저 회장을 넘기거나 지워야 하는 동아리. 있으면 신청할 수 없다
+     * @param ownedClubs 먼저 회장을 넘기거나 지워야 하는 동아리. 있으면 신청할 수 없다 (정지 회원은 할 수 있다)
      * @param events 취소되거나 지워질 내 개인 행사 (끝나지 않은 것)
      * @param reservations 취소될 내 예약 수 (정기 예약은 회장에게 넘어가므로 세지 않음)
      * @param applications 취소될 행사 신청 수
@@ -133,10 +134,11 @@ public class WithdrawalService {
             // 두 번 눌림: 먼저 온 신청 그대로
             return member.requestedAt();
         }
-        if (member.status() != UserStatus.ACTIVE) {
+        boolean suspended = member.status() == UserStatus.SUSPENDED;
+        if (member.status() != UserStatus.ACTIVE && !suspended) {
             throw new SceneException(ErrorCode.FORBIDDEN);
         }
-        if (!store.ownedClubs(userId).isEmpty()) {
+        if (!suspended && !store.ownedClubs(userId).isEmpty()) {
             throw new SceneException(ErrorCode.OWNER_MUST_TRANSFER);
         }
         Instant now = clock.instant();
@@ -150,6 +152,7 @@ public class WithdrawalService {
                 .param("user", userId)
                 .update();
         events.publishEvent(new WithdrawalRequested(userId, now));
+        store.askForNewOwner(userId, now);
         // 백업에서 되살렸을 때 다시 넣을 신청을 찾는 기록이다 (deploy/README.md 복원)
         log.info("탈퇴 신청: 회원 {} (글도 지움: {})", member.publicId(), deletePosts);
         return now;

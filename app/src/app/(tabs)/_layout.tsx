@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Suspended } from '../../auth/Suspended';
+import { useMe } from '../../auth/session';
 import { Icon, type IconName } from '../../ui/kit';
 import { color, space, type } from '../../ui/tokens';
 
@@ -13,6 +15,10 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 /** 하단 탭 4개. 선 아이콘 + 글, 켜진 탭은 잉크 · 꺼진 탭은 보조색 */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const me = useMe();
+  if (me.data?.status === 'SUSPENDED') {
+    return <Suspended suspension={me.data.suspension} />;
+  }
   return (
     <Tabs
       screenOptions={{

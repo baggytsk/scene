@@ -65,10 +65,15 @@ public class SocialLoginService {
         return new Outcome.LoggedIn(sessions.start(user, client), canceled);
     }
 
-    /** 완료 작업이 이 회원을 지우는 중이면 끝날 때까지 기다리고, 끝난 뒤면 바꾸지 않는다 */
+    /** 완료 작업이 이 회원을 지우는 중이면 끝날 때까지 기다리고, 끝난 뒤면 바꾸지 않는다. 정지 중에 탈퇴한 회원은 정지로 돌아온다 */
     private boolean cancelWithdrawal(long userId) {
+        // 잠근 뒤 새 질의로 정지를 읽는다: 그 사이 정지가 풀렸으면 풀린 것으로
+        jdbc.sql("SELECT id FROM users WHERE id = :user FOR NO KEY UPDATE").param("user", userId).query(Long.class).single();
         return jdbc.sql("""
-                        UPDATE users SET status = 'ACTIVE', withdrawal_requested_at = NULL,
+                        UPDATE users SET status = CASE WHEN EXISTS (SELECT 1 FROM user_suspensions s
+                                                                    WHERE s.user_id = users.id AND s.lifted_at IS NULL)
+                                                       THEN 'SUSPENDED' ELSE 'ACTIVE' END,
+                                         withdrawal_requested_at = NULL,
                                          delete_posts_on_withdrawal = false, updated_at = :now
                         WHERE id = :user AND status = 'WITHDRAWAL_PENDING'
                         """)

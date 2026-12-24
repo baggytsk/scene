@@ -95,10 +95,11 @@ export function useMyClubs(enabled: boolean) {
   });
 }
 
-export function useMembers(clubId: string) {
+/** invitable: 예약에 함께하는 사람으로 넣을 수 있는 부원만 (나를 차단한 사람은 빠진다) */
+export function useMembers(clubId: string, invitable = false) {
   return useQuery({
-    queryKey: keys.members(clubId),
-    queryFn: () => unwrap(api.GET('/clubs/{clubId}/members', { params: { path: { clubId } } })),
+    queryKey: invitable ? [...keys.members(clubId), 'invitable'] : keys.members(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/members', { params: { path: { clubId }, query: { invitable: invitable || undefined } } })),
   });
 }
 

@@ -10,6 +10,7 @@ import { useClub, useMyClubs } from '../../../club/api';
 import { CLUB_TYPES, GENRES, REGIONS } from '../../../club/codes';
 import { useEventsOfClub } from '../../../event/api';
 import { EventRow } from '../../../event/EventRow';
+import { ReportSheet } from '../../../report/ReportMenu';
 import { monthDay, seoulDate } from '../../../reservation/seoul';
 import { shareLink } from '../../../share/shareLink';
 import { Hero, InfoCards } from '../../../ui/blocks';
@@ -24,6 +25,7 @@ export default function ClubPreviewScreen() {
   const appliedAt = useMyClubs(!!me.data).data?.items?.find((c) => c.clubId === clubId)?.appliedAt;
   const events = useEventsOfClub(clubId);
   const [viewing, setViewing] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   if (club.isPending) {
     return <Loading />;
@@ -67,7 +69,15 @@ export default function ClubPreviewScreen() {
         )
       }
     >
-      <Header title="동아리" right={c.shareUrl ? <IconButton icon="share" name="공유" onPress={() => shareLink(c.name, c.shareUrl!)} /> : undefined} />
+      <Header
+        title="동아리"
+        right={
+          <View style={{ flexDirection: 'row' }}>
+            {c.shareUrl ? <IconButton icon="share" name="공유" onPress={() => shareLink(c.name, c.shareUrl!)} /> : null}
+            {c.myMembership?.owner ? null : <IconButton icon="more" name="더 보기" onPress={() => (me.data ? setReporting(true) : loginThenReturn(`/clubs/${clubId}`))} />}
+          </View>
+        }
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: space.xxl }}>
         <Hero
           name={c.name}
@@ -109,6 +119,7 @@ export default function ClubPreviewScreen() {
           </View>
         ) : null}
       </ScrollView>
+      {reporting ? <ReportSheet title={c.name} target={{ type: 'CLUB', id: clubId }} onClose={() => setReporting(false)} /> : null}
       {viewing && c.coverPhoto ? <PhotoViewer photos={[c.coverPhoto]} label={`${c.name} 대표 사진`} onClose={() => setViewing(false)} /> : null}
     </Screen>
   );

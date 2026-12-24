@@ -78,6 +78,21 @@ class PhotoFileCleanupJobTest {
         assertThat(storage.keys()).isEmpty();
     }
 
+    @Test
+    void 처리하지_않은_신고의_사본_사진은_처리할_때까지_남긴다() {
+        UUID photo = photo("DELETED", Duration.ofHours(1));
+        jdbc.update("""
+                INSERT INTO reports (reporter_user_id, target_type, target_id, target_user_id, reason, snapshot_text,
+                                     snapshot_photo_ids)
+                SELECT ?, 'EVENT', 1, ?, 'SPAM', '사본', ARRAY[id] FROM photos""", owner, owner);
+
+        assertThat(job.cleanAll()).isZero();
+        jdbc.update("UPDATE reports SET status = 'DISMISSED', handled_at = now(), handled_by_user_id = ?", owner);
+
+        assertThat(job.cleanAll()).isEqualTo(1);
+        assertThat(cleaned(photo)).isTrue();
+    }
+
     private boolean cleaned(UUID photo) {
         return jdbc.queryForObject("SELECT files_deleted_at IS NOT NULL FROM photos WHERE public_id = ?", Boolean.class, photo);
     }

@@ -2,18 +2,22 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
+import { useMe } from '../../../auth/session';
 import { useMembers, type Member } from '../../../club/api';
 import { useManaged } from '../../../club/manage';
 import { memberName, memberRole } from '../../../club/members';
+import { ReportSheet } from '../../../report/ReportMenu';
 import { ListLoading } from '../../../ui/blocks';
 import { Avatar, Button, Empty, ErrorState, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
 import { space } from '../../../ui/tokens';
 
-/** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다. 권한자는 눌러서 관리한다 */
+/** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다. 누르면 권한자는 관리, 다른 부원은 신고 · 차단 */
 export default function Members() {
   const { clubId, perms } = useManaged();
   const members = useMembers(clubId);
   const manager = perms.has('MEMBER_MANAGE');
+  const me = useMe();
+  const [picked, setPicked] = useState<Member>();
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
   const toggleSearch = () => {
@@ -54,7 +58,7 @@ export default function Members() {
               left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />}
               title={memberName(item)}
               sub={[memberRole(item), item.bio].filter(Boolean).join(', ')}
-              onPress={manager ? () => router.push(`/clubs/${clubId}/manage/member/${item.userId}`) : undefined}
+              onPress={manager ? () => router.push(`/clubs/${clubId}/manage/member/${item.userId}`) : item.userId === me.data?.publicId ? undefined : () => setPicked(item)}
             />
           )}
           ListEmptyComponent={
@@ -69,6 +73,7 @@ export default function Members() {
           onRefresh={() => void members.refetch()}
         />
       )}
+      {picked ? <ReportSheet title={picked.nickname} target={{ type: 'USER', id: picked.userId, clubId, author: { userId: picked.userId, name: picked.nickname } }} onClose={() => setPicked(undefined)} /> : null}
     </Screen>
   );
 }

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
@@ -80,7 +81,7 @@ class EventCommentController {
     }
 
     /** 본문은 NFC · 앞뒤 공백 정리 뒤 1~1000자 */
-    record EventCommentRequest(@NotNull @Size(min = 1, max = 1000) String body, @Nullable UUID parentId) {
+    record EventCommentRequest(@NotNull @Size(min = 1, max = 1000) @CleanText String body, @Nullable UUID parentId) {
 
         EventCommentRequest {
             body = ProfileText.clean(body);
