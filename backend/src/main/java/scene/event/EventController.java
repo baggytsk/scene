@@ -146,7 +146,7 @@ class EventController {
             @Nullable @Size(max = 1000) @CleanText String notes,
             @Nullable @Size(max = 300) @Pattern(regexp = URL) String instagramUrl,
             @Nullable @Size(max = 1000) @CleanText String lineup,
-            @Nullable Instant externalClosesAt) {
+            @Nullable Instant externalClosesAt, @Nullable @Valid SourceBody source) {
 
         EventBody {
             title = ProfileText.clean(title);
@@ -161,10 +161,28 @@ class EventController {
         }
 
         EventInput toInput() {
-            return new EventInput(kind, title, new EventFields(startsAt, endsAt, region, placeName, address,
+            EventInput input = new EventInput(kind, title, new EventFields(startsAt, endsAt, region, placeName, address,
                     applyMethod, Boolean.TRUE.equals(onsiteAlso), externalUrl), paid,
                     genres == null ? List.of() : genres, posterIds == null ? List.of() : posterIds,
-                    description, eligibility, notes, instagramUrl, lineup, externalClosesAt);
+                    description, eligibility, notes, instagramUrl, lineup, externalClosesAt, null);
+            // 확인한 날이 없으면 옛날로 둔다: 고치기는 서비스가 오늘로 바꾸고, 일괄 등록은 없으면 거절한다
+            return source == null ? input : input.collected(new CollectedSource(source.hostName(),
+                    source.checkedOn() == null ? LocalDate.EPOCH : source.checkedOn(), source.priceNote(), source.timeKnown()));
+        }
+    }
+
+    /**
+     * 모은 행사의 칸 (서비스 관리자의 일괄 등록 · 고치기). 끝이나 시작을 모르면 서버가 서울 0시로 채운다.
+     * {@code checkedOn}은 일괄 등록만 보내고, 고치기는 저장한 날이 된다
+     */
+    record SourceBody(@NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String hostName,
+            @Nullable LocalDate checkedOn,
+            @Nullable @Size(max = 100) @Pattern(regexp = LINE) @CleanText String priceNote,
+            @NotNull TimeKnown timeKnown) {
+
+        SourceBody {
+            hostName = ProfileText.clean(hostName);
+            priceNote = ProfileText.clean(priceNote);
         }
     }
 }

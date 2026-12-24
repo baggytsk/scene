@@ -15,6 +15,7 @@ import scene.common.security.SceneAuthentication;
 /**
  * {@link RequiresEventManager}가 부르는 검사 (빈 이름 {@code eventAccess}). 질의 하나로 행사 · 주최 · 지금의 권한을 읽는다.
  * 개인 행사 = 등록한 사람, 동아리 행사 = 지우지 않은 주최 동아리의 활동 부원 중 소유자 또는 {@code CLUB_MANAGE}.
+ * 모은 행사 = 올린 사람이 아니라 지금의 서비스 관리자 모두.
  * 회원이 활동 상태인지는 경로 규칙이 이미 봤다.
  */
 @Component("eventAccess")
@@ -44,13 +45,13 @@ class EventAccess {
 
     /**
      * 지금 이 행사를 관리하는 활동 회원 (댓글 알림 · '주최' 표시). 개인 행사 = 등록한 사람,
-     * 동아리 행사 = 지우지 않은 주최 동아리의 활동 부원 중 소유자 · {@code CLUB_MANAGE}. 지운 동아리 행사는 없음
+     * 동아리 행사 = 지우지 않은 주최 동아리의 활동 부원 중 소유자 · {@code CLUB_MANAGE}. 지운 동아리 행사 · 모은 행사는 없음
      */
     Set<Long> managers(long eventId) {
         return new HashSet<>(jdbc.sql("""
                         SELECT e.created_by_user_id AS user_id
                         FROM events e JOIN users u ON u.id = e.created_by_user_id AND u.status = 'ACTIVE'
-                        WHERE e.id = :event AND e.host_club_id IS NULL
+                        WHERE e.id = :event AND e.host_club_id IS NULL AND e.host_name IS NULL
                         UNION
                         SELECT m.user_id
                         FROM events e
@@ -69,7 +70,9 @@ class EventAccess {
 
     private Optional<Boolean> find(String condition, Object eventId, long userId) {
         return jdbc.sql("""
-                        SELECT CASE WHEN e.host_club_id IS NULL THEN e.created_by_user_id = :user
+                        SELECT CASE WHEN e.host_name IS NOT NULL
+                                         THEN EXISTS (SELECT 1 FROM service_admins a WHERE a.user_id = :user)
+                                    WHEN e.host_club_id IS NULL THEN e.created_by_user_id = :user
                                     ELSE c.deleted_at IS NULL AND m.user_id IS NOT NULL
                                          AND (c.owner_user_id = :user
                                               OR EXISTS (SELECT 1 FROM club_role_permissions p

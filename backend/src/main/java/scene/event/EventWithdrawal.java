@@ -13,7 +13,7 @@ import scene.user.MemberSuspended;
 import scene.user.WithdrawalCompleted;
 import scene.user.WithdrawalRequested;
 
-/** 탈퇴하거나 정지될 때 행사 신청 · 내 개인 행사 · 댓글. 동아리 이름으로 올린 행사는 동아리 것이라 건드리지 않는다 */
+/** 탈퇴하거나 정지될 때 행사 신청 · 내 개인 행사 · 댓글. 동아리 이름으로 올린 행사는 동아리 것, 모은 행사는 서비스 것이라 건드리지 않는다 */
 @Component
 class EventWithdrawal {
 
@@ -78,7 +78,7 @@ class EventWithdrawal {
     private void closeHosted(long userId, Instant now) {
         List<Long> hosted = jdbc.sql("""
                         SELECT id FROM events
-                        WHERE created_by_user_id = :user AND host_club_id IS NULL AND deleted_at IS NULL
+                        WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL AND deleted_at IS NULL
                           AND status <> 'CANCELED' AND ends_at > :now
                         ORDER BY id
                         """)
@@ -97,7 +97,7 @@ class EventWithdrawal {
                 notifications.write(applications.applicants(eventId), NotificationType.EVENT_CANCELED,
                         NotificationTarget.event(eventId), null, null, now);
             } else {
-                events.delete(eventId, now);
+                events.delete(eventId, now, false);
             }
         }
     }
@@ -120,19 +120,19 @@ class EventWithdrawal {
                         UPDATE event_application_forms
                         SET bank_name = NULL, account_number = NULL, account_holder = NULL
                         WHERE bank_name IS NOT NULL AND event_id IN (
-                            SELECT id FROM events WHERE created_by_user_id = :user AND host_club_id IS NULL)
+                            SELECT id FROM events WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL)
                         """)
                 .param("user", user)
                 .update();
         if (event.deletePosts()) {
             jdbc.sql("""
                             SELECT id FROM events
-                            WHERE created_by_user_id = :user AND host_club_id IS NULL AND deleted_at IS NULL ORDER BY id
+                            WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL AND deleted_at IS NULL ORDER BY id
                             """)
                     .param("user", user)
                     .query(Long.class)
                     .list()
-                    .forEach(id -> events.delete(id, event.at()));
+                    .forEach(id -> events.delete(id, event.at(), false));
             jdbc.sql("UPDATE event_comments SET deleted_at = :now WHERE author_user_id = :user AND deleted_at IS NULL")
                     .param("now", now)
                     .param("user", user)
@@ -152,7 +152,7 @@ class EventWithdrawal {
                         SET title = :erased, place_name = :erased, address = :erased, description = NULL,
                             eligibility = NULL, notes = NULL, instagram_url = NULL, lineup = NULL,
                             external_url = CASE WHEN external_url IS NOT NULL THEN :erased END
-                        WHERE created_by_user_id = :user AND host_club_id IS NULL AND deleted_at IS NOT NULL
+                        WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL AND deleted_at IS NOT NULL
                         """)
                 .param("erased", ERASED)
                 .param("user", user)
@@ -163,7 +163,7 @@ class EventWithdrawal {
                             external_url = CASE WHEN external_url IS NOT NULL THEN :erased END
                         WHERE kind = 'CHANGE' AND event_id IN (
                             SELECT id FROM events
-                            WHERE created_by_user_id = :user AND host_club_id IS NULL AND deleted_at IS NOT NULL)
+                            WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL AND deleted_at IS NOT NULL)
                         """)
                 .param("erased", ERASED)
                 .param("user", user)

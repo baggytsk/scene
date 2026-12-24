@@ -52,6 +52,7 @@ public enum ErrorCode {
     // 사진
     PHOTO_FORMAT(HttpStatus.BAD_REQUEST, "jpg · png 사진만 올릴 수 있습니다."),
     PHOTO_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "사진이 너무 큽니다."),
+    PHOTO_FILES_REMAIN(HttpStatus.SERVICE_UNAVAILABLE, "내용은 바뀌었지만 사진 파일을 지우지 못했습니다. 새벽에 자동으로 다시 지웁니다."),
     PHOTO_NOT_USABLE(HttpStatus.BAD_REQUEST, "이 사진은 쓸 수 없습니다. 다시 올려 주세요."),
 
     // 동아리
@@ -101,6 +102,7 @@ public enum ErrorCode {
     // 행사 · 검수 (FN-9 · FN-51)
     EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "행사를 찾을 수 없습니다."),
     EVENT_STALE(HttpStatus.CONFLICT, "다른 사람이 먼저 행사를 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요."),
+    EVENT_IMPORT_CHANGED(HttpStatus.CONFLICT, "그사이 같은 행사가 생겼습니다. 미리 보기를 다시 확인해 주세요."),
     EVENT_CANCELED(HttpStatus.CONFLICT, "취소된 행사입니다."),
     EVENT_ENDED(HttpStatus.CONFLICT, "이미 끝난 행사입니다."),
     EVENT_NOT_PUBLISHED(HttpStatus.CONFLICT, "공개된 행사만 취소할 수 있습니다."),

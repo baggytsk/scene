@@ -293,9 +293,9 @@ public class EventCommentService {
                 .orElseThrow(() -> new SceneException(ErrorCode.COMMENT_NOT_FOUND));
     }
 
-    /** 개인이 연 행사면 연 사람 (동아리 행사는 빈 목록) */
+    /** 개인이 연 행사면 연 사람 (동아리 행사 · 모은 행사는 빈 목록) */
     private List<Long> personalHost(long eventId) {
-        return jdbc.sql("SELECT created_by_user_id FROM events WHERE id = :event AND host_club_id IS NULL")
+        return jdbc.sql("SELECT created_by_user_id FROM events WHERE id = :event AND host_club_id IS NULL AND host_name IS NULL")
                 .param("event", eventId)
                 .query(Long.class)
                 .list();

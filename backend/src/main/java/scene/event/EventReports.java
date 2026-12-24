@@ -72,6 +72,6 @@ class EventReports implements ReportableContent {
                         NotificationTarget.event(id), null, null, now);
             }
         }
-        store.delete(id, now);
+        store.delete(id, now, row.collected());
     }
 }

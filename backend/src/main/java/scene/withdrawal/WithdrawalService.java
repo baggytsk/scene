@@ -79,7 +79,7 @@ public class WithdrawalService {
                                (SELECT count(*) FROM event_applications a
                                 WHERE a.event_id = e.id AND a.status = 'APPLIED') AS applicants
                         FROM events e
-                        WHERE e.created_by_user_id = :user AND e.host_club_id IS NULL AND e.deleted_at IS NULL
+                        WHERE e.created_by_user_id = :user AND e.host_club_id IS NULL AND e.host_name IS NULL AND e.deleted_at IS NULL
                           AND e.status <> 'CANCELED' AND e.ends_at > :now
                         ORDER BY e.starts_at, e.id
                         """)

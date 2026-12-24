@@ -609,7 +609,7 @@ class EventApiTest {
         return photoService.upload(userId(login), PhotoPurpose.EVENT, TestImages.jpeg(40, 20));
     }
 
-    private static String json(Object value) {
+    static String json(Object value) {
         if (value == null) {
             return "null";
         }

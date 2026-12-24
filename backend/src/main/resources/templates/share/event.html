@@ -7,6 +7,9 @@
   <div class="photos" th:unless="${page.posters().isEmpty()}">
     <img th:each="poster, s : ${page.posters()}" th:src="${poster}" th:alt="|포스터 ${s.count}|">
   </div>
+  <p class="source" th:if="${page.source() != null and page.source().url() != null}">
+    <span th:text="|${page.posters().isEmpty() ? '출처' : '포스터 출처'}: ${page.host()}, |">출처: 주최, </span><a th:href="${page.source().url()}" rel="noopener nofollow" th:text="${page.source().label()}">원본 보기</a>
+  </p>
   <p class="band canceled" th:if="${page.canceled()}">취소된 행사예요</p>
   <p class="band" th:if="${page.ended()}">끝난 행사예요</p>
   <h1 th:text="${page.title()}">행사명</h1>
@@ -21,6 +24,10 @@
     <div class="row" th:if="${page.applyLine() != null}" th:text="${page.applyLine()}">신청</div>
   </div>
   <p class="intro" th:if="${page.description() != null}" th:text="${page.description()}">소개</p>
+  <p class="source" th:if="${page.source() != null}">
+    <span th:text="|SCENE이 공개된 게시물을 보고 정리한 행사예요. ${page.source().checkedOn()}에 확인했어요. 바뀔 수 있으니 신청 전에 원본을 확인해 주세요.|">안내</span>
+    주최자이신가요? <a th:href="|mailto:${page.source().contact()}?subject=SCENE%20행사%20수정%20요청|">수정이나 내림을 요청해 주세요</a>
+  </p>
 </main>
 <div th:replace="~{share/parts :: bottom(${page.meta()})}"></div>
 </body>

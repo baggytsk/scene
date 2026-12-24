@@ -42,6 +42,8 @@ class SharePageController {
     static final int INTRO_MAX = 300;
     static final int OG_DESCRIPTION_MAX = 100;
     static final int CLUB_EVENTS = 3;
+    /** 앱의 CONTACT_EMAIL과 같은 주소 */
+    static final String CONTACT = "we@thescene.co.kr";
     /** 취소 표시가 5분 안에 반영되게. 카톡 말풍선 카드는 카카오가 따로 캐시한다 */
     static final String CACHE = "public, max-age=300";
 
@@ -80,7 +82,7 @@ class SharePageController {
         boolean ended = !canceled && !e.endsAt().isAfter(clock.instant());
         ApplicationView.EventApply apply = e.apply();
         boolean open = !canceled && apply != null && apply.state() == ApplicationView.ApplyState.OPEN;
-        String when = ShareLabels.startsAt(e.startsAt());
+        String when = ShareLabels.startsAt(e);
         String url = pageUrl(links.event(e.eventId()), request);
         String web = webUrl == null ? null : webUrl + "/events/" + e.eventId();
         List<String> posters = e.posters().stream().map(p -> absolute(p.url())).filter(p -> p != null).toList();
@@ -92,7 +94,7 @@ class SharePageController {
         SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + " · " + e.address(),
                 ShareLabels.kind(e.kind()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
                 price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
-                posters, canceled, ended);
+                posters, canceled, ended, source(e));
         headers(response, CACHE);
         return new ModelAndView("share/event", "page", page);
     }
@@ -189,7 +191,20 @@ class SharePageController {
             return String.join(" · ", apply.tickets().stream()
                     .map(t -> t.name() + " " + ShareLabels.won(t.price())).toList());
         }
+        if (e.source() != null && e.source().priceNote() != null) {
+            return e.source().priceNote();
+        }
         return e.paid() ? "유료" : "무료";
+    }
+
+    private static SharePage.@Nullable Source source(EventDetail e) {
+        if (e.source() == null) {
+            return null;
+        }
+        return new SharePage.Source(absolute(e.source().url()),
+                e.instagramUrl() != null ? "인스타그램 원본 보기" : "원본 보기",
+                e.source().checkedOn().getMonthValue() + "월 " + e.source().checkedOn().getDayOfMonth() + "일",
+                CONTACT);
     }
 
     private static @Nullable String applyLine(ApplicationView.@Nullable EventApply apply) {

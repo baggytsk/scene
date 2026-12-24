@@ -50,7 +50,7 @@ public class InMemoryPhotoStorage implements PhotoStorage {
     }
 
     /** 이 키만 못 지우게. null이면 풀기 */
-    void failDelete(String key) {
+    public void failDelete(String key) {
         failDeleteKey = key;
     }
 

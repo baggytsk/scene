@@ -9,6 +9,100 @@
     "description" : "Generated server url"
   } ],
   "paths" : {
+    "/admin/events/import/check" : {
+      "post" : {
+        "operationId" : "check",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/events/import/rows" : {
+      "post" : {
+        "operationId" : "apply_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ImportRowRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/events/imports" : {
+      "get" : {
+        "operationId" : "batches",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportBatches"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/events/imports/{importId}" : {
+      "delete" : {
+        "operationId" : "undo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "importId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
     "/admin/reports" : {
       "get" : {
         "operationId" : "listReports",
@@ -2726,7 +2820,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+              "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
             }
           }
         }, {
@@ -4626,7 +4720,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "lineup" : {
             "type" : "string",
@@ -4662,6 +4756,9 @@
           "region" : {
             "type" : "string",
             "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/SourceBody"
           },
           "startsAt" : {
             "type" : "string",
@@ -4699,7 +4796,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "paid" : {
             "type" : "boolean"
@@ -4713,6 +4810,9 @@
           "region" : {
             "type" : "string",
             "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source"
           },
           "startsAt" : {
             "type" : "string",
@@ -4851,7 +4951,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "likeCount" : {
             "type" : "integer",
@@ -4894,6 +4994,9 @@
           },
           "shareUrl" : {
             "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/Source"
           },
           "startsAt" : {
             "type" : "string",
@@ -5141,6 +5244,176 @@
         },
         "required" : [ "clubId", "name" ]
       },
+      "ImportBatch" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "importId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "left" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reacted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "importId", "left", "reacted", "total" ]
+      },
+      "ImportBatches" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportBatch"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ImportChange" : {
+        "type" : "object",
+        "properties" : {
+          "after" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "field" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field" ]
+      },
+      "ImportCheck" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportLine"
+            }
+          }
+        },
+        "required" : [ "lines" ]
+      },
+      "ImportCheckRequest" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventBody"
+            },
+            "maxItems" : 200,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "events" ]
+      },
+      "ImportError" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "reason" ]
+      },
+      "ImportLine" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportChange"
+            }
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportError"
+            }
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "hasPoster" : {
+            "type" : "boolean"
+          },
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "registeredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "NEW", "PAST", "SAME", "CHANGED", "MEMBER", "TAKEN_DOWN", "CANCELED", "ERROR" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "changes", "errors", "hasPoster", "index", "state" ]
+      },
+      "ImportResult" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "CREATED", "UPDATED", "SAME" ]
+          }
+        },
+        "required" : [ "eventId", "outcome" ]
+      },
+      "ImportRowRequest" : {
+        "type" : "object",
+        "properties" : {
+          "event" : {
+            "$ref" : "#/components/schemas/EventBody"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "importId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "takenDownOk" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "event", "importId" ]
+      },
       "ItemsApplicant" : {
         "type" : "object",
         "properties" : {
@@ -5245,7 +5518,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "posterThumbnailUrl" : {
             "type" : "string"
@@ -5528,7 +5801,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "placeName" : {
             "type" : "string"
@@ -6935,7 +7208,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP" ]
+            "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
           "startsAt" : {
             "type" : "string",
@@ -7275,6 +7548,52 @@
           }
         },
         "required" : [ "signupToken", "signupTokenExpiresAt" ]
+      },
+      "Source" : {
+        "type" : "object",
+        "properties" : {
+          "checkedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "priceNote" : {
+            "type" : "string"
+          },
+          "timeKnown" : {
+            "type" : "string",
+            "enum" : [ "FULL", "START_ONLY", "DATE_ONLY" ]
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "checkedOn", "timeKnown" ]
+      },
+      "SourceBody" : {
+        "type" : "object",
+        "properties" : {
+          "checkedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "hostName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "priceNote" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "timeKnown" : {
+            "type" : "string",
+            "enum" : [ "FULL", "START_ONLY", "DATE_ONLY" ]
+          }
+        },
+        "required" : [ "hostName", "timeKnown" ]
       },
       "Suspension" : {
         "type" : "object",

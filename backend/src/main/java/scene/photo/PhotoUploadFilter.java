@@ -23,7 +23,7 @@ import scene.common.security.SceneAuthentication;
  * 업로드 본문을 읽기 <b>전에</b> 막는다. 본문은 메모리로 받으므로(원본이 디스크에 남지 않게) 받는 수를 묶어야 한다.
  * Security 체인의 인가 필터 뒤에 둔다 → 비로그인 401 · 정지 403은 먼저 나가고, 여기 오는 요청은 활동 회원이다.
  *
- * <p>차례: 크기(Content-Length) 413 → 한 사람 동시 1장 429 → 한 사람 24시간 50장 429 → 받기 자리 503.
+ * <p>차례: 크기(Content-Length) 413 → 한 사람 동시 1장 429 → 한 사람 24시간 50장(서비스 관리자 200장) 429 → 받기 자리 503.
  * {@code /photos} 밖으로 오는 multipart는 415 (전역 multipart 설정으로 다른 API가 큰 본문을 받지 않게).
  * 빈이 아니라 체인을 만들 때 {@code new}로 한 번 만든다 (서블릿 필터로 두 번 등록되지 않게).
  */
@@ -32,6 +32,8 @@ public final class PhotoUploadFilter extends OncePerRequestFilter {
     /** multipart 한도(`max-request-size`)와 같다 */
     static final long MAX_REQUEST_BYTES = 11L * 1024 * 1024;
     static final int DAILY_LIMIT = 50;
+    /** 서비스 관리자: 행사 일괄 등록이 포스터를 한 번에 올린다 */
+    static final int ADMIN_DAILY_LIMIT = 200;
     /** 동시에 본문을 받는 요청 수. 메모리 최대 6 × 11MB */
     static final int RECEIVE_SLOTS = 6;
 
@@ -80,7 +82,7 @@ public final class PhotoUploadFilter extends OncePerRequestFilter {
             // 한 사람 잠금 안에서 세므로 동시 요청으로 한도를 넘지 않는다
             long recent = photos.countByOwnerUserIdAndCreatedAtAfter(userId,
                     clock.instant().minus(PhotoService.USE_WINDOW));
-            if (recent >= DAILY_LIMIT) {
+            if (recent >= (user.serviceAdmin() ? ADMIN_DAILY_LIMIT : DAILY_LIMIT)) {
                 problemWriter.write(request, response, ErrorCode.TOO_MANY_REQUESTS);
                 return;
             }

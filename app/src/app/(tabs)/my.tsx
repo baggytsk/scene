@@ -81,6 +81,7 @@ export default function My() {
             <Section title="서비스 관리" />
             <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
             <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
+            {isWeb ? <InfoRow label="행사 일괄 등록" onPress={() => router.push('/admin/import')} /> : null}
           </View>
         ) : null}
         <View>

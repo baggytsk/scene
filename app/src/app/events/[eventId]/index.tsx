@@ -1,21 +1,23 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
+import { contactUs } from '../../../contact';
 import { useMe } from '../../../auth/session';
 import { GENRES } from '../../../club/codes';
 import { useCancelApplication, useEvent, useEventComments, useLikeEvent, type EventDetail } from '../../../event/api';
-import { EVENT_KINDS, isInstagram, manageStatus, priceLabel, seatsLabel } from '../../../event/codes';
+import { EVENT_KINDS, isInstagram, manageStatus, openLink, priceLabel, seatsLabel } from '../../../event/codes';
 import { PhotoViewer } from '../../../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../../../event/ReviewBar';
-import { dDay, deviceIsNotSeoul, eventLabel, eventRangeLabel, monthDay, seoulDate } from '../../../reservation/seoul';
+import { dDay, deviceIsNotSeoul, eventLabel, monthDay, seoulDate } from '../../../reservation/seoul';
+import { whenLabel } from '../../../event/when';
 import { ReportSheet } from '../../../report/ReportMenu';
 import { shareLink } from '../../../share/shareLink';
 import { Hero, InfoCards, RoundAction, type Info } from '../../../ui/blocks';
 import { Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, Note, Row, Screen, Text, confirm, goBackOr, notify } from '../../../ui/kit';
-import { color, space, type } from '../../../ui/tokens';
+import { color, radius, space, type } from '../../../ui/tokens';
 
 /** S-23 행사 상세. 공유 링크(/e/…) · 알림이 여기로 온다. 비로그인도 본다 */
 export default function EventScreen() {
@@ -96,6 +98,7 @@ export default function EventScreen() {
         />
         <InfoCards items={cardsOf(e, copyAddress)} />
         <Notes event={e} />
+        {e.source ? <Source event={e} source={e.source} onPoster={() => setViewing(true)} /> : null}
         {reviewing && e.paid && e.manage?.form.applyMethod === 'IN_APP' ? <AccountCheck eventId={eventId} /> : null}
         <Body text={e.description} />
         <Body title="라인업" text={e.lineup} />
@@ -108,6 +111,7 @@ export default function EventScreen() {
           </View>
         ) : null}
         {isPublic && !reviewing ? <Comments event={e} loggedIn={!!me.data} onOpen={toComments} /> : null}
+        {e.source && isPublic ? <Button variant="plain" label="주최자이신가요? 수정이나 내림 요청하기" onPress={() => contactUs(`SCENE 행사 수정 요청: ${e.title}`)} /> : null}
       </ScrollView>
       {reporting ? <ReportSheet title="행사" target={{ type: 'EVENT', id: eventId }} onClose={() => setReporting(false)} /> : null}
       {viewing ? <PhotoViewer photos={e.posters} label={`${e.title} 포스터`} onClose={() => setViewing(false)} /> : null}
@@ -139,11 +143,11 @@ function cardsOf(e: EventDetail, copyAddress: () => void): Info[] {
   const { club, nickname } = e.host;
   const tickets = e.apply?.tickets ?? [];
   const seats = seatsLabel(tickets) ?? `${tickets.reduce((sum, t) => sum + (t.appliedCount ?? 0), 0)}명`;
-  const fee = !e.paid ? '무료' : tickets.length ? tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(', ') : '유료';
+  const fee = e.source?.priceNote ? e.source.priceNote : !e.paid ? '무료' : tickets.length ? tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(', ') : '유료';
   const host: Info = { icon: 'club', label: '주최', value: club?.name ?? nickname ?? '(탈퇴한 회원)', onPress: club ? () => router.push(`/clubs/${club.clubId}`) : undefined };
   const running = e.manage?.manageable && e.status === 'PUBLISHED' && tickets.length > 0;
   return [
-    { icon: 'events', label: '일시', value: eventRangeLabel(e.startsAt, e.endsAt) },
+    { icon: 'events', label: '일시', value: whenLabel(e) },
     { icon: 'place', label: '장소', value: `${e.placeName}\n${e.address}`, onPress: copyAddress, hint: '주소 복사' },
     ...(running
       ? ([
@@ -151,8 +155,28 @@ function cardsOf(e: EventDetail, copyAddress: () => void): Info[] {
           { icon: 'clock', label: '신청 마감', value: e.apply?.closesAt ? eventLabel(e.apply.closesAt) : '행사 시작까지' },
         ] satisfies Info[])
       : [host, { icon: 'ticket', label: '참가비', value: fee } satisfies Info]),
-    ...(e.instagramUrl ? [{ icon: 'share', label: '출처', value: '인스타그램에서 보기', onPress: () => open(e.instagramUrl) } satisfies Info] : []),
+    ...(e.instagramUrl && !e.source ? [{ icon: 'share', label: '출처', value: '인스타그램에서 보기', onPress: () => openLink(e.instagramUrl) } satisfies Info] : []),
   ];
+}
+
+/** 모은 행사의 큰 포스터와 출처 · 원본 링크 */
+function Source({ event: e, source, onPoster }: { event: EventDetail; source: NonNullable<EventDetail['source']>; onPoster: () => void }) {
+  const poster = e.posters[0];
+  return (
+    <View style={{ gap: space.sm }}>
+      {poster ? (
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel="포스터 전체 화면으로 보기" onPress={onPoster}>
+          <Image source={{ uri: poster.url }} resizeMode="contain" style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: radius.lg, backgroundColor: color.fill }} />
+        </Pressable>
+      ) : null}
+      {source.url ? (
+        <Text accessibilityRole="link" onPress={() => openLink(source.url)} style={[type.note, { color: color.sub }]}>
+          {`${poster ? '포스터 출처' : '출처'}: ${e.host.nickname}, `}
+          <Text style={[type.note, { color: color.text, textDecorationLine: 'underline' }]}>{isInstagram(source.url) ? '인스타그램 원본 보기' : '원본 보기'}</Text>
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 /** 카드 아래 안내 */
@@ -166,6 +190,7 @@ function Notes({ event: e }: { event: EventDetail }) {
     !closed && !applyClosed && e.applyMethod !== 'ONSITE' && e.onsiteAlso && '현장에서도 신청할 수 있어요.',
     !closed && e.apply?.closesAt && e.apply.state === 'OPEN' && `신청은 ${eventLabel(e.apply.closesAt)}까지 받아요.`,
     !closed && !applyClosed && e.applyMethod === 'EXTERNAL' && e.externalClosesAt && `신청은 ${eventLabel(e.externalClosesAt)}까지 받아요.`,
+    e.source && `SCENE이 공개된 게시물을 보고 정리한 행사예요. ${monthDay(e.source.checkedOn)}에 확인했어요. 바뀔 수 있으니 신청 전에 원본을 확인해 주세요.`,
     deviceIsNotSeoul() && '시각은 모두 서울 시각이에요.',
   ].filter((v): v is string => !!v);
   return lines.length ? <Note>{lines.join(' ')}</Note> : null;
@@ -203,13 +228,6 @@ const fieldsOf = (e: EventDetail) => ({
   externalUrl: e.externalUrl,
 });
 
-/** 서버가 http · https만 받지만 여는 쪽에서도 한 번 더 본다 */
-function open(url: string | undefined) {
-  if (url && /^https?:\/\//i.test(url)) {
-    Linking.openURL(url).catch(() => notify('링크를 열지 못했어요', url));
-  }
-}
-
 function Body({ title, text }: { title?: string; text?: string }) {
   return text ? (
     <View style={{ gap: space.xs }}>
@@ -234,6 +252,15 @@ function Notice({ title, sub }: { title: string; sub?: string }) {
 function ApplyBar({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
   const manage = () => router.push(`/events/${e.eventId}/manage`);
   const ended = Date.parse(e.endsAt) <= Date.now();
+  // 모은 행사는 서비스 관리자 모두가 관리하므로, 관리자도 회원이 보는 버튼을 그대로 본다
+  if (e.manage?.manageable && e.source) {
+    return (
+      <>
+        <Button variant="plain" label="행사 관리하기" onPress={manage} />
+        <ApplyBar event={{ ...e, manage: undefined }} loggedIn={loggedIn} />
+      </>
+    );
+  }
   if (e.manage?.manageable) {
     const canApply = e.status === 'PUBLISHED' && !ended && e.applyMethod === 'IN_APP' && (e.apply?.mine || e.apply?.state === 'OPEN');
     return (
@@ -248,8 +275,8 @@ function ApplyBar({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolea
   switch (e.applyMethod) {
     case 'EXTERNAL':
       // 마감 뒤에도 원본은 볼 수 있게 (참가 마감 뒤 관람 예매만 받는 행사도 있다)
-      if (externalClosed(e)) return <Button variant="secondary" label="원본 보기" onPress={() => open(e.instagramUrl ?? e.externalUrl)} />;
-      return <Button label={isInstagram(e.externalUrl) ? '인스타그램에서 확인하기' : '신청 페이지 열기'} onPress={() => open(e.externalUrl)} />;
+      if (externalClosed(e)) return <Button variant="secondary" label="원본 보기" onPress={() => openLink(e.instagramUrl ?? e.externalUrl)} />;
+      return <Button label={isInstagram(e.externalUrl) ? '인스타그램에서 확인하기' : '신청 페이지 열기'} onPress={() => openLink(e.externalUrl)} />;
     case 'ONSITE':
       return null;
     default:

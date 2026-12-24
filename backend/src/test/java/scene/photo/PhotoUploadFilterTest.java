@@ -97,6 +97,22 @@ class PhotoUploadFilterTest {
         assertThat(run(json, (req, res) -> { }).getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void 하루_한도는_회원_50장_서비스_관리자_200장() throws Exception {
+        login(1);
+        when(photos.countByOwnerUserIdAndCreatedAtAfter(anyLong(), any())).thenReturn(50L);
+        assertThat(run(upload(), (req, res) -> { }).getStatus()).isEqualTo(429);
+
+        SceneAuthentication admin = mock(SceneAuthentication.class);
+        when(admin.userId()).thenReturn(2L);
+        when(admin.serviceAdmin()).thenReturn(true);
+        SecurityContextHolder.getContext().setAuthentication(admin);
+        when(photos.countByOwnerUserIdAndCreatedAtAfter(anyLong(), any())).thenReturn(199L);
+        assertThat(run(upload(), (req, res) -> { }).getStatus()).isEqualTo(200);
+        when(photos.countByOwnerUserIdAndCreatedAtAfter(anyLong(), any())).thenReturn(200L);
+        assertThat(run(upload(), (req, res) -> { }).getStatus()).isEqualTo(429);
+    }
+
     /** depth번째 회원으로 들어가 체인 안에서 다음 회원으로 다시 들어간다 (응답은 안쪽부터 쌓인다) */
     private void nested(int depth, List<MockHttpServletResponse> responses) throws Exception {
         login(depth);
