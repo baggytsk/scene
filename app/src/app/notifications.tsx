@@ -1,18 +1,52 @@
-import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { messageOf } from '../api/errors';
+import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
+import { NoticeList } from '../notice/NoticeList';
 import { useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
 import { ago } from '../reservation/seoul';
 import { IconCircle, ListLoading } from '../ui/blocks';
-import { Button, Empty, ErrorState, Header, Icon, Loading, Screen, Text, notify, type IconName } from '../ui/kit';
+import { Button, Empty, ErrorState, Header, Icon, Loading, Screen, Segmented, Text, notify, type IconName } from '../ui/kit';
 import { color, size, space, type } from '../ui/tokens';
 
-/** 알림함 '내 알림' (FN-6). 열면 맨 위 알림까지 읽음 */
+const TABS = [
+  { value: 'mine', label: '내 알림' },
+  { value: 'notice', label: '전체 공지' },
+] as const;
+
+/** S-11 알림함 (FN-6). 전체 공지는 로그인하지 않아도 보이고, 이용할 수 없는 회원(정지 · 탈퇴 대기)은 공지만 본다 */
 export default function Notifications() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const me = useMe();
+  const [picked, setPicked] = useState<'mine' | 'notice' | undefined>(tab === 'notice' ? 'notice' : undefined);
+
+  if (me.isPending) {
+    return <Loading />;
+  }
+  const onlyNotice = !!me.data && me.data.status !== 'ACTIVE';
+  const shown = onlyNotice ? 'notice' : (picked ?? (me.data ? 'mine' : 'notice'));
+  return (
+    <Screen>
+      <Header title={onlyNotice ? '서비스 공지' : '알림'} />
+      {onlyNotice ? null : <Segmented options={TABS} value={shown} onChange={setPicked} />}
+      {shown === 'notice' ? (
+        <NoticeList />
+      ) : me.data ? (
+        <Mine />
+      ) : (
+        <Empty title="로그인이 필요해요" action={<Button label="로그인" onPress={() => loginThenReturn('/notifications')} />}>
+          로그인하면 내 알림이 보여요.
+        </Empty>
+      )}
+    </Screen>
+  );
+}
+
+/** 내 알림. 열면 맨 위 알림까지 읽음 */
+function Mine() {
   const list = useNotifications();
   const read = useReadUpTo();
   const readTop = useRef<string | null>(null);
@@ -27,20 +61,6 @@ export default function Notifications() {
       read.mutate(top.id);
     }
   }, [top, unread, read]);
-
-  if (me.isPending) {
-    return <Loading />;
-  }
-  if (!me.data) {
-    return (
-      <Screen>
-        <Header title="알림" />
-        <Empty title="로그인이 필요해요" action={<Button label="로그인" onPress={() => router.push('/login')} />}>
-          로그인하면 내 알림이 보여요.
-        </Empty>
-      </Screen>
-    );
-  }
 
   const open = (item: NotificationItem) => {
     if (!item.target || item.target.kind === 'NOTIFICATIONS') {
@@ -66,8 +86,7 @@ export default function Notifications() {
   );
 
   return (
-    <Screen>
-      <Header title="알림" />
+    <>
       {list.isPending ? (
         <ListLoading what="알림을" left="round" />
       ) : list.isError ? (
@@ -84,7 +103,7 @@ export default function Notifications() {
           onRefresh={() => list.refetch()}
         />
       )}
-    </Screen>
+    </>
   );
 }
 
@@ -92,7 +111,7 @@ export default function Notifications() {
 function iconOf(kind: NotificationItem['type']): IconName {
   if (kind.startsWith('CLUB_')) return 'club';
   if (kind.startsWith('EVENT_')) return kind.includes('COMMENT') ? 'comment' : 'ticket';
-  if (kind.startsWith('NOTICE_')) return 'megaphone';
+  if (kind.startsWith('NOTICE_') || kind === 'SERVICE_NOTICE') return 'megaphone';
   if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';
   if (kind === 'REPORT_RECEIVED' || kind === 'CONTENT_REMOVED') return 'alert';
   return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' ? 'clock' : 'events';

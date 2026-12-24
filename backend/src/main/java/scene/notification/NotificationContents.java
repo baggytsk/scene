@@ -45,7 +45,13 @@ public class NotificationContents {
      * {@code clubId}는 동아리 안 대상에만 있다 (개인 행사 · 검수 목록은 동아리가 없다)
      */
     public record NotificationLink(Kind kind, @Nullable UUID clubId, @Nullable UUID reservationId,
-            @Nullable UUID recurrenceId, @Nullable UUID postId, @Nullable UUID eventId) {
+            @Nullable UUID recurrenceId, @Nullable UUID postId, @Nullable UUID eventId,
+            @Nullable UUID noticeId) {
+
+        NotificationLink(Kind kind, @Nullable UUID clubId, @Nullable UUID reservationId, @Nullable UUID recurrenceId,
+                @Nullable UUID postId, @Nullable UUID eventId) {
+            this(kind, clubId, reservationId, recurrenceId, postId, eventId, null);
+        }
 
         public enum Kind {
             /** 동아리 화면 (가입 결과) */
@@ -68,6 +74,8 @@ public class NotificationContents {
             ADMIN_REVIEWS,
             /** 서비스 관리자의 신고 처리 목록 */
             ADMIN_REPORTS,
+            /** 서비스 공지 하나 */
+            SERVICE_NOTICE,
             /** 약관 보기 */
             TERMS,
             /** 이동할 내용은 없지만 푸시로 알려야 하는 것 (지워진 내용). 앱은 알림함을 연다 */
@@ -91,6 +99,7 @@ public class NotificationContents {
         Map<Long, ReviewRow> reviews = reviews(ids(sources, NotificationTarget.Kind.EVENT_REVIEW));
         Map<Long, EventRow> events = events(ids(sources, NotificationTarget.Kind.EVENT));
         Map<Long, String> reports = reports(ids(sources, NotificationTarget.Kind.REPORT));
+        Map<Long, NoticeRow> notices = notices(ids(sources, NotificationTarget.Kind.SERVICE_NOTICE));
         Map<Long, String> actors = nicknames(sources.stream().map(Source::actorUserId)
                 .filter(id -> id != null).toList());
         Map<String, String> clubNicknames = clubNicknames(sources, posts);
@@ -105,6 +114,7 @@ public class NotificationContents {
                 case EVENT_REVIEW -> eventReview(source, reviews.get(source.targetId()));
                 case EVENT -> event(source, events.get(source.targetId()), actors);
                 case REPORT -> report(source, reports.get(source.targetId()));
+                case SERVICE_NOTICE -> serviceNotice(notices.get(source.targetId()));
             });
         }
         return result;
@@ -278,6 +288,15 @@ public class NotificationContents {
         };
     }
 
+    /** 본문 화면이 없는 옛 앱에서도 뜻이 통하게 제목을 줄이지 않는다 */
+    private static Content serviceNotice(@Nullable NoticeRow notice) {
+        if (notice == null || notice.removed()) {
+            return new Content(SERVICE_TITLE, "내린 공지예요", null, null);
+        }
+        return new Content(SERVICE_TITLE, "공지: " + notice.title(), null, new NotificationLink(
+                NotificationLink.Kind.SERVICE_NOTICE, null, null, null, null, null, notice.publicId()));
+    }
+
     private static NotificationLink link(NotificationLink.Kind kind) {
         return new NotificationLink(kind, null, null, null, null, null);
     }
@@ -314,6 +333,18 @@ public class NotificationContents {
             }
         }
         return ids;
+    }
+
+    private Map<Long, NoticeRow> notices(Set<Long> ids) {
+        Map<Long, NoticeRow> result = new HashMap<>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("SELECT id, public_id, title, removed_at IS NOT NULL AS removed FROM service_notices WHERE id IN (:ids)")
+                    .param("ids", ids)
+                    .query((rs, n) -> result.put(rs.getLong("id"), new NoticeRow(rs.getObject("public_id", UUID.class),
+                            rs.getString("title"), rs.getBoolean("removed"))))
+                    .list();
+        }
+        return result;
     }
 
     private Map<Long, ClubRow> clubs(Set<Long> ids) {
@@ -491,6 +522,9 @@ public class NotificationContents {
                     .list();
         }
         return result;
+    }
+
+    private record NoticeRow(UUID publicId, String title, boolean removed) {
     }
 
     private record ClubRow(UUID publicId, String name, boolean deleted) {

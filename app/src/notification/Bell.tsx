@@ -4,7 +4,7 @@ import { Icon } from '../ui/kit';
 import { color, radius, size } from '../ui/tokens';
 import { useUnreadCount } from './api';
 
-/** 알림 종. 안 읽은 알림이 있으면 검정 점 (로그인했을 때만 놓는다) */
+/** 알림 종. 안 읽은 알림이 있으면 검정 점 (로그인 전에는 전체 공지를 여는 입구라 점이 없다) */
 export function Bell() {
   const count = useUnreadCount().data ?? 0;
   return (

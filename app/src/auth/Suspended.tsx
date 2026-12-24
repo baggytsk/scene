@@ -41,6 +41,7 @@ export function Suspended({ suspension }: { suspension: Me['suspension'] }) {
             <InfoRow label="기간" value={suspendedUntil(suspension.endsAt)} />
           </View>
         ) : null}
+        <InfoRow label="서비스 공지" onPress={() => router.push('/notifications?tab=notice')} />
         <Note>{`${suspension?.endsAt ? '기간이 끝나면 저절로 풀려요. ' : ''}이의가 있으면 ${CONTACT_EMAIL}으로 알려 주세요.`}</Note>
       </ScrollView>
     </Screen>

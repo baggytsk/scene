@@ -11,6 +11,7 @@ export type Target = {
   recurrenceId?: string;
   postId?: string;
   eventId?: string;
+  noticeId?: string;
 };
 
 /** 모르는 종류(새 서버 · 옛 앱)나 갈 곳이 없으면 알림함 */
@@ -20,6 +21,9 @@ export function hrefOf(target: Target | null | undefined): Href {
   }
   if (target.kind === 'EVENT') {
     return target.eventId ? `/events/${target.eventId}` : '/notifications';
+  }
+  if (target.kind === 'SERVICE_NOTICE') {
+    return target.noticeId ? `/notices/${target.noticeId}` : '/notifications';
   }
   if (target.kind === 'ADMIN_REVIEWS') {
     return '/admin/reviews';

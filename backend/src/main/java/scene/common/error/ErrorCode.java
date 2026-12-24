@@ -99,6 +99,11 @@ public enum ErrorCode {
     // 알림
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 
+    // 서비스 공지 (FN-51)
+    SERVICE_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "내렸거나 없는 공지입니다."),
+    SERVICE_NOTICE_LOCKED(HttpStatus.CONFLICT, "중요 공지는 고칠 수 없습니다. 내리고 새로 올려 주세요."),
+    SERVICE_NOTICE_DUPLICATE(HttpStatus.CONFLICT, "방금 같은 제목으로 올린 공지가 있습니다. 전체 공지를 확인해 주세요."),
+
     // 행사 · 검수 (FN-9 · FN-51)
     EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "행사를 찾을 수 없습니다."),
     EVENT_STALE(HttpStatus.CONFLICT, "다른 사람이 먼저 행사를 고쳤습니다. 새로 고친 뒤 다시 시도해 주세요."),

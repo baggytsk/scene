@@ -27,7 +27,7 @@ import scene.notification.push.PushSender;
 /**
  * 알림함에 쌓인 알림을 푸시로 보낸다 (FN-6 · 34). 알림을 쓴 트랜잭션과는 따로, 5초마다.
  *
- * <p>한 번 실행 = 기다리는 알림 100개 묶음 하나. 행을 잠그지 않고 읽고(ShedLock이 한 서버만 돌게 한다),
+ * <p>한 번 실행 = 기다리는 알림 100개 묶음 하나. 전원에게 가는 서비스 공지는 맨 뒤로 미뤄 다른 알림이 기다리지 않게 한다. 행을 잠그지 않고 읽고(ShedLock이 한 서버만 돌게 한다),
  * 보내기는 트랜잭션 밖에서, 결과는 보낸 묶음마다 짧은 트랜잭션으로 {@code push_status = 'WAITING'}인 행에만 쓴다.
  * Expo가 받지 않은 게 확실할 때만 다음 실행이 다시 보낸다. 받았을 수도 있으면 FAILED로 끝내 두 번 가지 않게 한다.
  */
@@ -75,7 +75,7 @@ public class PushSendJob {
                                n.created_at, u.push_enabled, u.status
                         FROM notifications n JOIN users u ON u.id = n.user_id
                         WHERE n.push_status = 'WAITING'
-                        ORDER BY n.id
+                        ORDER BY n.type = 'SERVICE_NOTICE', n.id
                         LIMIT :limit
                         """)
                 .param("limit", CHUNK)
@@ -192,6 +192,9 @@ public class PushSendJob {
         }
         if (target.eventId() != null) {
             t.put("eventId", target.eventId().toString());
+        }
+        if (target.noticeId() != null) {
+            t.put("noticeId", target.noticeId().toString());
         }
         data.put("target", t);
         return data;

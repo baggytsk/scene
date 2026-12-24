@@ -55,6 +55,25 @@ public class NotificationWriter {
         insert(recipients, type, target, null, null, basis, true);
     }
 
+    /** 활동 회원 전원에게 (중요 서비스 공지). 회원 수만큼 되풀이하지 않고 한 번에 쓴다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeToAllActive(NotificationType type, NotificationTarget target, Instant basis) {
+        jdbc.sql("""
+                        INSERT INTO notifications (user_id, type, target_type, target_id, dedupe_key, created_at)
+                        SELECT u.id, :type, :targetType, :targetId, :keyHead || u.id || :keyTail, :now
+                        FROM users u WHERE u.status = 'ACTIVE'
+                        ORDER BY u.id
+                        ON CONFLICT (dedupe_key) DO NOTHING
+                        """)
+                .param("type", type.name())
+                .param("targetType", target.kind().name())
+                .param("targetId", target.id())
+                .param("keyHead", type + ":" + target.kind() + ":" + target.id() + ":-:")
+                .param("keyTail", ":" + basis.getEpochSecond())
+                .param("now", Timestamp.from(clock.instant()))
+                .update();
+    }
+
     private void insert(Collection<Long> recipients, NotificationType type, NotificationTarget target,
             @Nullable Long subjectUserId, @Nullable Long actorUserId, Instant basis, boolean read) {
         Timestamp now = Timestamp.from(clock.instant());
