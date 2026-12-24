@@ -7,6 +7,11 @@ export function AppleBridge() {
   return null;
 }
 
+/** 탈퇴할 때 애플 연결을 끊을 일회용 코드. iOS 앱이 아니면 받을 수 없다 */
+export async function appleWithdrawalCode(): Promise<string | 'CANCELED' | undefined> {
+  return undefined;
+}
+
 /** 실패했을 때 보여 줄 말. 성공했거나 사용자가 창을 닫았으면 없음 */
 export async function startAppleLogin(): Promise<string | undefined> {
   return undefined;

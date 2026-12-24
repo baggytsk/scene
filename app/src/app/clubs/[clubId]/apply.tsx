@@ -126,7 +126,7 @@ export default function Apply() {
             <CardSub>동의하지 않을 수 있지만, 그러면 가입을 신청할 수 없어요.</CardSub>
           </Card>
         </View>
-        <Note>{auto ? '신청하면 바로 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Note>
+        <Note>{auto ? '신청하면 바로 활동할 수 있어요. 내보내진 적이 있으면 운영진이 승인한 뒤 활동할 수 있어요.' : '승인 후 활동할 수 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.'}</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
     </Screen>

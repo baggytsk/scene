@@ -5,6 +5,7 @@ import { queryClient } from '../queryClient';
 import { takeReturn } from './returnTo';
 import { signupDraft } from './signupDraft';
 import { APPLE_USER_KEY, saveTokens } from './tokens';
+import { notifyWithdrawalCanceled } from './withdrawal';
 
 type LoginResponse = components['schemas']['TokenResponse'] | components['schemas']['SignupResponse'];
 
@@ -28,4 +29,7 @@ export async function finishLogin(data: LoginResponse, appleUser?: string): Prom
   // clear()는 아래에 깔린 화면의 질의를 끊어 놓아 다시 읽지 않으므로, 비우고 다시 읽는 reset
   void queryClient.resetQueries();
   router.replace((takeReturn() ?? '/home') as '/home');
+  if ('withdrawalCanceled' in data && data.withdrawalCanceled) {
+    notifyWithdrawalCanceled();
+  }
 }

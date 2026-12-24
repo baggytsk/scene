@@ -45,7 +45,7 @@ class S3PhotoStorageTest {
     }
 
     @Test
-    void 공개로_복사하면_메타데이터를_다시_써서_오래_캐시한다() {
+    void 공개로_복사하면_메타데이터를_다시_써서_하루_캐시한다() {
         String from = PhotoKeys.temp(PHOTO, PhotoKeys.Variant.THUMB);
         String to = PhotoKeys.published(PHOTO, PhotoKeys.Variant.THUMB);
 
@@ -59,7 +59,7 @@ class S3PhotoStorageTest {
         // COPY면 temp의 private 캐시가 그대로 따라간다
         assertThat(copy.metadataDirective()).isEqualTo(MetadataDirective.REPLACE);
         assertThat(copy.contentType()).isEqualTo("image/jpeg");
-        assertThat(copy.cacheControl()).isEqualTo("public, max-age=31536000, immutable");
+        assertThat(copy.cacheControl()).isEqualTo("public, max-age=86400, immutable");
     }
 
     @Test

@@ -38,7 +38,7 @@ class BoardStore {
             SELECT p.id, p.public_id, p.kind, p.title, {body} AS body, p.created_at, p.edited_at,
                    p.pinned_at IS NOT NULL AS pinned,
                    p.schedule_starts_at, p.schedule_ends_at, p.schedule_all_day, p.schedule_place,
-                   m.status = 'ACTIVE' AND u.nickname IS NOT NULL AS author_active,
+                   m.status = 'ACTIVE' AND u.status IN ('ACTIVE', 'SUSPENDED') AS author_active,
                    u.public_id AS author_public_id, coalesce(m.nickname, u.nickname) AS author_nickname,
                    r.name AS author_role,
                    (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,

@@ -4,6 +4,7 @@ import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { useRecurrences } from '../../../../../reservation/api';
 import { hoursLabel } from '../../../../../reservation/recurrence';
+import { personName } from '../../../../../reservation/codes';
 import { monthDay, weekdayName } from '../../../../../reservation/seoul';
 import { ListLoading } from '../../../../../ui/blocks';
 import { Empty, ErrorText, FAB_SPACE, FloatingButton, Row } from '../../../../../ui/kit';
@@ -22,7 +23,7 @@ export default function RecurringList() {
         renderItem={({ item: r }) => (
           <Row
             title={r.name}
-            sub={[r.resourceName, `매주 ${weekdayName(r.weekday)} ${hoursLabel(r.startHour, r.endHour)}`, `${monthDay(r.endsOn)}까지`, r.owner.nickname].filter(Boolean).join(', ')}
+            sub={[r.resourceName, `매주 ${weekdayName(r.weekday)} ${hoursLabel(r.startHour, r.endHour)}`, `${monthDay(r.endsOn)}까지`, personName(r.owner)].filter(Boolean).join(', ')}
             onPress={() => router.push(`/clubs/${clubId}/reservations/recurring/${r.recurrenceId}`)}
           />
         )}

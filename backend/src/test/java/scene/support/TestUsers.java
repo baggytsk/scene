@@ -23,8 +23,9 @@ public final class TestUsers {
     public static UUID create(JdbcTemplate jdbc, TransactionTemplate tx, UserStatus status) {
         String nickname = status == UserStatus.WITHDRAWN ? null : "t" + UUID.randomUUID().toString().substring(0, 8);
         return tx.execute(s -> jdbc.queryForObject(
-                "INSERT INTO users (status, nickname) VALUES (?, ?) RETURNING public_id",
-                UUID.class, status.name(), nickname));
+                "INSERT INTO users (status, nickname, withdrawal_requested_at) VALUES (?, ?, ?) RETURNING public_id",
+                UUID.class, status.name(), nickname,
+                status == UserStatus.WITHDRAWAL_PENDING ? Timestamp.from(Instant.now()) : null));
     }
 
     /**

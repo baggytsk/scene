@@ -3,6 +3,9 @@ package scene.auth.kakao;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
@@ -10,6 +13,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -25,6 +29,11 @@ public class RestKakaoClient implements KakaoClient {
     static final String AUTHORIZE_URL = "https://kauth.kakao.com/oauth/authorize";
     static final String TOKEN_URL = "https://kauth.kakao.com/oauth/token";
     static final String USER_URL = "https://kapi.kakao.com/v2/user/me";
+    static final String UNLINK_URL = "https://kapi.kakao.com/v1/user/unlink";
+
+    /** 앱과 연결되지 않은 회원 (이미 끊겼거나 회원이 카카오에서 직접 끊음) */
+    private static final Pattern NOT_CONNECTED = Pattern.compile("\"code\"\\s*:\\s*-101\\b");
+    private static final Logger log = LoggerFactory.getLogger(RestKakaoClient.class);
 
     private final KakaoProperties properties;
     private final RestClient rest;
@@ -88,6 +97,31 @@ public class RestKakaoClient implements KakaoClient {
             return Long.toString(id.longValue());
         } catch (RestClientException e) {
             throw new KakaoLoginException("카카오 요청 실패: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    @Override
+    public void unlink(String kakaoUserId) {
+        if (!properties.canUnlink()) {
+            log.warn("카카오 연결 끊기 건너뜀: scene.kakao.admin-key가 없다");
+            return;
+        }
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", kakaoUserId);
+        try {
+            rest.post().uri(UNLINK_URL)
+                    .header("Authorization", "KakaoAK " + properties.adminKey())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.BadRequest e) {
+            if (!NOT_CONNECTED.matcher(e.getResponseBodyAsString()).find()) {
+                throw new KakaoLoginException("카카오 연결 끊기 거절", e);
+            }
+        } catch (RestClientException e) {
+            throw new KakaoLoginException("카카오 연결 끊기 실패: " + e.getClass().getSimpleName(), e);
         }
     }
 }

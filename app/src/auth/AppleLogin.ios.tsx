@@ -62,6 +62,18 @@ export async function startAppleLogin(): Promise<string | undefined> {
 }
 
 /**
+ * 탈퇴할 때 애플 연결을 끊을 일회용 코드 (5분). 애플 확인 창을 다시 띄워 받는다.
+ * 창을 닫으면 'CANCELED'(탈퇴하지 않는다), 받지 못하면 없음(탈퇴는 하고 직접 끊도록 안내한다)
+ */
+export async function appleWithdrawalCode(): Promise<string | 'CANCELED' | undefined> {
+  try {
+    return (await AppleAuthentication.signInAsync()).authorizationCode ?? undefined;
+  } catch (e) {
+    return (e as { code?: string }).code === 'ERR_REQUEST_CANCELED' ? 'CANCELED' : undefined;
+  }
+}
+
+/**
  * 아이폰 설정에서 SCENE의 애플 연결을 끊었으면 이 폰에서 로그아웃한다 (계정은 그대로, 다시 로그인하면 같은 계정).
  * 앱을 켤 때 · 다시 볼 때 · 끊는 순간에 확인한다. 확인하지 못하면 그대로 둔다 (시뮬레이터는 언제나 확인 실패).
  */

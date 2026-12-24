@@ -149,7 +149,7 @@ class KakaoLoginController {
             case SocialLoginService.Outcome.LoggedIn loggedIn -> {
                 LoginSessionService.Tokens tokens = loggedIn.tokens();
                 Duration cookieAge = Duration.between(clock.instant(), tokens.refreshTokenExpiresAt());
-                yield redirect(redirects.web((String) claims.get(REDIRECT)))
+                yield redirect(redirects.web((String) claims.get(REDIRECT), loggedIn.withdrawalCanceled()))
                         .header(HttpHeaders.SET_COOKIE, AuthCookies.access(tokens.accessToken(), cookieAge).toString())
                         .header(HttpHeaders.SET_COOKIE, AuthCookies.refresh(tokens.refreshToken(), cookieAge).toString())
                         .build();

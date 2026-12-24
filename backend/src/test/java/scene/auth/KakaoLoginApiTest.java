@@ -1,6 +1,9 @@
 package scene.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -138,6 +141,21 @@ class KakaoLoginApiTest {
                 "/a b", "/x#frag")) {
             assertThat(loginWebTo(unsafe)).as(unsafe).isEqualTo(WEB + "/");
         }
+    }
+
+    @Test
+    void 탈퇴를_신청한_회원이_다시_로그인하면_취소됐다고_알려_준다() throws Exception {
+        UUID web = member("711", UserStatus.WITHDRAWAL_PENDING);
+        callback(start("web", null), "711")
+                .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/?withdrawalCanceled=1")));
+        callback(start("web", null), "711")
+                .andExpect(header().string(HttpHeaders.LOCATION, not(containsString("?"))));
+        member("712", UserStatus.WITHDRAWAL_PENDING);
+        exchange(appCode("712"), VERIFIER).andExpect(status().isOk())
+                .andExpect(jsonPath("$.withdrawalCanceled").value(true));
+        exchange(appCode("712"), VERIFIER).andExpect(status().isOk())
+                .andExpect(jsonPath("$.withdrawalCanceled").doesNotExist());
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE public_id = ?", String.class, web)).isEqualTo("ACTIVE");
     }
 
     @Test
@@ -384,6 +402,10 @@ class KakaoLoginApiTest {
                 throw new KakaoLoginException("가짜 카카오 거절");
             }
             return code;
+        }
+
+        @Override
+        public void unlink(String kakaoUserId) {
         }
     }
 

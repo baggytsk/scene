@@ -247,7 +247,7 @@ class AppleLoginApiTest {
 
     @Test
     void 공개_키를_읽지_못하면_토큰_탓이_아니라고_알린다() {
-        AppleIdentityTokens tokens = new AppleIdentityTokens(new AppleProperties(List.of(APP)), clock,
+        AppleIdentityTokens tokens = new AppleIdentityTokens(new AppleProperties(List.of(APP), null, null, null), clock,
                 URI.create("http://127.0.0.1:1/keys"));
         String nonce = Pkce.randomValue();
 

@@ -33,6 +33,8 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `AWS_ACCESS_KEY_ID` · `AWS_SECRET_ACCESS_KEY` · `AWS_REGION` | 예 | IAM 사용자 `scene-server` (사진 버킷 객체 · ECR 받기만) |
 | `SCENE_AUTH_TOKEN_SECRET` | 예 | Base64 32바이트 이상. 바꾸면 모두 로그아웃 |
 | `SCENE_KAKAO_CLIENT_ID` · `SCENE_KAKAO_CLIENT_SECRET` | 예 | 카카오 앱 키 |
+| `SCENE_KAKAO_ADMIN_KEY` | 예 | 카카오 어드민 키. 탈퇴할 때 연결 끊기에만 쓴다. 카카오 콘솔에서 '연결 해제' API와 이 서버 IP만 허용 |
+| `SCENE_APPLE_KEY_ID` · `SCENE_APPLE_PRIVATE_KEY` | 예 | 탈퇴할 때 애플 연결 끊기: Sign in with Apple 키 번호 · 키(.p8에서 첫 줄 · 끝 줄 · 줄바꿈을 뺀 Base64 한 줄) |
 | `SCENE_PHOTOS_BUCKET` · `SCENE_PHOTOS_CDN_URL` | 예 | S3 버킷 이름 · CloudFront 주소 |
 | `SCENE_PHOTOS_SIGN_KEY_ID` · `SCENE_PHOTOS_SIGN_PRIVATE_KEY` | 예 | 동아리 내부 사진 서명: CloudFront 공개 키 ID · RSA 개인 키(PKCS#8 DER을 Base64 한 줄로) |
 | `SCENE_SHARE_ANDROID_CERT_SHA256` | 예 | 업로드 키 · Play 앱 서명 키 SHA-256 (쉼표). **정식 앱을 폰에 깔기 전에** |
@@ -72,6 +74,12 @@ docker compose -f /opt/scene/compose.yaml exec -T db \
   pg_restore -U scene_admin -d scene --clean --if-exists --no-owner --role=scene_app < /var/tmp/restore.dump
 docker compose -f /opt/scene/compose.yaml start app
 ```
+
+- **복원하면 지운 개인 정보가 되살아난다.** 앱을 켜기 전에(위의 마지막 줄 전에) DB에서 두 가지를 한다. 이미 끝난 탈퇴 · 30일 파기는 다음 새벽 작업(04:40~05:10)이 다시 지운다.
+  1. 모든 세션을 끊는다 (백업 뒤 로그아웃 · 탈퇴한 기기가 되살아나지 않게):
+     `UPDATE login_sessions SET revoked_at = now(), revoke_reason = 'KEY_ROTATED' WHERE revoked_at IS NULL;`
+  2. 백업 뒤에 들어온 탈퇴 신청을 로그에서 찾아(`journalctl CONTAINER_TAG=scene-app | grep '탈퇴 신청'`) 회원 번호 · 시각 · 글도 지움을 다시 넣는다. 그 뒤에 취소했던 사람은 다시 로그인하면 취소된다:
+     `UPDATE users SET status = 'WITHDRAWAL_PENDING', withdrawal_requested_at = '<로그 시각>', delete_posts_on_withdrawal = <true|false> WHERE public_id = '<회원>' AND status = 'ACTIVE';`
 
 ## 로그 · 서버 접속
 
