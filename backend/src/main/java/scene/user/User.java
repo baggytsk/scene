@@ -59,6 +59,10 @@ public class User {
     @Column(nullable = false)
     private boolean pushEnabled = true;
 
+    /** 탈퇴 신청 시각. 탈퇴 대기일 때만 있다. 신청 · 취소 · 완료는 SQL로 바꾼다 */
+    @Column(insertable = false, updatable = false)
+    private Instant withdrawalRequestedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

@@ -1268,6 +1268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewWithdrawal"];
+        put?: never;
+        post: operations["requestWithdrawal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/photos": {
         parameters: {
             query?: never;
@@ -2461,6 +2477,7 @@ export interface components {
             refreshToken?: string;
             /** Format: date-time */
             refreshTokenExpiresAt: string;
+            withdrawalCanceled?: boolean;
         };
         TransferRequest: {
             /** Format: uuid */
@@ -2494,6 +2511,40 @@ export interface components {
         UploadResponse: {
             /** Format: uuid */
             photoId: string;
+        };
+        WithdrawalClub: {
+            /** Format: uuid */
+            clubId: string;
+            name: string;
+        };
+        WithdrawalEvent: {
+            /** Format: int32 */
+            applicants: number;
+            /** Format: uuid */
+            eventId: string;
+            title: string;
+        };
+        WithdrawalPreview: {
+            apple: boolean;
+            /** Format: int32 */
+            applications: number;
+            /** Format: date-time */
+            completesAt: string;
+            events: components["schemas"]["WithdrawalEvent"][];
+            ownedClubs: components["schemas"]["WithdrawalClub"][];
+            /** Format: int32 */
+            paidApplications: number;
+            /** Format: int32 */
+            reservations: number;
+        };
+        WithdrawalReceipt: {
+            appleDisconnected?: boolean;
+            /** Format: date-time */
+            completesAt: string;
+        };
+        WithdrawalRequest: {
+            appleAuthorizationCode?: string;
+            deletePosts: boolean;
         };
     };
     responses: never;
@@ -5056,6 +5107,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    previewWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalPreview"];
+                };
+            };
+        };
+    };
+    requestWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalReceipt"];
                 };
             };
         };

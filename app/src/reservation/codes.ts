@@ -24,3 +24,6 @@ export const END_REASONS: Record<EndReason, string> = {
   CLUB_DELETED: '동아리가 지워졌어요',
   RECURRENCE_CHANGED: '정기 예약이 바뀌었어요',
 };
+
+/** 탈퇴를 마친 회원은 서버가 이름을 주지 않는다 */
+export const personName = (person: { nickname?: string }) => person.nickname ?? '(탈퇴한 회원)';

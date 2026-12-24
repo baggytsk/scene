@@ -98,7 +98,16 @@ export default function My() {
           <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
           <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />
         </View>
-        <Button variant="plain" label="로그아웃" onPress={() => setLeaving(true)} busy={busy} />
+        <View style={{ flexDirection: 'row' }}>
+          <View style={{ flex: 1 }}>
+            <Button variant="plain" label="로그아웃" onPress={() => setLeaving(true)} busy={busy} />
+          </View>
+          {me.data.status === 'ACTIVE' ? (
+            <View style={{ flex: 1 }}>
+              <Button variant="plain" label="회원 탈퇴" onPress={() => router.push('/me/withdraw')} />
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
       {leaving ? (
         <Sheet title="로그아웃할까요?" message="다시 로그인하면 신청과 동아리 활동을 이어서 볼 수 있어요." onClose={() => setLeaving(false)}>

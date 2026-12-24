@@ -1,9 +1,10 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { takeReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
+import { notifyWithdrawalCanceled } from '../auth/withdrawal';
 import { Text } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
@@ -14,6 +15,13 @@ import { color, space, type } from '../ui/tokens';
 export default function Start() {
   const me = useMe();
   const target = useRef<string | null>(null);
+  // 웹: 탈퇴를 신청한 사람이 다시 로그인하면 서버가 이 표시를 붙여 돌려보낸다
+  const canceled = useLocalSearchParams<{ withdrawalCanceled?: string }>().withdrawalCanceled === '1' && !!me.data;
+  useEffect(() => {
+    if (canceled) {
+      notifyWithdrawalCanceled();
+    }
+  }, [canceled]);
   if (me.isPending) {
     return <Splash />;
   }

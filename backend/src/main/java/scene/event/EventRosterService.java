@@ -22,8 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 신청 명단 · CSV 내보내기 (FN-10). 매 요청 지금의 행사 관리자만. 취소한 신청도 함께 보인다(환불 대상).
- * 행사가 끝나고 30일이 지나면 실명 · 연락처 · 소속 · 답 · 입금자명을 빼고 준다 (읽을 때 판정,
- * DB 칸을 비우는 일괄 작업은 파일럿 중 같은 {@link #purged} 판정으로).
+ * 행사가 끝나고 30일이 지나면 실명 · 연락처 · 소속 · 답 · 입금자명을 빼고 준다 (읽을 때 판정.
+ * DB 칸은 {@link ApplicantInfoCleanupJob}이 같은 기준으로 비운다).
  */
 @Service
 public class EventRosterService {
@@ -48,9 +48,10 @@ public class EventRosterService {
         this.clock = clock;
     }
 
-    /** 개인 정보를 뺄 때가 됐나: 끝나고 30일 */
-    static boolean purged(Instant endsAt, Instant now) {
-        return !now.isBefore(endsAt.plus(KEEP));
+    /** 개인 정보를 뺄 때가 됐나: 끝나고 30일. 취소한 행사는 취소한 날부터 */
+    static boolean purged(Instant endsAt, @Nullable Instant canceledAt, Instant now) {
+        Instant from = canceledAt != null && canceledAt.isBefore(endsAt) ? canceledAt : endsAt;
+        return !now.isBefore(from.plus(KEEP));
     }
 
     /**
@@ -107,7 +108,7 @@ public class EventRosterService {
 
     private EventRoster roster(EventStore.Row row, Instant now) {
         ApplicationForm form = store.form(row.id()).orElse(new ApplicationForm(null, false, false, List.of(), null));
-        boolean purged = purged(row.fields().endsAt(), now);
+        boolean purged = purged(row.fields().endsAt(), row.canceledAt(), now);
         List<EventApplicant> applicants = jdbc.sql("""
                         SELECT a.public_id, a.status, a.cancel_reason, a.price, a.applied_at, a.canceled_at,
                                a.contact, a.affiliation, a.depositor_name, a.answers::text AS answers,

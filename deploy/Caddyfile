@@ -22,6 +22,7 @@ thescene.co.kr {
 	encode zstd gzip
 	# 스토어에 적는 짧은 주소
 	redir /privacy /terms/privacy 308
+	redir /delete-account /terms/delete-account 308
 
 	handle /terms/* {
 		root * /srv/web-extra

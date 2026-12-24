@@ -16,6 +16,7 @@ import scene.common.error.SceneException;
 class LoginRedirects {
 
     static final String FAILED = "LOGIN_FAILED";
+    static final String WITHDRAWAL_CANCELED = "withdrawalCanceled";
 
     /** {@code /}로 시작하고 두 번째 글자가 {@code /}가 아닌 경로. 역슬래시 · 공백 · 제어 문자 · {@code #} 없음 */
     private static final Pattern SAFE_PATH = Pattern.compile("/(?![/\\\\])[A-Za-z0-9\\-._~!$&'()*+,;=:@/%?]{0,511}");
@@ -35,8 +36,13 @@ class LoginRedirects {
         return properties.webUrl() != null && !properties.webUrl().isBlank();
     }
 
-    URI web(@Nullable String path) {
-        return URI.create(webUrl() + (path == null ? "/" : path));
+    /** 탈퇴가 취소된 로그인이면 웹이 알려 줄 수 있게 표시를 붙인다 */
+    URI web(@Nullable String path, boolean withdrawalCanceled) {
+        String to = path == null ? "/" : path;
+        if (withdrawalCanceled) {
+            to += (to.contains("?") ? "&" : "?") + WITHDRAWAL_CANCELED + "=1";
+        }
+        return URI.create(webUrl() + to);
     }
 
     URI webSignup() {

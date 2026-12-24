@@ -12,4 +12,11 @@ public interface KakaoClient {
      * @throws KakaoLoginException 카카오가 거절하거나 응답이 이상하면
      */
     String fetchUserId(String code, String codeVerifier);
+
+    /**
+     * 이 회원과 우리 앱의 연결을 끊는다 (탈퇴 완료). 이미 끊긴 회원이면 성공으로 본다.
+     *
+     * @throws KakaoLoginException 끊지 못했으면 (다음 날 다시)
+     */
+    void unlink(String kakaoUserId);
 }

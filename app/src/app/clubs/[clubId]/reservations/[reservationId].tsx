@@ -17,7 +17,7 @@ import {
   useResources,
 } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
-import { END_REASONS, STATUSES } from '../../../../reservation/codes';
+import { END_REASONS, STATUSES, personName } from '../../../../reservation/codes';
 import { deviceIsNotSeoul, hoursBetween, rangeLabel } from '../../../../reservation/seoul';
 import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sub, Text, Title, confirm } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
@@ -130,9 +130,9 @@ export default function ReservationScreen() {
         <View>
           <InfoRow label="상태" value={`${block ? '차단' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
           {r.endReason ? <InfoRow label="이유" value={END_REASONS[r.endReason]} /> : null}
-          {!block ? <InfoRow label={decide ? '신청자' : '담당자'} value={r.mine ? '나' : (r.owner?.nickname ?? '')} /> : null}
+          {!block ? <InfoRow label={decide ? '신청자' : '담당자'} value={r.mine ? '나' : (r.owner ? personName(r.owner) : '')} /> : null}
           {(r.participants ?? []).length ? (
-            <InfoRow label="함께 쓰는 부원" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : p.nickname)).join(', ')} />
+            <InfoRow label="함께 쓰는 부원" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : personName(p))).join(', ')} />
           ) : null}
           {r.memo ? <InfoRow label={block ? '사유' : '목적'} value={r.memo} /> : null}
         </View>

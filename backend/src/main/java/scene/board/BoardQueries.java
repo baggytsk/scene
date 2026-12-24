@@ -20,7 +20,7 @@ class BoardQueries {
     private static final String COMMENT_SELECT = """
             SELECT pc.id, pc.public_id, pc.parent_comment_id, pc.body, pc.created_at,
                    pc.deleted_at IS NOT NULL AS deleted,
-                   m.status = 'ACTIVE' AND u.nickname IS NOT NULL AS author_active,
+                   m.status = 'ACTIVE' AND u.status IN ('ACTIVE', 'SUSPENDED') AS author_active,
                    u.public_id AS author_public_id, coalesce(m.nickname, u.nickname) AS author_nickname,
                    r.name AS author_role,
                    (SELECT count(*) FROM post_comment_likes l WHERE l.comment_id = pc.id) AS like_count,

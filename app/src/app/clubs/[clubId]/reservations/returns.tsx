@@ -3,6 +3,7 @@ import { FlatList } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { useReturns, type ReturnState } from '../../../../reservation/api';
+import { personName } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
 import { ListLoading } from '../../../../ui/blocks';
 import { Badge, Empty, ErrorState, Note, Row } from '../../../../ui/kit';
@@ -29,7 +30,7 @@ export default function Returns() {
           renderItem={({ item: { reservation: r, resourceName, state } }) => (
             <Row
               title={rangeLabel(r.startsAt, r.endsAt)}
-              sub={[resourceName, r.owner?.nickname, r.memo].filter(Boolean).join(', ')}
+              sub={[resourceName, r.owner && personName(r.owner), r.memo].filter(Boolean).join(', ')}
               right={<Badge label={STATES[state]} tone={state === 'WRITTEN' ? 'strong' : 'default'} />}
               onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
             />

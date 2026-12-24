@@ -5,7 +5,7 @@ import { messageOf, overlapsOf } from '../../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../../club/manage';
 import { useBlock, useResources, type Reservation } from '../../../../../../reservation/api';
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
-import { STATUSES } from '../../../../../../reservation/codes';
+import { STATUSES, personName } from '../../../../../../reservation/codes';
 import { addDays, hourNow, isDate, label, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
 import { Button, ErrorText, Field, Note, Row, SheetRow, Sub, Text, Title, notify } from '../../../../../../ui/kit';
 import { space, type } from '../../../../../../ui/tokens';
@@ -77,7 +77,7 @@ export default function Block() {
             {overlaps.map((r) => (
               <Row
                 key={r.reservationId}
-                title={`${r.owner?.nickname ?? ''}, ${STATUSES[r.status]}${r.recurrenceId ? ', 정기' : ''}`}
+                title={`${r.owner ? personName(r.owner) : ''}, ${STATUSES[r.status]}${r.recurrenceId ? ', 정기' : ''}`}
                 sub={rangeLabel(r.startsAt, r.endsAt)}
               />
             ))}

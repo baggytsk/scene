@@ -95,7 +95,8 @@ class AuthController {
     /** 앱 소셜 로그인의 응답 (카카오 코드 교환 · 애플 ID 토큰이 같은 모양) */
     static ResponseEntity<?> appResponse(SocialLoginService.Outcome outcome) {
         return switch (outcome) {
-            case SocialLoginService.Outcome.LoggedIn loggedIn -> ResponseEntity.ok(TokenResponse.forApp(loggedIn.tokens()));
+            case SocialLoginService.Outcome.LoggedIn loggedIn -> ResponseEntity.ok(
+                    TokenResponse.forApp(loggedIn.tokens(), loggedIn.withdrawalCanceled()));
             case SocialLoginService.Outcome.Signup signup -> ResponseEntity.ok(
                     new SignupResponse(signup.signupToken().token(), signup.signupToken().expiresAt()));
             case SocialLoginService.Outcome.Rejected rejected -> throw new SceneException(ErrorCode.UNAUTHORIZED);
@@ -113,18 +114,26 @@ class AuthController {
     record RefreshRequest(@Nullable String refreshToken) {
     }
 
-    /** 웹은 토큰 없이 만료 시각만 (토큰은 httpOnly 쿠키에) */
+    /**
+     * 웹은 토큰 없이 만료 시각만 (토큰은 httpOnly 쿠키에).
+     *
+     * @param withdrawalCanceled 이 로그인으로 탈퇴 신청이 취소됐을 때만 참, 아니면 없음
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record TokenResponse(@Nullable String accessToken, Instant accessTokenExpiresAt, @Nullable String refreshToken,
-            Instant refreshTokenExpiresAt) {
+            Instant refreshTokenExpiresAt, @Nullable Boolean withdrawalCanceled) {
 
         static TokenResponse forApp(LoginSessionService.Tokens tokens) {
+            return forApp(tokens, false);
+        }
+
+        static TokenResponse forApp(LoginSessionService.Tokens tokens, boolean withdrawalCanceled) {
             return new TokenResponse(tokens.accessToken(), tokens.accessTokenExpiresAt(), tokens.refreshToken(),
-                    tokens.refreshTokenExpiresAt());
+                    tokens.refreshTokenExpiresAt(), withdrawalCanceled ? true : null);
         }
 
         static TokenResponse forWeb(LoginSessionService.Tokens tokens) {
-            return new TokenResponse(null, tokens.accessTokenExpiresAt(), null, tokens.refreshTokenExpiresAt());
+            return new TokenResponse(null, tokens.accessTokenExpiresAt(), null, tokens.refreshTokenExpiresAt(), null);
         }
     }
 

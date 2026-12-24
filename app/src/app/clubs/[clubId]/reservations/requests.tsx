@@ -3,6 +3,7 @@ import { FlatList } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { usePendingReservations, useResources } from '../../../../reservation/api';
+import { personName } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
 import { ListLoading } from '../../../../ui/blocks';
 import { Badge, Empty, ErrorState, Note, Row, Section } from '../../../../ui/kit';
@@ -30,7 +31,7 @@ export default function ReservationRequests() {
           renderItem={({ item: r }) => (
             <Row
               title={rangeLabel(r.startsAt, r.endsAt)}
-              sub={[nameOf(r.resourceId), r.owner?.nickname, r.participants.length ? `함께 ${r.participants.length}명` : undefined, r.memo].filter(Boolean).join(', ')}
+              sub={[nameOf(r.resourceId), r.owner && personName(r.owner), r.participants.length ? `함께 ${r.participants.length}명` : undefined, r.memo].filter(Boolean).join(', ')}
               right={<Badge label="상세 보기" />}
               onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
             />

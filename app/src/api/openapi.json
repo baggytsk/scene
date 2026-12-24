@@ -3448,6 +3448,50 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/me/withdrawal" : {
+      "get" : {
+        "operationId" : "previewWithdrawal",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "withdrawal-controller" ]
+      },
+      "post" : {
+        "operationId" : "requestWithdrawal",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WithdrawalReceipt"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "withdrawal-controller" ]
+      }
+    },
     "/photos" : {
       "post" : {
         "operationId" : "upload",
@@ -6806,6 +6850,9 @@
           "refreshTokenExpiresAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "withdrawalCanceled" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "accessTokenExpiresAt", "refreshTokenExpiresAt" ]
@@ -6909,6 +6956,100 @@
           }
         },
         "required" : [ "photoId" ]
+      },
+      "WithdrawalClub" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "clubId", "name" ]
+      },
+      "WithdrawalEvent" : {
+        "type" : "object",
+        "properties" : {
+          "applicants" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "applicants", "eventId", "title" ]
+      },
+      "WithdrawalPreview" : {
+        "type" : "object",
+        "properties" : {
+          "apple" : {
+            "type" : "boolean"
+          },
+          "applications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "completesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WithdrawalEvent"
+            }
+          },
+          "ownedClubs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WithdrawalClub"
+            }
+          },
+          "paidApplications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reservations" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "apple", "applications", "completesAt", "events", "ownedClubs", "paidApplications", "reservations" ]
+      },
+      "WithdrawalReceipt" : {
+        "type" : "object",
+        "properties" : {
+          "appleDisconnected" : {
+            "type" : "boolean"
+          },
+          "completesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "completesAt" ]
+      },
+      "WithdrawalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "appleAuthorizationCode" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "deletePosts" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "deletePosts" ]
       }
     }
   }

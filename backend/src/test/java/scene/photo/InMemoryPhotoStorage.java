@@ -14,6 +14,7 @@ public class InMemoryPhotoStorage implements PhotoStorage {
     private final Map<String, byte[]> files = new ConcurrentHashMap<>();
     private final AtomicInteger puts = new AtomicInteger();
     private volatile int failPutNumber = -1;
+    private volatile String failDeleteKey;
 
     @Override
     public void put(String key, byte[] jpeg) {
@@ -34,6 +35,9 @@ public class InMemoryPhotoStorage implements PhotoStorage {
 
     @Override
     public void delete(String key) {
+        if (key.equals(failDeleteKey)) {
+            throw new IllegalStateException("지우기 실패 (테스트)");
+        }
         files.remove(key);
     }
 
@@ -45,6 +49,11 @@ public class InMemoryPhotoStorage implements PhotoStorage {
         return files.get(key);
     }
 
+    /** 이 키만 못 지우게. null이면 풀기 */
+    void failDelete(String key) {
+        failDeleteKey = key;
+    }
+
     void failPut(int number) {
         failPutNumber = number;
     }
@@ -53,5 +62,6 @@ public class InMemoryPhotoStorage implements PhotoStorage {
         files.clear();
         puts.set(0);
         failPutNumber = -1;
+        failDeleteKey = null;
     }
 }

@@ -1,5 +1,6 @@
 package scene.auth.kakao;
 
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -24,7 +25,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 class RestKakaoClientTest {
 
     private final KakaoProperties properties =
-            new KakaoProperties("client-id", "client-secret", "https://api.scene.test/auth/kakao/callback");
+            new KakaoProperties("client-id", "client-secret", "https://api.scene.test/auth/kakao/callback",
+                    "admin-key");
     private MockRestServiceServer server;
     private RestKakaoClient client;
 
@@ -90,5 +92,46 @@ class RestKakaoClientTest {
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.fetchUserId("c", "v")).isInstanceOf(KakaoLoginException.class);
+    }
+
+    // ── 연결 끊기 (탈퇴) ──
+
+    @Test
+    void 어드민_키로_그_회원만_끊는다() {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", "4242424242");
+        server.expect(requestTo(RestKakaoClient.UNLINK_URL))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "KakaoAK admin-key"))
+                .andExpect(content().formData(form))
+                .andRespond(withSuccess("{\"id\":4242424242}", MediaType.APPLICATION_JSON));
+
+        client.unlink("4242424242");
+        server.verify();
+    }
+
+    @Test
+    void 이미_끊긴_회원이면_성공이고_다른_거절과_장애는_실패다() {
+        server.expect(requestTo(RestKakaoClient.UNLINK_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"msg\":\"NotRegisteredUserException\",\"code\":-101}"));
+        server.expect(requestTo(RestKakaoClient.UNLINK_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"msg\":\"bad\",\"code\":-2}"));
+        server.expect(requestTo(RestKakaoClient.UNLINK_URL)).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        server.expect(requestTo(RestKakaoClient.UNLINK_URL)).andRespond(withServerError());
+
+        client.unlink("1");
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> client.unlink("1")).isInstanceOf(KakaoLoginException.class)
+                    .hasMessageNotContaining("admin-key");
+        }
+    }
+
+    @Test
+    void 어드민_키가_없으면_부르지_않는다() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer none = MockRestServiceServer.bindTo(builder).build();
+        new RestKakaoClient(new KakaoProperties("id", "secret", "https://x.test", ""), builder.build()).unlink("1");
+        none.verify();
     }
 }

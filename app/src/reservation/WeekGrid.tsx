@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 import { Text } from '../ui/kit';
 import { color, radius, space, type } from '../ui/tokens';
 import type { Reservation } from './api';
+import { personName } from './codes';
 import { addDays, dayLabel, overlaps, slotRange, todaySeoul, weekday, weekdayName } from './seoul';
 
 const ROW = 46;
@@ -29,7 +30,7 @@ function piecesOf(items: Reservation[], date: string): Piece[] {
 function textOf(r: Reservation): string {
   if (r.kind === 'BLOCK') return '차단';
   if (r.status === 'PENDING') return '대기';
-  return r.memo || (r.mine ? '내 예약' : (r.owner?.nickname ?? ''));
+  return r.memo || (r.mine ? '내 예약' : (r.owner ? personName(r.owner) : ''));
 }
 
 function BlockText({ item, tint }: { item: Reservation; tint: string }) {

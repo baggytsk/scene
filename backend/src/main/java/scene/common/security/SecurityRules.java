@@ -66,8 +66,9 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 내 정보 고치기: 활동 회원만
                 .requestMatchers(PUT, "/me/profile", "/me/real-name").hasAuthority(SceneAuthorities.ACTIVE)
-                // 탈퇴 복구: 탈퇴 대기 본인만
-                .requestMatchers(DELETE, "/me/withdrawal").hasAuthority(SceneAuthorities.WITHDRAWAL_PENDING)
+                // 탈퇴 안내 · 신청: 활동 회원 (취소는 다시 로그인, 정지 회원은 운영자에게 요청)
+                .requestMatchers(GET, "/me/withdrawal").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/me/withdrawal").hasAuthority(SceneAuthorities.ACTIVE)
                 // 사진 올리기: 활동 회원 (한도는 PhotoUploadFilter)
                 .requestMatchers(POST, "/photos").hasAuthority(SceneAuthorities.ACTIVE)
                 // 동아리 만들기: 활동 회원

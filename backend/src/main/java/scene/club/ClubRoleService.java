@@ -259,7 +259,9 @@ public class ClubRoleService {
                         club.getId(), List.of(actorId, targetId)).stream()
                 .collect(Collectors.toMap(ClubMembership::getUserId, m -> m));
         ClubMembership target = locked.get(targetId);
-        if (target == null || target.getStatus() != MembershipStatus.ACTIVE) {
+        // 소속을 잡은 뒤 회원 상태를 다시 본다: 그 사이 탈퇴를 신청한 사람에게 넘기면 회장 없는 동아리가 된다
+        if (target == null || target.getStatus() != MembershipStatus.ACTIVE
+                || !activeUserIds(Set.of(newOwnerId)).containsKey(newOwnerId)) {
             throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
         }
 

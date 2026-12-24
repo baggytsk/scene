@@ -62,7 +62,7 @@ public final class ConstraintErrorCodes {
             // 값 범위 · 형식: 입력 검증이 먼저 막는다
             "users_status_check", "users_nickname_required_check", "users_withdrawn_anonymized_check",
             "users_nickname_length_check", "users_real_name_length_check",
-            "users_nickname_nfc_check", "users_real_name_nfc_check",
+            "users_nickname_nfc_check", "users_real_name_nfc_check", "users_withdrawal_requested_check",
             "login_methods_provider_check",
             "clubs_type_check", "clubs_join_policy_check", "clubs_school_by_type_check",
             "clubs_name_length_check", "clubs_name_nfc_check",

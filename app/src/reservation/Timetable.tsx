@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { myPermissions, useClub } from '../club/api';
 import { useResources, useTimetable, type Reservation } from './api';
-import { STATUSES } from './codes';
+import { STATUSES, personName } from './codes';
 import {
   addDays,
   dayLabel,
@@ -233,10 +233,10 @@ function SlotSheet({
         {here.map((r) => (
           <Row
             key={r.reservationId}
-            title={r.kind === 'BLOCK' ? `차단된 시간${r.memo ? `, ${r.memo}` : ''}` : r.memo || (r.mine ? '내 예약' : `${r.owner?.nickname ?? ''} 예약`)}
+            title={r.kind === 'BLOCK' ? `차단된 시간${r.memo ? `, ${r.memo}` : ''}` : r.memo || (r.mine ? '내 예약' : `${r.owner ? personName(r.owner) : ''} 예약`)}
             sub={[
               rangeLabel(r.startsAt, r.endsAt),
-              r.kind === 'BLOCK' ? undefined : r.mine ? '내 예약' : r.owner?.nickname,
+              r.kind === 'BLOCK' ? undefined : r.mine ? '내 예약' : r.owner && personName(r.owner),
               r.kind === 'BLOCK' ? undefined : STATUSES[r.status],
               r.recurrenceId ? '정기' : undefined,
             ]

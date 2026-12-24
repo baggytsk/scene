@@ -4,7 +4,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -206,14 +205,14 @@ class SecurityTest {
 
     @Test
     @WithSceneUser(status = UserStatus.WITHDRAWAL_PENDING)
-    void 탈퇴_대기는_복구_경로를_통과한다() throws Exception {
-        mockMvc.perform(delete("/me/withdrawal")).andExpect(status().isNotFound());
+    void 탈퇴_대기는_다시_신청할_수_없다() throws Exception {
+        expectProblem(mockMvc.perform(get("/me/withdrawal")), 403, "WITHDRAWAL_PENDING");
     }
 
     @Test
     @WithSceneUser(status = UserStatus.SUSPENDED)
-    void 정지_회원은_복구_경로에서_403_ACCOUNT_SUSPENDED() throws Exception {
-        expectProblem(mockMvc.perform(delete("/me/withdrawal")), 403, "ACCOUNT_SUSPENDED");
+    void 정지_회원은_탈퇴_신청에서_403_ACCOUNT_SUSPENDED() throws Exception {
+        expectProblem(mockMvc.perform(get("/me/withdrawal")), 403, "ACCOUNT_SUSPENDED");
     }
 
     // ── 메서드 검사 ──
