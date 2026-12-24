@@ -85,7 +85,7 @@ export default function NewClub() {
           {type === 'CLUB' ? <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} /> : null}
           <ErrorText>{errors.schoolId}</ErrorText>
           <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
-          <SwitchRow label="모집 중" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
         </View>
         <View>
           <Section title="장르, 여러 개 가능" />

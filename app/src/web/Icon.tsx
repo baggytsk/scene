@@ -12,6 +12,8 @@ import Copy from 'lucide-react/icons/copy';
 import Download from 'lucide-react/icons/download';
 import Ellipsis from 'lucide-react/icons/ellipsis';
 import ExternalLink from 'lucide-react/icons/external-link';
+import CalendarDays from 'lucide-react/icons/calendar-days';
+import Minus from 'lucide-react/icons/minus';
 import Heart from 'lucide-react/icons/heart';
 import House from 'lucide-react/icons/house';
 import ImageIcon from 'lucide-react/icons/image';
@@ -49,6 +51,9 @@ const APP: Record<IconName, LucideIcon> = {
   alert: CircleAlert,
   share: Share2,
   heart: Heart,
+  heartOn: Heart,
+  schedule: CalendarDays,
+  minus: Minus,
   image: ImageIcon,
   clock: Clock,
   place: MapPin,

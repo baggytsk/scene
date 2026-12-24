@@ -55,6 +55,6 @@ export default function Reports() {
 const subOf = (r: ReportItem) => [REASONS[r.reason], ago(r.handledAt ?? r.createdAt), r.preview.replace(/\s+/g, ' ')].filter(Boolean).join(', ');
 
 function badgeOf(r: ReportItem) {
-  if (r.status === 'OPEN') return r.count > 1 ? <Badge label={`${r.count}건`} tone="danger" /> : undefined;
+  if (r.status === 'OPEN') return r.count > 1 ? <Badge label={`${r.count}건`} tone="count" /> : undefined;
   return <Badge label={r.status === 'RESOLVED' ? '처리함' : '반려'} tone={r.status === 'RESOLVED' ? 'strong' : 'default'} />;
 }

@@ -7,7 +7,7 @@ import { isInstagram, manageStatus, priceLabel, priceNoteLabel } from './codes';
 /** 외부 신청 마감이 지났나. 신청 방식이 검수 중이면 마감만 먼저 와 있을 수 있어 방식도 본다 */
 export const externalClosed = (e: EventDetail) => e.applyMethod === 'EXTERNAL' && !!e.externalClosesAt && Date.parse(e.externalClosesAt) <= Date.now();
 
-/** 포스터 위 배지: 취소 · 지난 행사 · 신청 마감이 먼저다 */
+/** 상세 머리의 상태 배지: 취소 · 지난 행사 · 신청 마감이 먼저다 */
 export function badgeOf(e: EventDetail): string | undefined {
   if (e.status === 'CANCELED') return '취소된 행사';
   if (e.status !== 'PUBLISHED') return manageStatus(e.status).split(',')[0];
@@ -20,7 +20,7 @@ export function badgeOf(e: EventDetail): string | undefined {
     // 일주일 안이면 남은 날, 멀면 날짜
     if (left) return `신청 마감 ${left === 'D-day' || Number(left.slice(2)) <= 7 ? left : monthDay(seoulDate(closesAt))}`;
   }
-  return e.manage?.manageable ? '공개 중' : undefined;
+  return undefined;
 }
 
 /** 지금 이 행사에 신청할 수 있나. 화면 아래 버튼은 이것으로 정한다 */

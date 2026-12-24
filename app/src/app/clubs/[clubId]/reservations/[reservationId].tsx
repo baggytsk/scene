@@ -105,7 +105,7 @@ export default function ReservationScreen() {
             <Button label="승인하기" onPress={() => approve.mutate(r.reservationId)} busy={approve.isPending} />
           </>
         ) : cancelable ? (
-          <Button variant="soft" label="예약 취소하기" onPress={doCancel} busy={cancel.isPending} />
+          <Button variant="secondary" label="예약 취소하기" onPress={doCancel} busy={cancel.isPending} />
         ) : confirmable || returnWritable ? (
           <>
             {returnWritable ? (
@@ -157,7 +157,7 @@ export default function ReservationScreen() {
           {approver && open && !block ? <InfoRow label="담당자 바꾸기" onPress={() => !changeOwner.isPending && setPickingOwner(true)} /> : null}
           {approver && r.recurrenceId ? <InfoRow label="정기 예약 전체 보기" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring/${r.recurrenceId}`)} /> : null}
           {approver && blockLive ? <InfoRow label="차단 풀기" onPress={() => !unblock.isPending && void doUnblock()} /> : null}
-          {decide && cancelable && r.mine ? <InfoRow danger label="예약 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
+          {decide && cancelable && r.mine ? <InfoRow label="예약 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
           {!block && open && joined ? <InfoRow label="함께 쓰는 부원에서 빠지기" onPress={() => !leave.isPending && void doLeave()} /> : null}
         </View>
       </ScrollView>

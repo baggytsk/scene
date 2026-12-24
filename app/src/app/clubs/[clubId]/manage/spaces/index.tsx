@@ -22,7 +22,7 @@ export default function Spaces() {
         renderItem={({ item: r }) => (
           <Row
             title={r.name}
-            sub={[r.capacity ? `정원 ${r.capacity}명` : null, r.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', `${r.bookingWindowDays}일 뒤까지`, r.maxHours ? `1회 최대 ${r.maxHours}시간` : null, r.returnRecordEnabled ? '사용 후 기록' : null]
+            sub={[r.capacity ? `정원 ${r.capacity}명` : null, r.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', r.maxHours ? `최대 ${r.maxHours}시간` : null]
               .filter(Boolean)
               .join(', ')}
             onPress={() => router.push(`/clubs/${clubId}/manage/spaces/${r.resourceId}`)}

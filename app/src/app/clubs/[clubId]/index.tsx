@@ -13,7 +13,7 @@ import { EventRow } from '../../../event/EventRow';
 import { ReportSheet } from '../../../report/ReportMenu';
 import { monthDay, seoulDate } from '../../../reservation/seoul';
 import { shareLink } from '../../../share/shareLink';
-import { Hero, InfoCards } from '../../../ui/blocks';
+import { ClubHead, InfoCards } from '../../../ui/blocks';
 import { Badge, Button, Chip, Empty, ErrorState, Header, IconButton, Loading, Note, Row, Screen, Section } from '../../../ui/kit';
 import { space } from '../../../ui/tokens';
 
@@ -65,7 +65,7 @@ export default function ClubPreviewScreen() {
         ) : pending ? (
           <Button variant="secondary" label="가입 신청 현황 보기" onPress={() => router.push('/me/clubs')} />
         ) : (
-          <Button label={c.recruiting ? '가입 신청하기' : '모집이 마감됐어요'} onPress={apply} disabled={!c.recruiting} />
+          <Button label={!c.recruiting ? '모집이 마감됐어요' : me.data ? '가입 신청하기' : '로그인하고 가입 신청하기'} onPress={apply} disabled={!c.recruiting} />
         )
       }
     >
@@ -79,13 +79,12 @@ export default function ClubPreviewScreen() {
         }
       />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingBottom: space.xxl }}>
-        <Hero
+        <ClubHead
           name={c.name}
           sub={`${c.school?.name ?? CLUB_TYPES[c.type]}, 부원 ${c.memberCount}명`}
-          badge={pending ? '승인 대기' : c.recruiting ? undefined : '모집 마감'}
-          photo={c.coverPhoto?.thumbUrl}
-          emptyLabel="대표 사진 없음"
-          photoLabel="대표 사진 크게 보기"
+          right={c.recruiting || pending ? undefined : <Badge label="모집 마감" />}
+          photo={c.coverPhoto?.url}
+          preview={c.coverPhoto?.thumbUrl}
           onPhoto={() => setViewing(true)}
         />
         {pending ? (
@@ -110,6 +109,7 @@ export default function ClubPreviewScreen() {
             { icon: 'place', label: '활동 지역', value: REGIONS[c.region] },
           ]}
         />
+        {me.data || me.isPending ? null : <Note>부원, 게시판, 예약은 로그인 뒤에 볼 수 있어요.</Note>}
         {events.items.length ? (
           <View>
             <Section title="공개 행사" />

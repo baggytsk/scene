@@ -9,7 +9,7 @@ import { roleOf, useMyClubs } from '../../club/api';
 import { useAppliedEvents, useHostedEvents } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
-import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
+import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, MenuCard, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
 import { color, space, type } from '../../ui/tokens';
 import { messageOf } from '../../api/errors';
 
@@ -17,7 +17,7 @@ const STATUS: Record<string, string> = {
   WITHDRAWAL_PENDING: '탈퇴 대기 중인 계정이에요',
 };
 
-/** S-50 마이페이지. 행사 검수 · 신고 처리는 서비스 관리자만 */
+/** S-50 마이. 행사 검수 · 신고 처리는 서비스 관리자만 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export default function My() {
   if (!me.data) {
     return (
       <Screen>
-        <TopBar title="마이페이지" />
+        <TopBar title="마이" />
         <Empty title="로그인이 필요해요" action={<Button label="로그인하기" onPress={() => router.push('/login')} />}>
           로그인하면 신청한 행사와 동아리 활동을 볼 수 있어요.
         </Empty>
@@ -53,7 +53,7 @@ export default function My() {
   const pending = clubs?.filter((c) => c.status === 'PENDING').length ?? 0;
   return (
     <Screen>
-      <TopBar title="마이페이지" />
+      <TopBar title="마이" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
         <Pressable accessibilityRole="button" accessibilityHint="프로필 수정" onPress={() => router.push('/me/profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingBottom: space.md }}>
           <Avatar uri={me.data.profilePhoto?.thumbUrl} name={me.data.nickname} size={64} />
@@ -71,26 +71,32 @@ export default function My() {
         </Pressable>
         <View>
           <Section title="내 활동" />
-          <InfoRow label="내가 신청한 행사" badge={count(applied)} onPress={() => router.push('/me/applications')} />
-          <InfoRow label="내가 연 행사" badge={count(hosted)} onPress={() => router.push('/me/events')} />
-          <InfoRow label="내 글 활동" onPress={() => router.push('/me/posts')} />
-          <InfoRow label="가입 신청 현황" badge={count(pending)} onPress={() => router.push('/me/clubs')} />
+          <MenuCard>
+            <InfoRow label="내가 신청한 행사" value={count(applied)} onPress={() => router.push('/me/applications')} />
+            <InfoRow label="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} />
+            <InfoRow label="내 글 활동" onPress={() => router.push('/me/posts')} />
+            <InfoRow label="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />
+          </MenuCard>
         </View>
         {me.data.serviceAdmin ? (
           <View>
             <Section title="서비스 관리" />
-            <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
-            <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
-            {isWeb ? <InfoRow label="행사 일괄 등록" onPress={() => router.push('/admin/import')} /> : null}
+            <MenuCard>
+              <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
+              <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
+              {isWeb ? <InfoRow label="행사 일괄 등록" onPress={() => router.push('/admin/import')} /> : null}
+            </MenuCard>
           </View>
         ) : null}
         <View>
           <Section title="설정" />
-          {isWeb ? null : <SwitchRow label="알림 받기" value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onChange={togglePush} />}
-          <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
-          <InfoRow label="차단 목록" onPress={() => router.push('/me/blocks')} />
-          <InfoRow label="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
-          <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />
+          <MenuCard>
+            {isWeb ? null : <SwitchRow label="알림 받기" value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onChange={togglePush} />}
+            <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
+            <InfoRow label="차단 목록" onPress={() => router.push('/me/blocks')} />
+            <InfoRow label="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
+            <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />
+          </MenuCard>
         </View>
         <View style={{ flexDirection: 'row' }}>
           <View style={{ flex: 1 }}>
@@ -120,5 +126,5 @@ export default function My() {
   );
 }
 
-/** 0이면 배지 대신 › */
+/** 0이면 적지 않는다 */
 const count = (n: number | undefined) => (n ? `${n}건` : undefined);

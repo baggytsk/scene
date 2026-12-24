@@ -67,7 +67,7 @@ export default function ManageMember() {
             <View>
               <Section title="관리" />
               <InfoRow label="역할 바꾸기" onPress={() => setChanging(true)} />
-              <InfoRow danger label="동아리에서 내보내기" onPress={() => !kick.isPending && void doKick()} />
+              <InfoRow label="동아리에서 내보내기" onPress={() => !kick.isPending && void doKick()} />
               <Note>실명은 부원을 관리하는 사람에게만 보여요.</Note>
             </View>
           )}

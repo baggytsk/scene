@@ -34,7 +34,7 @@ export default function Manage() {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           {members ? (
             <View>
-              <Section title="멤버" />
+              <Section title="부원" />
               <InfoRow label="가입 승인" badge={waiting ? String(waiting) : undefined} onPress={go('applications')} />
               <InfoRow label="역할, 권한 설정" onPress={go('roles')} />
               <InfoRow label="부원 목록" badge={`${club.data.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/members`)} />

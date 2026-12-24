@@ -37,7 +37,7 @@ export default function SwitchClub() {
                     key={c.clubId}
                     title={c.name}
                     sub={`${place}, ${roleOf(c)}`}
-                    right={c.clubId === clubId ? <Badge label="사용 중" tone="strong" /> : <Badge label="전환" />}
+                    right={c.clubId === clubId ? undefined : <Badge label="전환" />}
                     onPress={() => router.dismissTo(`/club?clubId=${c.clubId}`)}
                   />
                 );
