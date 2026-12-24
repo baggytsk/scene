@@ -1,6 +1,6 @@
 import { dDay, deviceIsNotSeoul, eventLabel, monthDay, seoulDate } from '../reservation/seoul';
 import type { EventDetail } from './api';
-import { isInstagram, manageStatus, priceLabel } from './codes';
+import { isInstagram, manageStatus, priceLabel, priceNoteLabel } from './codes';
 
 /** 행사 상세의 규칙. 앱 화면(screens/EventScreen.tsx)과 웹 화면(EventScreen.web.tsx)이 같이 쓴다 */
 
@@ -41,10 +41,10 @@ export const CLOSED_LABELS = { PREPARING: '신청 준비 중이에요', CLOSED: 
 export const cancelQuestion = (paid: boolean) =>
   ['신청을 취소할까요?', `${paid ? '환불은 주최자에게 직접 받아야 해요. ' : ''}자리가 다른 사람에게 넘어갈 수 있고, 한 행사에는 세 번까지만 신청할 수 있어요.`, '취소하기'] as const;
 
-/** 참가비 한 줄. 모은 행사는 원본에 적힌 그대로 */
+/** 참가비 한 줄. 모은 행사는 원본에 적힌 글을 원 단위로 */
 export function feeOf(e: EventDetail): string {
   const tickets = e.apply?.tickets ?? [];
-  return e.source?.priceNote ? e.source.priceNote : !e.paid ? '무료' : tickets.length ? tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(', ') : '유료';
+  return e.source?.priceNote ? priceNoteLabel(e.source.priceNote) : !e.paid ? '무료' : tickets.length ? tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(', ') : '유료';
 }
 
 /** 정보 아래 안내 문장들 */
@@ -52,7 +52,7 @@ export function noteLines(e: EventDetail): string[] {
   const closed = e.status !== 'PUBLISHED' || Date.parse(e.endsAt) <= Date.now();
   const applyClosed = externalClosed(e);
   return [
-    !closed && e.applyMethod === 'EXTERNAL' && !applyClosed && (isInstagram(e.externalUrl) ? '신청 방법은 인스타그램 게시물에서 확인해 주세요.' : '신청은 주최자의 신청 페이지에서 해요.'),
+    !closed && e.applyMethod === 'EXTERNAL' && !applyClosed && (isInstagram(e.externalUrl) ? '신청은 주최자 원본 게시물에서 해요.' : '신청은 주최자의 신청 페이지에서 해요.'),
     !closed && applyClosed && (e.onsiteAlso ? '사전 예매 종료, 현장 접수만 가능해요.' : '사전 예매가 끝났어요.'),
     !closed && e.applyMethod === 'ONSITE' && '신청은 현장에서 받아요.',
     !closed && !applyClosed && e.applyMethod !== 'ONSITE' && e.onsiteAlso && '현장에서도 신청할 수 있어요.',

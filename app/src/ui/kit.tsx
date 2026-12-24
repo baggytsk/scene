@@ -320,8 +320,8 @@ export function IconButton({ icon, name, quiet, onPress }: { icon: IconName; nam
   );
 }
 
-/** 바꾸기 (캘린더 | 목록 · 다가오는 | 지난) */
-export function Segmented<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+/** 바꾸기 (다가오는 | 지난). ink는 고른 쪽이 검정 (행사 탭의 목록 | 캘린더) */
+export function Segmented<T extends string>({ options, value, onChange, ink }: { options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; ink?: boolean }) {
   return (
     <View accessibilityRole="tablist" style={styles.segmented}>
       {options.map((o) => {
@@ -332,9 +332,9 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, on && styles.segmentOn]}
+            style={[styles.segment, on && styles.segmentOn, on && ink && { backgroundColor: color.primary }]}
           >
-            <Text numberOfLines={1} style={[on ? type.segmentOn : type.segment, { color: on ? color.text : color.sub }]}>{o.label}</Text>
+            <Text numberOfLines={1} style={[on ? type.segmentOn : type.segment, { color: !on ? color.sub : ink ? color.onPrimary : color.text }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -488,7 +488,7 @@ export function Sheet({ title, message, onClose, children }: { title: string; me
 }
 
 /** 목록 한 줄 */
-export function Row({ title, sub, foot, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 둘째 줄 아래 (출처 링크) */ foot?: ReactNode; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, strongSub, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 둘째 줄을 진하게 (날짜가 든 행사 줄) */ strongSub?: boolean; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -502,11 +502,10 @@ export function Row({ title, sub, foot, left, right, lines = 1, onPress }: { tit
           {title}
         </Text>
         {sub ? (
-          <Text style={styles.rowSub} numberOfLines={1}>
+          <Text style={[styles.rowSub, strongSub && [type.captionStrong, { color: color.text }]]} numberOfLines={1}>
             {sub}
           </Text>
         ) : null}
-        {foot}
       </View>
       {right ? <View style={styles.rowRight}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>
@@ -521,16 +520,17 @@ export function RowNote({ children }: { children: ReactNode }) {
 /** 이니셜. '2026 U.D.L CUP'처럼 숫자로 시작하면 첫 글자는 U */
 const initialOf = (name: string) => [...name.replace(/^[\d\s.,'"()[\]\-]+/, '')][0] ?? [...name][0] ?? '';
 
-/** 동그란 사진 (사람 · 동아리), square는 둥근 네모 (행사). 없거나 못 불러오면 이니셜. 옆에 이름이 있으므로 화면 낭독은 건너뛴다 */
+/** 동그란 사진 (사람 · 동아리), square는 둥근 네모 (행사 포스터). 없거나 못 불러오면 이니셜, 포스터는 그림 아이콘. 옆에 이름이 있으므로 화면 낭독은 건너뛴다 */
 export function Avatar({ uri, name, square, size: d = size.thumb }: { uri?: string | null; name: string; square?: boolean; size?: number }) {
   const [failed, setFailed] = useState<string>();
   const round = { width: d, height: d, borderRadius: square ? radius.lg : radius.pill, backgroundColor: square ? color.photo : color.fillStrong };
   if (uri && uri !== failed) {
-    return <Image source={{ uri }} onError={() => setFailed(uri)} accessible={false} style={round} />;
+    // 바탕이 흰 포스터도 끝이 보이게
+    return <Image source={{ uri }} onError={() => setFailed(uri)} accessible={false} style={[round, square && { borderWidth: 1, borderColor: color.lineStrong }]} />;
   }
   return (
     <View aria-hidden style={[round, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={[d > 64 ? type.slogan : d < 48 ? type.bodyStrong : type.initial, { color: color.subStrong }]}>{initialOf(name)}</Text>
+      {square ? <Icon name="image" size={size.iconMd} color={color.subStrong} /> : <Text style={[d > 64 ? type.slogan : d < 48 ? type.bodyStrong : type.initial, { color: color.subStrong }]}>{initialOf(name)}</Text>}
     </View>
   );
 }
@@ -628,6 +628,18 @@ export function ErrorState({ title = '불러오지 못했어요', message, onRet
 /** 입력 · 고르기 묶음 이름 (Field 이름과 같은 모양) */
 export function Label({ children }: { children: ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
+}
+
+/** 검색 화면으로 가는 칸 (홈). 여기서 바로 쓰지는 않는다 */
+export function SearchLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.search}>
+      <Icon name="search" size={size.iconSm} color={color.sub} />
+      <Text numberOfLines={1} style={[type.label, { flex: 1, color: color.sub }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 /** 검색칸: 회색 채움 + 돋보기 */

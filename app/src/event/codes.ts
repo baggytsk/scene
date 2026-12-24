@@ -48,6 +48,9 @@ export function priceLabel(price: number): string {
   return price === 0 ? '무료' : `${won(price)}원`;
 }
 
+/** 모은 행사의 가격 글에서 '0.8만원'을 '8,000원'으로. 나머지 글은 원본 그대로 */
+export const priceNoteLabel = (note: string) => note.replace(/(\d+(?:\.\d+)?)\s*만\s*원/g, (_, n: string) => `${won(Math.round(Number(n) * 10000))}원`);
+
 const won = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
 /** '28 / 32명 신청 중' · '정원 제한 없음'. 서버는 없는 정원을 null로 준다. 남은 자리는 누구에게나 오고 신청 수는 관리자에게만 온다 */
@@ -59,10 +62,20 @@ export function seatLabel(t: { capacity?: number; remaining?: number }): string 
 
 /** 모든 종류에 정원이 있을 때만 '24 / 30명' (하나라도 없으면 합계 정원은 뜻이 없다) */
 export function seatsLabel(tickets: { capacity?: number; remaining?: number }[]): string | undefined {
+  const s = seatsOf(tickets);
+  return s && `${s.taken} / ${s.all}명`;
+}
+
+/** 상세 제목 아래 '28명 신청했어요, 정원 32명' */
+export function peopleLabel(tickets: { capacity?: number; remaining?: number }[]): string | undefined {
+  const s = seatsOf(tickets);
+  return s && `${s.taken ? `${s.taken}명 신청했어요, ` : ''}정원 ${s.all}명`;
+}
+
+function seatsOf(tickets: { capacity?: number; remaining?: number }[]) {
   if (!tickets.length || tickets.some((t) => t.capacity == null)) return undefined;
   const all = tickets.reduce((sum, t) => sum + t.capacity!, 0);
-  const left = tickets.reduce((sum, t) => sum + (t.remaining ?? t.capacity!), 0);
-  return `${all - left} / ${all}명`;
+  return { all, taken: all - tickets.reduce((sum, t) => sum + (t.remaining ?? t.capacity!), 0) };
 }
 
 /** 신청 링크가 인스타 게시물인가 (신청 페이지가 따로 없는 행사). 출처가 아니라 신청 링크로 고른다 */

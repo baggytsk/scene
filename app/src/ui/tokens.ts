@@ -90,6 +90,8 @@ export const type = {
   /** 탭 화면 위 이름 ('SCENE.' · 동아리 이름) */
   brand: t(font.bold, 23, 32),
   pageTitle: t(font.bold, 21, 26),
+  /** 커버 아래 이름 (행사 상세) */
+  coverTitle: t(font.bold, 22, 30),
   section: t(font.bold, 17, 22),
   headerTitle: t(font.bold, 17, 22),
   /** 시트 · 확인 창 제목 */

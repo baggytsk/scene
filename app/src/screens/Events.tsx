@@ -18,14 +18,14 @@ import { Button, Chip, Empty, ErrorState, Icon, IconButton, Loading, Note, Scree
 import { color, radius, size, space } from '../ui/tokens';
 
 const MODES = [
-  { value: 'calendar', label: '캘린더' },
   { value: 'list', label: '목록' },
+  { value: 'calendar', label: '캘린더' },
 ] as const;
 
 /** S-20 · S-21 행사 탭. 비로그인도 본다 */
 export default function Events() {
   const me = useMe();
-  const [mode, setMode] = useState<'calendar' | 'list'>('calendar');
+  const [mode, setMode] = useState<'calendar' | 'list'>('list');
   // 필터는 주소에 둔다 (필터 화면이 고른 값을 들고 이리로 돌아온다)
   const filter = filterOf(useLocalSearchParams<FilterParams>());
   const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join(), areas: next.areas.join() });
@@ -73,7 +73,7 @@ export default function Events() {
           </>
         }
       />
-      <Segmented options={MODES} value={mode} onChange={setMode} />
+      <Segmented ink options={MODES} value={mode} onChange={setMode} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
         <Chip icon="filter" label="필터" onPress={() => router.push(`/events/filter?${filterQuery(filter)}`)} />
         {chosen.map((c) => (
