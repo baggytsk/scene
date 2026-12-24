@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
+import scene.common.time.SceneTime;
 import scene.notification.NotificationTarget;
 import scene.notification.NotificationType;
 import scene.notification.NotificationWriter;
@@ -49,7 +50,10 @@ public class EventService {
     @Transactional
     public EventDetail create(SceneAuthentication user, @Nullable UUID hostClubId, EventInput input) {
         Instant now = clock.instant();
-        check(input, now);
+        check(input);
+        if (input.source() != null) {
+            throw invalid("source", "모은 행사는 일괄 등록으로만 넣습니다");
+        }
         requireFuture(input.fields(), now);
         Long club = hostClubId == null ? null : store.lockHostClub(hostClubId, user.userId());
         EventStatus status = user.serviceAdmin() ? EventStatus.PUBLISHED : EventStatus.REVIEW;
@@ -58,7 +62,7 @@ public class EventService {
         if (status == EventStatus.REVIEW) {
             submit(created.id(), user.userId(), now);
         }
-        store.replacePosters(created.id(), user.userId(), input.posterIds());
+        store.replacePosters(created.id(), user.userId(), input.posterIds(), false);
         return queries.detail(created.id(), user);
     }
 
@@ -68,7 +72,7 @@ public class EventService {
      */
     @RequiresEventManager
     @Transactional
-    public EventDetail update(UUID eventId, SceneAuthentication user, int version, EventInput input) {
+    public EventDetail update(UUID eventId, SceneAuthentication user, int version, EventInput body) {
         Instant now = clock.instant();
         EventStore.Locked locked = store.lock(eventId);
         EventStore.Row row = locked.row();
@@ -81,7 +85,8 @@ public class EventService {
         if (row.version() != version) {
             throw new SceneException(ErrorCode.EVENT_STALE);
         }
-        check(input, now);
+        EventInput input = withSource(row, body, now);
+        check(input);
         checkApplications(row, input);
         boolean fieldsChanged = !input.fields().equals(row.fields());
         switch (row.status()) {
@@ -104,7 +109,7 @@ public class EventService {
             case CANCELED -> throw new IllegalStateException();
         }
         store.replaceGenres(row.id(), input.genres());
-        store.replacePosters(row.id(), user.userId(), input.posterIds());
+        store.replacePosters(row.id(), user.userId(), input.posterIds(), row.collected());
         return queries.detail(row.id(), user);
     }
 
@@ -114,7 +119,8 @@ public class EventService {
      */
     private void updatePublished(EventStore.Row row, SceneAuthentication user, EventInput input, boolean fieldsChanged,
             Instant now) {
-        if (fieldsChanged) {
+        // 모은 행사는 시각을 모르면 그날 0시로 두므로 당일에도 고칠 수 있게 한다
+        if (fieldsChanged && !row.collected()) {
             requireFuture(input.fields(), now);
         }
         if (user.serviceAdmin()) {
@@ -169,7 +175,22 @@ public class EventService {
             throw new SceneException(ErrorCode.EVENT_HAS_APPLICANTS);
         }
         store.withdrawPending(row.id(), now);
-        store.delete(row.id(), now);
+        store.delete(row.id(), now, row.collected());
+    }
+
+    /**
+     * 모은 행사는 칸을 이어 가고(보내지 않았으면 그대로) 저장한 날을 확인한 날로. 회원 행사를 모은 행사로 바꾸거나
+     * 모은 행사를 앱 안 신청으로 바꿀 수는 없다
+     */
+    private static EventInput withSource(EventStore.Row row, EventInput input, Instant now) {
+        if (row.source() == null) {
+            if (input.source() != null) {
+                throw invalid("source", "모은 행사가 아닙니다");
+            }
+            return input;
+        }
+        CollectedSource source = input.source() == null ? row.source() : input.source();
+        return input.collected(source.checkedOn(SceneTime.date(now)));
     }
 
     /** 새 행사 검수 회차 + 서비스 관리자 알림 */
@@ -214,8 +235,11 @@ public class EventService {
     }
 
     /** 요청 모양 검사로 못 보는 것: 시각 단위 · 길이 · 신청 방식과 링크 · 장르 · 포스터 중복 */
-    private static void check(EventInput in, Instant now) {
+    static void check(EventInput in) {
         EventFields f = in.fields();
+        if (in.source() != null && f.applyMethod() == ApplyMethod.IN_APP) {
+            throw invalid("applyMethod", "모은 행사는 앱 안에서 신청받지 않습니다");
+        }
         if (!onMinute(f.startsAt()) || !onMinute(f.endsAt())) {
             throw invalid("startsAt", "시각은 분 단위입니다");
         }

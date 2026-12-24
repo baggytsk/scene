@@ -25,6 +25,8 @@ export function templateOf(event: Pick<EventDetail, 'kind' | 'genres'>): { ticke
   const templates: Record<EventKind, { tickets: string[]; questions: QuestionDraft[] }> = {
     BATTLE: { tickets: ['참가', '관람'], questions: [NAME, YEAR, genre(event), SIDE] },
     WORKSHOP: { tickets: ['참가'], questions: [NAME, CAREER] },
+    CLASS: { tickets: ['수강'], questions: [NAME, CAREER] },
+    PROJECT: { tickets: ['참가'], questions: [NAME, CAREER] },
     PERFORMANCE: { tickets: ['관람'], questions: [] },
     JAM: { tickets: ['참가'], questions: [AFTER] },
     PARTY: { tickets: ['참가'], questions: [AFTER] },

@@ -21,6 +21,13 @@ const FEES = [
   { value: 'PAID', label: '유료' },
 ] as const;
 
+type TimeKnown = NonNullable<EventDetail['source']>['timeKnown'];
+const TIMES = [
+  { value: 'FULL', label: '시작과 끝' },
+  { value: 'START_ONLY', label: '시작만' },
+  { value: 'DATE_ONLY', label: '날짜만' },
+] as const;
+
 type Draft = {
   title: string;
   kind?: EventKind;
@@ -42,6 +49,8 @@ type Draft = {
   eligibility: string;
   notes: string;
   instagramUrl: string;
+  /** 모은 행사만 */
+  source?: { hostName: string; priceNote: string; timeKnown: TimeKnown };
 };
 
 const HOUR = 3600_000;
@@ -64,6 +73,7 @@ function draftOf(e: EventDetail): Draft {
     placeName: f.placeName, address: f.address, paid: e.paid, applyMethod: f.applyMethod, onsiteAlso: f.onsiteAlso,
     externalUrl: f.externalUrl ?? '', externalClosesAt: e.externalClosesAt, description: e.description ?? '', lineup: e.lineup ?? '', eligibility: e.eligibility ?? '',
     notes: e.notes ?? '', instagramUrl: e.instagramUrl ?? '',
+    source: e.source && { hostName: e.host.nickname ?? '', priceNote: e.source.priceNote ?? '', timeKnown: e.source.timeKnown },
   };
 }
 
@@ -76,7 +86,9 @@ function checkFirst(d: Draft): Errors {
   if (!d.title.trim()) e.title = '행사명을 적어 주세요';
   if (!d.kind) e.kind = '형태를 골라 주세요';
   const length = Date.parse(d.endsAt) - Date.parse(d.startsAt);
-  if (length <= 0) e.endsAt = '끝은 시작보다 뒤여야 해요';
+  // 끝을 모르는 행사는 서버가 다음 날 0시로 채운다
+  if (d.source && d.source.timeKnown !== 'FULL') e.endsAt = undefined;
+  else if (length <= 0) e.endsAt = '끝은 시작보다 뒤여야 해요';
   else if (length > MAX_LENGTH) e.endsAt = '행사는 7일까지예요';
   if (!d.region) e.region = '지역을 골라 주세요';
   if (!d.placeName.trim()) e.placeName = '장소 이름을 적어 주세요';
@@ -86,6 +98,8 @@ function checkFirst(d: Draft): Errors {
 
 function checkSecond(d: Draft): Errors {
   const e: Errors = {};
+  if (d.source && !d.source.hostName.trim()) e.source = '주최 이름을 적어 주세요';
+  if (d.source && d.applyMethod === 'IN_APP') e.applyMethod = '모은 행사는 앱 안에서 신청받지 않아요';
   if (d.paid === undefined) e.paid = '참가비를 골라 주세요';
   if (!d.applyMethod) e.applyMethod = '신청 방식을 골라 주세요';
   if (d.applyMethod === 'EXTERNAL' && !isUrl(d.externalUrl)) e.externalUrl = 'http:// 또는 https://로 시작하는 주소를 넣어 주세요';
@@ -151,11 +165,11 @@ export function EventForm({
   const goNext = () => {
     const found = checkFirst(draft);
     // 이미 시작한 행사는 설명만 고칠 수 있으므로 일시를 바꿨을 때만 본다 (서버 규칙과 같음)
-    if (draft.startsAt !== (event ? draftOf(event).startsAt : undefined) && Date.parse(draft.startsAt) <= Date.now()) {
+    if (!draft.source && draft.startsAt !== (event ? draftOf(event).startsAt : undefined) && Date.parse(draft.startsAt) <= Date.now()) {
       found.startsAt = '지난 일시로는 등록할 수 없어요';
     }
     setErrors(found);
-    if (Object.keys(found).length === 0) go(2);
+    if (Object.values(found).every((v) => v === undefined)) go(2);
     else scroll.toTop(true);
   };
 
@@ -205,8 +219,9 @@ export function EventForm({
             <View>
               <PickRow label="형태" options={KINDS} selected={draft.kind ? [draft.kind] : []} onPick={(k) => set('kind', k)} error={errors.kind} />
               <PickRow label="장르" placeholder="선택" multiple options={GENRE_OPTIONS} selected={draft.genres} onPick={(g) => set('genres', toggled(draft.genres, g))} error={errors.genres} />
+              {draft.source ? <PickRow label="아는 시각" options={TIMES} selected={[draft.source.timeKnown]} onPick={(timeKnown) => set('source', { ...draft.source!, timeKnown })} /> : null}
               <DateTimeField label="시작" value={draft.startsAt} onChange={setStart} error={errors.startsAt} />
-              <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />
+              {draft.source && draft.source.timeKnown !== 'FULL' ? null : <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />}
               <PickRow label="지역" options={REGION_OPTIONS} selected={draft.region ? [draft.region] : []} onPick={(r) => set('region', r)} error={errors.region} />
             </View>
             {deviceIsNotSeoul() ? <Note>시각은 모두 서울 시각이에요</Note> : null}
@@ -215,6 +230,12 @@ export function EventForm({
           </>
         ) : (
           <>
+            {draft.source ? (
+              <>
+                <Field onFocus={scroll.onFocus} label="주최 이름" value={draft.source.hostName} onChangeText={(hostName) => set('source', { ...draft.source!, hostName })} error={errors.source} maxLength={100} />
+                <Field onFocus={scroll.onFocus} label="가격 글 (선택)" placeholder="예: 참가 2만원, 관람 1만원" value={draft.source.priceNote} onChangeText={(priceNote) => set('source', { ...draft.source!, priceNote })} maxLength={100} />
+              </>
+            ) : null}
             <View>
               {clubs?.length ? (
                 <PickRow
@@ -280,5 +301,6 @@ function bodyOf(d: Draft, posterIds: string[]): EventBody {
     eligibility: text(d.eligibility),
     notes: text(d.notes),
     instagramUrl: text(d.instagramUrl),
+    source: d.source && { hostName: d.source.hostName.trim(), priceNote: text(d.source.priceNote), timeKnown: d.source.timeKnown },
   };
 }

@@ -97,7 +97,7 @@ public class EventQueryService {
                 row.lineup(), row.externalClosesAt(), host(row), row.publishedAt(), row.canceledAt(), likeCount(row.id()),
                 commentCount(row.id(), user == null ? 0L : user.userId()), user != null && liked(row.id(), user.userId()),
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
-                shareLinks.event(row.publicId()));
+                shareLinks.event(row.publicId()), EventDetail.Source.of(row.source(), row.instagramUrl(), f.externalUrl()));
     }
 
     private long likeCount(long eventId) {
@@ -135,7 +135,8 @@ public class EventQueryService {
     /** 목록 카드 */
     public record EventCard(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
             Instant endsAt, Region region, String placeName, boolean paid, List<Genre> genres,
-            @Nullable String posterThumbnailUrl, EventDetail.Host host) {
+            @Nullable String posterThumbnailUrl, EventDetail.Host host,
+            EventDetail.@Nullable Source source) {
     }
 
     /**
@@ -167,7 +168,8 @@ public class EventQueryService {
     private static final String CARD_COLUMNS = """
             SELECT e.id, e.public_id, e.status, e.kind, e.title, e.starts_at, e.ends_at, e.region,
                    e.place_name, e.paid, c.public_id AS club_public_id, c.name AS club_name,
-                   u.nickname AS creator_nickname,
+                   u.nickname AS creator_nickname, e.host_name, e.source_checked_on, e.price_note, e.time_known,
+                   e.instagram_url, e.external_url,
                    (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
                     WHERE ep.event_id = e.id ORDER BY ep.position LIMIT 1) AS poster
             FROM events e
@@ -223,7 +225,7 @@ public class EventQueryService {
         List<String> patterns = Arrays.stream(text.split("\\s+")).limit(MAX_WORDS).map(Like::contains).toList();
         List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + """
                          AND e.ends_at > :now
-                         AND concat_ws(' ', e.title, e.place_name, e.address, c.name) ILIKE ALL (ARRAY[:patterns])
+                         AND concat_ws(' ', e.title, e.place_name, e.address, c.name, e.host_name) ILIKE ALL (ARRAY[:patterns])
                         ORDER BY e.starts_at, e.id
                         LIMIT :limit
                         """)
@@ -240,15 +242,17 @@ public class EventQueryService {
         List<Card> rows = spec.query((rs, n) -> {
             UUID poster = rs.getObject("poster", UUID.class);
             UUID club = rs.getObject("club_public_id", UUID.class);
+            CollectedSource source = EventStore.source(rs);
             EventDetail.Host host = club != null
                     ? new EventDetail.Host(new EventDetail.HostClub(club, rs.getString("club_name")), null)
-                    : new EventDetail.Host(null, rs.getString("creator_nickname"));
+                    : new EventDetail.Host(null, source != null ? source.hostName() : rs.getString("creator_nickname"));
             return new Card(rs.getLong("id"), new EventCard(rs.getObject("public_id", UUID.class),
                     EventStatus.valueOf(rs.getString("status")), EventKind.valueOf(rs.getString("kind")),
                     rs.getString("title"), EventStore.instant(rs, "starts_at"),
                     EventStore.instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
                     rs.getString("place_name"), rs.getBoolean("paid"), List.of(),
-                    poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host));
+                    poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host,
+                    EventDetail.Source.of(source, rs.getString("instagram_url"), rs.getString("external_url"))));
         }).list();
         Map<Long, List<Genre>> genres = store.genres(rows.stream().map(Card::id).toList());
         return rows.stream()
@@ -256,7 +260,7 @@ public class EventQueryService {
                     EventCard e = c.card();
                     return new EventCard(e.eventId(), e.status(), e.kind(), e.title(), e.startsAt(), e.endsAt(),
                             e.region(), e.placeName(), e.paid(), genres.getOrDefault(c.id(), List.of()),
-                            e.posterThumbnailUrl(), e.host());
+                            e.posterThumbnailUrl(), e.host(), e.source());
                 })
                 .toList();
     }
@@ -297,7 +301,7 @@ public class EventQueryService {
     /** 내가 등록한 개인 행사 (FN-10 '내가 연 행사'). 동아리 행사는 동아리 관리에서 */
     @Transactional(readOnly = true)
     public ManagedEvents hosted(SceneAuthentication user, When when) {
-        return managed("e.created_by_user_id = :owner AND e.host_club_id IS NULL", user.userId(), when);
+        return managed("e.created_by_user_id = :owner AND e.host_club_id IS NULL AND e.host_name IS NULL", user.userId(), when);
     }
 
     /** 그 동아리 명의 행사 (동아리 관리 권한) */
@@ -366,6 +370,9 @@ public class EventQueryService {
     }
 
     private EventDetail.Host host(EventStore.Row row) {
+        if (row.source() != null) {
+            return new EventDetail.Host(null, row.source().hostName());
+        }
         if (row.hostClubId() != null) {
             return jdbc.sql("SELECT public_id, name FROM clubs WHERE id = :club")
                     .param("club", row.hostClubId())

@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -32,7 +33,7 @@ class EventStore {
             e.id, e.public_id, e.status, e.version, e.created_by_user_id, e.host_club_id, e.kind, e.title,
             e.starts_at, e.ends_at, e.region, e.place_name, e.address, e.paid, e.apply_method, e.onsite_also,
             e.external_url, e.description, e.eligibility, e.notes, e.instagram_url, e.lineup, e.external_closes_at,
-            e.published_at, e.canceled_at, e.deleted_at
+            e.published_at, e.canceled_at, e.deleted_at, e.host_name, e.source_checked_on, e.price_note, e.time_known
             """;
 
     private final JdbcClient jdbc;
@@ -48,7 +49,12 @@ class EventStore {
             EventKind kind, String title, EventFields fields, boolean paid, @Nullable String description,
             @Nullable String eligibility, @Nullable String notes, @Nullable String instagramUrl,
             @Nullable String lineup, @Nullable Instant externalClosesAt, @Nullable Instant publishedAt,
-            @Nullable Instant canceledAt, boolean deleted) {
+            @Nullable Instant canceledAt, boolean deleted, @Nullable CollectedSource source) {
+
+        /** 서비스가 정리해 올린 행사인가 */
+        boolean collected() {
+            return source != null;
+        }
     }
 
     /** 잠근 행사 + 지금 내용 (고치기 비교용) */
@@ -67,7 +73,14 @@ class EventStore {
                         ApplyMethod.valueOf(rs.getString("apply_method")), rs.getBoolean("onsite_also"), externalUrl),
                 rs.getBoolean("paid"), rs.getString("description"), rs.getString("eligibility"), rs.getString("notes"),
                 rs.getString("instagram_url"), rs.getString("lineup"), nullableInstant(rs, "external_closes_at"),
-                nullableInstant(rs, "published_at"), nullableInstant(rs, "canceled_at"), rs.getTimestamp("deleted_at") != null);
+                nullableInstant(rs, "published_at"), nullableInstant(rs, "canceled_at"), rs.getTimestamp("deleted_at") != null,
+                source(rs));
+    }
+
+    static @Nullable CollectedSource source(ResultSet rs) throws SQLException {
+        String hostName = rs.getString("host_name");
+        return hostName == null ? null : new CollectedSource(hostName, rs.getObject("source_checked_on", LocalDate.class),
+                rs.getString("price_note"), TimeKnown.valueOf(rs.getString("time_known")));
     }
 
     /** 행사 행을 잠근다 (고치기 · 승인 · 반려 · 취소 · 지우기가 모두 먼저 잡는다). 없거나 지웠으면 404 */
@@ -127,10 +140,10 @@ class EventStore {
                 .single();
     }
 
-    private EventInput content(Row row) {
+    EventInput content(Row row) {
         return new EventInput(row.kind(), row.title(), row.fields(), row.paid(), genres(row.id()),
                 posters(row.id()).stream().map(Poster::publicId).toList(), row.description(), row.eligibility(),
-                row.notes(), row.instagramUrl(), row.lineup(), row.externalClosesAt());
+                row.notes(), row.instagramUrl(), row.lineup(), row.externalClosesAt(), row.source());
     }
 
     List<Genre> genres(long eventId) {
@@ -204,17 +217,19 @@ class EventStore {
 
     Created insert(long createdBy, @Nullable Long hostClubId, EventStatus status, EventInput in, Instant now) {
         EventFields f = in.fields();
-        return jdbc.sql("""
+        return bindSource(jdbc.sql("""
                         INSERT INTO events (created_by_user_id, host_club_id, status, kind, title, starts_at, ends_at,
                                             region, place_name, address, paid, apply_method, onsite_also, external_url,
                                             description, eligibility, notes, instagram_url, lineup,
-                                            external_closes_at, published_at, created_at, updated_at)
+                                            external_closes_at, host_name, source_checked_on, price_note, time_known,
+                                            published_at, created_at, updated_at)
                         VALUES (:createdBy, :hostClub, :status, :kind, :title, :startsAt, :endsAt,
                                 :region, :placeName, :address, :paid, :applyMethod, :onsiteAlso, :externalUrl,
                                 :description, :eligibility, :notes, :instagramUrl, :lineup,
-                                :externalClosesAt, :publishedAt, :now, :now)
+                                :externalClosesAt, :hostName, :checkedOn, :priceNote, :timeKnown,
+                                :publishedAt, :now, :now)
                         RETURNING id, public_id
-                        """)
+                        """), in.source())
                 .param("createdBy", createdBy)
                 .param("hostClub", hostClubId)
                 .param("status", status.name())
@@ -249,14 +264,15 @@ class EventStore {
                 starts_at = :startsAt, ends_at = :endsAt, region = :region, place_name = :placeName,
                 address = :address, apply_method = :applyMethod, onsite_also = :onsiteAlso, external_url = :externalUrl,
                 """;
-        JdbcClient.StatementSpec statement = jdbc.sql("""
+        JdbcClient.StatementSpec statement = bindSource(jdbc.sql("""
                         UPDATE events
                         SET %s kind = :kind, title = :title, paid = :paid, description = :description,
                             eligibility = :eligibility, notes = :notes, instagram_url = :instagramUrl, lineup = :lineup,
-                            external_closes_at = :externalClosesAt,
+                            external_closes_at = :externalClosesAt, host_name = :hostName,
+                            source_checked_on = :checkedOn, price_note = :priceNote, time_known = :timeKnown,
                             status = :status, version = version + 1, updated_at = :now
                         WHERE id = :id
-                        """.formatted(fieldColumns))
+                        """.formatted(fieldColumns)), in.source())
                 .param("kind", in.kind().name())
                 .param("title", in.title())
                 .param("paid", in.paid())
@@ -289,9 +305,10 @@ class EventStore {
     /**
      * 포스터를 요청 순서대로 둔다. 이미 이 행사에 붙은 사진은 그대로, 새 사진은 내가 올린 {@code EVENT} 사진만 붙이고
      * (아니면 400 {@code PHOTO_NOT_USABLE}), 빠진 사진은 지운 표시. 행은 지우고 다시 넣는다.
-     * 새 사진은 붙이는 순간 공개 경로로 복사되므로 다른 검증을 모두 마친 뒤 부른다
+     * 새 사진은 붙이는 순간 공개 경로로 복사되므로 다른 검증을 모두 마친 뒤 부른다.
+     * {@code filesNow}면 빠진 사진의 파일을 커밋 뒤 바로 지운다 (모은 행사: 권리자의 내림 요청)
      */
-    void replacePosters(long eventId, long userId, List<UUID> posterIds) {
+    void replacePosters(long eventId, long userId, List<UUID> posterIds, boolean filesNow) {
         Map<UUID, Long> attached = new HashMap<>();
         for (Poster poster : posters(eventId)) {
             attached.put(poster.publicId(), poster.id());
@@ -301,7 +318,7 @@ class EventStore {
             Long existing = attached.remove(posterId);
             ordered.add(existing != null ? existing : photos.use(posterId, userId, PhotoPurpose.EVENT, null));
         }
-        photos.discardEventPhotos(eventId, attached.values());
+        photos.discardEventPhotos(eventId, attached.values(), filesNow);
         jdbc.sql("DELETE FROM event_photos WHERE event_id = :event").param("event", eventId).update();
         for (int i = 0; i < ordered.size(); i++) {
             jdbc.sql("INSERT INTO event_photos (event_id, photo_id, position) VALUES (:event, :photo, :position)")
@@ -435,13 +452,22 @@ class EventStore {
                 .update();
     }
 
-    /** 지운 표시. 포스터는 공개 주소가 남지 않게 지운 사진으로 (행은 기록으로 남김) */
-    void delete(long eventId, Instant now) {
-        photos.discardEventPhotos(eventId, posters(eventId).stream().map(Poster::id).toList());
+    /** 지운 표시. 포스터는 공개 주소가 남지 않게 지운 사진으로 (행은 기록으로 남김). {@code filesNow}면 파일도 커밋 뒤 바로 */
+    void delete(long eventId, Instant now, boolean filesNow) {
+        photos.discardEventPhotos(eventId, posters(eventId).stream().map(Poster::id).toList(), filesNow);
         jdbc.sql("UPDATE events SET deleted_at = :now, version = version + 1, updated_at = :now WHERE id = :id")
                 .param("now", Timestamp.from(now))
                 .param("id", eventId)
                 .update();
+    }
+
+    private static JdbcClient.StatementSpec bindSource(JdbcClient.StatementSpec statement,
+            @Nullable CollectedSource source) {
+        return statement
+                .param("hostName", source == null ? null : source.hostName())
+                .param("checkedOn", source == null ? null : source.checkedOn())
+                .param("priceNote", source == null ? null : source.priceNote())
+                .param("timeKnown", (source == null ? TimeKnown.FULL : source.timeKnown()).name());
     }
 
     private static JdbcClient.StatementSpec bindFields(JdbcClient.StatementSpec statement, EventFields f) {

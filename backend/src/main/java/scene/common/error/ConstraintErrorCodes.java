@@ -168,7 +168,7 @@ public final class ConstraintErrorCodes {
             "event_photos_pkey", "event_photos_position_key", "event_photos_event_id_fkey",
             "event_photos_photo_id_fkey", "event_photos_position_check",
             // 행사 목록 · 좋아요 · 댓글 (V17): 길이는 서비스가 먼저 400, 부모 댓글은 서비스가 먼저 본다
-            "events_length_check",
+            "events_length_check", "events_time_known_check", "events_collected_check", "events_collected_text_check",
             "event_likes_pkey", "event_likes_event_fkey", "event_likes_user_fkey",
             "event_comments_public_id_key", "event_comments_public_id_v7_check", "event_comments_event_id_id_key",
             "event_comments_event_fkey", "event_comments_parent_fkey", "event_comments_author_fkey",

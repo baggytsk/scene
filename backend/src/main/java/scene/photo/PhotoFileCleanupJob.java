@@ -20,7 +20,7 @@ import scene.common.batch.BatchRuns;
  *
  * <p>붙이지 않은 사진은 24시간({@link PhotoService#USE_WINDOW})이 지나면 붙일 수 없으므로 25시간 뒤에는 쓰는 곳이 없다.
  * 사진 행은 글 · 행사 행이 가리켜서 남기고 {@code files_deleted_at}만 찍는다. 파일을 하나라도 못 지운 사진은 비워 두어
- * 다음 날 다시 한다. 처리하지 않은 신고의 사본에 든 사진은 판단할 수 있게 처리할 때까지 남긴다 (저장소의 지우기는 없는 파일에도 성공한다).
+ * 다음 날 다시 한다. 처리하지 않은 신고의 사본에 든 사진은 판단할 수 있게 처리할 때까지 남긴다. 모은 행사의 포스터는 권리자가 내려 달라고 한 것일 수 있어 남기지 않는다 (저장소의 지우기는 없는 파일에도 성공한다).
  */
 @Component
 public class PhotoFileCleanupJob {
@@ -92,7 +92,9 @@ public class PhotoFileCleanupJob {
                         WHERE id > :after AND files_deleted_at IS NULL
                           AND (status = 'DELETED' OR (status = 'TEMP' AND created_at <= :cutoff))
                           AND NOT EXISTS (SELECT 1 FROM reports r
-                                          WHERE r.status = 'OPEN' AND photos.id = ANY (r.snapshot_photo_ids))
+                                          WHERE r.status = 'OPEN' AND photos.id = ANY (r.snapshot_photo_ids)
+                                            AND NOT EXISTS (SELECT 1 FROM event_photos ep JOIN events e ON e.id = ep.event_id
+                                                            WHERE ep.photo_id = photos.id AND e.host_name IS NOT NULL))
                         ORDER BY id LIMIT :limit
                         """)
                 .param("after", after)
@@ -102,7 +104,7 @@ public class PhotoFileCleanupJob {
                 .list();
     }
 
-    private static boolean deleteFiles(PhotoStorage store, UUID photo) {
+    static boolean deleteFiles(PhotoStorage store, UUID photo) {
         try {
             for (PhotoKeys.Variant variant : PhotoKeys.Variant.values()) {
                 store.delete(PhotoKeys.temp(photo, variant));

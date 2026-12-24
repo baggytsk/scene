@@ -56,11 +56,16 @@ export default function ManageEvent() {
     }
   };
   const doDelete = async () => {
-    if (!(await confirm('행사를 삭제할까요?', '행사와 댓글이 모두 사라지고 되돌릴 수 없어요.', '삭제하기'))) return;
+    if (!(await confirm('행사를 삭제할까요?', e.source ? '행사와 포스터 파일을 바로 내리고, 다음 일괄 등록에서도 기본으로 빠져요.' : '행사와 댓글이 모두 사라지고 되돌릴 수 없어요.', '삭제하기'))) return;
     try {
       await remove.mutateAsync();
       goBackOr('/me/events');
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'PHOTO_FILES_REMAIN') {
+        notify('행사는 내렸어요', error.message);
+        goBackOr('/events');
+        return;
+      }
       const applicants = error instanceof ApiError && error.code === 'EVENT_HAS_APPLICANTS';
       notify('삭제하지 못했어요', applicants ? '신청한 사람이 있어 취소만 할 수 있어요.' : messageOf(error));
     }

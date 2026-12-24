@@ -59,7 +59,7 @@ class S3PhotoStorageTest {
         // COPY면 temp의 private 캐시가 그대로 따라간다
         assertThat(copy.metadataDirective()).isEqualTo(MetadataDirective.REPLACE);
         assertThat(copy.contentType()).isEqualTo("image/jpeg");
-        assertThat(copy.cacheControl()).isEqualTo("public, max-age=86400, immutable");
+        assertThat(copy.cacheControl()).isEqualTo("public, max-age=3600, immutable");
     }
 
     @Test

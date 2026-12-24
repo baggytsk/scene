@@ -26,7 +26,16 @@ final class SharePage {
 
     record Event(Meta meta, String title, String when, String place, String kind, List<String> genres, String host,
             String price, @Nullable String applyLine, @Nullable String description, List<String> posters,
-            boolean canceled, boolean ended) {
+            boolean canceled, boolean ended, @Nullable Source source) {
+    }
+
+    /**
+     * 서비스가 정리한 행사의 출처.
+     *
+     * @param label   링크 글
+     * @param contact 고침 · 내림 요청 메일 주소
+     */
+    record Source(@Nullable String url, String label, String checkedOn, String contact) {
     }
 
     record Club(Meta meta, String name, String line, List<String> genres, boolean recruiting, @Nullable String intro,

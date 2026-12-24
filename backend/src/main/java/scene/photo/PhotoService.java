@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -16,7 +17,12 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import scene.club.RequiresClubMember;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
@@ -41,15 +47,18 @@ public class PhotoService {
     private final ObjectProvider<PhotoStorage> storage;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final TransactionTemplate newTransaction;
     private final Semaphore processing = new Semaphore(PROCESSING_SLOTS, true);
 
     PhotoService(ImageProcessor processor, PhotoRepository photos, ObjectProvider<PhotoStorage> storage,
-            JdbcClient jdbc, Clock clock) {
+            JdbcClient jdbc, Clock clock, PlatformTransactionManager transactions) {
         this.processor = processor;
         this.photos = photos;
         this.storage = storage;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.newTransaction = new TransactionTemplate(transactions);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** 다시 저장한 두 벌을 {@code temp/}에 두고 TEMP 행을 만든다. 공개 ID를 돌려준다 */
@@ -137,20 +146,51 @@ public class PhotoService {
     /**
      * 행사에서 빠진 포스터를 뗀다. 지울 사진은 그 행사의 {@code event_photos}에 있는 것만 (요청 값을 믿지 않는다).
      * 올린 사람을 보지 않는다: 동아리 행사는 고치는 운영진이 처음 올린 사람과 다를 수 있다. 권한은 부르는 쪽이 봤다.
-     * {@code event_photos} 행을 지우기 전에 부른다.
+     * {@code event_photos} 행을 지우기 전에 부른다. {@code filesNow}면 커밋 뒤 파일도 바로 지운다.
      */
-    public void discardEventPhotos(long eventId, Collection<Long> photoIds) {
+    public void discardEventPhotos(long eventId, Collection<Long> photoIds, boolean filesNow) {
         if (photoIds.isEmpty()) {
             return;
         }
-        jdbc.sql("""
+        List<UUID> discarded = jdbc.sql("""
                         UPDATE photos SET status = 'DELETED'
                         WHERE id IN (SELECT photo_id FROM event_photos WHERE event_id = :event AND photo_id IN (:ids))
                           AND purpose = 'EVENT' AND status = 'IN_USE'
+                        RETURNING public_id
                         """)
                 .param("event", eventId)
                 .param("ids", photoIds)
-                .update();
+                .query(UUID.class)
+                .list();
+        if (filesNow && !discarded.isEmpty()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteFilesNow(discarded);
+                }
+            });
+        }
+    }
+
+    /** 커밋 뒤. 못 지우면 새벽 작업이 다시 하고, 부른 사람에게는 503 {@code PHOTO_FILES_REMAIN} (바뀐 내용은 저장됐다) */
+    private void deleteFilesNow(List<UUID> photoPublicIds) {
+        PhotoStorage store = storage.getIfAvailable();
+        boolean all = store != null;
+        for (UUID photo : store == null ? List.<UUID>of() : photoPublicIds) {
+            if (PhotoFileCleanupJob.deleteFiles(store, photo)) {
+                // 끝난 트랜잭션의 연결이 아직 묶여 있어 새 트랜잭션으로 적는다
+                newTransaction.executeWithoutResult(status -> jdbc
+                        .sql("UPDATE photos SET files_deleted_at = :now WHERE public_id = :photo")
+                        .param("now", Timestamp.from(clock.instant()))
+                        .param("photo", photo)
+                        .update());
+            } else {
+                all = false;
+            }
+        }
+        if (!all) {
+            throw new SceneException(ErrorCode.PHOTO_FILES_REMAIN);
+        }
     }
 
     /** 동아리 글에서 빠진 사진을 뗀다. {@code post_photos}에 있는 것만. 행을 지우기 전에 부른다. 권한은 부르는 쪽이 봤다 */

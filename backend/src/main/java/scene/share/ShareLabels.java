@@ -11,10 +11,12 @@ import scene.club.ClubType;
 import scene.common.code.Genre;
 import scene.common.code.Region;
 import scene.common.time.SceneTime;
+import scene.event.EventDetail;
 import scene.event.EventKind;
+import scene.event.TimeKnown;
 
 /**
- * 공유 페이지의 화면 이름 · 날짜 모양. 앱의 이름표(app/src/club/codes.ts)와 같은 글자를 쓴다.
+ * 공유 페이지의 화면 이름 · 날짜 모양. 앱의 이름표(app/src/club/codes.ts · app/src/event/codes.ts)와 같은 글자를 쓴다.
  * 공유 페이지만 서버가 그리므로 서버에 둔다
  */
 final class ShareLabels {
@@ -35,8 +37,9 @@ final class ShareLabels {
             Map.entry(Genre.GIRLS_HIPHOP, "걸스힙합"), Map.entry(Genre.DANCEHALL, "댄스홀"),
             Map.entry(Genre.SOUL, "소울"), Map.entry(Genre.TUTTING, "텃팅"));
 
-    private static final Map<EventKind, String> KINDS = Map.of(EventKind.WORKSHOP, "워크숍", EventKind.BATTLE, "배틀",
-            EventKind.JAM, "잼", EventKind.PERFORMANCE, "공연", EventKind.PARTY, "파티", EventKind.MEETUP, "모임");
+    private static final Map<EventKind, String> KINDS = Map.of(EventKind.WORKSHOP, "워크샵", EventKind.BATTLE, "배틀",
+            EventKind.JAM, "잼", EventKind.PERFORMANCE, "공연", EventKind.PARTY, "파티", EventKind.MEETUP, "세션",
+            EventKind.CLASS, "클래스", EventKind.PROJECT, "공연 프로젝트");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M.d E", Locale.KOREAN);
     private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("M.d HH:mm", Locale.KOREAN);
@@ -67,6 +70,13 @@ final class ShareLabels {
         String time = (t.getHour() < 12 ? "오전 " : "오후 ") + hour + "시"
                 + (t.getMinute() == 0 ? "" : " " + t.getMinute() + "분");
         return DAY.format(t) + " " + time;
+    }
+
+    /** 모은 행사는 시각을 모를 수 있고, 여러 주 이어지는 수업은 첫날만 적는다: {@code 1.9 토, 시간 미정} · {@code 1.4 월 오후 3시부터} */
+    static String startsAt(EventDetail e) {
+        boolean dayOnly = e.source() != null && e.source().timeKnown() == TimeKnown.DATE_ONLY;
+        return (dayOnly ? day(e.startsAt()) : startsAt(e.startsAt())) + (e.kind().ongoing() ? "부터" : "")
+                + (dayOnly ? ", 시간 미정" : "");
     }
 
     /** {@code 1.10 토} (서울 기준) */

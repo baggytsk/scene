@@ -488,7 +488,7 @@ export function Sheet({ title, message, onClose, children }: { title: string; me
 }
 
 /** 목록 한 줄 */
-export function Row({ title, sub, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, foot, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 둘째 줄 아래 (출처 링크) */ foot?: ReactNode; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -506,6 +506,7 @@ export function Row({ title, sub, left, right, lines = 1, onPress }: { title: st
             {sub}
           </Text>
         ) : null}
+        {foot}
       </View>
       {right ? <View style={styles.rowRight}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>

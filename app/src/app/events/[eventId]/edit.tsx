@@ -33,7 +33,7 @@ function Edit({ event }: { event: EventDetail }) {
       heading="행사 수정"
       event={opened}
       submitLabel="저장"
-      note={review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
+      note={opened.source ? '저장하면 바로 바뀌고 오늘 확인한 것으로 적혀요. 다음 일괄 등록 때 시트 내용으로 돌아가니 시트도 함께 고쳐 주세요.' : review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
       onSubmit={async (body) => {
         try {
           const saved = await update.mutateAsync({ version, event: body });
@@ -41,6 +41,10 @@ function Edit({ event }: { event: EventDetail }) {
           notify('저장했어요', waiting ? '검수가 끝나면 알려 드릴게요.' : undefined);
           return () => goBackOr(`/events/${event.eventId}/manage`);
         } catch (e) {
+          if (e instanceof ApiError && e.code === 'PHOTO_FILES_REMAIN') {
+            notify('저장했어요', e.message);
+            return () => goBackOr(`/events/${event.eventId}/manage`);
+          }
           if (e instanceof ApiError && e.code === 'EVENT_STALE') {
             // 쓴 내용은 남기고 새 판만 받아 둔다. 한 번 더 누르면 덮어쓴다는 것을 알린다
             const fresh = await latest.refetch();

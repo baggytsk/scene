@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/admin/events/import/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/import/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["batches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports": {
         parameters: {
             query?: never;
@@ -1744,7 +1808,7 @@ export interface components {
             genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             instagramUrl?: string;
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             lineup?: string;
             notes?: string;
             onsiteAlso?: boolean;
@@ -1753,6 +1817,7 @@ export interface components {
             posterIds?: string[];
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            source?: components["schemas"]["SourceBody"];
             /** Format: date-time */
             startsAt: string;
             title: string;
@@ -1765,12 +1830,13 @@ export interface components {
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
             host: components["schemas"]["Host"];
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             paid: boolean;
             placeName: string;
             posterThumbnailUrl?: string;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            source?: components["schemas"]["Source"];
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */
@@ -1821,7 +1887,7 @@ export interface components {
             host: components["schemas"]["Host"];
             instagramUrl?: string;
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             /** Format: int64 */
             likeCount: number;
             likedByMe: boolean;
@@ -1837,6 +1903,7 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             shareUrl?: string;
+            source?: components["schemas"]["Source"];
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */
@@ -1918,6 +1985,67 @@ export interface components {
             clubId: string;
             name: string;
         };
+        ImportBatch: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            importId: string;
+            /** Format: int32 */
+            left: number;
+            /** Format: int32 */
+            reacted: number;
+            /** Format: int32 */
+            total: number;
+        };
+        ImportBatches: {
+            items: components["schemas"]["ImportBatch"][];
+        };
+        ImportChange: {
+            after?: string;
+            before?: string;
+            field: string;
+        };
+        ImportCheck: {
+            lines: components["schemas"]["ImportLine"][];
+        };
+        ImportCheckRequest: {
+            events: components["schemas"]["EventBody"][];
+        };
+        ImportError: {
+            field: string;
+            reason: string;
+        };
+        ImportLine: {
+            changes: components["schemas"]["ImportChange"][];
+            errors: components["schemas"]["ImportError"][];
+            /** Format: uuid */
+            eventId?: string;
+            hasPoster: boolean;
+            /** Format: int32 */
+            index: number;
+            /** Format: date-time */
+            registeredAt?: string;
+            /** @enum {string} */
+            state: "NEW" | "PAST" | "SAME" | "CHANGED" | "MEMBER" | "TAKEN_DOWN" | "CANCELED" | "ERROR";
+            /** Format: int32 */
+            version?: number;
+        };
+        ImportResult: {
+            /** Format: uuid */
+            eventId: string;
+            /** @enum {string} */
+            outcome: "CREATED" | "UPDATED" | "SAME";
+        };
+        ImportRowRequest: {
+            event: components["schemas"]["EventBody"];
+            /** Format: uuid */
+            eventId?: string;
+            /** Format: uuid */
+            importId: string;
+            takenDownOk?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
         };
@@ -1955,7 +2083,7 @@ export interface components {
             /** Format: uuid */
             eventId: string;
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             posterThumbnailUrl?: string;
             review?: components["schemas"]["ManagedReview"];
             /** Format: date-time */
@@ -2066,7 +2194,7 @@ export interface components {
             /** Format: uuid */
             eventId: string;
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             placeName: string;
             posterThumbnailUrl?: string;
             /** Format: date-time */
@@ -2572,7 +2700,7 @@ export interface components {
             eventId: string;
             host: components["schemas"]["Host"];
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP";
+            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
             /** Format: date-time */
             startsAt: string;
             title: string;
@@ -2689,6 +2817,22 @@ export interface components {
             /** Format: date-time */
             signupTokenExpiresAt: string;
         };
+        Source: {
+            /** Format: date */
+            checkedOn: string;
+            priceNote?: string;
+            /** @enum {string} */
+            timeKnown: "FULL" | "START_ONLY" | "DATE_ONLY";
+            url?: string;
+        };
+        SourceBody: {
+            /** Format: date */
+            checkedOn?: string;
+            hostName: string;
+            priceNote?: string;
+            /** @enum {string} */
+            timeKnown: "FULL" | "START_ONLY" | "DATE_ONLY";
+        };
         Suspension: {
             /** Format: date-time */
             endsAt?: string;
@@ -2801,6 +2945,94 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportCheck"];
+                };
+            };
+        };
+    };
+    apply_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+        };
+    };
+    batches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatches"];
+                };
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listReports: {
         parameters: {
             query: {
@@ -4740,7 +4972,7 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
-                kind?: ("WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP")[];
+                kind?: ("WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT")[];
                 genre?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
                 region?: ("SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU")[];
             };

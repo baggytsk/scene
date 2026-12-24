@@ -1,4 +1,6 @@
+import { Linking } from 'react-native';
 import type { components } from '../api/schema';
+import { notify } from '../ui/kit';
 
 export type EventKind = components['schemas']['EventCard']['kind'];
 export type EventStatus = components['schemas']['EventCard']['status'];
@@ -8,6 +10,8 @@ export const EVENT_KINDS: Record<EventKind, string> = {
   BATTLE: '배틀',
   PERFORMANCE: '공연',
   WORKSHOP: '워크샵',
+  CLASS: '클래스',
+  PROJECT: '공연 프로젝트',
   PARTY: '파티',
   JAM: '잼',
   MEETUP: '세션',
@@ -63,5 +67,12 @@ export function seatsLabel(tickets: { capacity?: number; remaining?: number }[])
 
 /** 신청 링크가 인스타 게시물인가 (신청 페이지가 따로 없는 행사). 출처가 아니라 신청 링크로 고른다 */
 export const isInstagram = (url: string | undefined) => /^https?:\/\/([\w-]+\.)*instagram\.com([/?#]|$)/i.test(url ?? '');
+
+/** 원본 · 신청 링크를 연다. 서버가 http · https만 받지만 여는 쪽에서도 한 번 더 본다 */
+export function openLink(url: string | undefined) {
+  if (url && /^https?:\/\//i.test(url)) {
+    Linking.openURL(url).catch(() => notify('링크를 열지 못했어요', url));
+  }
+}
 
 export const isFull = (t: { capacity?: number; remaining?: number }) => t.capacity != null && t.remaining === 0;

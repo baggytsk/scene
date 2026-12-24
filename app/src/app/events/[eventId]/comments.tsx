@@ -68,7 +68,10 @@ export default function EventComments() {
         !open ? (
           <Note>{event.data?.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : '공개된 행사에만 댓글을 쓸 수 있어요'}</Note>
         ) : me.data ? (
-          <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+          <>
+            {event.data?.source ? <Note>주최자가 이 댓글을 보지 못할 수 있어요</Note> : null}
+            <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+          </>
         ) : (
           <Button label="로그인하고 댓글 쓰기" onPress={login} />
         )
