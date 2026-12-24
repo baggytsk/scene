@@ -26,6 +26,7 @@
       "package": "kr.co.thescene.app"
     },
     "web": {
+      "lang": "ko",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [

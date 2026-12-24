@@ -1,0 +1,73 @@
+import type { LucideIcon } from 'lucide-react';
+import Bell from 'lucide-react/icons/bell';
+import Calendar from 'lucide-react/icons/calendar';
+import Camera from 'lucide-react/icons/camera';
+import Check from 'lucide-react/icons/check';
+import ChevronDown from 'lucide-react/icons/chevron-down';
+import ChevronLeft from 'lucide-react/icons/chevron-left';
+import ChevronRight from 'lucide-react/icons/chevron-right';
+import CircleAlert from 'lucide-react/icons/circle-alert';
+import Clock from 'lucide-react/icons/clock';
+import Copy from 'lucide-react/icons/copy';
+import Download from 'lucide-react/icons/download';
+import Ellipsis from 'lucide-react/icons/ellipsis';
+import ExternalLink from 'lucide-react/icons/external-link';
+import Heart from 'lucide-react/icons/heart';
+import House from 'lucide-react/icons/house';
+import ImageIcon from 'lucide-react/icons/image';
+import List from 'lucide-react/icons/list';
+import Lock from 'lucide-react/icons/lock';
+import MapPin from 'lucide-react/icons/map-pin';
+import Megaphone from 'lucide-react/icons/megaphone';
+import MessageSquare from 'lucide-react/icons/message-square';
+import Plus from 'lucide-react/icons/plus';
+import Search from 'lucide-react/icons/search';
+import Send from 'lucide-react/icons/send';
+import Share2 from 'lucide-react/icons/share-2';
+import SlidersHorizontal from 'lucide-react/icons/sliders-horizontal';
+import Ticket from 'lucide-react/icons/ticket';
+import User from 'lucide-react/icons/user';
+import Users from 'lucide-react/icons/users';
+import X from 'lucide-react/icons/x';
+import type { IconName } from '../ui/kit';
+
+/** 앱 아이콘 이름 → 웹 아이콘. 앱에 이름이 늘면 여기서 타입 검사가 실패한다 */
+const APP: Record<IconName, LucideIcon> = {
+  back: ChevronLeft,
+  next: ChevronRight,
+  home: House,
+  events: Calendar,
+  club: Users,
+  my: User,
+  search: Search,
+  bell: Bell,
+  camera: Camera,
+  plus: Plus,
+  check: Check,
+  close: X,
+  more: Ellipsis,
+  alert: CircleAlert,
+  share: Share2,
+  heart: Heart,
+  image: ImageIcon,
+  clock: Clock,
+  place: MapPin,
+  filter: SlidersHorizontal,
+  down: ChevronDown,
+  comment: MessageSquare,
+  send: Send,
+  lock: Lock,
+  download: Download,
+  ticket: Ticket,
+  megaphone: Megaphone,
+};
+/** 웹에만 있는 것 */
+const WEB = { list: List, copy: Copy, external: ExternalLink };
+
+export type WebIconName = IconName | keyof typeof WEB;
+
+/** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */
+export function Icon({ name, size = 20, filled }: { name: WebIconName; size?: number; filled?: boolean }) {
+  const Glyph = { ...APP, ...WEB }[name];
+  return <Glyph size={size} strokeWidth={2} fill={filled ? 'currentColor' : 'none'} aria-hidden />;
+}

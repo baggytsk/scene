@@ -117,6 +117,39 @@ class EventApplicationApiTest {
     }
 
     @Test
+    void 목록_카드의_가격과_마감은_빠지지_않은_종류와_양식_마감에서_나온다() throws Exception {
+        TestTokens.Login admin = admin();
+        String eventId = publish(admin, event(true));
+        String list = "/events?from=" + at(1, 0).substring(0, 10) + "&to=" + at(3, 0).substring(0, 10);
+        // 종류가 없으면 가격도 마감도 모른다
+        mockMvc.perform(get(list)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventId").value(eventId))
+                .andExpect(jsonPath("$.items[0].applyMethod").value("IN_APP"))
+                .andExpect(jsonPath("$.items[0].minPrice").isEmpty())
+                .andExpect(jsonPath("$.items[0].closesAt").isEmpty())
+                .andExpect(jsonPath("$.items[0].applyClosed").value(false));
+
+        Map<String, Object> form = form(List.of(ticket(null, "일반", 5000, 2), ticket(null, "후원", 10000, null)),
+                List.of(), true);
+        saveForm(admin, eventId, version(admin, eventId), form).andExpect(status().isOk());
+        // 마감을 안 정하면 행사 시작
+        mockMvc.perform(get(list))
+                .andExpect(jsonPath("$.items[0].minPrice").value(5000))
+                .andExpect(jsonPath("$.items[0].maxPrice").value(10000))
+                .andExpect(jsonPath("$.items[0].closesAt").value(at(1, 19)));
+
+        // 신청 기록이 있어 표시만 지운 종류도 가격에서 빠진다
+        jdbc.update("UPDATE event_ticket_types SET deleted_at = now() WHERE price = 5000");
+        jdbc.update("UPDATE event_application_forms SET closes_at = ?", java.sql.Timestamp.from(instant(1, 12)));
+        mockMvc.perform(get(list))
+                .andExpect(jsonPath("$.items[0].minPrice").value(10000))
+                .andExpect(jsonPath("$.items[0].closesAt").value(at(1, 12)))
+                .andExpect(jsonPath("$.items[0].applyClosed").value(false));
+        clock.advance(java.time.Duration.between(clock.instant(), instant(1, 12)));
+        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[0].applyClosed").value(true));
+    }
+
+    @Test
     void 양식_입력_규칙() throws Exception {
         TestTokens.Login admin = admin();
         String free = publish(admin, event(false));

@@ -11,6 +11,7 @@ import { PushBridge } from '../notification/PushBridge';
 import { queryClient } from '../queryClient';
 import { ConfirmHost, iconFonts } from '../ui/kit';
 import { font } from '../ui/tokens';
+import { Frame } from '../web/Frame';
 
 // 지난번에 내려받은 참가자 명단 파일을 앱을 켤 때 지운다
 clearExports();
@@ -35,7 +36,9 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         {isWeb ? null : <PushBridge />}
         <AppleBridge />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Frame>
+          <Stack screenOptions={{ headerShown: false }} />
+        </Frame>
         <LoginHost />
         <ConfirmHost />
       </SafeAreaProvider>

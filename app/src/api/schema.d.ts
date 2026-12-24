@@ -1678,6 +1678,7 @@ export interface components {
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            intro?: string;
             /** Format: int32 */
             memberCount: number;
             name: string;
@@ -1823,6 +1824,11 @@ export interface components {
             title: string;
         };
         EventCard: {
+            applyClosed: boolean;
+            /** @enum {string} */
+            applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
+            /** Format: date-time */
+            closesAt?: string;
             /** Format: date-time */
             endsAt: string;
             /** Format: uuid */
@@ -1831,6 +1837,10 @@ export interface components {
             host: components["schemas"]["Host"];
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
+            /** Format: int32 */
+            maxPrice?: number;
+            /** Format: int32 */
+            minPrice?: number;
             paid: boolean;
             placeName: string;
             posterThumbnailUrl?: string;
@@ -1933,6 +1943,8 @@ export interface components {
             items: components["schemas"]["EventCard"][];
             /** Format: date */
             nextDate?: string;
+            /** Format: int32 */
+            total: number;
             truncated: boolean;
         };
         EventRoster: {
@@ -2302,6 +2314,8 @@ export interface components {
         Page: {
             items: components["schemas"]["ClubSummary"][];
             nextCursor?: string;
+            /** Format: int32 */
+            total?: number;
         };
         PastSuspension: {
             /** Format: date-time */

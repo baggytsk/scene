@@ -33,14 +33,20 @@ public class ClubQueryService {
     /** 가입 신청이 저절로 끝나는 기간. 일괄 처리 전에도 읽을 때 지난 신청은 대기로 보지 않는다 */
     static final Duration APPLICATION_TTL = Duration.ofDays(30);
 
-    private static final String CLUB_COLUMNS = """
-            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
-                   s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
+    /** 목록에 싣는 소개 앞부분 */
+    static final int SUMMARY_INTRO_LENGTH = 120;
+
+    private static final String CLUB_FROM = """
             FROM clubs c
             LEFT JOIN schools s ON s.id = c.school_id
             LEFT JOIN photos p ON p.id = c.cover_photo_id
             WHERE c.deleted_at IS NULL
             """;
+
+    private static final String CLUB_COLUMNS = """
+            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
+                   s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
+            """ + CLUB_FROM;
 
     private final JdbcClient jdbc;
     private final PhotoUrls photoUrls;
@@ -62,7 +68,7 @@ public class ClubQueryService {
     /** 최신순(공개 ID 내림차순) 한 페이지. 한 개 더 읽어 다음이 있는지 본다 */
     @Transactional(readOnly = true)
     public ClubSummary.Page search(Search search) {
-        StringBuilder sql = new StringBuilder(CLUB_COLUMNS);
+        StringBuilder sql = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
         if (search.q() != null && !search.q().isBlank()) {
             sql.append(" AND lower(c.name) LIKE lower(:pattern)");
@@ -76,6 +82,8 @@ public class ClubQueryService {
             sql.append(" AND c.region = :region");
             params.put("region", search.region().name());
         }
+        Integer total = search.cursor() != null ? null
+                : jdbc.sql("SELECT count(*) " + CLUB_FROM + sql).params(params).query(Integer.class).single();
         if (search.cursor() != null) {
             sql.append(" AND c.public_id < :cursor");
             params.put("cursor", ClubCursor.decode(search.cursor()));
@@ -83,7 +91,7 @@ public class ClubQueryService {
         sql.append(" ORDER BY c.public_id DESC LIMIT :limit");
         params.put("limit", search.size() + 1);
 
-        List<Row> rows = new ArrayList<>(jdbc.sql(sql.toString()).params(params).query(this::row).list());
+        List<Row> rows = new ArrayList<>(jdbc.sql(CLUB_COLUMNS + sql).params(params).query(this::row).list());
         String next = null;
         if (rows.size() > search.size()) {
             rows = rows.subList(0, search.size());
@@ -95,9 +103,15 @@ public class ClubQueryService {
         List<ClubSummary> items = rows.stream()
                 .map(r -> new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
                         genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
-                        counts.getOrDefault(r.id(), 0)))
+                        counts.getOrDefault(r.id(), 0), shorten(r.intro())))
                 .toList();
-        return new ClubSummary.Page(items, next);
+        return new ClubSummary.Page(items, next, total);
+    }
+
+    /** 글자(코드 포인트) 가운데를 자르지 않는다 */
+    private static @Nullable String shorten(@Nullable String intro) {
+        return intro == null || intro.codePointCount(0, intro.length()) <= SUMMARY_INTRO_LENGTH ? intro
+                : intro.substring(0, intro.offsetByCodePoints(0, SUMMARY_INTRO_LENGTH));
     }
 
     /** 미리보기. 없거나 지운 동아리는 404 CLUB_NOT_FOUND. {@code userId}는 로그인했을 때만 */

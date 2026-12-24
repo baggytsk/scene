@@ -4346,6 +4346,9 @@
               "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
             }
           },
+          "intro" : {
+            "type" : "string"
+          },
           "memberCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -4776,6 +4779,17 @@
       "EventCard" : {
         "type" : "object",
         "properties" : {
+          "applyClosed" : {
+            "type" : "boolean"
+          },
+          "applyMethod" : {
+            "type" : "string",
+            "enum" : [ "IN_APP", "EXTERNAL", "ONSITE" ]
+          },
+          "closesAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "endsAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -4797,6 +4811,14 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
+          },
+          "maxPrice" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minPrice" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "paid" : {
             "type" : "boolean"
@@ -4826,7 +4848,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "endsAt", "eventId", "genres", "host", "kind", "paid", "placeName", "region", "startsAt", "status", "title" ]
+        "required" : [ "applyClosed", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "paid", "placeName", "region", "startsAt", "status", "title" ]
       },
       "EventCommentRequest" : {
         "type" : "object",
@@ -5072,11 +5094,15 @@
             "type" : "string",
             "format" : "date"
           },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "truncated" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "items", "truncated" ]
+        "required" : [ "items", "total", "truncated" ]
       },
       "EventRoster" : {
         "type" : "object",
@@ -6109,6 +6135,10 @@
           },
           "nextCursor" : {
             "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
         "required" : [ "items" ]

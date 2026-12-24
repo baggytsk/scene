@@ -116,7 +116,8 @@ class ClubBrowseApiTest {
                 .andExpect(jsonPath("$.items[1].school.name").value("T-학교"))
                 .andExpect(jsonPath("$.items[1].genres[0]").value("POPPING"))
                 .andExpect(jsonPath("$.items[1].memberCount").value(1))
-                .andExpect(jsonPath("$.items[1].intro").doesNotExist())
+                .andExpect(jsonPath("$.items[1].intro").isEmpty())
+                .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.nextCursor").isEmpty());
 
         mockMvc.perform(get("/clubs").param("q", "hype"))
@@ -128,6 +129,7 @@ class ClubBrowseApiTest {
         mockMvc.perform(get("/clubs").param("school", school.toString()))
                 .andExpect(jsonPath("$.items[*].clubId").value(org.hamcrest.Matchers.contains(hype)));
         mockMvc.perform(get("/clubs").param("region", "BUSAN"))
+                .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[*].clubId").value(org.hamcrest.Matchers.contains(crew)));
         mockMvc.perform(get("/clubs").param("school", UUID.randomUUID().toString()))
                 .andExpect(status().isOk())
@@ -153,12 +155,22 @@ class ClubBrowseApiTest {
             String body = mockMvc.perform(request).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             seen.addAll(JsonPath.read(body, "$.items[*].clubId"));
+            // 개수는 첫 페이지에만
+            assertThat(JsonPath.<Integer>read(body, "$.total")).isEqualTo(cursor == null ? 5 : null);
             cursor = JsonPath.read(body, "$.nextCursor");
             pages++;
         } while (cursor != null);
 
         assertThat(pages).isEqualTo(3);
         assertThat(seen).containsExactlyElementsOf(made.reversed());
+    }
+
+    @Test
+    void 목록의_소개는_앞_120자만이고_글자를_반으로_자르지_않는다() throws Exception {
+        String intro = "가".repeat(119) + "🕺" + "나".repeat(50);
+        create(login(), Map.of("type", "CREW", "name", "크루", "region", "SEOUL", "intro", intro));
+        mockMvc.perform(get("/clubs"))
+                .andExpect(jsonPath("$.items[0].intro").value("가".repeat(119) + "🕺"));
     }
 
     @Test
@@ -183,7 +195,11 @@ class ClubBrowseApiTest {
                 .andExpect(jsonPath("$.name").value("크루A"))
                 .andExpect(jsonPath("$.intro").value("소개"))
                 .andExpect(jsonPath("$.memberCount").value(1))
-                .andExpect(jsonPath("$.myMembership").isEmpty());
+                .andExpect(jsonPath("$.myMembership").isEmpty())
+                // 비로그인에게 보이는 칸을 고정한다: 칸이 늘면 공개해도 되는지 보고 여기에 더한다
+                .andExpect(jsonPath("$.keys()").value(org.hamcrest.Matchers.containsInAnyOrder("clubId", "type", "name",
+                        "school", "region", "genres", "intro", "recruiting", "joinPolicy", "coverPhoto", "createdAt",
+                        "memberCount", "myMembership", "shareUrl")));
 
         authed(get("/clubs/" + club), owner)
                 .andExpect(jsonPath("$.myMembership.status").value("ACTIVE"));
