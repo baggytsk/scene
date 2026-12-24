@@ -57,6 +57,7 @@ function Header() {
           <Go className="iconbtn" href="/search" aria-label="검색">
             <Icon name="search" />
           </Go>
+          <Bell />
           {me.data ? <Member photo={me.data.profilePhoto?.thumbUrl} nickname={me.data.nickname} /> : null}
           {me.isSuccess && !me.data ? (
             <button className="login" type="button" onClick={() => loginThenReturn(path + window.location.search)}>
@@ -69,18 +70,22 @@ function Header() {
   );
 }
 
-function Member({ photo, nickname }: { photo?: string; nickname: string }) {
+/** 로그인 전에는 전체 공지를 여는 입구 (점은 회원에게만) */
+function Bell() {
   const count = useUnreadCount().data ?? 0;
   return (
-    <>
-      <Go className="iconbtn" href="/notifications" aria-label={count ? `알림 ${count}개 안 읽음` : '알림'}>
-        <Icon name="bell" />
-        {count ? <span className="dot" /> : null}
-      </Go>
-      <Go className="iconbtn head-me" href="/my" how="navigate" aria-label="마이">
-        {photo ? <img className="avatar small" src={photo} alt="" /> : <span className="avatar small">{[...nickname][0]}</span>}
-      </Go>
-    </>
+    <Go className="iconbtn" href="/notifications" aria-label={count ? `알림 ${count}개 안 읽음` : '알림'}>
+      <Icon name="bell" />
+      {count ? <span className="dot" /> : null}
+    </Go>
+  );
+}
+
+function Member({ photo, nickname }: { photo?: string; nickname: string }) {
+  return (
+    <Go className="iconbtn head-me" href="/my" how="navigate" aria-label="마이">
+      {photo ? <img className="avatar small" src={photo} alt="" /> : <span className="avatar small">{[...nickname][0]}</span>}
+    </Go>
   );
 }
 

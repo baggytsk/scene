@@ -60,7 +60,7 @@ export default function Events() {
         right={
           <>
             <IconButton icon="search" name="행사 검색" onPress={() => router.push('/search?only=events')} />
-            {me.data ? <Bell /> : null}
+            <Bell />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="행사 등록"

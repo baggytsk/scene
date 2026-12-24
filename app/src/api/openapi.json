@@ -103,6 +103,89 @@
         "tags" : [ "admin-event-import-controller" ]
       }
     },
+    "/admin/notices" : {
+      "post" : {
+        "operationId" : "publish",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewServiceNoticeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceNotice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-notice-controller" ]
+      }
+    },
+    "/admin/notices/{noticeId}" : {
+      "delete" : {
+        "operationId" : "remove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "noticeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "service-notice-controller" ]
+      },
+      "put" : {
+        "operationId" : "edit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "noticeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ServiceNoticeEditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceNotice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-notice-controller" ]
+      }
+    },
     "/admin/reports" : {
       "get" : {
         "operationId" : "listReports",
@@ -218,7 +301,7 @@
     },
     "/admin/reviews" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -1034,7 +1117,7 @@
     },
     "/clubs/{clubId}/members" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -3526,7 +3609,7 @@
     },
     "/me/notifications" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "cursor",
@@ -3781,6 +3864,61 @@
           }
         },
         "tags" : [ "withdrawal-controller" ]
+      }
+    },
+    "/notices" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceNoticePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-notice-controller" ]
+      }
+    },
+    "/notices/{noticeId}" : {
+      "get" : {
+        "operationId" : "detail_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "noticeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceNotice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-notice-controller" ]
       }
     },
     "/photos" : {
@@ -6009,6 +6147,24 @@
         },
         "required" : [ "endHour", "endsOn", "name", "resourceId", "startHour", "startsOn", "weekday" ]
       },
+      "NewServiceNoticeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 1
+          },
+          "important" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,100}"
+          }
+        },
+        "required" : [ "body", "important", "title" ]
+      },
       "NotificationClub" : {
         "type" : "object",
         "properties" : {
@@ -6050,7 +6206,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED" ]
+            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -6068,7 +6224,11 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "TERMS", "NOTIFICATIONS" ]
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "SERVICE_NOTICE", "TERMS", "NOTIFICATIONS" ]
+          },
+          "noticeId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "postId" : {
             "type" : "string",
@@ -7537,6 +7697,87 @@
           }
         },
         "required" : [ "name", "schoolId" ]
+      },
+      "ServiceNotice" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "editedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "important" : {
+            "type" : "boolean"
+          },
+          "noticeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "body", "important", "noticeId", "publishedAt", "title" ]
+      },
+      "ServiceNoticeEditRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 1
+          },
+          "title" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,100}"
+          }
+        },
+        "required" : [ "body", "title" ]
+      },
+      "ServiceNoticeItem" : {
+        "type" : "object",
+        "properties" : {
+          "editedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "important" : {
+            "type" : "boolean"
+          },
+          "noticeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "important", "noticeId", "publishedAt", "title" ]
+      },
+      "ServiceNoticePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceNoticeItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
       },
       "SignupRequest" : {
         "type" : "object",

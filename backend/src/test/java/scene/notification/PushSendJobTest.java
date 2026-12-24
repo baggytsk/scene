@@ -198,6 +198,39 @@ class PushSendJobTest {
     private record Member(long id, TestTokens.Login login) {
     }
 
+    @Test
+    void 전원_공지보다_다른_알림을_먼저_보내고_내린_공지는_보내지_않는다() {
+        for (int i = 0; i < PushSendJob.CHUNK; i++) {
+            member("ExponentPushToken[m" + i + "]");
+        }
+        long someone = jdbc.queryForObject("SELECT min(id) FROM users", Long.class);
+        long notice = notice(someone, "점검 안내");
+        notify(someone, new Fixtures(jdbc, tx).club("크루", someone));
+
+        job.sendOnce();
+
+        assertThat(sender.calls).singleElement().satisfies(call -> {
+            assertThat(call).hasSize(PushSendJob.CHUNK);
+            assertThat(call.getFirst().body()).isEqualTo("가입이 승인됐어요");
+            assertThat(call.get(1).body()).isEqualTo("공지: 점검 안내");
+            assertThat(((Map<?, ?>) call.get(1).data().get("target")).get("noticeId")).isNotNull();
+        });
+
+        jdbc.update("UPDATE service_notices SET removed_at = now(), removed_by_user_id = ? WHERE id = ?", someone, notice);
+        job.sendOnce();
+        assertThat(sender.calls).hasSize(1);
+        assertThat(count("notifications WHERE push_status = 'SKIPPED'")).isEqualTo(1);
+    }
+
+    private long notice(long writer, String title) {
+        long id = jdbc.queryForObject("""
+                INSERT INTO service_notices (title, body, important, written_by_user_id, published_at)
+                VALUES (?, '본문', true, ?, now()) RETURNING id""", Long.class, title, writer);
+        tx.executeWithoutResult(s -> this.writer.writeToAllActive(NotificationType.SERVICE_NOTICE,
+                NotificationTarget.serviceNotice(id), clock.instant()));
+        return id;
+    }
+
     private Member member(String token) {
         TestTokens.Login login = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
         device(login, token);

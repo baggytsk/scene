@@ -15,7 +15,9 @@ public record NotificationTarget(Kind kind, long id) {
         /** 행사 (댓글 · 답글) */
         EVENT,
         /** 신고 */
-        REPORT
+        REPORT,
+        /** 서비스 공지 */
+        SERVICE_NOTICE
     }
 
     public static NotificationTarget club(long clubId) {
@@ -40,6 +42,10 @@ public record NotificationTarget(Kind kind, long id) {
 
     public static NotificationTarget report(long reportId) {
         return new NotificationTarget(Kind.REPORT, reportId);
+    }
+
+    public static NotificationTarget serviceNotice(long noticeId) {
+        return new NotificationTarget(Kind.SERVICE_NOTICE, noticeId);
     }
 
     public static NotificationTarget recurringReservation(long recurrenceId) {

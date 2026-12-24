@@ -176,6 +176,11 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(DELETE, "/admin/suspensions/{suspensionId}")
                         .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                // 서비스 공지: 읽기는 공개, 쓰기 · 고치기 · 내리기는 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
+                .requestMatchers(GET, "/notices", "/notices/{noticeId:" + UUID_PATTERN + "}").permitAll()
+                .requestMatchers(POST, "/admin/notices").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(PUT, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(DELETE, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 차단 목록 · 차단 · 풀기: 활동 회원
                 .requestMatchers(GET, "/me/blocks").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/me/blocks/{userId}").hasAuthority(SceneAuthorities.ACTIVE)

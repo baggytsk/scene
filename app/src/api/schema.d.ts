@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["edit"];
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports": {
         parameters: {
             query?: never;
@@ -139,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -475,7 +507,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1323,7 +1355,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1454,6 +1486,38 @@ export interface paths {
         get: operations["previewWithdrawal"];
         put?: never;
         post: operations["requestWithdrawal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail_2"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2265,6 +2329,11 @@ export interface components {
             /** Format: int32 */
             weekday: number;
         };
+        NewServiceNoticeRequest: {
+            body: string;
+            important: boolean;
+            title: string;
+        };
         NotificationClub: {
             /** Format: uuid */
             id: string;
@@ -2281,7 +2350,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -2289,7 +2358,9 @@ export interface components {
             /** Format: uuid */
             eventId?: string;
             /** @enum {string} */
-            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "TERMS" | "NOTIFICATIONS";
+            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "SERVICE_NOTICE" | "TERMS" | "NOTIFICATIONS";
+            /** Format: uuid */
+            noticeId?: string;
             /** Format: uuid */
             postId?: string;
             /** Format: uuid */
@@ -2819,6 +2890,35 @@ export interface components {
             /** Format: uuid */
             schoolId: string;
         };
+        ServiceNotice: {
+            body: string;
+            /** Format: date-time */
+            editedAt?: string;
+            important: boolean;
+            /** Format: uuid */
+            noticeId: string;
+            /** Format: date-time */
+            publishedAt: string;
+            title: string;
+        };
+        ServiceNoticeEditRequest: {
+            body: string;
+            title: string;
+        };
+        ServiceNoticeItem: {
+            /** Format: date-time */
+            editedAt?: string;
+            important: boolean;
+            /** Format: uuid */
+            noticeId: string;
+            /** Format: date-time */
+            publishedAt: string;
+            title: string;
+        };
+        ServiceNoticePage: {
+            items: components["schemas"]["ServiceNoticeItem"][];
+            nextCursor?: string;
+        };
         SignupRequest: {
             agreements: components["schemas"]["Agreement"][];
             bio?: string;
@@ -3047,6 +3147,76 @@ export interface operations {
             };
         };
     };
+    publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewServiceNoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceNotice"];
+                };
+            };
+        };
+    };
+    edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceNoticeEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceNotice"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listReports: {
         parameters: {
             query: {
@@ -3136,7 +3306,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query: {
                 status: "PENDING" | "DONE";
@@ -3705,7 +3875,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 invitable?: boolean;
@@ -5575,7 +5745,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 cursor?: string;
@@ -5814,6 +5984,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WithdrawalReceipt"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceNoticePage"];
+                };
+            };
+        };
+    };
+    detail_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceNotice"];
                 };
             };
         };

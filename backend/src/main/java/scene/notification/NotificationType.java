@@ -67,5 +67,7 @@ public enum NotificationType {
     /** 신고가 들어옴 (같은 대상에 기다리는 신고가 없을 때) → 서비스 관리자 */
     REPORT_RECEIVED,
     /** 신고를 처리하며 내용을 지움 → 작성자 */
-    CONTENT_REMOVED
+    CONTENT_REMOVED,
+    /** 중요 서비스 공지가 올라옴 → 활동 회원 전원 */
+    SERVICE_NOTICE
 }

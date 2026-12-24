@@ -61,6 +61,11 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 
 마이그레이션은 뒤로 호환되게 쓴다(열을 지우는 일은 다음 배포로 미룸). 그래야 이전 태그로 되돌려도 뜬다.
 
+**서비스 공지가 없는 서버(`affccfd` 이전)로 되돌릴 때**는 먼저 중요 공지 알림을 지운다. 옛 서버가 모르는 알림 종류를 읽으면 그 회원의 알림함과 모든 푸시가 멈춘다. 공지 글은 남는다.
+
+1. `DELETE FROM notifications WHERE type = 'SERVICE_NOTICE';`
+2. `deploy/deploy.sh --tag <태그>`
+
 ## 백업 · 복원
 
 - Lightsail 자동 스냅샷(매일, 7개) + 매일 덤프(S3 `backups/`, 14일). 잃을 수 있는 최대 = 하루.

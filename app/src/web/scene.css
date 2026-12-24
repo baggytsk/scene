@@ -324,7 +324,7 @@ a.list-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
 }
 /* 목업은 380부터지만 로그인 버튼이 있으면 440 아래에서 이미 넘친다. 홈은 로고와 아래 탭으로 간다 */
 @media (max-width: 440px) {
-  .menu a:nth-child(1) { display: none; }
+  .menu a:nth-child(-n + 2) { display: none; }
   .login { padding: 0 12px; margin-left: 4px; }
 }
 @media (max-width: 380px) {

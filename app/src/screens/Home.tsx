@@ -103,7 +103,16 @@ function GuestHome() {
   const events = useSoon().data?.total;
   return (
     <Screen>
-      <TopBar brand title="SCENE." right={<IconButton icon="search" name="검색" onPress={() => router.push('/search')} />} />
+      <TopBar
+        brand
+        title="SCENE."
+        right={
+          <>
+            <IconButton icon="search" name="검색" onPress={() => router.push('/search')} />
+            <Bell />
+          </>
+        }
+      />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
         <View style={{ gap: space.sm, paddingBottom: space.sm }}>
           <Title>{'대학 댄스씬을\n한 곳에서'}</Title>
