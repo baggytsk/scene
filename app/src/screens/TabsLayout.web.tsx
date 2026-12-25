@@ -7,9 +7,9 @@ import { Icon } from '../web/Icon';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'home', title: '홈', icon: 'home' },
-  { name: 'events', title: '행사', icon: 'events' },
-  { name: 'club', title: '내 동아리', icon: 'club' },
-  { name: 'my', title: '마이', icon: 'my' },
+  { name: 'events', title: '탐색', icon: 'explore' },
+  { name: 'club', title: '동아리', icon: 'landmark' },
+  { name: 'my', title: '프로필', icon: 'my' },
 ];
 
 /** 웹의 탭 네 화면. 아래 탭은 휴대폰 너비(680 이하)에서만 보이고, 그보다 넓으면 헤더 메뉴를 쓴다 */

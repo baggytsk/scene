@@ -66,7 +66,7 @@ export default function EventComments() {
       <CommentList
         sent={sent}
         items={(comments.data?.items ?? []).map((c) => eventCommentItem(c, me.data?.publicId))}
-        empty="아직 댓글이 없어요"
+        empty={open ? '아직 댓글이 없어요. 첫 댓글을 남겨보세요.' : '아직 댓글이 없어요'}
         refreshing={comments.isRefetching}
         onRefresh={() => void comments.refetch()}
         onReply={open ? (me.data ? setReplyTo : login) : undefined}

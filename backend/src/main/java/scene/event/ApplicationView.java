@@ -55,7 +55,7 @@ public final class ApplicationView {
     /**
      * 행사 상세의 신청 칸 (앱 안 신청 행사만).
      *
-     * @param closesAt 실제 마감 = {@code min(운영진 마감, 행사 시작)}
+     * @param closesAt 실제 마감 = {@code min(운영진 마감, 행사 시작)}. 매주 하는 수업은 운영진 마감 (비면 수시 신청)
      * @param mine     내 신청 중인 신청 (로그인 · 신청 중일 때)
      */
     public record EventApply(ApplyState state, @Nullable Instant closesAt, List<ApplicationTicket> tickets,
@@ -75,8 +75,8 @@ public final class ApplicationView {
             MyEvent event) {
     }
 
-    public record MyEvent(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
-            Instant endsAt, String placeName, @Nullable String posterThumbnailUrl) {
+    public record MyEvent(UUID eventId, EventStatus status, OldEventKind kind, String title, Instant startsAt,
+            Instant endsAt, String placeName, @Nullable String posterThumbnailUrl, @Nullable WeeklyClass weekly) {
     }
 
     public record MyApplications(List<MyApplication> items, @Nullable String nextCursor) {

@@ -86,6 +86,11 @@ export function mondayOf(date: string): string {
   return addDays(date, 1 - weekday(date));
 }
 
+/** 그 날이 든 주의 일요일 (달력) */
+export function sundayOf(date: string): string {
+  return addDays(date, -(weekday(date) % 7));
+}
+
 /** 서버(Java LocalDate.plusMonths)처럼 말일로 맞춘다: 8/31 + 6개월 = 2/28 */
 export function plusMonths(date: string, months: number): string {
   const [y, m, d] = date.split('-').map(Number);

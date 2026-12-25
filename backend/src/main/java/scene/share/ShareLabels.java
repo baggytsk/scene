@@ -4,8 +4,11 @@ import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import scene.club.ClubType;
 import scene.common.code.Genre;
@@ -35,11 +38,12 @@ final class ShareLabels {
             Map.entry(Genre.POPPING, "팝핑"), Map.entry(Genre.KRUMP, "크럼프"),
             Map.entry(Genre.VOGUING, "보깅"), Map.entry(Genre.CHOREOGRAPHY, "코레오그래피"),
             Map.entry(Genre.GIRLS_HIPHOP, "걸스힙합"), Map.entry(Genre.DANCEHALL, "댄스홀"),
-            Map.entry(Genre.SOUL, "소울"), Map.entry(Genre.TUTTING, "텃팅"));
+            Map.entry(Genre.SOUL, "소울"), Map.entry(Genre.TUTTING, "텃팅"),
+            Map.entry(Genre.AFRO, "아프로"), Map.entry(Genre.ALL, "올장르"));
 
-    private static final Map<EventKind, String> KINDS = Map.of(EventKind.WORKSHOP, "워크샵", EventKind.BATTLE, "배틀",
-            EventKind.JAM, "잼", EventKind.PERFORMANCE, "공연", EventKind.PARTY, "파티", EventKind.MEETUP, "세션",
-            EventKind.CLASS, "클래스", EventKind.PROJECT, "공연 프로젝트");
+    private static final Map<EventKind, String> KINDS = Map.of(EventKind.BATTLE, "배틀", EventKind.COMPETITION, "경연",
+            EventKind.SHOWCASE, "쇼케이스", EventKind.REGULAR_SHOW, "정기공연", EventKind.PARTY, "파티",
+            EventKind.MEETUP, "세션", EventKind.CLASS, "클래스", EventKind.WORKSHOP, "워크샵");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M.d E", Locale.KOREAN);
     private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("M.d HH:mm", Locale.KOREAN);
@@ -55,8 +59,8 @@ final class ShareLabels {
         return GENRES.get(genre);
     }
 
-    static String kind(EventKind kind) {
-        return KINDS.get(kind);
+    static String kinds(List<EventKind> kinds) {
+        return String.join(" · ", kinds.stream().map(KINDS::get).toList());
     }
 
     static String type(ClubType type) {
@@ -72,10 +76,17 @@ final class ShareLabels {
         return DAY.format(t) + " " + time;
     }
 
-    /** 모은 행사는 시각을 모를 수 있고, 여러 주 이어지는 수업은 첫날만 적는다: {@code 1.9 토, 시간 미정} · {@code 1.4 월 오후 3시부터} */
+    /** 모은 행사는 시각을 모를 수 있고, 매주 하는 수업은 요일을 함께 적는다: {@code 1.9 토, 시간 미정} · {@code 1.4 월 오후 3시부터} */
     static String startsAt(EventDetail e) {
         boolean dayOnly = e.source() != null && e.source().timeKnown() == TimeKnown.DATE_ONLY;
-        return (dayOnly ? day(e.startsAt()) : startsAt(e.startsAt())) + (e.kind().ongoing() ? "부터" : "")
+        if (e.weekly() != null) {
+            String days = e.weekly().days().stream().map(d -> d.getDisplayName(TextStyle.SHORT, Locale.KOREAN))
+                    .collect(Collectors.joining(", "));
+            String first = startsAt(e.startsAt());
+            String time = first.substring(day(e.startsAt()).length() + 1);
+            return "매주 " + days + (dayOnly ? "" : " " + time) + ", " + day(e.startsAt()) + "부터" + (dayOnly ? ", 시간 미정" : "");
+        }
+        return (dayOnly ? day(e.startsAt()) : startsAt(e.startsAt())) + (EventKind.ongoing(e.kinds()) ? "부터" : "")
                 + (dayOnly ? ", 시간 미정" : "");
     }
 

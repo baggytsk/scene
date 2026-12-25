@@ -14,10 +14,10 @@ installTheme();
 
 const MENU = [
   { href: '/home', label: '홈', on: (p: string) => p === '/home' },
-  { href: '/events', label: '행사', on: (p: string) => p.startsWith('/events') },
+  { href: '/events', label: '탐색', on: (p: string) => p.startsWith('/events') },
   { href: '/clubs', label: '동아리 찾기', on: (p: string) => p === '/clubs' || p === '/clubs/new' || /^\/clubs\/[^/]+$/.test(p) },
   { href: '/club', label: '내 동아리', on: (p: string) => p === '/club' || /^\/clubs\/[^/]+\/./.test(p) },
-  { href: '/my', label: '마이', on: (p: string) => p === '/my' || p.startsWith('/me/') },
+  { href: '/my', label: '프로필', on: (p: string) => p === '/my' || p.startsWith('/me/') },
 ];
 
 /** 웹의 모든 화면 위에 놓이는 헤더. 새로 그리지 않은 화면도 이 아래에서 지금 모양으로 보인다 */
@@ -83,7 +83,7 @@ function Bell() {
 
 function Member({ photo, nickname }: { photo?: string; nickname: string }) {
   return (
-    <Go className="iconbtn head-me" href="/my" how="navigate" aria-label="마이">
+    <Go className="iconbtn head-me" href="/my" how="navigate" aria-label="프로필">
       {photo ? <img className="avatar small" src={photo} alt="" /> : <span className="avatar small">{[...nickname][0]}</span>}
     </Go>
   );

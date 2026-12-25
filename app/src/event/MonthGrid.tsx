@@ -1,17 +1,19 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { addDays, dayLabel, mondayOf, monthOf, plusMonths, weekdayName } from '../reservation/seoul';
+import { addDays, dayLabel, monthOf, plusMonths, sundayOf, weekdayName } from '../reservation/seoul';
 import { IconButton, StepButton, Text } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 
-/** 월 격자의 첫 날(1일이 든 주의 월요일). 여섯 주 = 42일 = 행사 목록 API의 상한 */
+/** 월 격자의 첫 날(1일이 든 주의 일요일). 여섯 주 = 42일 = 행사 목록 API의 상한 */
 export const GRID_DAYS = 42;
-export const gridStart = (month: string) => mondayOf(monthOf(month));
+export const gridStart = (month: string) => sundayOf(monthOf(month));
 
-const DAY = 34;
-const CELL = 52;
+const DAY = 40;
+const CELL = 44;
 
 /**
- * 월 달력 (서울 날짜, 월요일 시작). 행사 탭과 날짜 고르기가 함께 쓴다.
+ * 월 달력 (서울 날짜, 일요일 시작). 탐색 탭과 날짜 고르기가 함께 쓴다.
+ * 다른 달 날짜는 흐리게 보이고, 누르면 그 달로 넘어간다.
  * marked: 신청한 행사가 있는 날 (점 하나). count: 그날 행사 수 (화면 낭독으로만 알린다)
  */
 export function MonthGrid({
@@ -21,6 +23,7 @@ export function MonthGrid({
   minDate,
   count,
   marked,
+  right,
   onMonth,
   onSelect,
 }: {
@@ -30,6 +33,8 @@ export function MonthGrid({
   minDate?: string;
   count?: (date: string) => number;
   marked?: (date: string) => boolean;
+  /** 달 이름 줄 오른쪽 */
+  right?: ReactNode;
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
 }) {
@@ -37,30 +42,31 @@ export function MonthGrid({
   const [year, m] = month.split('-').map(Number);
   const next = plusMonths(monthOf(month), 1);
   // 다음 달만 남은 줄은 그리지 않는다
-  const weeks = Array.from({ length: GRID_DAYS / 7 }, (_, w) => addDays(first, w * 7)).filter((monday) => monday < next);
+  const weeks = Array.from({ length: GRID_DAYS / 7 }, (_, w) => addDays(first, w * 7)).filter((sunday) => sunday < next);
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={[type.section, { flex: 1 }]}>{`${year}년 ${m}월`}</Text>
-        <IconButton quiet icon="back" name="앞 달" onPress={() => onMonth(plusMonths(monthOf(month), -1))} />
-        <IconButton quiet icon="next" name="다음 달" onPress={() => onMonth(next)} />
+        <Text style={type.section}>{`${year}년 ${m}월`}</Text>
+        <View style={{ flex: 1, flexDirection: 'row', paddingLeft: space.xs }}>
+          <IconButton quiet icon="back" name="앞 달" onPress={() => onMonth(plusMonths(monthOf(month), -1))} />
+          <IconButton quiet icon="next" name="다음 달" onPress={() => onMonth(next)} />
+        </View>
+        {right}
       </View>
       <View style={{ flexDirection: 'row', paddingBottom: space.sm }}>
-        {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+        {[7, 1, 2, 3, 4, 5, 6].map((d) => (
           <Text key={d} style={[type.captionStrong, { flex: 1, textAlign: 'center', color: color.sub }]}>
             {weekdayName(d)}
           </Text>
         ))}
       </View>
-      {weeks.map((monday) => (
-        <View key={monday} style={{ flexDirection: 'row' }}>
-          {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date, i) => {
-            if (monthOf(date) !== monthOf(month)) {
-              return <View key={date} style={{ flex: 1 }} />;
-            }
+      {weeks.map((sunday) => (
+        <View key={sunday} style={{ flexDirection: 'row' }}>
+          {Array.from({ length: 7 }, (_, i) => addDays(sunday, i)).map((date) => {
+            const other = monthOf(date) !== monthOf(month);
             const n = count?.(date) ?? 0;
             const mine = n > 0 && !!marked?.(date);
-            const on = date === selected;
+            const on = date === selected && !other;
             const off = !!minDate && date < minDate;
             return (
               <Pressable
@@ -69,8 +75,11 @@ export function MonthGrid({
                 accessibilityLabel={`${dayLabel(date)}${date === today ? ', 오늘' : ''}${n ? `, 행사 ${n}건` : ''}${mine ? ', 신청한 행사 있음' : ''}`}
                 accessibilityState={{ selected: on, disabled: off }}
                 disabled={off}
-                onPress={() => onSelect(date)}
-                style={{ flex: 1, height: CELL, alignItems: 'center', gap: space.xs, opacity: off ? 0.3 : 1 }}
+                onPress={() => {
+                  if (other) onMonth(monthOf(date));
+                  onSelect(date);
+                }}
+                style={{ flex: 1, height: CELL, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : other ? 0.4 : 1 }}
               >
                 <View
                   style={{
@@ -82,9 +91,9 @@ export function MonthGrid({
                     backgroundColor: on ? color.primary : date === today ? color.fillStrong : undefined,
                   }}
                 >
-                  <Text style={[on || date === today ? type.bodyStrong : type.menu, { color: on ? color.onPrimary : i >= 5 ? color.sub : color.text }]}>{String(Number(date.slice(8)))}</Text>
+                  <Text style={[on || date === today ? type.bodyStrong : type.menu, { color: on ? color.onPrimary : color.text }]}>{String(Number(date.slice(8)))}</Text>
                 </View>
-                {mine ? <View style={{ width: 6, height: 6, borderRadius: radius.pill, backgroundColor: color.accent }} /> : null}
+                {mine ? <View style={{ position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: radius.pill, backgroundColor: on ? color.onPrimary : color.accent }} /> : null}
               </Pressable>
             );
           })}

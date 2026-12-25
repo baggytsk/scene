@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
 import { unwrap } from '../club/api';
@@ -20,6 +21,7 @@ export type BankAccount = components['schemas']['BankAccount'];
 export type ApplyRequest = components['schemas']['EventApplyRequest'];
 export type Applicant = components['schemas']['EventApplicant'];
 export type MyApplication = components['schemas']['MyApplication'];
+export type EventCards = components['schemas']['EventSearch'];
 export type When = 'UPCOMING' | 'PAST';
 export type EventFilter = { kinds: EventKind[]; genres: Genre[]; areas: Area[] };
 
@@ -35,6 +37,7 @@ export const eventKeys = {
   club: (clubId: string, when: When) => ['events', 'club', clubId, when] as const,
   form: (eventId: string) => ['events', 'form', eventId] as const,
   roster: (eventId: string) => ['events', 'roster', eventId] as const,
+  scraps: (when: When) => ['events', 'scraps', when] as const,
   mine: (scope: When) => ['events', 'mine', scope] as const,
   reviews: (status: 'PENDING' | 'DONE') => ['events', 'reviews', status] as const,
 };
@@ -43,7 +46,7 @@ export const eventKeys = {
 function fetchWindow(from: string, days: number, filter: EventFilter) {
   return unwrap(
     api.GET('/events', {
-      params: { query: { from, to: addDays(from, days), kind: filter.kinds, genre: filter.genres, region: filter.areas.flatMap((a) => AREAS[a].regions) } },
+      params: { query: { from, to: addDays(from, days), kinds: filter.kinds, genre: filter.genres, region: filter.areas.flatMap((a) => AREAS[a].regions) } },
     }),
   );
 }
@@ -148,6 +151,51 @@ export function useLikeEvent(eventId: string) {
     },
     onError: (_error, _on, before) => before && client.setQueryData(key, before),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
+// ── 스크랩 (나만 보는 모음) ──
+
+export function useScraps(when: When, enabled = true) {
+  return useQuery({
+    queryKey: eventKeys.scraps(when),
+    queryFn: () => unwrap(api.GET('/me/scraps', { params: { query: { when } } })),
+    enabled,
+  });
+}
+
+/** 스크랩한 다가오는 행사의 번호 (목록의 표시) */
+export function useScrapped(enabled: boolean): Set<string> {
+  const items = useScraps('UPCOMING', enabled).data?.items;
+  return useMemo(() => new Set(enabled ? items?.map((e) => e.eventId) : []), [enabled, items]);
+}
+
+/** 먼저 바꾸고 실패하면 되돌린다. card는 목록에서 누를 때 */
+export function useScrapEvent() {
+  const client = useQueryClient();
+  const list = eventKeys.scraps('UPCOMING');
+  return useMutation({
+    mutationFn: ({ eventId, on }: { eventId: string; on: boolean; card?: EventCard }) => {
+      const params = { params: { path: { eventId } } };
+      return unwrap<unknown>(on ? api.PUT('/events/{eventId}/scrap', params) : api.DELETE('/events/{eventId}/scrap', params));
+    },
+    onMutate: async ({ eventId, on, card }) => {
+      const detail = eventKeys.detail(eventId);
+      await Promise.all([client.cancelQueries({ queryKey: list }), client.cancelQueries({ queryKey: detail })]);
+      const change = (to: boolean) => {
+        client.setQueryData<EventDetail>(detail, (e) => e && { ...e, scrappedByMe: to });
+        client.setQueryData<EventCards>(list, (old) => {
+          if (!old) return old;
+          const rest = old.items.filter((e) => e.eventId !== eventId);
+          return { ...old, items: to && card ? [...rest, card] : to ? old.items : rest };
+        });
+      };
+      change(on);
+      return () => change(!on);
+    },
+    onError: (_error, _input, undo) => undo?.(),
+    onSettled: (_data, _error, { eventId }) =>
+      Promise.all([client.invalidateQueries({ queryKey: ['events', 'scraps'] }), client.invalidateQueries({ queryKey: eventKeys.detail(eventId) })]),
   });
 }
 

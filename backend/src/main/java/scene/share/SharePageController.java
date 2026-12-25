@@ -24,6 +24,7 @@ import scene.common.web.ShareLinks;
 import scene.common.web.ShareProperties;
 import scene.event.ApplicationView;
 import scene.event.ApplyMethod;
+import scene.event.CollectedDetails;
 import scene.event.EventDetail;
 import scene.event.EventQueryService;
 import scene.event.EventStatus;
@@ -79,7 +80,7 @@ class SharePageController {
             return notFound(ex, ErrorCode.EVENT_NOT_FOUND, response);
         }
         boolean canceled = e.status() == EventStatus.CANCELED;
-        boolean ended = !canceled && !e.endsAt().isAfter(clock.instant());
+        boolean ended = !canceled && !e.lastEndsAt().isAfter(clock.instant());
         ApplicationView.EventApply apply = e.apply();
         boolean open = !canceled && apply != null && apply.state() == ApplicationView.ApplyState.OPEN;
         String when = ShareLabels.startsAt(e);
@@ -92,7 +93,7 @@ class SharePageController {
                 url, openApp("e", e.eventId(), web, request), web, open ? "로그인하고 신청하기" : "웹에서 보기",
                 share.appStoreUrl(), share.playStoreUrl());
         SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + " · " + e.address(),
-                ShareLabels.kind(e.kind()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
+                ShareLabels.kinds(e.kinds()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
                 price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
                 posters, canceled, ended, source(e));
         headers(response, CACHE);
@@ -221,10 +222,12 @@ class SharePageController {
 
     /** 외부 신청: 마감을 모르면 줄을 넣지 않는다 */
     private @Nullable String externalLine(EventDetail e) {
-        if (e.externalClosesAt() == null) {
-            return null;
+        CollectedDetails details = e.source() == null ? null : e.source().details();
+        boolean closed = details != null && details.closed();
+        if (e.externalClosesAt() == null && !closed) {
+            return details == null ? null : details.closesNote();
         }
-        if (e.externalClosesAt().isAfter(clock.instant())) {
+        if (!closed && e.externalClosesAt().isAfter(clock.instant())) {
             return "신청 마감 · " + ShareLabels.dayTime(e.externalClosesAt());
         }
         return e.onsiteAlso() ? "사전 예매 종료 · 현장 접수만 가능해요" : "사전 예매 종료";

@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import Bell from 'lucide-react/icons/bell';
+import Bookmark from 'lucide-react/icons/bookmark';
 import Calendar from 'lucide-react/icons/calendar';
 import Camera from 'lucide-react/icons/camera';
 import Check from 'lucide-react/icons/check';
@@ -8,6 +9,7 @@ import ChevronLeft from 'lucide-react/icons/chevron-left';
 import ChevronRight from 'lucide-react/icons/chevron-right';
 import CircleAlert from 'lucide-react/icons/circle-alert';
 import Clock from 'lucide-react/icons/clock';
+import Compass from 'lucide-react/icons/compass';
 import Copy from 'lucide-react/icons/copy';
 import Download from 'lucide-react/icons/download';
 import Ellipsis from 'lucide-react/icons/ellipsis';
@@ -17,6 +19,7 @@ import Minus from 'lucide-react/icons/minus';
 import Heart from 'lucide-react/icons/heart';
 import House from 'lucide-react/icons/house';
 import ImageIcon from 'lucide-react/icons/image';
+import Landmark from 'lucide-react/icons/landmark';
 import List from 'lucide-react/icons/list';
 import Lock from 'lucide-react/icons/lock';
 import MapPin from 'lucide-react/icons/map-pin';
@@ -65,14 +68,17 @@ const APP: Record<IconName, LucideIcon> = {
   download: Download,
   ticket: Ticket,
   megaphone: Megaphone,
+  copy: Copy,
+  external: ExternalLink,
+  explore: Compass,
+  scrap: Bookmark,
+  scrapOn: Bookmark,
+  landmark: Landmark,
+  list: List,
 };
-/** 웹에만 있는 것 */
-const WEB = { list: List, copy: Copy, external: ExternalLink };
-
-export type WebIconName = IconName | keyof typeof WEB;
 
 /** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */
-export function Icon({ name, size = 20, filled }: { name: WebIconName; size?: number; filled?: boolean }) {
-  const Glyph = { ...APP, ...WEB }[name];
+export function Icon({ name, size = 20, filled }: { name: IconName; size?: number; filled?: boolean }) {
+  const Glyph = APP[name];
   return <Glyph size={size} strokeWidth={2} fill={filled ? 'currentColor' : 'none'} aria-hidden />;
 }

@@ -146,7 +146,8 @@ class EventImportApiTest {
 
         Map<String, Object> member = memberEvent("회원 프로젝트", 3);
         member.put("kind", "PROJECT");
-        create(login(), member).andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("PROJECT"));
+        create(login(), member).andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("CLASS"))
+                .andExpect(jsonPath("$.kinds[0]").value("CLASS"));
     }
 
     // ── 권한 ──

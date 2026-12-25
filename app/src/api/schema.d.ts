@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/events/import/posters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["poster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/events/import/rows": {
         parameters: {
             query?: never;
@@ -30,6 +46,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["apply_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/import/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/events/import/sheet/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["results"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1252,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events/{eventId}/scrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["scrap"];
+        post?: never;
+        delete: operations["unscrap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -1452,6 +1516,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["myReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/scraps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scraps"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1714,7 +1794,7 @@ export interface components {
             coverPhoto?: components["schemas"]["Cover"];
             /** Format: date-time */
             createdAt: string;
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
@@ -1741,7 +1821,7 @@ export interface components {
             /** Format: uuid */
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
             /** Format: int32 */
             memberCount: number;
@@ -1759,7 +1839,7 @@ export interface components {
             coverPhoto?: components["schemas"]["Cover"];
             /** Format: date-time */
             createdAt: string;
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
@@ -1770,6 +1850,37 @@ export interface components {
             school?: components["schemas"]["SchoolRef"];
             /** @enum {string} */
             type: "CLUB" | "CREW";
+        };
+        CollectedDetails: {
+            account?: string;
+            applyVia?: string[];
+            area?: string;
+            closed: boolean;
+            closesNote?: string;
+            contact?: string;
+            /** Format: date */
+            earlyBirdOn?: string;
+            format?: string;
+            hosts?: components["schemas"]["CollectedHost"][];
+            links?: components["schemas"]["CollectedLink"][];
+            /** Format: date */
+            opensOn?: string;
+            prices?: components["schemas"]["CollectedPrice"][];
+            /** @enum {string} */
+            viewing?: "YES" | "NO" | "ASK";
+        };
+        CollectedHost: {
+            name: string;
+            url?: string;
+        };
+        CollectedLink: {
+            label: string;
+            url: string;
+        };
+        CollectedPrice: {
+            amount: string;
+            group: string;
+            label?: string;
         };
         CommentRequest: {
             body: string;
@@ -1802,7 +1913,7 @@ export interface components {
         CreateClubRequest: {
             /** Format: uuid */
             coverPhotoId?: string;
-            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
             name: string;
             recruiting?: boolean;
@@ -1870,10 +1981,11 @@ export interface components {
             /** Format: date-time */
             externalClosesAt?: string;
             externalUrl?: string;
-            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             instagramUrl?: string;
             /** @enum {string} */
-            kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
+            kind?: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
+            kinds?: ("BATTLE" | "COMPETITION" | "SHOWCASE" | "REGULAR_SHOW" | "PARTY" | "MEETUP" | "CLASS" | "WORKSHOP")[];
             lineup?: string;
             notes?: string;
             onsiteAlso?: boolean;
@@ -1886,6 +1998,7 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             title: string;
+            weekly?: components["schemas"]["WeeklyClass"];
         };
         EventCard: {
             applyClosed: boolean;
@@ -1897,10 +2010,11 @@ export interface components {
             endsAt: string;
             /** Format: uuid */
             eventId: string;
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             host: components["schemas"]["Host"];
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
+            kinds: ("BATTLE" | "COMPETITION" | "SHOWCASE" | "REGULAR_SHOW" | "PARTY" | "MEETUP" | "CLASS" | "WORKSHOP")[];
             /** Format: int32 */
             maxPrice?: number;
             /** Format: int32 */
@@ -1916,6 +2030,7 @@ export interface components {
             /** @enum {string} */
             status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
             title: string;
+            weekly?: components["schemas"]["WeeklyClass"];
         };
         EventCommentRequest: {
             body: string;
@@ -1957,11 +2072,14 @@ export interface components {
             /** Format: date-time */
             externalClosesAt?: string;
             externalUrl?: string;
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             host: components["schemas"]["Host"];
             instagramUrl?: string;
             /** @enum {string} */
             kind: "WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT";
+            kinds: ("BATTLE" | "COMPETITION" | "SHOWCASE" | "REGULAR_SHOW" | "PARTY" | "MEETUP" | "CLASS" | "WORKSHOP")[];
+            /** Format: date-time */
+            lastEndsAt: string;
             /** Format: int64 */
             likeCount: number;
             likedByMe: boolean;
@@ -1976,6 +2094,7 @@ export interface components {
             publishedAt?: string;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            scrappedByMe: boolean;
             shareUrl?: string;
             source?: components["schemas"]["Source"];
             /** Format: date-time */
@@ -1983,6 +2102,7 @@ export interface components {
             /** @enum {string} */
             status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
             title: string;
+            weekly?: components["schemas"]["WeeklyClass"];
         };
         EventEditRequest: {
             event: components["schemas"]["EventBody"];
@@ -2099,6 +2219,7 @@ export interface components {
             hasPoster: boolean;
             /** Format: int32 */
             index: number;
+            posterMd5?: string;
             /** Format: date-time */
             registeredAt?: string;
             /** @enum {string} */
@@ -2113,11 +2234,13 @@ export interface components {
             outcome: "CREATED" | "UPDATED" | "SAME";
         };
         ImportRowRequest: {
+            dropPoster?: boolean;
             event: components["schemas"]["EventBody"];
             /** Format: uuid */
             eventId?: string;
             /** Format: uuid */
             importId: string;
+            posterMd5?: string;
             takenDownOk?: boolean;
             /** Format: int32 */
             version?: number;
@@ -2278,6 +2401,7 @@ export interface components {
             /** @enum {string} */
             status: "REVIEW" | "PUBLISHED" | "REJECTED" | "CANCELED";
             title: string;
+            weekly?: components["schemas"]["WeeklyClass"];
         };
         MyMembership: {
             bio?: string;
@@ -2919,6 +3043,67 @@ export interface components {
             items: components["schemas"]["ServiceNoticeItem"][];
             nextCursor?: string;
         };
+        SheetEvent: {
+            done: boolean;
+            event: components["schemas"]["EventBody"];
+            files: components["schemas"]["SheetPoster"][];
+            look: string[];
+            poster?: string;
+            /** Format: int32 */
+            row: number;
+            stale: boolean;
+            written: boolean;
+        };
+        SheetImport: {
+            events: components["schemas"]["SheetEvent"][];
+            missing: components["schemas"]["SheetMissing"][];
+            rejected: components["schemas"]["SheetRejected"][];
+        };
+        SheetMissing: {
+            /** Format: uuid */
+            eventId: string;
+            judgment?: string;
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
+        };
+        SheetPoster: {
+            fileId: string;
+            md5: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** Format: int64 */
+            size: number;
+        };
+        SheetPosterRequest: {
+            fileId: string;
+        };
+        SheetRejected: {
+            /** Format: date */
+            date?: string;
+            reason: string;
+            /** Format: int32 */
+            row: number;
+            title: string;
+        };
+        SheetResult: {
+            misplaced: number[];
+            skipped: components["schemas"]["Skipped"][];
+            /** Format: int32 */
+            written: number;
+        };
+        SheetResultRow: {
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            eventId?: string;
+            reason?: string;
+            reflected?: boolean;
+            title: string;
+        };
+        SheetResultsRequest: {
+            events: components["schemas"]["SheetResultRow"][];
+        };
         SignupRequest: {
             agreements: components["schemas"]["Agreement"][];
             bio?: string;
@@ -2931,9 +3116,16 @@ export interface components {
             /** Format: date-time */
             signupTokenExpiresAt: string;
         };
+        Skipped: {
+            reason?: string;
+            title: string;
+            /** @enum {string} */
+            why: "NOT_FOUND" | "JUDGMENT_CHANGED" | "NOT_IN_APP" | "MEMO_KEPT";
+        };
         Source: {
             /** Format: date */
             checkedOn: string;
+            details?: components["schemas"]["CollectedDetails"];
             priceNote?: string;
             /** @enum {string} */
             timeKnown: "FULL" | "START_ONLY" | "DATE_ONLY";
@@ -2942,6 +3134,7 @@ export interface components {
         SourceBody: {
             /** Format: date */
             checkedOn?: string;
+            details?: components["schemas"]["CollectedDetails"];
             hostName: string;
             priceNote?: string;
             /** @enum {string} */
@@ -3006,7 +3199,7 @@ export interface components {
         UpdateProfileRequest: {
             /** Format: uuid */
             coverPhotoId?: string;
-            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
             recruiting: boolean;
             /** @enum {string} */
@@ -3015,6 +3208,16 @@ export interface components {
         UploadResponse: {
             /** Format: uuid */
             photoId: string;
+        };
+        UploadedPoster: {
+            md5: string;
+            /** Format: uuid */
+            photoId: string;
+        };
+        WeeklyClass: {
+            days: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
+            /** Format: date */
+            until?: string;
         };
         WithdrawalClub: {
             /** Format: uuid */
@@ -3083,6 +3286,30 @@ export interface operations {
             };
         };
     };
+    poster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetPosterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedPoster"];
+                };
+            };
+        };
+    };
     apply_2: {
         parameters: {
             query?: never;
@@ -3103,6 +3330,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+        };
+    };
+    sheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetImport"];
+                };
+            };
+        };
+    };
+    results: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetResultsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetResult"];
                 };
             };
         };
@@ -5156,8 +5427,9 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                kinds?: ("BATTLE" | "COMPETITION" | "SHOWCASE" | "REGULAR_SHOW" | "PARTY" | "MEETUP" | "CLASS" | "WORKSHOP")[];
                 kind?: ("WORKSHOP" | "BATTLE" | "JAM" | "PERFORMANCE" | "PARTY" | "MEETUP" | "CLASS" | "PROJECT")[];
-                genre?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING")[];
+                genre?: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
                 region?: ("SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU")[];
             };
             header?: never;
@@ -5600,6 +5872,46 @@ export interface operations {
             };
         };
     };
+    scrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unscrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -5916,6 +6228,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpcomingReservations"];
+                };
+            };
+        };
+    };
+    scraps: {
+        parameters: {
+            query?: {
+                when?: "UPCOMING" | "PAST";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSearch"];
                 };
             };
         };

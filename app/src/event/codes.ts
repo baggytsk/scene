@@ -2,19 +2,19 @@ import { Linking } from 'react-native';
 import type { components } from '../api/schema';
 import { notify } from '../ui/kit';
 
-export type EventKind = components['schemas']['EventCard']['kind'];
+export type EventKind = components['schemas']['EventCard']['kinds'][number];
 export type EventStatus = components['schemas']['EventCard']['status'];
 export type ApplyMethod = components['schemas']['EventDetail']['applyMethod'];
 
 export const EVENT_KINDS: Record<EventKind, string> = {
   BATTLE: '배틀',
-  PERFORMANCE: '공연',
-  WORKSHOP: '워크샵',
-  CLASS: '클래스',
-  PROJECT: '공연 프로젝트',
+  COMPETITION: '경연',
+  SHOWCASE: '쇼케이스',
+  REGULAR_SHOW: '정기공연',
   PARTY: '파티',
-  JAM: '잼',
   MEETUP: '세션',
+  CLASS: '클래스',
+  WORKSHOP: '워크샵',
 };
 
 export const APPLY_METHODS: Record<ApplyMethod, string> = {
@@ -23,7 +23,16 @@ export const APPLY_METHODS: Record<ApplyMethod, string> = {
   ONSITE: '현장 접수',
 };
 
+export const kindsLabel = (kinds: EventKind[]) => kinds.map((k) => EVENT_KINDS[k]).join(', ');
+
 export const kindCodes = Object.keys(EVENT_KINDS) as EventKind[];
+
+/** 탐색 탭의 두 갈래. 배틀에 딸린 워크샵처럼 둘 다인 행사는 양쪽에 나온다 */
+export type EventTab = 'event' | 'class';
+export const CLASS_KINDS: EventKind[] = ['CLASS', 'WORKSHOP'];
+export const TAB_KINDS: Record<EventTab, EventKind[]> = { event: kindCodes.filter((k) => !CLASS_KINDS.includes(k)), class: CLASS_KINDS };
+/** 수업만인가 (이름표와 문구를 수업에 맞춘다) */
+export const isClass = (kinds: EventKind[]) => kinds.length > 0 && kinds.every((k) => CLASS_KINDS.includes(k));
 export const applyMethods = Object.keys(APPLY_METHODS) as ApplyMethod[];
 
 /** 주최 쪽 목록 · 관리 화면의 상태 한 줄. 공개 중에도 수정본 검수가 따로 돈다 */

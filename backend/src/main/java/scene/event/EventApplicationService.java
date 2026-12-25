@@ -138,7 +138,7 @@ public class EventApplicationService {
         }
         ApplicationForm form = store.form(row.id())
                 .orElseThrow(() -> new SceneException(ErrorCode.APPLY_CLOSED));
-        if (!now.isBefore(form.deadline(row.fields().startsAt()))) {
+        if (!now.isBefore(form.deadline(row.applyUntil()))) {
             throw new SceneException(ErrorCode.APPLY_CLOSED);
         }
         return form;
@@ -205,7 +205,7 @@ public class EventApplicationService {
         Instant now = clock.instant();
         ApplicationForm form = store.form(row.id()).orElse(null);
         List<ApplicationForm.Ticket> tickets = form == null ? List.of() : store.tickets(row.id());
-        Instant deadline = form == null ? null : form.deadline(row.fields().startsAt());
+        Instant deadline = form == null ? null : form.deadline(row.applyUntil());
         ApplicationView.ApplyState state;
         if (tickets.isEmpty()) {
             state = ApplicationView.ApplyState.PREPARING;
@@ -219,7 +219,7 @@ public class EventApplicationService {
         ApplicationView.MyApplicationRef mine = userId == null ? null : store.mine(row.id(), userId, false)
                 .map(m -> new ApplicationView.MyApplicationRef(m.publicId(), m.ticketPublicId()))
                 .orElse(null);
-        return new ApplicationView.EventApply(state, deadline,
+        return new ApplicationView.EventApply(state, row.weekly() == null || form == null ? deadline : form.closesAt(),
                 tickets.stream().map(t -> EventApplicationFormService.ticket(t, manager)).toList(), mine);
     }
 
@@ -237,14 +237,14 @@ public class EventApplicationService {
     public ApplicationView.MyApplications mine(long userId, Scope scope, @Nullable String cursor) {
         boolean upcoming = scope == Scope.UPCOMING;
         Cursor after = cursor == null ? null : Cursor.decode(cursor);
-        String keyColumn = upcoming ? "e.starts_at" : "e.ends_at";
+        String keyColumn = upcoming ? "e.starts_at" : "e.last_ends_at";
         String keyset = after == null ? ""
-                : upcoming ? " AND (e.starts_at, e.id) > (:key, :eventId)" : " AND (e.ends_at, e.id) < (:key, :eventId)";
+                : upcoming ? " AND (e.starts_at, e.id) > (:key, :eventId)" : " AND (e.last_ends_at, e.id) < (:key, :eventId)";
         record Row(long eventId, Instant key, ApplicationView.MyApplication item) {
         }
         JdbcClient.StatementSpec spec = jdbc.sql("""
                         SELECT a.*, e.public_id AS event_public_id, e.status AS event_status, e.kind, e.title,
-                               e.starts_at, e.ends_at, e.place_name,
+                               e.starts_at, e.ends_at, e.last_ends_at, e.weekly_days, e.weekly_until, e.place_name,
                                (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
                                 WHERE ep.event_id = e.id ORDER BY ep.position LIMIT 1) AS poster
                         FROM (SELECT DISTINCT ON (a.event_id) a.event_id, a.public_id, a.status, a.cancel_reason,
@@ -254,7 +254,7 @@ public class EventApplicationService {
                               WHERE a.user_id = :user
                               ORDER BY a.event_id, a.applied_at DESC, a.id DESC) a
                         JOIN events e ON e.id = a.event_id AND e.deleted_at IS NULL
-                        WHERE """ + (upcoming ? " e.ends_at > :now" : " e.ends_at <= :now") + keyset + """
+                        WHERE """ + (upcoming ? " e.last_ends_at > :now" : " e.last_ends_at <= :now") + keyset + """
                          ORDER BY %1$s %2$s, e.id %2$s
                         LIMIT :limit
                         """.formatted(keyColumn, upcoming ? "ASC" : "DESC"))
@@ -269,7 +269,7 @@ public class EventApplicationService {
                     String reason = rs.getString("cancel_reason");
                     Instant startsAt = EventStore.instant(rs, "starts_at");
                     Instant endsAt = EventStore.instant(rs, "ends_at");
-                    return new Row(rs.getLong("event_id"), upcoming ? startsAt : endsAt,
+                    return new Row(rs.getLong("event_id"), upcoming ? startsAt : EventStore.instant(rs, "last_ends_at"),
                             new ApplicationView.MyApplication(rs.getObject("public_id", UUID.class),
                                     ApplicationView.ApplicationStatus.valueOf(rs.getString("status")),
                                     reason == null ? null : ApplicationView.CancelReason.valueOf(reason),
@@ -278,10 +278,11 @@ public class EventApplicationService {
                                     EventStore.nullableInstant(rs, "canceled_at"),
                                     new ApplicationView.MyEvent(rs.getObject("event_public_id", UUID.class),
                                             EventStatus.valueOf(rs.getString("event_status")),
-                                            EventKind.valueOf(rs.getString("kind")), rs.getString("title"),
+                                            OldEventKind.valueOf(rs.getString("kind")), rs.getString("title"),
                                             startsAt, endsAt, rs.getString("place_name"),
                                             poster == null ? null
-                                                    : photoUrls.published(poster, PhotoKeys.Variant.THUMB))));
+                                                    : photoUrls.published(poster, PhotoKeys.Variant.THUMB),
+                                            WeeklyClass.read(rs))));
                 })
                 .list();
         boolean more = rows.size() > PAGE_SIZE;

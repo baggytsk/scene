@@ -91,13 +91,14 @@ public class EventQueryService {
                         photoUrls.published(p.publicId(), PhotoKeys.Variant.THUMB)))
                 .toList();
         EventFields f = row.fields();
-        return new EventDetail(row.publicId(), row.status(), row.kind(), row.title(), f.startsAt(), f.endsAt(),
+        return new EventDetail(row.publicId(), row.status(), EventKind.old(row.kinds()), row.kinds(), row.title(), f.startsAt(), f.endsAt(),
                 f.region(), f.placeName(), f.address(), row.paid(), f.applyMethod(), f.onsiteAlso(), f.externalUrl(),
                 store.genres(row.id()), posters, row.description(), row.eligibility(), row.notes(), row.instagramUrl(),
                 row.lineup(), row.externalClosesAt(), host(row), row.publishedAt(), row.canceledAt(), likeCount(row.id()),
                 commentCount(row.id(), user == null ? 0L : user.userId()), user != null && liked(row.id(), user.userId()),
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
-                shareLinks.event(row.publicId()), EventDetail.Source.of(row.source(), row.instagramUrl(), f.externalUrl()));
+                shareLinks.event(row.publicId()), EventDetail.Source.of(row.source(), row.instagramUrl(), f.externalUrl()),
+                row.weekly(), row.lastEndsAt(), user != null && scrapped(row.id(), user.userId()));
     }
 
     private long likeCount(long eventId) {
@@ -125,6 +126,14 @@ public class EventQueryService {
                 .single();
     }
 
+    private boolean scrapped(long eventId, long userId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM event_scraps WHERE event_id = :event AND user_id = :user)")
+                .param("event", eventId)
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+    }
+
     // ── 목록 · 캘린더 (FN-69 · FN-26) ──
 
     /** 한 번에 고를 수 있는 기간 (월간 6주 칸) */
@@ -135,15 +144,15 @@ public class EventQueryService {
     /**
      * 목록 카드.
      *
-     * @param closesAt    신청 마감. 앱 신청은 {@code min(운영진 마감, 행사 시작)}(종류가 있을 때), 외부 신청은 적힌 마감. 모르면 비움
+     * @param closesAt    신청 마감. 앱 신청은 {@code min(운영진 마감, 행사 시작)}(종류가 있을 때, 매주 하는 수업은 운영진 마감만), 외부 신청은 적힌 마감. 모르면 비움
      * @param applyClosed 신청 마감이 지났다
      * @param minPrice    앱 신청의 가장 싼 종류 가격 ({@code maxPrice}는 가장 비싼 것). 종류가 없으면 비움
      */
-    public record EventCard(UUID eventId, EventStatus status, EventKind kind, String title, Instant startsAt,
+    public record EventCard(UUID eventId, EventStatus status, OldEventKind kind, List<EventKind> kinds, String title, Instant startsAt,
             Instant endsAt, Region region, String placeName, boolean paid, List<Genre> genres,
             @Nullable String posterThumbnailUrl, EventDetail.Host host,
             EventDetail.@Nullable Source source, ApplyMethod applyMethod, @Nullable Instant closesAt,
-            boolean applyClosed, @Nullable Integer minPrice, @Nullable Integer maxPrice) {
+            boolean applyClosed, @Nullable Integer minPrice, @Nullable Integer maxPrice, @Nullable WeeklyClass weekly) {
     }
 
     /**
@@ -166,23 +175,33 @@ public class EventQueryService {
     /** 공개 행사 (질의에 글자 그대로 있어야 부분 인덱스 events_public_idx를 쓴다) */
     private static final String PUBLIC = "e.deleted_at IS NULL AND e.status IN ('PUBLISHED', 'CANCELED')";
 
-    private static final String PUBLIC_FILTER = PUBLIC + """
+    /** 신청 마감 ({@link EventCard#closesAt}) */
+    private static final String CLOSES_AT = """
+            (CASE e.apply_method
+                WHEN 'EXTERNAL' THEN e.external_closes_at
+                WHEN 'IN_APP' THEN CASE WHEN EXISTS (SELECT 1 FROM event_ticket_types k WHERE k.event_id = e.id AND k.deleted_at IS NULL)
+                    THEN LEAST(CASE WHEN e.weekly_days IS NULL THEN e.starts_at END,
+                        (SELECT f.closes_at FROM event_application_forms f WHERE f.event_id = e.id)) END
+            END)""";
 
-              AND (:anyKind OR e.kind IN (:kinds))
+    /** 신청 마감이 지난 행사는 관람할 수 있을 때만 (진 12/26). 상세 · 스크랩 · 내 신청에서는 그대로 보인다 */
+    private static final String STILL_OPEN = " AND (e.source_details ->> 'viewing' IS NOT DISTINCT FROM 'YES'"
+            + " OR NOT (COALESCE((e.source_details ->> 'closed')::boolean, false) OR COALESCE(" + CLOSES_AT + " <= :now, false)))";
+
+    private static final String PUBLIC_FILTER = PUBLIC + STILL_OPEN + """
+
+              AND (:anyKind OR e.kinds && string_to_array(:kinds, ','))
               AND (:anyRegion OR e.region IN (:regions))
-              AND (:anyGenre OR EXISTS (SELECT 1 FROM event_genres g WHERE g.event_id = e.id AND g.genre IN (:genres)))
+              AND (:anyGenre OR EXISTS (SELECT 1 FROM event_genres g WHERE g.event_id = e.id AND g.genre IN (:genres, 'ALL')))
             """;
 
     private static final String CARD_COLUMNS = """
-            SELECT e.id, e.public_id, e.status, e.kind, e.title, e.starts_at, e.ends_at, e.region,
+            SELECT e.id, e.public_id, e.status, e.kind, e.kinds, e.title, e.starts_at, e.ends_at, e.region,
                    e.place_name, e.paid, c.public_id AS club_public_id, c.name AS club_name,
-                   u.nickname AS creator_nickname, e.host_name, e.source_checked_on, e.price_note, e.time_known,
-                   e.instagram_url, e.external_url, e.apply_method,
-                   CASE e.apply_method
-                       WHEN 'EXTERNAL' THEN e.external_closes_at
-                       WHEN 'IN_APP' THEN CASE WHEN t.min_price IS NOT NULL THEN LEAST(e.starts_at,
-                           (SELECT f.closes_at FROM event_application_forms f WHERE f.event_id = e.id)) END
-                   END AS closes_at,
+                   u.nickname AS creator_nickname, e.host_name, e.source_checked_on, e.price_note, e.time_known, e.source_details,
+                   e.instagram_url, e.external_url, e.apply_method, e.weekly_days, e.weekly_until,
+                   """ + CLOSES_AT + """
+                    AS closes_at,
                    t.min_price, t.max_price,
                    (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
                     WHERE ep.event_id = e.id ORDER BY ep.position LIMIT 1) AS poster
@@ -197,8 +216,8 @@ public class EventQueryService {
             """;
 
     /**
-     * 서울 날짜 {@code [from, to)}와 겹치는 공개 · 취소 행사, 시작순.
-     * 행사 길이가 7일까지라 {@code from − 7일} 전에 시작한 행사는 볼 필요가 없다 (V17 events_length_check)
+     * 서울 날짜 {@code [from, to)}와 겹치는 공개 · 취소 행사, 시작순. 매주 하는 수업은 첫 수업과 마지막 수업 사이면 나온다.
+     * 그 밖에는 행사 길이가 7일까지라 {@code from − 7일} 전에 시작한 행사는 볼 필요가 없다 (V17 events_length_check)
      */
     @Transactional(readOnly = true)
     public EventList list(LocalDate from, LocalDate to, Filter filter) {
@@ -207,13 +226,16 @@ public class EventQueryService {
         }
         Instant start = SceneTime.startOf(from);
         Instant end = SceneTime.startOf(to);
+        // 오늘부터 보면 오늘 끝난 행사는 뺀다. 지난날부터 보는 달력에는 남는다
+        Instant now = clock.instant();
+        Instant ended = start.isBefore(now) && !from.isBefore(SceneTime.date(now)) ? now : start;
         List<EventCard> rows = cards(filtered(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC_FILTER + """
-                          AND e.starts_at >= :earliest AND e.starts_at < :to AND e.ends_at > :from
+                          AND (e.starts_at >= :earliest OR e.weekly_days IS NOT NULL) AND e.starts_at < :to AND e.last_ends_at > :from
                         ORDER BY e.starts_at, e.id
                         LIMIT :limit
                         """), filter)
                 .param("earliest", Timestamp.from(start.minus(EventService.MAX_LENGTH)))
-                .param("from", Timestamp.from(start))
+                .param("from", Timestamp.from(ended))
                 .param("to", Timestamp.from(end))
                 .param("limit", LIST_LIMIT + 1));
         boolean truncated = rows.size() > LIST_LIMIT;
@@ -227,9 +249,9 @@ public class EventQueryService {
                         .map(SceneTime::date)
                         .orElse(null);
         int total = filtered(jdbc.sql("SELECT count(*) FROM events e WHERE " + PUBLIC_FILTER
-                        + " AND e.starts_at >= :earliest AND e.ends_at > :from"), filter)
+                        + " AND (e.starts_at >= :earliest OR e.weekly_days IS NOT NULL) AND e.last_ends_at > :from"), filter)
                 .param("earliest", Timestamp.from(start.minus(EventService.MAX_LENGTH)))
-                .param("from", Timestamp.from(start))
+                .param("from", Timestamp.from(ended))
                 .query(Integer.class)
                 .single();
         return new EventList(items, truncated, nextDate, total);
@@ -247,8 +269,9 @@ public class EventQueryService {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
         List<String> patterns = Arrays.stream(text.split("\\s+")).limit(MAX_WORDS).map(Like::contains).toList();
-        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + """
-                         AND e.ends_at > :now
+        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + STILL_OPEN + """
+
+                         AND e.last_ends_at > :now
                          AND concat_ws(' ', e.title, e.place_name, e.address, c.name, e.host_name) ILIKE ALL (ARRAY[:patterns])
                         ORDER BY e.starts_at, e.id
                         LIMIT :limit
@@ -260,6 +283,22 @@ public class EventQueryService {
         return new EventSearch(truncated ? rows.subList(0, SEARCH_LIMIT) : rows, truncated);
     }
 
+    /** 정상이면 닿지 않는 안전 칸 */
+    static final int SCRAP_LIMIT = 300;
+
+    /** 내가 스크랩한 공개 · 취소 행사. 나만 본다 */
+    @Transactional(readOnly = true)
+    public EventSearch scraps(long userId, When when) {
+        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "JOIN event_scraps s ON s.event_id = e.id AND s.user_id = :user\nWHERE "
+                        + PUBLIC + (when == When.UPCOMING ? " AND e.last_ends_at > :now ORDER BY e.starts_at, e.id"
+                                : " AND e.last_ends_at <= :now ORDER BY e.starts_at DESC, e.id DESC") + " LIMIT :limit")
+                .param("user", userId)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("limit", SCRAP_LIMIT + 1));
+        boolean truncated = rows.size() > SCRAP_LIMIT;
+        return new EventSearch(truncated ? rows.subList(0, SCRAP_LIMIT) : rows, truncated);
+    }
+
     private List<EventCard> cards(JdbcClient.StatementSpec spec) {
         record Card(long id, EventCard card) {
         }
@@ -268,36 +307,40 @@ public class EventQueryService {
             Instant closesAt = EventStore.nullableInstant(rs, "closes_at");
             UUID poster = rs.getObject("poster", UUID.class);
             UUID club = rs.getObject("club_public_id", UUID.class);
-            CollectedSource source = EventStore.source(rs);
+            CollectedSource whole = EventStore.source(rs);
+            CollectedSource source = whole == null || whole.details() == null ? whole : whole.details(whole.details().card());
+            boolean closedNote = source != null && source.details() != null && source.details().closed();
+            List<EventKind> kinds = EventStore.kinds(rs);
             EventDetail.Host host = club != null
                     ? new EventDetail.Host(new EventDetail.HostClub(club, rs.getString("club_name")), null)
                     : new EventDetail.Host(null, source != null ? source.hostName() : rs.getString("creator_nickname"));
             return new Card(rs.getLong("id"), new EventCard(rs.getObject("public_id", UUID.class),
-                    EventStatus.valueOf(rs.getString("status")), EventKind.valueOf(rs.getString("kind")),
+                    EventStatus.valueOf(rs.getString("status")), EventKind.old(kinds), kinds,
                     rs.getString("title"), EventStore.instant(rs, "starts_at"),
                     EventStore.instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
                     rs.getString("place_name"), rs.getBoolean("paid"), List.of(),
                     poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host,
                     EventDetail.Source.of(source, rs.getString("instagram_url"), rs.getString("external_url")),
                     ApplyMethod.valueOf(rs.getString("apply_method")), closesAt,
-                    closesAt != null && !now.isBefore(closesAt), rs.getObject("min_price", Integer.class),
-                    rs.getObject("max_price", Integer.class)));
+                    closedNote || closesAt != null && !now.isBefore(closesAt), rs.getObject("min_price", Integer.class),
+                    rs.getObject("max_price", Integer.class), WeeklyClass.read(rs)));
         }).list();
         Map<Long, List<Genre>> genres = store.genres(rows.stream().map(Card::id).toList());
         return rows.stream()
                 .map(c -> {
                     EventCard e = c.card();
-                    return new EventCard(e.eventId(), e.status(), e.kind(), e.title(), e.startsAt(), e.endsAt(),
+                    return new EventCard(e.eventId(), e.status(), e.kind(), e.kinds(), e.title(), e.startsAt(), e.endsAt(),
                             e.region(), e.placeName(), e.paid(), genres.getOrDefault(c.id(), List.of()),
                             e.posterThumbnailUrl(), e.host(), e.source(), e.applyMethod(), e.closesAt(),
-                            e.applyClosed(), e.minPrice(), e.maxPrice());
+                            e.applyClosed(), e.minPrice(), e.maxPrice(), e.weekly());
                 })
                 .toList();
     }
 
-    private static JdbcClient.StatementSpec filtered(JdbcClient.StatementSpec spec, Filter filter) {
-        return spec.param("anyKind", filter.kinds().isEmpty())
-                .param("kinds", names(filter.kinds()))
+    private JdbcClient.StatementSpec filtered(JdbcClient.StatementSpec spec, Filter filter) {
+        return spec.param("now", Timestamp.from(clock.instant()))
+                .param("anyKind", filter.kinds().isEmpty())
+                .param("kinds", String.join(",", names(filter.kinds())))
                 .param("anyRegion", filter.regions().isEmpty())
                 .param("regions", names(filter.regions()))
                 .param("anyGenre", filter.genres().isEmpty())
@@ -317,7 +360,7 @@ public class EventQueryService {
     }
 
     /** 관리 목록 항목 (내가 연 행사 · 동아리 행사). 모든 상태, 지운 행사는 빠짐 */
-    public record ManagedEvent(UUID eventId, String title, EventKind kind, EventStatus status, Instant startsAt,
+    public record ManagedEvent(UUID eventId, String title, OldEventKind kind, EventStatus status, Instant startsAt,
             Instant endsAt, @Nullable String posterThumbnailUrl, @Nullable ManagedReview review) {
     }
 
@@ -357,7 +400,7 @@ public class EventQueryService {
         return jdbc.sql("""
                         SELECT e.public_id, e.title, e.starts_at FROM events e JOIN clubs c ON c.id = e.host_club_id
                         WHERE c.public_id = :club AND e.status = 'PUBLISHED' AND e.deleted_at IS NULL
-                          AND e.ends_at > :now
+                          AND e.last_ends_at > :now
                         ORDER BY e.starts_at, e.id
                         LIMIT :limit
                         """)
@@ -370,8 +413,8 @@ public class EventQueryService {
     }
 
     private ManagedEvents managed(String owner, long ownerId, When when) {
-        String condition = when == When.UPCOMING ? "e.ends_at > :now ORDER BY e.starts_at, e.id"
-                : "e.ends_at <= :now ORDER BY e.starts_at DESC, e.id DESC";
+        String condition = when == When.UPCOMING ? "e.last_ends_at > :now ORDER BY e.starts_at, e.id"
+                : "e.last_ends_at <= :now ORDER BY e.starts_at DESC, e.id DESC";
         return new ManagedEvents(jdbc.sql("""
                         SELECT e.public_id, e.title, e.kind, e.status, e.starts_at, e.ends_at,
                                (SELECT p.public_id FROM event_photos ep JOIN photos p ON p.id = ep.photo_id
@@ -390,7 +433,7 @@ public class EventQueryService {
                     UUID poster = rs.getObject("poster", UUID.class);
                     String reviewKind = rs.getString("review_kind");
                     return new ManagedEvent(rs.getObject("public_id", UUID.class), rs.getString("title"),
-                            EventKind.valueOf(rs.getString("kind")), EventStatus.valueOf(rs.getString("status")),
+                            OldEventKind.valueOf(rs.getString("kind")), EventStatus.valueOf(rs.getString("status")),
                             EventStore.instant(rs, "starts_at"), EventStore.instant(rs, "ends_at"),
                             poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB),
                             reviewKind == null ? null : new ManagedReview(RevisionKind.valueOf(reviewKind),

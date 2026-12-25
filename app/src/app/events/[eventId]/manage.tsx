@@ -39,7 +39,7 @@ export default function ManageEvent() {
   const rejected = review?.status === 'REJECTED' ? review.rejectReason : undefined;
   const note =
     e.status === 'REVIEW'
-      ? '승인되면 행사 탭에 보이고 알림을 보내 드려요.'
+      ? '승인되면 탐색 탭에 보이고 알림을 보내 드려요.'
       : e.status === 'PUBLISHED' && review?.kind === 'CHANGE' && review.status === 'REVIEW'
         ? '승인될 때까지 바꾸기 전 내용이 보여요.'
         : undefined;

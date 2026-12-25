@@ -19,7 +19,7 @@ import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
 
-/** 행사 좋아요 · 댓글 · 답글 · 댓글 좋아요 (FN-69) */
+/** 행사 좋아요 · 스크랩 · 댓글 · 답글 · 댓글 좋아요 (FN-69) */
 @RestController
 class EventCommentController {
 
@@ -39,6 +39,19 @@ class EventCommentController {
     @DeleteMapping("/events/{eventId}/like")
     ResponseEntity<Void> unlike(SceneAuthentication user, @PathVariable UUID eventId) {
         comments.unlike(eventId, user.userId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 나만 보는 모음. 공개 행사만 (취소 409). 멱등 */
+    @PutMapping("/events/{eventId}/scrap")
+    ResponseEntity<Void> scrap(SceneAuthentication user, @PathVariable UUID eventId) {
+        comments.scrap(eventId, user.userId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/events/{eventId}/scrap")
+    ResponseEntity<Void> unscrap(SceneAuthentication user, @PathVariable UUID eventId) {
+        comments.unscrap(eventId, user.userId());
         return ResponseEntity.noContent().build();
     }
 

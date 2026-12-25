@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -53,16 +54,20 @@ class EventController {
 
     /**
      * 목록 · 캘린더: 서울 날짜 {@code [from, to)}(최대 42일)와 겹치는 공개 · 취소 행사, 시작순.
-     * {@code kind} · {@code genre} · {@code region}은 여러 번 줄 수 있다 (같은 칸끼리 '또는', 다른 칸은 '그리고')
+     * {@code kinds} · {@code genre} · {@code region}은 여러 번 줄 수 있다 (같은 칸끼리 '또는', 다른 칸은 '그리고').
+     * 장르를 고르면 올장르 행사도 함께 준다. {@code kind}는 업데이트하지 않은 앱이 보내는 옛 형태
      */
     @GetMapping("/events")
     ResponseEntity<EventQueryService.EventList> list(@RequestParam LocalDate from, @RequestParam LocalDate to,
-            @RequestParam(name = "kind", required = false) @Nullable List<EventKind> kinds,
+            @RequestParam(required = false) @Nullable List<EventKind> kinds,
+            @RequestParam(name = "kind", required = false) @Nullable List<OldEventKind> oldKinds,
             @RequestParam(name = "genre", required = false) @Nullable List<Genre> genres,
             @RequestParam(name = "region", required = false) @Nullable List<Region> regions) {
+        List<EventKind> all = Stream.concat(orEmpty(kinds).stream(), orEmpty(oldKinds).stream().map(OldEventKind::now))
+                .distinct().toList();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache().cachePrivate())
-                .body(queries.list(from, to, new EventQueryService.Filter(orEmpty(kinds), orEmpty(genres), orEmpty(regions))));
+                .body(queries.list(from, to, new EventQueryService.Filter(all, orEmpty(genres), orEmpty(regions))));
     }
 
     private static <T> List<T> orEmpty(@Nullable List<T> values) {
@@ -112,6 +117,13 @@ class EventController {
         return queries.hosted(user, when);
     }
 
+    /** 내가 스크랩한 행사. {@code when} 기본은 다가오는 */
+    @GetMapping("/me/scraps")
+    EventQueryService.EventSearch scraps(SceneAuthentication user,
+            @RequestParam(defaultValue = "UPCOMING") EventQueryService.When when) {
+        return queries.scraps(user.userId(), when);
+    }
+
     /** 동아리 명의 행사 (동아리 관리 권한) */
     @GetMapping("/clubs/{clubId}/events")
     EventQueryService.ManagedEvents clubEvents(@PathVariable UUID clubId,
@@ -130,23 +142,25 @@ class EventController {
 
     /**
      * 행사 칸. 글자는 NFC · 앞뒤 공백 정리 뒤 검사하고 빈 문자열은 없음으로 본다.
+     * 형태는 {@code kinds}로 보낸다. {@code kind}는 업데이트하지 않은 앱이 보내는 하나.
      * 시각은 분 단위 · 끝 > 시작 · 7일까지, 외부 링크 · 외부 마감은 외부 신청일 때만 (서비스가 확인)
      */
-    record EventBody(@NotNull EventKind kind,
+    record EventBody(@Nullable OldEventKind kind, @Nullable @Size(max = 8) List<@NotNull EventKind> kinds,
             @NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String title,
             @NotNull Instant startsAt, @NotNull Instant endsAt, @NotNull Region region,
             @NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String placeName,
             @NotBlank @Size(max = 200) @Pattern(regexp = LINE) @CleanText String address,
             @NotNull Boolean paid, @NotNull ApplyMethod applyMethod, @Nullable Boolean onsiteAlso,
             @Nullable @Size(max = 500) @Pattern(regexp = URL) String externalUrl,
-            @Nullable @Size(max = 13) List<@NotNull Genre> genres,
+            @Nullable @Size(max = 15) List<@NotNull Genre> genres,
             @Nullable @Size(max = 10) List<@NotNull UUID> posterIds,
             @Nullable @Size(max = 5000) @CleanText String description,
-            @Nullable @Size(max = 1000) @CleanText String eligibility,
-            @Nullable @Size(max = 1000) @CleanText String notes,
+            @Nullable @Size(max = 3000) @CleanText String eligibility,
+            @Nullable @Size(max = 3000) @CleanText String notes,
             @Nullable @Size(max = 300) @Pattern(regexp = URL) String instagramUrl,
-            @Nullable @Size(max = 1000) @CleanText String lineup,
-            @Nullable Instant externalClosesAt, @Nullable @Valid SourceBody source) {
+            @Nullable @Size(max = 3000) @CleanText String lineup,
+            @Nullable Instant externalClosesAt, @Nullable @Valid WeeklyClass weekly,
+            @Nullable @Valid SourceBody source) {
 
         EventBody {
             title = ProfileText.clean(title);
@@ -161,24 +175,30 @@ class EventController {
         }
 
         EventInput toInput() {
-            EventInput input = new EventInput(kind, title, new EventFields(startsAt, endsAt, region, placeName, address,
+            EventInput input = new EventInput(allKinds(), title, new EventFields(startsAt, endsAt, region, placeName, address,
                     applyMethod, Boolean.TRUE.equals(onsiteAlso), externalUrl), paid,
                     genres == null ? List.of() : genres, posterIds == null ? List.of() : posterIds,
-                    description, eligibility, notes, instagramUrl, lineup, externalClosesAt, null);
+                    description, eligibility, notes, instagramUrl, lineup, externalClosesAt, weekly, null);
             // 확인한 날이 없으면 옛날로 둔다: 고치기는 서비스가 오늘로 바꾸고, 일괄 등록은 없으면 거절한다
             return source == null ? input : input.collected(new CollectedSource(source.hostName(),
-                    source.checkedOn() == null ? LocalDate.EPOCH : source.checkedOn(), source.priceNote(), source.timeKnown()));
+                    source.checkedOn() == null ? LocalDate.EPOCH : source.checkedOn(), source.priceNote(), source.timeKnown(),
+                    source.details()));
+        }
+
+        private List<EventKind> allKinds() {
+            return kinds != null && !kinds.isEmpty() ? kinds : kind == null ? List.of() : List.of(kind.now());
         }
     }
 
     /**
      * 모은 행사의 칸 (서비스 관리자의 일괄 등록 · 고치기). 끝이나 시작을 모르면 서버가 서울 0시로 채운다.
-     * {@code checkedOn}은 일괄 등록만 보내고, 고치기는 저장한 날이 된다
+     * {@code checkedOn}은 일괄 등록만 보내고, 고치기는 저장한 날이 된다.
+     * {@code details}는 시트에서 온 칸: 고칠 때 빠지면 지금 것을 남긴다
      */
     record SourceBody(@NotBlank @Size(max = 100) @Pattern(regexp = LINE) @CleanText String hostName,
             @Nullable LocalDate checkedOn,
             @Nullable @Size(max = 100) @Pattern(regexp = LINE) @CleanText String priceNote,
-            @NotNull TimeKnown timeKnown) {
+            @NotNull TimeKnown timeKnown, @Nullable @Valid CollectedDetails details) {
 
         SourceBody {
             hostName = ProfileText.clean(hostName);

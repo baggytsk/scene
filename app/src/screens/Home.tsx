@@ -3,8 +3,8 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useMe } from '../auth/session';
 import { roleOf, useClubSearch, useMyClubs } from '../club/api';
 import { useAppliedEvents, useEventWindow, useInvalidateEvents } from '../event/api';
-import { EventRow } from '../event/EventRow';
-import { NO_FILTER } from '../event/filter';
+import { ExploreRow } from '../event/ExploreRow';
+import { NO_FILTER, withTab } from '../event/filter';
 import { Bell } from '../notification/Bell';
 import { useMyReservations } from '../reservation/api';
 import { seoulDate, todaySeoul } from '../reservation/seoul';
@@ -66,7 +66,7 @@ function MemberHome() {
         <View>
           <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
           {applied.slice(0, MAX_ROWS).map((a) => (
-            <EventRow key={a.applicationId} poster dated event={a.event} date={seoulDate(a.event.startsAt)} applied />
+            <ExploreRow key={a.applicationId} card event={a.event} applied />
           ))}
           {applied.length < MAX_ROWS ? <SoonEvents skip={applied.map((a) => a.event.eventId)} /> : null}
         </View>
@@ -143,7 +143,9 @@ function GuestHome() {
   );
 }
 
-const useSoon = () => useEventWindow(todaySeoul(), SOON_DAYS, NO_FILTER);
+/** 매주 하는 수업이 늘 맨 위에 오지 않게 행사만 */
+const EVENTS = withTab(NO_FILTER, 'event');
+const useSoon = () => useEventWindow(todaySeoul(), SOON_DAYS, EVENTS);
 
 /** 곧 열리는 공개 행사 몇 개. skip은 위에 이미 보인 신청한 행사 */
 function SoonEvents({ skip = [] }: { skip?: string[] }) {
@@ -152,5 +154,5 @@ function SoonEvents({ skip = [] }: { skip?: string[] }) {
   const now = Date.now();
   const items = (soon.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && Date.parse(e.startsAt) > now && !skip.includes(e.eventId));
   if (!items.length) return skip.length ? null : <Note>아직 다가오는 행사가 없어요.</Note>;
-  return items.slice(0, MAX_ROWS - skip.length).map((e) => <EventRow key={e.eventId} poster dated event={e} date={seoulDate(e.startsAt)} />);
+  return items.slice(0, MAX_ROWS - skip.length).map((e) => <ExploreRow key={e.eventId} card event={e} />);
 }

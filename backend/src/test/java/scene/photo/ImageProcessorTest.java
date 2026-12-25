@@ -93,6 +93,13 @@ class ImageProcessorTest {
     }
 
     @Test
+    void 행사_포스터의_썸네일은_카드_너비의_두_배가_넘는다() {
+        BufferedImage thumb = TestImages.read(processor.process(TestImages.jpeg(1600, 2000), true).thumb());
+        assertThat(thumb.getWidth()).isEqualTo(960);
+        assertThat(thumb.getHeight()).isEqualTo(1200);
+    }
+
+    @Test
     void 작은_사진은_키우지_않는다() {
         ImageProcessor.Processed result = processor.process(TestImages.jpeg(300, 200));
 

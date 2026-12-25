@@ -9,12 +9,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -71,9 +75,11 @@ public class EventImportService {
      * @param version   고칠 때 보낼 판
      * @param registeredAt 이미 있는 행사가 앱에 처음 들어간 시각
      * @param hasPoster 이미 있는 행사에 포스터가 있나 (없으면 화면이 포스터만 붙일 수 있다)
+     * @param posterMd5 이미 있는 행사의 포스터 원본. 없음: 붙인 적 없음 · 빈 글자: 모름. 포스터가 없는데 이 값이 있으면 앱에서 뺀 것이다
      */
     public record ImportLine(int index, ImportState state, @Nullable UUID eventId, @Nullable Integer version,
-            @Nullable Instant registeredAt, boolean hasPoster, List<ImportChange> changes, List<ImportError> errors) {
+            @Nullable Instant registeredAt, boolean hasPoster, @Nullable String posterMd5,
+            List<ImportChange> changes, List<ImportError> errors) {
     }
 
     /** 달라진 칸. 값은 저장하는 글자 그대로 (코드 · UTC 시각) */
@@ -112,36 +118,39 @@ public class EventImportService {
         List<ImportLine> result = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             EventInput input = inputs.get(i);
-            result.add(input == null ? new ImportLine(i, ImportState.ERROR, null, null, null, false, List.of(), errors.get(i))
+            result.add(input == null ? new ImportLine(i, ImportState.ERROR, null, null, null, false, null,
+                    List.of(), errors.get(i))
                     : line(i, input, matches.get(i), now));
         }
         return new ImportCheck(result);
     }
 
     private ImportLine line(int index, EventInput input, ImportMatcher.@Nullable Existing match, Instant now) {
-        boolean past = !input.fields().endsAt().isAfter(now);
+        boolean past = !input.lastEndsAt().isAfter(now);
         if (match == null) {
-            return new ImportLine(index, past ? ImportState.PAST : ImportState.NEW, null, null, null, false,
+            return new ImportLine(index, past ? ImportState.PAST : ImportState.NEW, null, null, null, false, null,
                     List.of(), List.of());
         }
         if (match.pool() != ImportMatcher.Pool.COLLECTED) {
             return new ImportLine(index, match.pool() == ImportMatcher.Pool.MEMBER ? ImportState.MEMBER
-                    : ImportState.TAKEN_DOWN, null, null, null, false, List.of(), List.of());
+                    : ImportState.TAKEN_DOWN, null, null, null, false, null, List.of(), List.of());
         }
         EventStore.Row row = store.find(match.id());
         List<ImportChange> changes = changes(store.content(row), input);
         ImportState state = row.status() == EventStatus.CANCELED ? ImportState.CANCELED
                 : changes.isEmpty() ? ImportState.SAME : past ? ImportState.PAST : ImportState.CHANGED;
         return new ImportLine(index, state, row.publicId(), row.version(), match.createdAt(),
-                !store.posters(row.id()).isEmpty(), changes, List.of());
+                !store.posters(row.id()).isEmpty(), store.posterSource(row.id()), changes, List.of());
     }
 
     /**
      * @param takenDownOk 전에 내린 행사인 줄 알고 다시 넣는다
      * @param eventId     고칠 행사. 비우면 새로 넣는다
+     * @param posterMd5   보낸 사진의 드라이브 원본. 파일로 고른 포스터면 없다
+     * @param dropPoster  시트의 포스터 칸이 비어 앱의 포스터도 뺀다
      */
     record Command(UUID importId, @Nullable UUID eventId, @Nullable Integer version, boolean takenDownOk,
-            EventController.EventBody event) {
+            @Nullable String posterMd5, boolean dropPoster, EventController.EventBody event) {
     }
 
     public enum ImportOutcome {
@@ -183,10 +192,16 @@ public class EventImportService {
                 .update();
         store.replaceGenres(created.id(), input.genres());
         store.replacePosters(created.id(), userId, input.posterIds(), false);
+        if (!input.posterIds().isEmpty() && command.posterMd5() != null) {
+            store.posterSource(created.id(), command.posterMd5());
+        }
         return new ImportResult(created.publicId(), ImportOutcome.CREATED);
     }
 
-    /** 파일 값으로 덮어쓴다. 포스터는 없던 행사에만 붙이고, 유의사항은 파일에 없으면 앱에서 적은 것을 남긴다 */
+    /**
+     * 파일 값으로 덮어쓴다. 유의사항은 파일에 없으면 앱에서 적은 것을 남긴다. 포스터는 없던 행사에 붙이고, 시트에서 온
+     * 포스터는 원본이 다르면 첫 장을 바꾸고 시트에서 비우면 뺀다
+     */
     private ImportResult update(long userId, Command command, EventInput file, Instant now) {
         EventStore.Row row = store.lock(command.eventId()).row();
         CollectedSource source = row.source();
@@ -198,8 +213,12 @@ public class EventImportService {
         }
         LocalDate checked = file.source().checkedOn().isAfter(source.checkedOn()) ? file.source().checkedOn()
                 : source.checkedOn();
-        boolean addPoster = !file.posterIds().isEmpty() && store.posters(row.id()).isEmpty();
-        if (changes(store.content(row), file).isEmpty() && !addPoster) {
+        List<UUID> posters = store.posters(row.id()).stream().map(EventStore.Poster::publicId).toList();
+        String md5 = command.posterMd5();
+        boolean putPoster = !file.posterIds().isEmpty()
+                && (posters.isEmpty() || md5 != null && !md5.equals(store.posterSource(row.id())));
+        boolean dropPoster = command.dropPoster() && file.posterIds().isEmpty() && !posters.isEmpty();
+        if (changes(store.content(row), file).isEmpty() && !putPoster && !dropPoster) {
             jdbc.sql("UPDATE events SET source_checked_on = :day WHERE id = :id")
                     .param("day", checked)
                     .param("id", row.id())
@@ -210,8 +229,16 @@ public class EventImportService {
                 .notes(file.notes() == null ? row.notes() : file.notes());
         store.update(row.id(), input, input.fields(), EventStatus.PUBLISHED, now);
         store.replaceGenres(row.id(), input.genres());
-        if (addPoster) {
-            store.replacePosters(row.id(), userId, input.posterIds(), true);
+        if (putPoster) {
+            List<UUID> next = new ArrayList<>(file.posterIds());
+            next.addAll(posters.stream().skip(1).toList());
+            store.replacePosters(row.id(), userId, next, true);
+            if (md5 != null) {
+                store.posterSource(row.id(), md5);
+            }
+        } else if (dropPoster) {
+            store.replacePosters(row.id(), userId, List.of(), true);
+            store.posterSource(row.id(), null);
         }
         return new ImportResult(row.publicId(), ImportOutcome.UPDATED);
     }
@@ -292,28 +319,113 @@ public class EventImportService {
         return errors;
     }
 
-    private static ImportMatcher.Line line(EventInput in) {
+    /** 앱에 공개돼 있고 아직 안 끝난 모은 행사 가운데 시트에 없는 것 */
+    record Missing(UUID eventId, String title, Instant startsAt, @Nullable String judgment) {
+    }
+
+    /** 시트에 있지만 넣지 않기로 한 행 */
+    record Judged(ImportMatcher.Line line, String judgment) {
+    }
+
+    /**
+     * @param lines   넣을 행 (못 넣는 행은 null)
+     * @param broken  변환에 걸린 행의 행사명 · 게시물: 같은 것이 있으면 빠진 행사로 보지 않는다
+     * @param judged  '등록 안 함' 같은 행
+     */
+    @RequiresServiceAdmin
+    @Transactional(readOnly = true)
+    List<Missing> missing(List<ImportMatcher.@Nullable Line> lines, List<ImportMatcher.Line> broken, List<Judged> judged) {
+        Instant now = clock.instant();
+        List<ImportMatcher.Existing> events = existing(now);
+        Set<Long> found = new HashSet<>();
+        ImportMatcher.match(unique(lines), events, now).stream().filter(Objects::nonNull).forEach(e -> found.add(e.id()));
+        List<ImportMatcher.Existing> left = events.stream()
+                .filter(e -> e.pool() == ImportMatcher.Pool.COLLECTED && e.published() && e.endsAt().isAfter(now))
+                .filter(e -> !found.contains(e.id()))
+                .filter(e -> broken.stream().noneMatch(b -> b.title().equals(e.line().title())
+                        || b.post() != null && b.post().equals(e.line().post())))
+                .toList();
+        List<ImportMatcher.@Nullable Existing> matches =
+                ImportMatcher.match(unique(judged.stream().map(Judged::line).toList()), left, now);
+        return left.stream().map(e -> {
+            int at = matches.indexOf(e);
+            EventStore.Row row = store.find(e.id());
+            return new Missing(e.publicId(), row.title(), e.startsAt(), at < 0 ? null : judged.get(at).judgment());
+        }).toList();
+    }
+
+    /** 줄마다 앱에 있는 모은 행사 (없으면 null) */
+    @RequiresServiceAdmin
+    @Transactional(readOnly = true)
+    List<@Nullable UUID> inApp(List<ImportMatcher.@Nullable Line> lines) {
+        Instant now = clock.instant();
+        List<@Nullable UUID> result = new ArrayList<>();
+        for (ImportMatcher.Existing match : ImportMatcher.match(unique(lines), existing(now), now)) {
+            result.add(match == null || match.pool() != ImportMatcher.Pool.COLLECTED ? null : match.publicId());
+        }
+        return result;
+    }
+
+    /** 이 가운데 앱에 있는 모은 행사와 앱에 처음 들어간 시각 */
+    @RequiresServiceAdmin
+    @Transactional(readOnly = true)
+    Map<UUID, Instant> registered(Set<UUID> events) {
+        Map<UUID, Instant> result = new HashMap<>();
+        if (!events.isEmpty()) {
+            jdbc.sql("""
+                            SELECT public_id, created_at FROM events
+                            WHERE public_id IN (:ids) AND host_name IS NOT NULL AND deleted_at IS NULL
+                            """)
+                    .param("ids", events)
+                    .query((rs, n) -> result.put(rs.getObject("public_id", UUID.class), EventStore.instant(rs, "created_at")))
+                    .list();
+        }
+        return result;
+    }
+
+    /** 이름과 날짜가 같은 줄은 첫 줄만 ({@link #check}와 같게) */
+    private static List<ImportMatcher.@Nullable Line> unique(List<? extends ImportMatcher.@Nullable Line> lines) {
+        Set<List<Object>> seen = new HashSet<>();
+        List<ImportMatcher.@Nullable Line> result = new ArrayList<>();
+        for (ImportMatcher.Line line : lines) {
+            result.add(line != null && seen.add(List.of(line.title(), line.date())) ? line : null);
+        }
+        return result;
+    }
+
+    static ImportMatcher.Line line(EventInput in) {
         return new ImportMatcher.Line(in.title(), SceneTime.date(in.fields().startsAt()), in.instagramUrl());
     }
 
     /** 견줄 행사: 살아 있는 행사(반려된 것 빼고)와 하나씩 내린 모은 행사 */
     private List<ImportMatcher.Existing> existing(Instant now) {
         return jdbc.sql("""
-                        SELECT id, title, starts_at, ends_at, created_at, instagram_url, host_name IS NOT NULL AS collected,
+                        SELECT id, public_id, status, title, starts_at, last_ends_at, created_at, instagram_url, host_name IS NOT NULL AS collected,
                                deleted_at IS NOT NULL AS deleted
                         FROM events
-                        WHERE starts_at > :since AND status <> 'REJECTED'
+                        WHERE last_ends_at > :since AND status <> 'REJECTED'
                           AND (deleted_at IS NULL OR import_id IS NOT NULL)
                         ORDER BY id
                         """)
                 .param("since", Timestamp.from(now.minus(LOOK_BACK)))
-                .query((rs, n) -> new ImportMatcher.Existing(rs.getLong("id"),
+                .query((rs, n) -> new ImportMatcher.Existing(rs.getLong("id"), rs.getObject("public_id", UUID.class),
                         rs.getBoolean("deleted") ? ImportMatcher.Pool.TAKEN_DOWN
                                 : rs.getBoolean("collected") ? ImportMatcher.Pool.COLLECTED : ImportMatcher.Pool.MEMBER,
+                        rs.getString("status").equals("PUBLISHED"),
                         new ImportMatcher.Line(rs.getString("title"), SceneTime.date(EventStore.instant(rs, "starts_at")),
                                 rs.getString("instagram_url")),
-                        EventStore.instant(rs, "ends_at"), EventStore.instant(rs, "created_at")))
+                        EventStore.instant(rs, "starts_at"), EventStore.instant(rs, "last_ends_at"),
+                        EventStore.instant(rs, "created_at")))
                 .list();
+    }
+
+    private static @Nullable String lines(@Nullable CollectedDetails details, Function<CollectedDetails, Stream<String>> of) {
+        String text = details == null ? "" : of.apply(details).collect(Collectors.joining("\n"));
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String joined(@Nullable String... parts) {
+        return Stream.of(parts).filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
 
     /** 확인한 날과 포스터는 내용으로 보지 않는다. 유의사항은 파일에 있을 때만 견준다 */
@@ -322,18 +434,40 @@ public class EventImportService {
         EventFields a = now.fields();
         EventFields b = file.fields();
         compare(changes, "title", now.title(), file.title());
-        compare(changes, "kind", now.kind(), file.kind());
+        compare(changes, "kinds", now.kinds().stream().map(Enum::name).toList(), file.kinds().stream().map(Enum::name).toList());
         compare(changes, "genres", now.genres().stream().map(Enum::name).sorted().toList(),
                 file.genres().stream().map(Enum::name).sorted().toList());
         compare(changes, "startsAt", a.startsAt(), b.startsAt());
         compare(changes, "endsAt", a.endsAt(), b.endsAt());
+        compare(changes, "weekly", now.weekly(), file.weekly());
         compare(changes, "timeKnown", now.source().timeKnown(), file.source().timeKnown());
         compare(changes, "region", a.region(), b.region());
         compare(changes, "placeName", a.placeName(), b.placeName());
         compare(changes, "address", a.address(), b.address());
         compare(changes, "hostName", now.source().hostName(), file.source().hostName());
         compare(changes, "paid", now.paid(), file.paid());
-        compare(changes, "priceNote", now.source().priceNote(), file.source().priceNote());
+        CollectedDetails before = now.source().details();
+        CollectedDetails after = file.source().details();
+        if (after == null) {
+            compare(changes, "priceNote", now.source().priceNote(), file.source().priceNote());
+        } else if (!after.equals(before)) {
+            // 가격 글은 가격 줄에서 만든 것이라 따로 보이지 않는다
+            compare(changes, "prices", lines(before, d -> d.prices().stream().map(p -> joined(p.group(), p.label(), p.amount()))),
+                    lines(after, d -> d.prices().stream().map(p -> joined(p.group(), p.label(), p.amount()))));
+            compare(changes, "hosts", lines(before, d -> d.hosts().stream().map(h -> joined(h.name(), h.url()))),
+                    lines(after, d -> d.hosts().stream().map(h -> joined(h.name(), h.url()))));
+            compare(changes, "links", lines(before, d -> d.links().stream().map(l -> joined(l.label(), l.url()))),
+                    lines(after, d -> d.links().stream().map(l -> joined(l.label(), l.url()))));
+            compare(changes, "applyVia", lines(before, d -> d.applyVia().stream()), lines(after, d -> d.applyVia().stream()));
+            compare(changes, "format", lines(before, d -> Stream.ofNullable(d.format())), lines(after, d -> Stream.ofNullable(d.format())));
+            compare(changes, "viewing", before == null ? null : before.viewing(), after.viewing());
+            compare(changes, "account", before == null ? null : before.account(), after.account());
+            compare(changes, "area", before == null ? null : before.area(), after.area());
+            compare(changes, "closesNote", before == null ? null : before.closesNote(), after.closesNote());
+            compare(changes, "opensOn", before == null ? null : before.opensOn(), after.opensOn());
+            compare(changes, "earlyBirdOn", before == null ? null : before.earlyBirdOn(), after.earlyBirdOn());
+            compare(changes, "contact", before == null ? null : before.contact(), after.contact());
+        }
         compare(changes, "applyMethod", a.applyMethod(), b.applyMethod());
         compare(changes, "externalUrl", a.externalUrl(), b.externalUrl());
         compare(changes, "externalClosesAt", now.externalClosesAt(), file.externalClosesAt());
@@ -357,6 +491,7 @@ public class EventImportService {
 
     private static @Nullable String text(@Nullable Object value) {
         return value instanceof List<?> list ? String.join(",", list.stream().map(String::valueOf).toList())
+                : value instanceof WeeklyClass weekly ? weekly.codes() + (weekly.until() == null ? "" : "/" + weekly.until())
                 : value == null ? null : value.toString();
     }
 }

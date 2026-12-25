@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,7 +39,8 @@ final class ImportMatcher {
         }
     }
 
-    record Existing(long id, Pool pool, Line line, Instant endsAt, Instant createdAt) {
+    record Existing(long id, UUID publicId, Pool pool, boolean published, Line line, Instant startsAt, Instant endsAt,
+            Instant createdAt) {
     }
 
     private ImportMatcher() {

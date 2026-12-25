@@ -140,9 +140,9 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/events", "/events/search", "/events/{eventId:" + UUID_PATTERN + "}/comments").permitAll()
                 // 행사 좋아요 · 댓글 쓰기 · 지우기 · 댓글 좋아요: 활동 회원 (댓글 지우기는 서비스가 작성자 확인)
                 .requestMatchers(POST, "/events/{eventId}/comments").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/events/{eventId}/like", "/events/{eventId}/comments/{commentId}/like")
+                .requestMatchers(PUT, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/comments/{commentId}/like")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(DELETE, "/events/{eventId}/like", "/events/{eventId}/comments/{commentId}",
+                .requestMatchers(DELETE, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/comments/{commentId}",
                         "/events/{eventId}/comments/{commentId}/like").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 만들기 · 고치기: 활동 회원 + 메서드의 행사 관리자 확인
                 .requestMatchers(POST, "/events").hasAuthority(SceneAuthorities.ACTIVE)
@@ -150,7 +150,7 @@ public final class SecurityRules {
                 // 행사 취소 · 지우기 · 내가 연 행사 · 동아리 행사: 활동 회원 + 메서드의 행사 관리자 · 동아리 권한 확인
                 .requestMatchers(POST, "/events/{eventId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(GET, "/me/events/hosted", "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(GET, "/me/events/hosted", "/me/scraps", "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 신청 양식 · 신청 · 본인 취소 · 내가 신청한 행사: 활동 회원 (양식 저장은 메서드의 행사 관리자 확인)
                 .requestMatchers(GET, "/events/{eventId}/application-form", "/me/applications",
                         "/events/{eventId}/applications")
@@ -164,9 +164,11 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/admin/reviews/{reviewId}/approve", "/admin/reviews/{reviewId}/reject")
                         .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 모은 행사 일괄 등록: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
-                .requestMatchers(POST, "/admin/events/import/check", "/admin/events/import/rows")
+                .requestMatchers(POST, "/admin/events/import/check", "/admin/events/import/rows",
+                        "/admin/events/import/posters", "/admin/events/import/sheet/results")
                         .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
-                .requestMatchers(GET, "/admin/events/imports").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(GET, "/admin/events/imports", "/admin/events/import/sheet")
+                        .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(DELETE, "/admin/events/imports/{importId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 신고 접수: 활동 회원. 처리 · 정지 풀기: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
                 .requestMatchers(POST, "/reports").hasAuthority(SceneAuthorities.ACTIVE)

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -105,6 +106,62 @@ class EventBrowseApiTest {
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(44))).andExpect(status().isBadRequest());
         mockMvc.perform(get("/events?from=" + day(1) + "&to=" + day(1))).andExpect(status().isBadRequest());
         mockMvc.perform(get("/events?from=" + day(1))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 매주_하는_수업은_마지막_수업까지_나온다() throws Exception {
+        TestTokens.Login admin = admin();
+        Map<String, Object> body = event("CLASS", "매주 수업", at(1, 19), at(1, 21));
+        body.put("weekly", Map.of("days", List.of(TODAY.plusDays(1).getDayOfWeek().name()), "until", day(29)));
+        String weekly = publish(admin, body);
+        String open = publish(admin, with(event("CLASS", "끝을 모르는 수업", at(2, 19), at(2, 21)), "weekly",
+                Map.of("days", List.of(TODAY.plusDays(2).getDayOfWeek().name()))));
+        // DB의 식과 자바의 식이 같다
+        mockMvc.perform(get("/events/" + weekly)).andExpect(jsonPath("$.lastEndsAt").value(at(29, 21)))
+                .andExpect(jsonPath("$.weekly.until").value(day(29)));
+        mockMvc.perform(get("/events/" + open)).andExpect(jsonPath("$.lastEndsAt").value(at(86, 21)));
+        assertThat(WeeklyClass.lastEnd(new EventFields(Instant.parse(at(2, 19)), Instant.parse(at(2, 21)), null, "", "",
+                ApplyMethod.ONSITE, false, null), new WeeklyClass(List.of(TODAY.plusDays(2).getDayOfWeek()), null)))
+                .isEqualTo(Instant.parse(at(86, 21)));
+        mockMvc.perform(get("/events?from=" + day(20) + "&to=" + day(27)))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(weekly, open)))
+                .andExpect(jsonPath("$.items[0].weekly.days.length()").value(1))
+                .andExpect(jsonPath("$.total").value(2));
+        mockMvc.perform(get("/events?from=" + day(30) + "&to=" + day(40)))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open)));
+
+        // 첫 수업 날의 요일이 있어야 하고, 배틀에는 넣지 않는다
+        String other = TODAY.plusDays(3).getDayOfWeek().name();
+        create(admin, with(event("CLASS", "요일 다름", at(1, 19), at(1, 21)), "weekly", Map.of("days", List.of(other))))
+                .andExpect(status().isBadRequest());
+        create(admin, with(event("BATTLE", "배틀", at(3, 19), at(3, 21)), "weekly", Map.of("days", List.of(other))))
+                .andExpect(status().isBadRequest());
+        create(admin, with(event("CLASS", "빈 요일", at(3, 19), at(3, 21)), "weekly", Map.of("days", List.of())))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 스크랩은_나만_보고_다가오는_행사와_지난_행사로_나뉜다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login me = login();
+        String late = publish(admin, event("BATTLE", "늦은", at(5, 19), at(5, 22)));
+        String early = publish(admin, event("PARTY", "이른", at(2, 19), at(2, 22)));
+        for (String id : List.of(late, early, late)) {
+            authed(put("/events/" + id + "/scrap"), me).andExpect(status().isNoContent());
+        }
+        authed(get("/me/scraps"), me).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(early, late)));
+        authed(get("/me/scraps?when=PAST"), me).andExpect(jsonPath("$.items").isEmpty());
+        authed(get("/me/scraps"), admin).andExpect(jsonPath("$.items").isEmpty());
+        authed(get("/events/" + late), me).andExpect(jsonPath("$.scrappedByMe").value(true));
+        mockMvc.perform(get("/events/" + late)).andExpect(jsonPath("$.scrappedByMe").value(false));
+        mockMvc.perform(get("/me/scraps")).andExpect(status().isUnauthorized());
+
+        // 취소된 행사는 새로 스크랩할 수 없지만 있던 것은 남고 뺄 수 있다
+        authed(post("/events/" + late + "/cancel"), admin).andExpect(status().isNoContent());
+        authed(put("/events/" + late + "/scrap"), admin).andExpect(status().isConflict());
+        authed(get("/me/scraps"), me).andExpect(jsonPath("$.items.length()").value(2));
+        authed(delete("/events/" + late + "/scrap"), me).andExpect(status().isNoContent());
+        authed(get("/me/scraps"), me).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(early)));
     }
 
     @Test

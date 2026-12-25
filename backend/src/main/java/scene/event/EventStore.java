@@ -1,17 +1,20 @@
 package scene.event;
 
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -30,10 +33,11 @@ import scene.photo.PhotoService;
 class EventStore {
 
     static final String EVENT_COLUMNS = """
-            e.id, e.public_id, e.status, e.version, e.created_by_user_id, e.host_club_id, e.kind, e.title,
+            e.id, e.public_id, e.status, e.version, e.created_by_user_id, e.host_club_id, e.kind, e.kinds, e.title,
             e.starts_at, e.ends_at, e.region, e.place_name, e.address, e.paid, e.apply_method, e.onsite_also,
             e.external_url, e.description, e.eligibility, e.notes, e.instagram_url, e.lineup, e.external_closes_at,
-            e.published_at, e.canceled_at, e.deleted_at, e.host_name, e.source_checked_on, e.price_note, e.time_known
+            e.published_at, e.canceled_at, e.deleted_at, e.host_name, e.source_checked_on, e.price_note, e.time_known, e.source_details,
+            e.weekly_days, e.weekly_until, e.last_ends_at
             """;
 
     private final JdbcClient jdbc;
@@ -46,10 +50,21 @@ class EventStore {
 
     /** 행사 행 하나 (장르 · 포스터는 따로) */
     record Row(long id, UUID publicId, EventStatus status, int version, long createdBy, @Nullable Long hostClubId,
-            EventKind kind, String title, EventFields fields, boolean paid, @Nullable String description,
+            List<EventKind> kinds, String title, EventFields fields, boolean paid, @Nullable String description,
             @Nullable String eligibility, @Nullable String notes, @Nullable String instagramUrl,
             @Nullable String lineup, @Nullable Instant externalClosesAt, @Nullable Instant publishedAt,
-            @Nullable Instant canceledAt, boolean deleted, @Nullable CollectedSource source) {
+            @Nullable Instant canceledAt, boolean deleted, @Nullable CollectedSource source,
+            @Nullable WeeklyClass weekly, Instant lastEndsAt) {
+
+        /** 마지막 수업까지 다 끝났나 */
+        boolean over(Instant now) {
+            return !lastEndsAt.isAfter(now);
+        }
+
+        /** 앱 안 신청을 받을 수 있는 끝: 행사는 시작, 매주 하는 수업은 마지막 수업까지 */
+        Instant applyUntil() {
+            return weekly == null ? fields.startsAt() : lastEndsAt;
+        }
 
         /** 서비스가 정리해 올린 행사인가 */
         boolean collected() {
@@ -67,20 +82,29 @@ class EventStore {
         Long hostClub = rs.wasNull() ? null : hostClubId;
         return new Row(rs.getLong("id"), rs.getObject("public_id", UUID.class),
                 EventStatus.valueOf(rs.getString("status")), rs.getInt("version"), rs.getLong("created_by_user_id"),
-                hostClub, EventKind.valueOf(rs.getString("kind")), rs.getString("title"),
+                hostClub, kinds(rs), rs.getString("title"),
                 new EventFields(instant(rs, "starts_at"), instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
                         rs.getString("place_name"), rs.getString("address"),
                         ApplyMethod.valueOf(rs.getString("apply_method")), rs.getBoolean("onsite_also"), externalUrl),
                 rs.getBoolean("paid"), rs.getString("description"), rs.getString("eligibility"), rs.getString("notes"),
                 rs.getString("instagram_url"), rs.getString("lineup"), nullableInstant(rs, "external_closes_at"),
                 nullableInstant(rs, "published_at"), nullableInstant(rs, "canceled_at"), rs.getTimestamp("deleted_at") != null,
-                source(rs));
+                source(rs), WeeklyClass.read(rs), instant(rs, "last_ends_at"));
     }
 
     static @Nullable CollectedSource source(ResultSet rs) throws SQLException {
         String hostName = rs.getString("host_name");
         return hostName == null ? null : new CollectedSource(hostName, rs.getObject("source_checked_on", LocalDate.class),
-                rs.getString("price_note"), TimeKnown.valueOf(rs.getString("time_known")));
+                rs.getString("price_note"), TimeKnown.valueOf(rs.getString("time_known")),
+                CollectedDetails.read(rs.getString("source_details")));
+    }
+
+    static List<EventKind> kinds(ResultSet rs) throws SQLException {
+        Array kinds = rs.getArray("kinds");
+        if (kinds == null) {
+            return List.of(OldEventKind.valueOf(rs.getString("kind")).now());
+        }
+        return Arrays.stream((String[]) kinds.getArray()).map(EventKind::valueOf).toList();
     }
 
     /** 행사 행을 잠근다 (고치기 · 승인 · 반려 · 취소 · 지우기가 모두 먼저 잡는다). 없거나 지웠으면 404 */
@@ -141,9 +165,9 @@ class EventStore {
     }
 
     EventInput content(Row row) {
-        return new EventInput(row.kind(), row.title(), row.fields(), row.paid(), genres(row.id()),
+        return new EventInput(row.kinds(), row.title(), row.fields(), row.paid(), genres(row.id()),
                 posters(row.id()).stream().map(Poster::publicId).toList(), row.description(), row.eligibility(),
-                row.notes(), row.instagramUrl(), row.lineup(), row.externalClosesAt(), row.source());
+                row.notes(), row.instagramUrl(), row.lineup(), row.externalClosesAt(), row.weekly(), row.source());
     }
 
     List<Genre> genres(long eventId) {
@@ -218,22 +242,25 @@ class EventStore {
     Created insert(long createdBy, @Nullable Long hostClubId, EventStatus status, EventInput in, Instant now) {
         EventFields f = in.fields();
         return bindSource(jdbc.sql("""
-                        INSERT INTO events (created_by_user_id, host_club_id, status, kind, title, starts_at, ends_at,
+                        INSERT INTO events (created_by_user_id, host_club_id, status, kind, kinds, title, starts_at, ends_at,
                                             region, place_name, address, paid, apply_method, onsite_also, external_url,
                                             description, eligibility, notes, instagram_url, lineup,
                                             external_closes_at, host_name, source_checked_on, price_note, time_known,
-                                            published_at, created_at, updated_at)
-                        VALUES (:createdBy, :hostClub, :status, :kind, :title, :startsAt, :endsAt,
+                                            source_details, weekly_days, weekly_until, published_at, created_at, updated_at)
+                        VALUES (:createdBy, :hostClub, :status, :kind, string_to_array(:kinds, ','), :title, :startsAt, :endsAt,
                                 :region, :placeName, :address, :paid, :applyMethod, :onsiteAlso, :externalUrl,
                                 :description, :eligibility, :notes, :instagramUrl, :lineup,
                                 :externalClosesAt, :hostName, :checkedOn, :priceNote, :timeKnown,
-                                :publishedAt, :now, :now)
+                                CAST(:details AS jsonb), string_to_array(:weeklyDays, ','), :weeklyUntil, :publishedAt, :now, :now)
                         RETURNING id, public_id
                         """), in.source())
                 .param("createdBy", createdBy)
+                .param("weeklyDays", in.weekly() == null ? null : in.weekly().codes())
+                .param("weeklyUntil", in.weekly() == null ? null : in.weekly().until())
                 .param("hostClub", hostClubId)
                 .param("status", status.name())
-                .param("kind", in.kind().name())
+                .param("kind", EventKind.old(in.kinds()).name())
+                .param("kinds", in.kinds().stream().map(Enum::name).collect(Collectors.joining(",")))
                 .param("title", in.title())
                 .param("startsAt", Timestamp.from(f.startsAt()))
                 .param("endsAt", Timestamp.from(f.endsAt()))
@@ -266,14 +293,19 @@ class EventStore {
                 """;
         JdbcClient.StatementSpec statement = bindSource(jdbc.sql("""
                         UPDATE events
-                        SET %s kind = :kind, title = :title, paid = :paid, description = :description,
+                        SET %s kind = :kind, kinds = string_to_array(:kinds, ','), title = :title, paid = :paid, description = :description,
                             eligibility = :eligibility, notes = :notes, instagram_url = :instagramUrl, lineup = :lineup,
                             external_closes_at = :externalClosesAt, host_name = :hostName,
                             source_checked_on = :checkedOn, price_note = :priceNote, time_known = :timeKnown,
+                            source_details = CAST(:details AS jsonb),
+                            weekly_days = string_to_array(:weeklyDays, ','), weekly_until = :weeklyUntil,
                             status = :status, version = version + 1, updated_at = :now
                         WHERE id = :id
                         """.formatted(fieldColumns)), in.source())
-                .param("kind", in.kind().name())
+                .param("weeklyDays", in.weekly() == null ? null : in.weekly().codes())
+                .param("weeklyUntil", in.weekly() == null ? null : in.weekly().until())
+                .param("kind", EventKind.old(in.kinds()).name())
+                .param("kinds", in.kinds().stream().map(Enum::name).collect(Collectors.joining(",")))
                 .param("title", in.title())
                 .param("paid", in.paid())
                 .param("description", in.description())
@@ -327,6 +359,31 @@ class EventStore {
                     .param("position", i)
                     .update();
         }
+        if (!ordered.isEmpty()) {
+            // 모은 행사: 붙인 적이 있다는 표시 (원본은 시트 반영만 안다)
+            jdbc.sql("""
+                            UPDATE events SET poster_source_md5 = '' WHERE id = :event AND host_name IS NOT NULL
+                              AND poster_source_md5 IS NULL
+                            """)
+                    .param("event", eventId)
+                    .update();
+        }
+    }
+
+    /** 포스터 원본의 MD5. null: 붙인 적 없음 · 빈 글자: 붙인 적은 있지만 원본을 모름 */
+    @Nullable String posterSource(long eventId) {
+        return jdbc.sql("SELECT poster_source_md5 FROM events WHERE id = :event")
+                .param("event", eventId)
+                .query((rs, n) -> Optional.ofNullable(rs.getString(1)))
+                .single()
+                .orElse(null);
+    }
+
+    void posterSource(long eventId, @Nullable String md5) {
+        jdbc.sql("UPDATE events SET poster_source_md5 = :md5 WHERE id = :event")
+                .param("md5", md5)
+                .param("event", eventId)
+                .update();
     }
 
     /** 새 행사 검수 회차 (검수 기록만). 회차 내부 ID */
@@ -467,6 +524,7 @@ class EventStore {
                 .param("hostName", source == null ? null : source.hostName())
                 .param("checkedOn", source == null ? null : source.checkedOn())
                 .param("priceNote", source == null ? null : source.priceNote())
+                .param("details", source == null ? null : CollectedDetails.write(source.details()))
                 .param("timeKnown", (source == null ? TimeKnown.FULL : source.timeKnown()).name());
     }
 

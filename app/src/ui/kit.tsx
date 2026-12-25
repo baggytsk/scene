@@ -1,3 +1,4 @@
+import AntDesign from '@expo/vector-icons/AntDesign';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
@@ -81,32 +82,38 @@ const ICONS = {
   send: 'send',
   lock: 'lock',
   download: 'download',
+  copy: 'copy',
+  external: 'arrow-up-right',
+  explore: 'compass',
+  scrap: 'bookmark',
+  list: 'list',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
-const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
+const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
-export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS;
+export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | 'landmark';
 
 /** 선 아이콘. 이름은 쓰임 이름 — 아이콘 세트를 바꾸면 ICONS만 고친다 */
 export function Icon({ name, size: px = size.icon, color: tint = color.text }: { name: IconName; size?: number; color?: string }) {
+  if (name === 'landmark') return <AntDesign name="bank" size={px} color={tint} />;
   return name in MORE_ICONS ? <Ionicons name={MORE_ICONS[name as keyof typeof MORE_ICONS]} size={px} color={tint} /> : <Feather name={ICONS[name as keyof typeof ICONS]} size={px} color={tint} />;
 }
 
 /** 아이콘 글꼴 (루트에서 Pretendard와 같이 읽는다) */
-export const iconFonts = { ...Feather.font, ...Ionicons.font };
+export const iconFonts = { ...AntDesign.font, ...Feather.font, ...Ionicons.font };
 
 /** 아래 고정 버튼과 화면 끝 사이 (홈 막대가 있으면 그만큼 뺀다) */
 const FOOTER_GAP = 28;
 
 /** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
-export function Screen({ children, footer, bare }: { children: ReactNode; footer?: ReactNode; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean }) {
+export function Screen({ children, footer, bar, bare }: { children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 (탐색 쪽 화면) */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean }) {
   const bottom = Math.max(FOOTER_GAP - useSafeAreaInsets().bottom, space.sm);
   return (
     <SafeAreaView style={styles.screen} edges={bare ? ['left', 'right', 'bottom'] : undefined}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
         <View style={styles.body}>{children}</View>
-        {footer ? <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -294,9 +301,9 @@ export function HeaderNote({ children }: { children: ReactNode }) {
 }
 
 /** 탭 화면 위 줄: 왼쪽 이름 + 오른쪽 자리. brand는 'SCENE.' */
-export function TopBar({ title, brand, onTitle, right }: { title: string; brand?: boolean; onTitle?: () => void; right?: ReactNode }) {
+export function TopBar({ title, brand, tight, onTitle, right }: { title: string; brand?: boolean; /** 바로 아래에 바꾸기가 붙는 화면 */ tight?: boolean; onTitle?: () => void; right?: ReactNode }) {
   return (
-    <View style={styles.topBar}>
+    <View style={[styles.topBar, tight && { marginBottom: 0 }]}>
       <Pressable accessibilityRole={onTitle ? 'button' : undefined} disabled={!onTitle} onPress={onTitle} style={styles.topTitle}>
         <Text style={brand ? type.brand : type.pageTitle} numberOfLines={1}>
           {title}
@@ -328,7 +335,7 @@ export function IconButton({ icon, name, quiet, onPress }: { icon: IconName; nam
   );
 }
 
-/** 바꾸기 (다가오는 | 지난). ink는 고른 쪽이 검정 (행사 탭의 목록 | 캘린더) */
+/** 바꾸기 (다가오는 | 지난). ink는 고른 쪽이 검정 (탐색 탭의 행사 | 클래스) */
 export function Segmented<T extends string>({ options, value, onChange, ink }: { options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; ink?: boolean }) {
   return (
     <View accessibilityRole="tablist" style={styles.segmented}>
@@ -505,7 +512,7 @@ export function Sheet({ title, message, onClose, children }: { title: string; me
 }
 
 /** 목록 한 줄 */
-export function Row({ title, sub, strongSub, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 둘째 줄을 진하게 (날짜가 든 행사 줄) */ strongSub?: boolean; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -519,7 +526,7 @@ export function Row({ title, sub, strongSub, left, right, lines = 1, onPress }: 
           {title}
         </Text>
         {sub ? (
-          <Text style={[styles.rowSub, strongSub && [type.captionStrong, { color: color.text }]]} numberOfLines={1}>
+          <Text style={styles.rowSub} numberOfLines={1}>
             {sub}
           </Text>
         ) : null}
@@ -580,10 +587,10 @@ const BADGE = {
 } as const;
 
 /** 상태 표시 알약 ('예약됨' · '승인 대기') */
-export function Badge({ label, tone = 'default' }: { label: string; tone?: keyof typeof BADGE }) {
+export function Badge({ label, tone = 'default', small }: { label: string; tone?: keyof typeof BADGE; /** 행사 줄 */ small?: boolean }) {
   return (
-    <View style={[styles.badge, BADGE[tone].box]}>
-      <Text style={[styles.badgeText, { color: BADGE[tone].text }]}>{label}</Text>
+    <View style={[styles.badge, small && styles.badgeSmall, BADGE[tone].box]}>
+      <Text style={[styles.badgeText, small && type.micro, { color: BADGE[tone].text }]}>{label}</Text>
     </View>
   );
 }
@@ -625,8 +632,8 @@ export function Empty({ children, title, action }: { children?: ReactNode; title
   }
   return (
     <View style={styles.empty}>
-      <Text style={type.title}>{title}</Text>
-      {children ? <Text style={styles.sub}>{children}</Text> : null}
+      <Text accessibilityRole="header" style={[type.section, styles.middle]}>{title}</Text>
+      {children ? <Text style={[type.note, styles.middle, { color: color.sub }]}>{children}</Text> : null}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
     </View>
   );
@@ -781,6 +788,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
   body: { flex: 1, paddingHorizontal: space.page, paddingBottom: space.lg, gap: space.lg, maxWidth: 480, width: '100%', alignSelf: 'center' },
   footer: { paddingHorizontal: space.page, gap: space.sm, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  footerBar: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: color.lineStrong },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg },
   sub: { ...type.body, color: color.sub },
   error: { ...type.caption, color: color.danger },
@@ -877,6 +885,7 @@ const styles = StyleSheet.create({
   cardSub: { ...type.rowSub, color: color.sub },
 
   badge: { height: size.badge, borderRadius: radius.pill, paddingHorizontal: 14, justifyContent: 'center', alignSelf: 'flex-start' },
+  badgeSmall: { height: 22, paddingHorizontal: 8 },
   badgeText: type.tiny,
 
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: 10 },
@@ -893,6 +902,8 @@ const styles = StyleSheet.create({
   step: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
   stepOff: { opacity: 0.3 },
   emptyLine: { ...type.body, color: color.sub, textAlign: 'center', paddingVertical: space.xxl },
-  empty: { paddingTop: 120, gap: space.sm },
-  emptyAction: { paddingTop: space.lg },
+  // 남은 자리의 한가운데. 스크롤 안에서는 자리를 스스로 갖는다
+  empty: { flexGrow: 1, minHeight: 320, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.xxl },
+  middle: { textAlign: 'center' },
+  emptyAction: { minWidth: 200, paddingTop: space.md, gap: space.sm },
 });

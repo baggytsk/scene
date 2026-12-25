@@ -6,7 +6,8 @@ import { ApiError, messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe, useRefreshMe } from '../../../auth/session';
 import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail } from '../../../event/api';
-import { isFull, priceLabel, seatLabel } from '../../../event/codes';
+import { isClass, isFull, priceLabel, seatLabel } from '../../../event/codes';
+import { CancelNote } from '../../../event/EventSections';
 import { askAfterAction } from '../../../notification/push';
 import { Finished, RadioCard } from '../../../ui/blocks';
 import { Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, Label, Loading, Note, Screen, Text, goBackOr, notify } from '../../../ui/kit';
@@ -33,7 +34,7 @@ export default function ApplyEvent() {
           </>
         }
       >
-        <Finished title={paid ? '신청이 접수됐어요' : '신청이 완료됐어요'}>{paid ? '입금 확인은 주최자가 해요. 신청 내역은 마이에서 볼 수 있어요.' : '신청 내역은 마이에서 볼 수 있어요.'}</Finished>
+        <Finished title={paid ? '신청이 접수됐어요' : '신청이 완료됐어요'}>{paid ? '입금 확인은 주최자가 해요. 신청 내역은 프로필에서 볼 수 있어요.' : '신청 내역은 프로필에서 볼 수 있어요.'}</Finished>
       </Screen>
     );
   }
@@ -174,16 +175,18 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
   const problems = Object.values(errors).some(Boolean);
   return (
     <Screen
+      bar
       footer={
         scroll.typing ? undefined : (
           <>
             <ErrorText>{errors.form ?? (problems ? '확인할 곳이 있어요' : undefined)}</ErrorText>
+            <CancelNote closesAt={event.apply?.closesAt} />
             <Button label={waiting ? `${waiting} 후 신청하기` : '신청하기'} disabled={!!waiting} onPress={submit} busy={apply.isPending} />
           </>
         )
       }
     >
-      <Header title="행사 신청" onBack={onBack} />
+      <Header title={isClass(event.kinds) ? '클래스 신청' : '행사 신청'} onBack={onBack} />
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
           {form.tickets.map((t) => (
