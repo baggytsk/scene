@@ -225,6 +225,27 @@ class EventBrowseApiTest {
         mockMvc.perform(get("/events/search")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void 검색은_장르_형태_지역의_이름으로도_찾고_올장르는_어느_장르에도_나온다() throws Exception {
+        TestTokens.Login admin = admin();
+        String locking = publish(admin, event("BATTLE", "후즈리얼", at(1, 19), at(1, 22), "LOCKING"));
+        String open = publish(admin, with(event("WORKSHOP", "오픈 스타일", at(2, 19), at(2, 22), "ALL"), "region", "BUSAN"));
+        String popping = publish(admin, event("PARTY", "팝 나이트", at(3, 19), at(3, 22), "POPPING"));
+        String closed = publish(admin, event("BATTLE", "마감됨", at(4, 19), at(4, 22), "LOCKING"));
+        jdbc.update("UPDATE events SET apply_method = 'EXTERNAL', external_url = 'https://example.com', external_closes_at = ? "
+                + "WHERE public_id = ?", java.sql.Timestamp.from(MutableClock.BASE.minusSeconds(60)), UUID.fromString(closed));
+        create(login(), event("BATTLE", "검수 대기", at(2, 19), at(2, 20), "LOCKING")).andExpect(status().isCreated());
+
+        search("락킹").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open)));
+        search("locking").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open)));
+        search("워크샵").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open)));
+        search("부산 락킹").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open)));
+        search("락킹 후즈").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking)));
+        search("파티 팝핑").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(popping)));
+        // 한 글자는 이름표에서 찾지 않는다
+        search("락").andExpect(jsonPath("$.items").isEmpty());
+    }
+
     private ResultActions search(String q) throws Exception {
         return mockMvc.perform(get("/events/search").param("q", q)).andExpect(status().isOk());
     }

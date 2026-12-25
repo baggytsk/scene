@@ -62,7 +62,7 @@ export async function askAfterAction(): Promise<void> {
     return;
   }
   await SecureStore.setItemAsync(ASKED_KEY, '1');
-  if (!(await confirm('결과를 알림으로 받을까요?', '승인, 예약 소식을 바로 알려 드려요.', '받기'))) {
+  if (!(await confirm('결과를 알림으로 받을까요?', '승인, 예약 소식을 바로 알려 드려요.', '받기', 'primary'))) {
     return;
   }
   if ((await Notifications.requestPermissionsAsync()).granted) {
@@ -78,7 +78,7 @@ export async function enableOnDevice(): Promise<boolean> {
   if (!(await granted())) {
     const asked = await Notifications.requestPermissionsAsync();
     if (!asked.granted) {
-      if (await confirm('폰 알림이 꺼져 있어요', '설정에서 SCENE 알림을 켜 주세요.', '설정 열기')) {
+      if (await confirm('폰 알림이 꺼져 있어요', '설정에서 SCENE 알림을 켜 주세요.', '설정 열기', 'primary')) {
         await Linking.openSettings();
       }
       return false;

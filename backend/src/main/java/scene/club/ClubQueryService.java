@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import scene.common.code.Genre;
 import scene.common.code.Region;
+import scene.common.code.SearchWords;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.sql.Like;
@@ -48,6 +49,13 @@ public class ClubQueryService {
                    s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
             """ + CLUB_FROM;
 
+    /** 낱말 하나가 글자(이름 · 학교)나 이름표(지역 · 장르)에 맞는다. #은 낱말 번호 */
+    private static final String WORD_MATCHES = """
+             AND (concat_ws(' ', c.name, s.name) ILIKE :word#
+                  OR c.region = ANY (string_to_array(:region#, ','))
+                  OR EXISTS (SELECT 1 FROM club_genres g WHERE g.club_id = c.id AND g.genre = ANY (string_to_array(:genres#, ','))))
+            """;
+
     private final JdbcClient jdbc;
     private final PhotoUrls photoUrls;
     private final ShareLinks shareLinks;
@@ -60,7 +68,7 @@ public class ClubQueryService {
         this.clock = clock;
     }
 
-    /** 찾기 조건. 비어 있는 조건은 걸지 않는다 */
+    /** 찾기 조건. 비어 있는 조건은 걸지 않는다. {@code q}의 낱말은 모두 맞아야 한다 */
     public record Search(@Nullable String q, @Nullable UUID schoolId, @Nullable Region region,
             @Nullable String cursor, int size) {
     }
@@ -71,8 +79,13 @@ public class ClubQueryService {
         StringBuilder sql = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
         if (search.q() != null && !search.q().isBlank()) {
-            sql.append(" AND lower(c.name) LIKE lower(:pattern)");
-            params.put("pattern", Like.contains(search.q().strip()));
+            for (String word : SearchWords.of(search.q().strip())) {
+                String n = String.valueOf(params.size());
+                sql.append(WORD_MATCHES.replace("#", n));
+                params.put("word" + n, Like.contains(word));
+                params.put("region" + n, SearchWords.codes(word, Region.values(), Region::label));
+                params.put("genres" + n, SearchWords.genres(word));
+            }
         }
         if (search.schoolId() != null) {
             sql.append(" AND s.public_id = :school");

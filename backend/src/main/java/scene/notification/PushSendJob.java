@@ -70,28 +70,37 @@ public class PushSendJob {
     /** @return 상태를 정한 알림 수 (다음에 다시 보낼 것은 세지 않는다) */
     int sendOnce() {
         Instant now = clock.instant();
-        List<Waiting> waiting = jdbc.sql("""
+        List<Long> skipped = new ArrayList<>();
+        List<Waiting> waiting = new ArrayList<>();
+        jdbc.sql("""
                         SELECT n.id, n.public_id, n.user_id, n.type, n.target_type, n.target_id, n.actor_user_id,
-                               n.created_at, u.push_enabled, u.status
+                               n.created_at, u.push_enabled, u.status, {known} AS known
                         FROM notifications n JOIN users u ON u.id = n.user_id
                         WHERE n.push_status = 'WAITING'
                         ORDER BY n.type = 'SERVICE_NOTICE', n.id
                         LIMIT :limit
-                        """)
+                        """.replace("{known}", NotificationContents.KNOWN))
                 .param("limit", CHUNK)
-                .query((rs, n) -> new Waiting(new NotificationContents.Source(rs.getLong("id"),
-                        NotificationType.valueOf(rs.getString("type")),
-                        NotificationTarget.Kind.valueOf(rs.getString("target_type")), rs.getLong("target_id"),
-                        rs.getObject("actor_user_id", Long.class)),
-                        rs.getObject("public_id", UUID.class), rs.getLong("user_id"),
-                        rs.getTimestamp("created_at").toInstant(),
-                        rs.getBoolean("push_enabled") && "ACTIVE".equals(rs.getString("status"))))
-                .list();
-        if (waiting.isEmpty()) {
+                .query(rs -> {
+                    if (!rs.getBoolean("known")) {
+                        skipped.add(rs.getLong("id"));
+                        return;
+                    }
+                    waiting.add(new Waiting(new NotificationContents.Source(rs.getLong("id"),
+                            NotificationType.valueOf(rs.getString("type")),
+                            NotificationTarget.Kind.valueOf(rs.getString("target_type")), rs.getLong("target_id"),
+                            rs.getObject("actor_user_id", Long.class)),
+                            rs.getObject("public_id", UUID.class), rs.getLong("user_id"),
+                            rs.getTimestamp("created_at").toInstant(),
+                            rs.getBoolean("push_enabled") && "ACTIVE".equals(rs.getString("status"))));
+                });
+        if (!skipped.isEmpty()) {
+            log.warn("모르는 종류라 보내지 않은 알림 {}건", skipped.size());
+        }
+        if (waiting.isEmpty() && skipped.isEmpty()) {
             return 0;
         }
 
-        List<Long> skipped = new ArrayList<>();
         List<Waiting> sendable = new ArrayList<>();
         for (Waiting w : waiting) {
             if (!w.wantsPush() || !w.createdAt().isAfter(now.minus(STALE))) {

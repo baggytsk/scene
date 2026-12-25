@@ -97,6 +97,23 @@ class PushSendJobTest {
     }
 
     @Test
+    void 모르는_종류나_대상의_알림은_SKIPPED로_끝내고_나머지는_보낸다() {
+        Member me = member("ExponentPushToken[a]");
+        for (int i = 0; i < 3; i++) {
+            notify(me.id(), new Fixtures(jdbc, tx).club("크루" + i, me.id()));
+        }
+        List<Long> ids = jdbc.queryForList("SELECT id FROM notifications ORDER BY id", Long.class);
+        jdbc.update("UPDATE notifications SET type = 'FROM_NEWER_SERVER' WHERE id = ?", ids.get(0));
+        jdbc.update("UPDATE notifications SET target_type = 'NEW_TARGET' WHERE id = ?", ids.get(1));
+
+        assertThat(job.sendOnce()).isEqualTo(3);
+
+        assertThat(pushStatus()).containsExactly("SKIPPED", "SKIPPED", "SENT");
+        assertThat(sender.calls).singleElement().satisfies(call -> assertThat(call).hasSize(1));
+        assertThat(job.sendOnce()).isZero();
+    }
+
+    @Test
     void 로그아웃한_세션의_기기로는_보내지_않는다() {
         Member me = member("ExponentPushToken[out]");
         jdbc.update("UPDATE login_sessions SET revoked_at = now(), revoke_reason = 'LOGOUT'");

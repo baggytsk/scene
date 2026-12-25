@@ -75,7 +75,7 @@ export function useEventList(from: string, filter: EventFilter, enabled: boolean
   });
 }
 
-/** 아직 안 끝난 행사에서 제목 · 장소 · 주최 동아리로 찾기 */
+/** 아직 안 끝난 행사에서 제목 · 장소 · 주최나 장르 · 형태 · 지역 이름으로 찾기 */
 export function useEventSearch(q: string) {
   return useQuery({
     queryKey: eventKeys.search(q),

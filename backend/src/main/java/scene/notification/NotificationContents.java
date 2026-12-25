@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -23,6 +25,13 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class NotificationContents {
+
+    /**
+     * 이 서버가 아는 알림만 고르는 조건. 서버를 앞 버전으로 되돌리면 모르는 종류가 DB에 남아 있을 수 있다.
+     * 읽다가 실패하면 모든 푸시와 그 회원의 알림함이 멈추므로 모르는 것은 건너뛴다
+     */
+    static final String KNOWN = "(type IN (" + names(NotificationType.values()) + ") AND target_type IN ("
+            + names(NotificationTarget.Kind.values()) + "))";
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("M/d");
@@ -577,5 +586,9 @@ public class NotificationContents {
     }
 
     private record PostRow(UUID publicId, long clubId, String title, boolean deleted, ClubRow club) {
+    }
+
+    private static String names(Enum<?>[] values) {
+        return Stream.of(values).map(v -> "'" + v.name() + "'").collect(Collectors.joining(", "));
     }
 }
