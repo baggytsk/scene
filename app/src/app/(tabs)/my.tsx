@@ -87,6 +87,9 @@ export default function My() {
               <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
               <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
               <InfoRow label="서비스 공지 쓰기" onPress={() => router.push('/admin/notices/new')} />
+              <InfoRow label="동아리 소유자 바꾸기" onPress={() => router.push('/admin/owner-recovery')} />
+              <InfoRow label="서비스 관리자" onPress={() => router.push('/admin/admins')} />
+              <InfoRow label="서비스 지표" onPress={() => router.push('/admin/metrics')} />
               {isWeb ? <InfoRow label="행사 일괄 등록" onPress={() => router.push('/admin/import')} /> : null}
             </MenuCard>
           </View>

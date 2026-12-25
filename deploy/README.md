@@ -82,6 +82,24 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 1. `DELETE FROM notifications WHERE type = 'ITEM_OVERDUE';`
 2. `deploy/deploy.sh --tag <태그>`
 
+**소유권 복구가 없는 서버(통합 검색 `8a4c371`까지)로 되돌릴 때**: 통합 검색 서버는 모르는 알림을 건너뛰므로 그대로 되돌린다. 그보다 앞선 서버로 가면 소유자 변경 알림을 먼저 지운다. 되돌린 동안의 행사 조회 수는 쌓이지 않는다. 지표 화면은 빈 날을 알려 주지 않으므로 되돌린 날짜를 적어 둔다.
+
+1. 받은 사람을 남긴다: `SELECT user_id, target_id, created_at FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
+2. `DELETE FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
+3. `deploy/deploy.sh --tag <태그>`
+
+## 시험 계정 · 서비스 관리자
+
+**시험 계정은 지표에서 뺀다.** 화면은 없고 서버의 DB에서 한 명씩 켠다. 지난 숫자에서도 빠진다(저장한 활동 회원만 그대로).
+
+1. 맞는 사람인지 본다: `SELECT id, nickname, status, created_at FROM users WHERE nickname = '<닉네임>';`
+2. 켠다 (한 줄이 바뀌어야 한다): `UPDATE users SET is_test = true WHERE id = <번호>;`
+3. 지금 목록: `SELECT id, nickname FROM users WHERE is_test ORDER BY id;`
+
+**서비스 관리자**는 프로필의 '서비스 관리자' 화면에서 더하고 뺀다. 활동 중인 관리자가 한 명도 없을 때만(모두 탈퇴) DB에서 넣는다. 위 1로 번호를 확인한 뒤 `INSERT INTO service_admins (user_id) VALUES (<번호>);`
+
+소유자를 바꾼 기록과 이유: `SELECT * FROM admin_actions ORDER BY id DESC LIMIT 20;`
+
 ## 백업 · 복원
 
 - Lightsail 자동 스냅샷(매일, 7개) + 매일 덤프(S3 `backups/`, 14일). 잃을 수 있는 최대 = 하루.

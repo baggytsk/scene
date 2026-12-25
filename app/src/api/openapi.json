@@ -9,6 +9,146 @@
     "description" : "Generated server url"
   } ],
   "paths" : {
+    "/admin/admins" : {
+      "get" : {
+        "operationId" : "listAdmins",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceAdminList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-admin-controller" ]
+      },
+      "post" : {
+        "operationId" : "grantAdmin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ServiceAdminRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "service-admin-controller" ]
+      }
+    },
+    "/admin/admins/candidate" : {
+      "get" : {
+        "operationId" : "adminCandidate",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "nickname",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceAdminCandidate"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "service-admin-controller" ]
+      }
+    },
+    "/admin/admins/{userId}" : {
+      "delete" : {
+        "operationId" : "revokeAdmin",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "service-admin-controller" ]
+      }
+    },
+    "/admin/clubs/{clubId}/owner-recovery" : {
+      "get" : {
+        "operationId" : "ownerRecovery",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerRecovery"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "owner-recovery-controller" ]
+      },
+      "post" : {
+        "operationId" : "recoverOwner",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OwnerRecoveryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "owner-recovery-controller" ]
+      }
+    },
     "/admin/events/import/check" : {
       "post" : {
         "operationId" : "check",
@@ -175,6 +315,33 @@
           }
         },
         "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/metrics" : {
+      "get" : {
+        "operationId" : "weeklyMetrics",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "week",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WeeklyReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "metrics-controller" ]
       }
     },
     "/admin/notices" : {
@@ -3831,6 +3998,33 @@
         "tags" : [ "event-comment-controller" ]
       }
     },
+    "/events/{eventId}/link-opens" : {
+      "post" : {
+        "operationId" : "eventLinkOpened",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "User-Agent",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "metrics-controller" ]
+      }
+    },
     "/events/{eventId}/scrap" : {
       "delete" : {
         "operationId" : "unscrap",
@@ -3867,6 +4061,33 @@
           }
         },
         "tags" : [ "event-comment-controller" ]
+      }
+    },
+    "/events/{eventId}/views" : {
+      "post" : {
+        "operationId" : "eventViewed",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "User-Agent",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "metrics-controller" ]
       }
     },
     "/me" : {
@@ -7005,7 +7226,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "ITEM_OVERDUE", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
+            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_CHANGED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "ITEM_OVERDUE", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -7072,6 +7293,50 @@
           }
         },
         "required" : [ "upTo" ]
+      },
+      "OwnerRecovery" : {
+        "type" : "object",
+        "properties" : {
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecoveryCandidate"
+            }
+          },
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clubName" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/RecoveryOwner"
+          },
+          "staffOnly" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "candidates", "clubId", "clubName", "owner", "staffOnly" ]
+      },
+      "OwnerRecoveryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentOwnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "newOwnerId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "currentOwnerId", "newOwnerId", "reason" ]
       },
       "OwnerRequest" : {
         "type" : "object",
@@ -7521,6 +7786,43 @@
           }
         },
         "required" : [ "realName" ]
+      },
+      "RecoveryCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string"
+          },
+          "roleName" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nickname", "roleName", "userId" ]
+      },
+      "RecoveryOwner" : {
+        "type" : "object",
+        "properties" : {
+          "lastSeen" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "WITHDRAWAL_PENDING", "WITHDRAWN", "SUSPENDED" ]
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nickname", "status", "userId" ]
       },
       "RecurrenceUpdateRequest" : {
         "type" : "object",
@@ -8497,6 +8799,77 @@
         },
         "required" : [ "name", "schoolId" ]
       },
+      "ServiceAdminCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "clubs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "serviceAdmin" : {
+            "type" : "boolean"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "clubs", "joinedAt", "nickname", "serviceAdmin", "userId" ]
+      },
+      "ServiceAdminItem" : {
+        "type" : "object",
+        "properties" : {
+          "grantedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grantedBy" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "grantedAt", "nickname", "userId" ]
+      },
+      "ServiceAdminList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceAdminItem"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ServiceAdminRequest" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "userId" ]
+      },
       "ServiceNotice" : {
         "type" : "object",
         "properties" : {
@@ -9115,6 +9488,87 @@
           }
         },
         "required" : [ "days" ]
+      },
+      "WeeklyNumbers" : {
+        "type" : "object",
+        "properties" : {
+          "activeClubs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "activeMembers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "applications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "collectedEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "comparableViews" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "crossSchoolViews" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hostedEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "linkOpens" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newMembers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reservations" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "views" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "activeClubs", "applications", "collectedEvents", "hostedEvents", "newMembers", "reservations" ]
+      },
+      "WeeklyReport" : {
+        "type" : "object",
+        "properties" : {
+          "finished" : {
+            "type" : "boolean"
+          },
+          "firstWeek" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "numbers" : {
+            "$ref" : "#/components/schemas/WeeklyNumbers"
+          },
+          "previous" : {
+            "$ref" : "#/components/schemas/WeeklyNumbers"
+          },
+          "totalClubs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalMembers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "week" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "finished", "firstWeek", "numbers", "totalClubs", "totalMembers", "week" ]
       },
       "WithdrawalClub" : {
         "type" : "object",

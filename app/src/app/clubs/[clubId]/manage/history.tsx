@@ -33,11 +33,17 @@ const KINDS = [
 
 const when = (iso: string) => label(iso);
 
+/** 처리한 사람이 비어 있는 소유자 이전은 서비스 관리자가 바꾼 것 */
+function handler(r: MemberRecord): string {
+  if (!r.actor) return r.action === 'OWNER_TRANSFERRED' ? '처리 SCENE 운영팀' : '';
+  return r.actor.userId === r.user.userId ? '' : `처리 ${r.actor.nickname ?? '(탈퇴한 회원)'}`;
+}
+
 function memberLine(r: MemberRecord) {
   const role = r.fromRole && r.toRole ? ` ${r.fromRole.name} → ${r.toRole.name}` : r.toRole ? `, ${r.toRole.name}` : '';
   return {
     title: `${r.user.nickname ?? '(탈퇴한 회원)'}, ${MEMBER_ACTIONS[r.action]}${role}`,
-    sub: [when(r.createdAt), r.actor && r.actor.userId !== r.user.userId ? `처리 ${r.actor.nickname ?? '(탈퇴한 회원)'}` : '', r.reason ?? '']
+    sub: [when(r.createdAt), handler(r), r.reason ?? '']
       .filter(Boolean)
       .join(', '),
   };

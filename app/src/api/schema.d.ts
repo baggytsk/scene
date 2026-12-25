@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/admin/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdmins"];
+        put?: never;
+        post: operations["grantAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/admins/candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminCandidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/admins/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeAdmin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/clubs/{clubId}/owner-recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ownerRecovery"];
+        put?: never;
+        post: operations["recoverOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/events/import/check": {
         parameters: {
             query?: never;
@@ -111,6 +175,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["weeklyMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1396,6 +1476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events/{eventId}/link-opens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["eventLinkOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events/{eventId}/scrap": {
         parameters: {
             query?: never;
@@ -1407,6 +1503,22 @@ export interface paths {
         put: operations["scrap"];
         post?: never;
         delete: operations["unscrap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["eventViewed"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2629,7 +2741,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_CHANGED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -2656,6 +2768,21 @@ export interface components {
         NotificationReadRequest: {
             /** Format: uuid */
             upTo: string;
+        };
+        OwnerRecovery: {
+            candidates: components["schemas"]["RecoveryCandidate"][];
+            /** Format: uuid */
+            clubId: string;
+            clubName: string;
+            owner: components["schemas"]["RecoveryOwner"];
+            staffOnly: boolean;
+        };
+        OwnerRecoveryRequest: {
+            /** Format: uuid */
+            currentOwnerId: string;
+            /** Format: uuid */
+            newOwnerId: string;
+            reason: string;
         };
         OwnerRequest: {
             /** Format: uuid */
@@ -2819,6 +2946,21 @@ export interface components {
         };
         RealNameRequest: {
             realName: string;
+        };
+        RecoveryCandidate: {
+            nickname: string;
+            roleName: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        RecoveryOwner: {
+            /** Format: date */
+            lastSeen?: string;
+            nickname: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
+            /** Format: uuid */
+            userId: string;
         };
         RecurrenceUpdateRequest: {
             /** Format: int32 */
@@ -3169,6 +3311,31 @@ export interface components {
             /** Format: uuid */
             schoolId: string;
         };
+        ServiceAdminCandidate: {
+            clubs: string[];
+            /** Format: date-time */
+            joinedAt: string;
+            nickname: string;
+            photoUrl?: string;
+            serviceAdmin: boolean;
+            /** Format: uuid */
+            userId: string;
+        };
+        ServiceAdminItem: {
+            /** Format: date-time */
+            grantedAt: string;
+            grantedBy?: string;
+            nickname: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        ServiceAdminList: {
+            items: components["schemas"]["ServiceAdminItem"][];
+        };
+        ServiceAdminRequest: {
+            /** Format: uuid */
+            userId: string;
+        };
         ServiceNotice: {
             body: string;
             /** Format: date-time */
@@ -3374,6 +3541,43 @@ export interface components {
             /** Format: date */
             until?: string;
         };
+        WeeklyNumbers: {
+            /** Format: int32 */
+            activeClubs: number;
+            /** Format: int32 */
+            activeMembers?: number;
+            /** Format: int32 */
+            applications: number;
+            /** Format: int32 */
+            collectedEvents: number;
+            /** Format: int32 */
+            comparableViews?: number;
+            /** Format: int32 */
+            crossSchoolViews?: number;
+            /** Format: int32 */
+            hostedEvents: number;
+            /** Format: int32 */
+            linkOpens?: number;
+            /** Format: int32 */
+            newMembers: number;
+            /** Format: int32 */
+            reservations: number;
+            /** Format: int32 */
+            views?: number;
+        };
+        WeeklyReport: {
+            finished: boolean;
+            /** Format: date */
+            firstWeek: string;
+            numbers: components["schemas"]["WeeklyNumbers"];
+            previous?: components["schemas"]["WeeklyNumbers"];
+            /** Format: int32 */
+            totalClubs: number;
+            /** Format: int32 */
+            totalMembers: number;
+            /** Format: date */
+            week: string;
+        };
         WithdrawalClub: {
             /** Format: uuid */
             clubId: string;
@@ -3417,6 +3621,136 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAdminList"];
+                };
+            };
+        };
+    };
+    grantAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAdminRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminCandidate: {
+        parameters: {
+            query: {
+                nickname: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAdminCandidate"];
+                };
+            };
+        };
+    };
+    revokeAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ownerRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerRecovery"];
+                };
+            };
+        };
+    };
+    recoverOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerRecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     check: {
         parameters: {
             query?: never;
@@ -3570,6 +3904,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    weeklyMetrics: {
+        parameters: {
+            query?: {
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReport"];
+                };
             };
         };
     };
@@ -6237,6 +6593,28 @@ export interface operations {
             };
         };
     };
+    eventLinkOpened: {
+        parameters: {
+            query?: never;
+            header?: {
+                "User-Agent"?: string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     scrap: {
         parameters: {
             query?: never;
@@ -6270,6 +6648,28 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    eventViewed: {
+        parameters: {
+            query?: never;
+            header?: {
+                "User-Agent"?: string;
+            };
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

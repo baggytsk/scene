@@ -6,6 +6,7 @@ import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useScrapEvent, type EventDetail } from '../event/api';
 import { isInstagram, kindsLabel, manageStatus } from '../event/codes';
+import { countLinkOpen, useCountView } from '../event/count';
 import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, fieldsOf } from '../event/detail';
 import { applyLinks, applyNote, cancelNote, closingOf, originOf } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
@@ -25,6 +26,7 @@ export default function EventScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const me = useMe();
   const event = useEvent(eventId);
+  useCountView(eventId, event.data?.status === 'PUBLISHED' || event.data?.status === 'CANCELED');
   // /events/…/comments로 왔으면 댓글까지 내려간다
   const [toComments] = useState(usePathname().endsWith('/comments'));
   const [rejecting, setRejecting] = useState(false);
@@ -347,7 +349,7 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
         {text}
       </button>
     ) : (
-      <Out key={l.label + l.url} className={className} href={l.url}>
+      <Out key={l.label + l.url} className={className} href={l.url} onClick={() => countLinkOpen(e.eventId)}>
         {text}
       </Out>
     );
@@ -379,7 +381,14 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
           <button className="secondary" type="button" onClick={() => setLeaving(undefined)}>
             돌아가기
           </button>
-          <Out className="primary" href={leaving} onClick={() => setLeaving(undefined)}>
+          <Out
+            className="primary"
+            href={leaving}
+            onClick={() => {
+              countLinkOpen(e.eventId);
+              setLeaving(undefined);
+            }}
+          >
             이동하기
           </Out>
         </Dialog>
