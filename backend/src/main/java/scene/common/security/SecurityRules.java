@@ -114,6 +114,15 @@ public final class SecurityRules {
                         "/clubs/{clubId}/resources/{resourceId}/blocks/{reservationId}",
                         "/clubs/{clubId}/reservations/{reservationId}/participants/me")
                         .hasAuthority(SceneAuthorities.ACTIVE)
+                // 물품 예약: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
+                .requestMatchers(GET, "/clubs/{clubId}/items", "/clubs/{clubId}/items/{itemId}",
+                        "/clubs/{clubId}/item-reservations", "/clubs/{clubId}/item-reservations/{reservationId}")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(POST, "/clubs/{clubId}/items", "/clubs/{clubId}/items/{itemId}/reservations",
+                        "/clubs/{clubId}/item-reservations/{reservationId}/return")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/items/{itemId}").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(DELETE, "/clubs/{clubId}/items/{itemId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 정기 예약: 활동 회원 + 메서드의 예약 승인 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/recurring-reservations").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/recurring-reservations").hasAuthority(SceneAuthorities.ACTIVE)

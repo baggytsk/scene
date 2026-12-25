@@ -91,7 +91,10 @@ public class WithdrawalService {
         int reservations = jdbc.sql("""
                         SELECT count(*) FROM reservations
                         WHERE owner_user_id = :user AND kind = 'RESERVATION' AND recurrence_id IS NULL
-                          AND status IN ('PENDING', 'CONFIRMED') AND starts_at > :now
+                          AND status IN ('PENDING', 'CONFIRMED')
+                          -- 물품 대기는 시작일이 끝날 때까지 살아 있다
+                          AND (starts_at > :now OR (status = 'PENDING' AND starts_at > CAST(:now AS timestamptz) - interval '1 day'
+                               AND resource_id IN (SELECT id FROM resources WHERE kind = 'ITEM')))
                         """)
                 .param("user", userId)
                 .param("now", at)

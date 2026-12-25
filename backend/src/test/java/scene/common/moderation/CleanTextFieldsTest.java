@@ -19,7 +19,7 @@ class CleanTextFieldsTest {
     private static final Set<String> LIMITED_READERS = Set.of(
             "SignupRequest.realName", "RealNameRequest.realName", "ApplyRequest.realName", "ApplyRequest.reason",
             "RejectRequest.reason", "ReviewRejectRequest.reason", "ReportRequest.detail",
-            "ReservationRequest.memo", "BlockRequest.memo", "ReturnRequest.message",
+            "ReservationRequest.memo", "ItemReservationRequest.memo", "BlockRequest.memo", "ReturnRequest.message",
             "EventApplyRequest.realName", "EventApplyRequest.contact", "EventApplyRequest.affiliation",
             "EventApplyRequest.depositorName",
             "BankAccountRequest.bankName", "BankAccountRequest.accountNumber", "BankAccountRequest.accountHolder");

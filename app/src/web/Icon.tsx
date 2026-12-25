@@ -25,6 +25,7 @@ import Lock from 'lucide-react/icons/lock';
 import MapPin from 'lucide-react/icons/map-pin';
 import Megaphone from 'lucide-react/icons/megaphone';
 import MessageSquare from 'lucide-react/icons/message-square';
+import Package from 'lucide-react/icons/package';
 import Plus from 'lucide-react/icons/plus';
 import Search from 'lucide-react/icons/search';
 import Send from 'lucide-react/icons/send';
@@ -75,6 +76,7 @@ const APP: Record<IconName, LucideIcon> = {
   scrapOn: Bookmark,
   landmark: Landmark,
   list: List,
+  item: Package,
 };
 
 /** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */

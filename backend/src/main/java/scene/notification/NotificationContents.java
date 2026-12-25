@@ -60,6 +60,8 @@ public class NotificationContents {
             CLUB_APPLICATIONS,
             /** 그 예약 */
             RESERVATION,
+            /** 그 물품 예약 */
+            ITEM_RESERVATION,
             /** 예약 승인 대기 목록 */
             RESERVATION_REQUESTS,
             /** 그 정기 예약 */
@@ -142,6 +144,9 @@ public class NotificationContents {
         if (r == null) {
             return new Content(SERVICE_TITLE, "삭제된 예약이에요", null, null);
         }
+        if (r.item()) {
+            return itemReservation(source, r);
+        }
         String at = r.resourceName() + " " + when(r.startsAt());
         String body = switch (source.type()) {
             case RESERVATION_REQUESTED -> at + " 예약 신청이 들어왔어요";
@@ -162,6 +167,27 @@ public class NotificationContents {
                 ? NotificationLink.Kind.RESERVATION_REQUESTS : NotificationLink.Kind.RESERVATION;
         return new Content(r.club().name(), body, r.club().ref(),
                 new NotificationLink(kind, r.club().publicId(), r.publicId(), null, null, null));
+    }
+
+    /** 물품은 날짜로 빌린다. 끝은 반납일 다음 날 0시라 하루를 뺀다 */
+    private static Content itemReservation(Source source, ReservationRow r) {
+        String at = r.resourceName() + " " + DATE.format(r.startsAt().atZone(SEOUL));
+        String due = DATE.format(r.endsAt().atZone(SEOUL).minusDays(1));
+        String body = switch (source.type()) {
+            case RESERVATION_REQUESTED -> at + " 대여 신청이 들어왔어요";
+            case RESERVATION_AUTO_CONFIRMED -> at + " 대여 예약이 잡혔어요";
+            case RESERVATION_CONFIRMED -> at + " 대여 예약이 확정됐어요";
+            case RESERVATION_REJECTED -> at + " 대여 신청이 거절됐어요";
+            case RESERVATION_CANCELED -> at + " 대여 예약이 취소됐어요";
+            case RESERVATION_ENDING -> r.resourceName() + " 반납일은 " + due + "이에요. 돌려준 뒤 반납하기를 눌러 주세요";
+            case ITEM_OVERDUE -> "아직 반납되지 않았어요: " + r.resourceName() + " (반납일 " + due + ")";
+            default -> throw unexpected(source);
+        };
+        if (r.club().deleted()) {
+            return new Content(SERVICE_TITLE, body, null, null);
+        }
+        return new Content(r.club().name(), body, r.club().ref(), new NotificationLink(
+                NotificationLink.Kind.ITEM_RESERVATION, r.club().publicId(), r.publicId(), null, null, null));
     }
 
     private static Content recurrence(Source source, @Nullable RecurrenceRow r) {
@@ -363,7 +389,8 @@ public class NotificationContents {
         Map<Long, ReservationRow> result = new HashMap<>();
         if (!ids.isEmpty()) {
             jdbc.sql("""
-                            SELECT r.id, r.public_id, r.starts_at, res.name AS resource_name, res.return_record_enabled,
+                            SELECT r.id, r.public_id, r.starts_at, r.ends_at, res.name AS resource_name,
+                                   res.kind = 'ITEM' AS item, res.return_record_enabled,
                                    c.public_id AS club_public_id, c.name AS club_name, c.deleted_at IS NOT NULL AS deleted
                             FROM reservations r
                             JOIN resources res ON res.id = r.resource_id
@@ -373,7 +400,8 @@ public class NotificationContents {
                     .param("ids", ids)
                     .query((rs, n) -> result.put(rs.getLong("id"), new ReservationRow(
                             rs.getObject("public_id", UUID.class), rs.getString("resource_name"),
-                            rs.getTimestamp("starts_at").toInstant(), rs.getBoolean("return_record_enabled"),
+                            rs.getTimestamp("starts_at").toInstant(), rs.getTimestamp("ends_at").toInstant(),
+                            rs.getBoolean("item"), rs.getBoolean("return_record_enabled"),
                             new ClubRow(rs.getObject("club_public_id", UUID.class), rs.getString("club_name"),
                                     rs.getBoolean("deleted")))))
                     .list();
@@ -534,8 +562,8 @@ public class NotificationContents {
         }
     }
 
-    private record ReservationRow(UUID publicId, String resourceName, Instant startsAt, boolean returnRecord,
-            ClubRow club) {
+    private record ReservationRow(UUID publicId, String resourceName, Instant startsAt, Instant endsAt, boolean item,
+            boolean returnRecord, ClubRow club) {
     }
 
     private record RecurrenceRow(UUID publicId, String name, ClubRow club) {

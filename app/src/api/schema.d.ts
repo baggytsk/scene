@@ -532,6 +532,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/item-reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listItemReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/item-reservations/{reservationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["itemReservation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/item-reservations/{reservationId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["returnItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listItems"];
+        put?: never;
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["item"];
+        put: operations["updateItem"];
+        post?: never;
+        delete: operations["deleteItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/items/{itemId}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reserveItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/join-settings": {
         parameters: {
             query?: never;
@@ -1924,6 +2020,12 @@ export interface components {
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
+        CurrentLoan: {
+            borrower: components["schemas"]["ReservationOwner"];
+            overdue: boolean;
+            /** Format: date */
+            returnsOn: string;
+        };
         EventApplicant: {
             affiliation?: string;
             answers: {
@@ -2245,6 +2347,59 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        ItemDetail: {
+            item: components["schemas"]["ItemView"];
+            reservations: components["schemas"]["ItemReservationView"][];
+        };
+        ItemList: {
+            items: components["schemas"]["ItemView"][];
+            mine: components["schemas"]["ItemReservationView"][];
+        };
+        ItemRequest: {
+            /** @enum {string} */
+            approvalMode: "APPROVAL" | "AUTO";
+            name: string;
+            notice?: string;
+        };
+        ItemReservationList: {
+            items: components["schemas"]["ItemReservationView"][];
+        };
+        ItemReservationRequest: {
+            memo?: string;
+            /** Format: date */
+            returnsOn: string;
+            /** Format: date */
+            startsOn: string;
+        };
+        ItemReservationView: {
+            borrower?: components["schemas"]["ReservationOwner"];
+            /** @enum {string} */
+            endReason?: "REJECTED_BY_APPROVER" | "OVERLAPPED" | "EXPIRED" | "CANCELED_BY_OWNER" | "CANCELED_BY_APPROVER" | "BLOCKED" | "RESOURCE_DELETED" | "MEMBER_LEFT" | "CLUB_DELETED" | "RECURRENCE_CHANGED";
+            /** Format: uuid */
+            itemId: string;
+            itemName: string;
+            memo?: string;
+            mine: boolean;
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: date-time */
+            returnedAt?: string;
+            /** Format: date */
+            returnsOn: string;
+            /** Format: date */
+            startsOn: string;
+            /** @enum {string} */
+            state: "PENDING" | "RESERVED" | "OUT" | "OVERDUE" | "RETURNED" | "REJECTED" | "CANCELED";
+        };
+        ItemView: {
+            /** @enum {string} */
+            approvalMode: "APPROVAL" | "AUTO";
+            current?: components["schemas"]["CurrentLoan"];
+            /** Format: uuid */
+            itemId: string;
+            name: string;
+            notice?: string;
+        };
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
         };
@@ -2474,7 +2629,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -2482,7 +2637,7 @@ export interface components {
             /** Format: uuid */
             eventId?: string;
             /** @enum {string} */
-            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "SERVICE_NOTICE" | "TERMS" | "NOTIFICATIONS";
+            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "ITEM_RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "SERVICE_NOTICE" | "TERMS" | "NOTIFICATIONS";
             /** Format: uuid */
             noticeId?: string;
             /** Format: uuid */
@@ -2827,7 +2982,7 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */
-            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED";
+            status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED" | "RETURNED";
         };
         ResourceList: {
             items: components["schemas"]["ResourceView"][];
@@ -4120,6 +4275,216 @@ export interface operations {
             };
         };
     };
+    listItemReservations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReservationList"];
+                };
+            };
+        };
+    };
+    itemReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReservationView"];
+                };
+            };
+        };
+    };
+    returnItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReservationView"];
+                };
+            };
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemList"];
+                };
+            };
+        };
+    };
+    createItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    updateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reserveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReservationView"];
+                };
+            };
+        };
+    };
     joinSettings: {
         parameters: {
             query?: never;
@@ -4756,7 +5121,7 @@ export interface operations {
     listReservations: {
         parameters: {
             query: {
-                status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED";
+                status: "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELED" | "RETURNED";
             };
             header?: never;
             path: {

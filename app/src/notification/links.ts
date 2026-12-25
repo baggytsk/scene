@@ -46,6 +46,8 @@ export function hrefOf(target: Target | null | undefined): Href {
       return target.reservationId
         ? `/clubs/${target.clubId}/reservations/${target.reservationId}`
         : `/clubs/${target.clubId}/reservations`;
+    case 'ITEM_RESERVATION':
+      return target.reservationId ? `/clubs/${target.clubId}/items/loans/${target.reservationId}` : `/clubs/${target.clubId}/items`;
     case 'RESERVATION_REQUESTS':
       return `/clubs/${target.clubId}/reservations/requests`;
     // 정기 예약 담당자는 승인 권한이 없을 수 있어(목록은 권한자 전용) 예약 홈

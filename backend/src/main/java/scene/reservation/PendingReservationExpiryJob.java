@@ -14,7 +14,7 @@ import scene.common.batch.BatchRuns;
 import scene.notification.NotificationType;
 
 /**
- * 시작이 지난 승인 대기를 거절(시작 지남)한다. 화면 · 처리 API는 읽을 때 이미 시작 지난 대기를 끝난 것으로 보고,
+ * 시작이 지난 승인 대기를 거절(시작 지남)한다. 물품은 시작일이 끝난 뒤에. 화면 · 처리 API는 읽을 때 이미 시작 지난 대기를 끝난 것으로 보고,
  * 이 작업은 상태를 맞추고 담당자 · 함께하는 사람에게 알린다. 다시 돌려도 결과가 같다.
  */
 @Component
@@ -62,13 +62,16 @@ class PendingReservationExpiryJob {
         Instant now = clock.instant();
         List<Row> rows = jdbc.sql("""
                         SELECT r.id, r.owner_user_id, r.starts_at, c.deleted_at IS NULL AS alive
-                        FROM reservations r JOIN clubs c ON c.id = r.club_id
-                        WHERE r.status = 'PENDING' AND r.starts_at <= :now
+                        FROM reservations r JOIN clubs c ON c.id = r.club_id JOIN resources s ON s.id = r.resource_id
+                        WHERE r.status = 'PENDING'
+                          AND r.starts_at <= CASE s.kind WHEN 'ITEM' THEN CAST(:itemOpenAfter AS timestamptz)
+                                                         ELSE CAST(:now AS timestamptz) END
                         ORDER BY r.id
                         LIMIT :limit
                         FOR UPDATE OF r SKIP LOCKED
                         """)
                 .param("now", Timestamp.from(now))
+                .param("itemOpenAfter", Timestamp.from(ResourceKind.ITEM.openAfter(now)))
                 .param("limit", CHUNK)
                 .query((rs, n) -> new Row(rs.getLong("id"), rs.getLong("owner_user_id"),
                         rs.getTimestamp("starts_at").toInstant(), rs.getBoolean("alive")))

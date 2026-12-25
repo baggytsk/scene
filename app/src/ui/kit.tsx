@@ -87,6 +87,7 @@ const ICONS = {
   explore: 'compass',
   scrap: 'bookmark',
   list: 'list',
+  item: 'package',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */

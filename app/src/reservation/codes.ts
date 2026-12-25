@@ -9,6 +9,7 @@ export const STATUSES: Record<ReservationStatus, string> = {
   CONFIRMED: '확정',
   REJECTED: '거절됨',
   CANCELED: '취소됨',
+  RETURNED: '반납함',
 };
 
 /** 거절 · 취소 이유 */

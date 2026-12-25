@@ -73,7 +73,9 @@ public enum ErrorCode {
 
     // 연습 공간 · 예약
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "공간을 찾을 수 없습니다."),
-    RESOURCE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 공간이 있습니다."),
+    RESOURCE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 공간이나 물품이 있습니다."),
+    ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "물품을 찾을 수 없습니다."),
+    ITEM_NOT_RETURNED(HttpStatus.CONFLICT, "아직 반납되지 않은 물품은 지울 수 없습니다. 반납 처리한 뒤 다시 시도해 주세요."),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     RESERVATION_CONFLICT(HttpStatus.CONFLICT, "이미 확정된 예약과 시간이 겹칩니다."),
     RESERVATION_DUPLICATE_PENDING(HttpStatus.CONFLICT, "같은 시간에 이미 승인을 기다리는 예약이 있습니다."),

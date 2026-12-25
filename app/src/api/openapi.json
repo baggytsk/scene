@@ -1152,6 +1152,300 @@
         "tags" : [ "club-role-controller" ]
       }
     },
+    "/clubs/{clubId}/item-reservations" : {
+      "get" : {
+        "operationId" : "listItemReservations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemReservationList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
+    "/clubs/{clubId}/item-reservations/{reservationId}" : {
+      "get" : {
+        "operationId" : "itemReservation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
+    "/clubs/{clubId}/item-reservations/{reservationId}/return" : {
+      "post" : {
+        "operationId" : "returnItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
+    "/clubs/{clubId}/items" : {
+      "get" : {
+        "operationId" : "listItems",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      },
+      "post" : {
+        "operationId" : "createItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
+    "/clubs/{clubId}/items/{itemId}" : {
+      "delete" : {
+        "operationId" : "deleteItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      },
+      "get" : {
+        "operationId" : "item",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
+    "/clubs/{clubId}/items/{itemId}/reservations" : {
+      "post" : {
+        "operationId" : "reserveItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemReservationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemReservationView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
     "/clubs/{clubId}/join-settings" : {
       "put" : {
         "operationId" : "joinSettings",
@@ -2065,7 +2359,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED" ]
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED", "RETURNED" ]
           }
         } ],
         "responses" : {
@@ -4968,6 +5262,22 @@
         },
         "required" : [ "name", "region", "type" ]
       },
+      "CurrentLoan" : {
+        "type" : "object",
+        "properties" : {
+          "borrower" : {
+            "$ref" : "#/components/schemas/ReservationOwner"
+          },
+          "overdue" : {
+            "type" : "boolean"
+          },
+          "returnsOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "borrower", "overdue", "returnsOn" ]
+      },
       "EventApplicant" : {
         "type" : "object",
         "properties" : {
@@ -5912,6 +6222,158 @@
         },
         "required" : [ "event", "importId" ]
       },
+      "ItemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/ItemView"
+          },
+          "reservations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemReservationView"
+            }
+          }
+        },
+        "required" : [ "item", "reservations" ]
+      },
+      "ItemList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "mine" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemReservationView"
+            }
+          }
+        },
+        "required" : [ "items", "mine" ]
+      },
+      "ItemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "approvalMode" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          },
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,30}"
+          },
+          "notice" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "approvalMode", "name" ]
+      },
+      "ItemReservationList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemReservationView"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ItemReservationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "memo" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "returnsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "returnsOn", "startsOn" ]
+      },
+      "ItemReservationView" : {
+        "type" : "object",
+        "properties" : {
+          "borrower" : {
+            "$ref" : "#/components/schemas/ReservationOwner"
+          },
+          "endReason" : {
+            "type" : "string",
+            "enum" : [ "REJECTED_BY_APPROVER", "OVERLAPPED", "EXPIRED", "CANCELED_BY_OWNER", "CANCELED_BY_APPROVER", "BLOCKED", "RESOURCE_DELETED", "MEMBER_LEFT", "CLUB_DELETED", "RECURRENCE_CHANGED" ]
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemName" : {
+            "type" : "string"
+          },
+          "memo" : {
+            "type" : "string"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "reservationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "returnedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "returnsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "RESERVED", "OUT", "OVERDUE", "RETURNED", "REJECTED", "CANCELED" ]
+          }
+        },
+        "required" : [ "itemId", "itemName", "mine", "reservationId", "returnsOn", "startsOn", "state" ]
+      },
+      "ItemView" : {
+        "type" : "object",
+        "properties" : {
+          "approvalMode" : {
+            "type" : "string",
+            "enum" : [ "APPROVAL", "AUTO" ]
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/CurrentLoan"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approvalMode", "itemId", "name" ]
+      },
       "ItemsApplicant" : {
         "type" : "object",
         "properties" : {
@@ -6543,7 +7005,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
+            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "ITEM_OVERDUE", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -6561,7 +7023,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "SERVICE_NOTICE", "TERMS", "NOTIFICATIONS" ]
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "ITEM_RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "SERVICE_NOTICE", "TERMS", "NOTIFICATIONS" ]
           },
           "noticeId" : {
             "type" : "string",
@@ -7505,7 +7967,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED" ]
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED", "RETURNED" ]
           }
         },
         "required" : [ "endsAt", "kind", "mine", "participants", "reservationId", "resourceId", "startsAt", "status" ]

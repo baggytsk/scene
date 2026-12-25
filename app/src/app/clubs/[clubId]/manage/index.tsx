@@ -4,6 +4,7 @@ import { messageOf } from '../../../../api/errors';
 import { canManage, useApplicants } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
 import { useManaged } from '../../../../club/manage';
+import { useItems, useLoans } from '../../../../item/api';
 import { usePendingReservations, useReturns } from '../../../../reservation/api';
 import { Finished } from '../../../../ui/blocks';
 import { ErrorText, Header, InfoRow, Loading, Screen, Section } from '../../../../ui/kit';
@@ -17,6 +18,9 @@ export default function Manage() {
   const approver = perms.has('RESERVATION_APPROVE');
   const pending = usePendingReservations(clubId, approver);
   const returns = useReturns(clubId, approver);
+  const items = useItems(clubId, approver).data?.items.length ?? 0;
+  // 승인할 것 + 늦은 것. 잘 쓰고 있는 대여는 할 일이 아니다
+  const loans = (useLoans(clubId, approver && items > 0).data?.items ?? []).filter((l) => l.state !== 'OUT').length;
   const go = (path: string) => () => router.push(`/clubs/${clubId}/manage/${path}`);
 
   if (club.isPending) return <Loading />;
@@ -47,11 +51,13 @@ export default function Manage() {
             <View>
               <Section title="운영" />
               {perms.has('RESOURCE_MANAGE') ? <InfoRow label="연습실, 사용 규칙" onPress={go('spaces')} /> : null}
+              {perms.has('RESOURCE_MANAGE') ? <InfoRow label="물품" onPress={go('items')} /> : null}
               {approver ? (
                 <>
                   <InfoRow label="예약 승인 대기" badge={requests ? String(requests) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} />
                   <InfoRow label="사용 후 기록" badge={written ? String(written) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/returns`)} />
                   <InfoRow label="정기 예약" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring`)} />
+                  {items ? <InfoRow label="물품 대여" badge={loans ? String(loans) : undefined} onPress={go('loans')} /> : null}
                 </>
               ) : null}
               {perms.has('CLUB_MANAGE') ? (

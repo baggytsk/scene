@@ -125,35 +125,8 @@ public class ReservationService {
             }
         }
 
-        if (!store.confirmedOverlaps(resource.id(), input.startsAt(), input.endsAt(), userId).isEmpty()) {
-            throw new SceneException(ErrorCode.RESERVATION_CONFLICT);
-        }
-        boolean confirm = approver || resource.approvalMode() == ApprovalMode.AUTO;
-        if (!confirm && store.ownerHasOverlappingPending(resource.id(), ownerId, input.startsAt(), input.endsAt(),
-                now)) {
-            throw new SceneException(ErrorCode.RESERVATION_DUPLICATE_PENDING);
-        }
-
-        long id = store.insert(club, resource.id(), ReservationKind.RESERVATION,
-                confirm ? ReservationStatus.CONFIRMED : ReservationStatus.PENDING, ownerId, userId,
-                input.startsAt(), input.endsAt(), input.memo(), now);
-        store.addParticipants(club, id, participants);
-
-        if (confirm) {
-            store.notifyOwners(store.rejectOverlappingPending(resource.id(), input.startsAt(), input.endsAt(), id,
-                    userId, now), NotificationType.RESERVATION_REJECTED, userId, now);
-            if (approver) {
-                if (ownerId != userId) {
-                    store.notify(List.of(ownerId), NotificationType.RESERVATION_CONFIRMED, id, ownerId, userId, now);
-                }
-            } else {
-                store.notify(others(store.approvers(club), userId), NotificationType.RESERVATION_AUTO_CONFIRMED, id,
-                        ownerId, userId, now);
-            }
-        } else {
-            store.notify(others(store.approvers(club), userId), NotificationType.RESERVATION_REQUESTED, id, ownerId,
-                    userId, now);
-        }
+        long id = store.place(club, resource, ownerId, participants, userId, approver, input.startsAt(),
+                input.endsAt(), input.memo(), now);
         return store.view(id, userId);
     }
 
@@ -163,7 +136,7 @@ public class ReservationService {
     public ReservationView approve(UUID clubId, long userId, UUID reservationId) {
         Instant now = clock.instant();
         ReservationStore.ClubRow club = store.lockClub(clubId);
-        ReservationStore.ResourceRow resource = store.lockResource(club, store.resourceIdOf(club, reservationId));
+        ReservationStore.ResourceRow resource = store.lockAnyResource(club, store.resourceIdOf(club, reservationId));
         ReservationStore.Row target = pending(club, reservationId, now);
         ReservationView view = target.view();
         if (!store.confirmedOverlaps(resource.id(), view.startsAt(), view.endsAt(), userId).isEmpty()) {
@@ -204,8 +177,9 @@ public class ReservationService {
         if (!own && !store.canApprove(club, userId)) {
             throw new SceneException(ErrorCode.FORBIDDEN);
         }
-        if (view.status() != ReservationStatus.PENDING && view.status() != ReservationStatus.CONFIRMED
-                || !view.startsAt().isAfter(now)) {
+        // 물품은 시작일부터 확정을 취소할 수 없다 (가져간 뒤에는 반납만)
+        boolean upcoming = view.status() == ReservationStatus.CONFIRMED && view.startsAt().isAfter(now);
+        if (!upcoming && !target.openPending(now)) {
             throw new SceneException(ErrorCode.RESERVATION_STATE_CHANGED);
         }
         store.decide(target.id(), ReservationStatus.CANCELED,
@@ -245,10 +219,10 @@ public class ReservationService {
         store.lockActiveMembers(club, Set.of(newOwner));
         ReservationStore.Peek peek = store.peek(club, reservationId);
         ReservationStore.@Nullable ResourceRow resource = peek.status() == ReservationStatus.PENDING
-                ? store.lockResource(club, peek.resourceId()) : null;
+                ? store.lockAnyResource(club, peek.resourceId()) : null;
         ReservationStore.Row target = store.lockReservation(club, reservationId);
         ReservationView view = target.view();
-        if (view.kind() != ReservationKind.RESERVATION) {
+        if (view.kind() != ReservationKind.RESERVATION || target.resourceKind() != ResourceKind.SPACE) {
             throw new SceneException(ErrorCode.RESERVATION_NOT_FOUND);
         }
         if (view.status() != peek.status() || !view.startsAt().isAfter(now)
@@ -259,7 +233,7 @@ public class ReservationService {
             return store.view(target.id(), userId);
         }
         if (resource != null
-                && store.ownerHasOverlappingPending(resource.id(), newOwner, view.startsAt(), view.endsAt(), now)) {
+                && store.ownerHasOverlappingPending(resource, newOwner, view.startsAt(), view.endsAt(), now)) {
             throw new SceneException(ErrorCode.RESERVATION_DUPLICATE_PENDING);
         }
         store.changeOwner(target.id(), newOwner, now);
@@ -270,14 +244,14 @@ public class ReservationService {
 
     /**
      * 예약 한 건 (대기 · 확정 · 거절 · 취소 · 차단). 알림을 눌러 열 때 쓴다.
-     * 공간은 지웠어도 찾는다 ({@code resources.deleted_at} 조건 없음, 다가오는 일정과 다른 점)
+     * 물품 예약은 {@link ItemReservationService#detail}. 공간은 지웠어도 찾는다 ({@code resources.deleted_at} 조건 없음, 다가오는 일정과 다른 점)
      */
     @RequiresClubMember
     @Transactional(readOnly = true)
     public ReservationDetail detail(UUID clubId, long userId, UUID reservationId) {
         ReservationStore.ClubRow club = store.findClub(clubId);
         ReservationStore.Row row = jdbc.sql(ReservationStore.VIEW_SELECT + """
-                         WHERE r.club_id = :club AND r.public_id = :id
+                         WHERE r.club_id = :club AND r.public_id = :id AND s.kind = 'SPACE'
                         """)
                 .param("club", club.id())
                 .param("id", reservationId)
@@ -323,7 +297,7 @@ public class ReservationService {
                                r.ends_at, r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
                                COALESCE(m.nickname, u.nickname) AS owner_nickname,
                                c.public_id AS club_public_id, c.name AS club_name, s.name AS resource_name,
-                               rr.public_id AS recurrence_public_id
+                               rr.public_id AS recurrence_public_id, s.kind AS resource_kind
                         FROM reservations r
                         LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
                         JOIN resources s ON s.id = r.resource_id
@@ -331,7 +305,7 @@ public class ReservationService {
                         JOIN club_memberships me ON me.club_id = r.club_id AND me.user_id = :me AND me.status = 'ACTIVE'
                         LEFT JOIN users u ON u.id = r.owner_user_id
                         LEFT JOIN club_memberships m ON m.club_id = r.club_id AND m.user_id = r.owner_user_id
-                        WHERE r.kind = 'RESERVATION' AND %s
+                        WHERE r.kind = 'RESERVATION' AND s.kind = 'SPACE' AND %s
                         LIMIT :limit
                         """.formatted(where))
                 .param("me", userId)
@@ -355,6 +329,7 @@ public class ReservationService {
         return new ReservationList(store.views(jdbc.sql(ReservationStore.VIEW_SELECT + """
                          WHERE r.club_id = (SELECT id FROM clubs WHERE public_id = :club AND deleted_at IS NULL)
                            AND r.status = 'PENDING' AND r.starts_at > :now AND s.deleted_at IS NULL
+                           AND s.kind = 'SPACE'
                          ORDER BY r.starts_at, r.id
                          LIMIT :limit
                         """)
@@ -418,14 +393,14 @@ public class ReservationService {
         store.decide(target.id(), ReservationStatus.CANCELED, EndReason.CANCELED_BY_APPROVER, userId, now);
     }
 
-    /** 처리할 대기: 일반 예약 · 대기 · 시작 전 (일괄 처리 전에도 시작이 지났으면 끝난 것으로 본다) */
+    /** 처리할 대기 (공간 · 물품): 일반 예약 · 대기 · 마감 전 */
     private ReservationStore.Row pending(ReservationStore.ClubRow club, UUID reservationId, Instant now) {
         ReservationStore.Row target = store.lockReservation(club, reservationId);
         ReservationView view = target.view();
         if (view.kind() != ReservationKind.RESERVATION) {
             throw new SceneException(ErrorCode.RESERVATION_NOT_FOUND);
         }
-        if (view.status() != ReservationStatus.PENDING || !view.startsAt().isAfter(now)) {
+        if (!target.openPending(now)) {
             throw new SceneException(ErrorCode.RESERVATION_STATE_CHANGED);
         }
         return target;
@@ -439,9 +414,5 @@ public class ReservationService {
         if (!startsAt.isAfter(now)) {
             throw new SceneException(ErrorCode.RESERVATION_IN_PAST);
         }
-    }
-
-    private static List<Long> others(List<Long> users, long except) {
-        return users.stream().filter(u -> u != except).toList();
     }
 }

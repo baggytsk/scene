@@ -21,7 +21,7 @@ import scene.notification.NotificationWriter;
 /**
  * 확정 예약 시작 · 종료 10분 전 알림 (FN-6). 받는 사람은 담당자 · 함께하는 사람 중 지금 활동 부원인 회원.
  * 구간이 '지금 이후 10분'이라 서버가 멈췄던 사이의 알림은 나중에 보내지 않고, 중복 방지 키(기준 = 시작 · 종료 시각)로
- * 1분마다 돌아도 한 번만 생긴다. 시작 10분 안쪽에 만든 예약은 시작 알림이 없다.
+ * 1분마다 돌아도 한 번만 생긴다. 물품은 {@link ItemReturnReminderJob}. 시작 10분 안쪽에 만든 예약은 시작 알림이 없다.
  */
 @Component
 class ReservationReminderJob {
@@ -75,6 +75,7 @@ class ReservationReminderJob {
                         SELECT r.id, r.%1$s AS at, p.user_id
                         FROM reservations r
                         JOIN clubs c ON c.id = r.club_id AND c.deleted_at IS NULL
+                        JOIN resources s ON s.id = r.resource_id AND s.kind = 'SPACE'
                         JOIN LATERAL (
                             SELECT r.owner_user_id AS user_id
                             UNION

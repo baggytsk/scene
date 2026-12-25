@@ -1,6 +1,7 @@
 package scene.reservation;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.context.event.EventListener;
@@ -74,11 +75,15 @@ class ReservationCleanup {
                         SET status = 'CANCELED', end_reason = 'MEMBER_LEFT', decided_by_user_id = :actor,
                             decided_at = :now, updated_at = :now
                         WHERE club_id = :club AND owner_user_id = :user AND kind = 'RESERVATION'
-                          AND recurrence_id IS NULL AND status IN ('PENDING', 'CONFIRMED') AND starts_at > :now
+                          AND recurrence_id IS NULL AND status IN ('PENDING', 'CONFIRMED')
+                          AND (starts_at > :now
+                               OR (status = 'PENDING' AND starts_at > :itemOpenAfter
+                                   AND resource_id IN (SELECT id FROM resources WHERE club_id = :club AND kind = 'ITEM')))
                         RETURNING id, owner_user_id, kind
                         """)
                 .param("actor", event.actorId())
                 .param("now", now)
+                .param("itemOpenAfter", Timestamp.from(ResourceKind.ITEM.openAfter(event.at())))
                 .param("club", event.clubId())
                 .param("user", event.userId())
                 .query((rs, n) -> ReservationStore.changed(rs))
@@ -92,6 +97,7 @@ class ReservationCleanup {
                 .param("user", event.userId())
                 .param("now", now)
                 .update();
+        notifyUnreturned(club, event);
         if (canceled.isEmpty() && rules.isEmpty() && moved.isEmpty()) {
             return;
         }
@@ -122,6 +128,27 @@ class ReservationCleanup {
         }
     }
 
+    /** 빌린 채 나간 물품은 그대로 두고 예약 승인 권한자(내보낸 사람도)에게 알린다. 늦은 반납 알림과 같은 키라 한 번만 간다 */
+    private void notifyUnreturned(ReservationStore.ClubRow club, MembershipEnded event) {
+        record Loan(long id, Instant endsAt) {
+        }
+        List<Loan> loans = jdbc.sql("""
+                        SELECT r.id, r.ends_at FROM reservations r
+                        JOIN resources s ON s.id = r.resource_id AND s.kind = 'ITEM'
+                        WHERE r.club_id = :club AND r.owner_user_id = :user AND r.status = 'CONFIRMED'
+                          AND r.starts_at <= :now
+                        """)
+                .param("club", event.clubId())
+                .param("user", event.userId())
+                .param("now", Timestamp.from(event.at()))
+                .query((rs, n) -> new Loan(rs.getLong(1), rs.getTimestamp(2).toInstant()))
+                .list();
+        for (Loan loan : loans) {
+            List<Long> to = store.approvers(club).stream().filter(u -> u != event.userId()).toList();
+            store.notify(to, NotificationType.ITEM_OVERDUE, loan.id(), event.userId(), null, loan.endsAt());
+        }
+    }
+
     /** 정기 예약 · 시작 전 대기 · 확정 · 차단을 모두 취소하고 공간을 지운다 (알림 없음) */
     @EventListener
     void clubDeleted(ClubDeleted event) {
@@ -135,10 +162,14 @@ class ReservationCleanup {
                         UPDATE reservations
                         SET status = 'CANCELED', end_reason = 'CLUB_DELETED', decided_by_user_id = :actor,
                             decided_at = :now, updated_at = :now
-                        WHERE club_id = :club AND status IN ('PENDING', 'CONFIRMED') AND starts_at > :now
+                        WHERE club_id = :club AND status IN ('PENDING', 'CONFIRMED')
+                          AND (starts_at > :now
+                               OR (status = 'PENDING' AND starts_at > :itemOpenAfter
+                                   AND resource_id IN (SELECT id FROM resources WHERE club_id = :club AND kind = 'ITEM')))
                         """)
                 .param("actor", event.actorId())
                 .param("now", now)
+                .param("itemOpenAfter", Timestamp.from(ResourceKind.ITEM.openAfter(event.at())))
                 .param("club", event.clubId())
                 .update();
         jdbc.sql("UPDATE resources SET deleted_at = :now, updated_at = :now WHERE club_id = :club AND deleted_at IS NULL")

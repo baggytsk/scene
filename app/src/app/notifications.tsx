@@ -114,7 +114,7 @@ function iconOf(kind: NotificationItem['type']): IconName {
   if (kind.startsWith('NOTICE_') || kind === 'SERVICE_NOTICE') return 'megaphone';
   if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';
   if (kind === 'REPORT_RECEIVED' || kind === 'CONTENT_REMOVED') return 'alert';
-  return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' ? 'clock' : 'events';
+  return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' || kind === 'ITEM_OVERDUE' ? 'clock' : 'events';
 }
 
 const styles = StyleSheet.create({
