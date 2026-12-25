@@ -196,9 +196,15 @@ public class EventSheetService {
             }
             if (row == null || !used.add(row.number())) {
                 skipped.add(new Skipped(h.title(), SkipReason.NOT_FOUND, h.reason()));
+            } else if (h.reason() != null && row.text(EventSheet.JUDGMENT).equals(EventSheet.WAITING)) {
+                // 같은 화면에서 다시 적을 때: 앞에서 이미 판단 대기로 돌렸다
+                continue;
             } else if (!row.target()) {
                 skipped.add(new Skipped(h.title(), SkipReason.JUDGMENT_CHANGED, h.reason()));
             } else if (h.reason() != null) {
+                if (unusable(row)) {
+                    changes.waiting(row);
+                }
                 if (!changes.failed(row, h.reason())) {
                     skipped.add(new Skipped(h.title(), SkipReason.MEMO_KEPT, h.reason()));
                 }
@@ -212,6 +218,12 @@ public class EventSheetService {
             }
         }
         return new SheetResult(changes.rowCount(), skipped, sheet.write(changes));
+    }
+
+    /** 지금 시트의 내용으로는 넣을 수 없다. 잠깐의 오류로 못 넣은 행사는 아니다 */
+    private boolean unusable(EventSheet.Row row) {
+        EventController.EventBody event = SheetEventConverter.convert(row).event();
+        return event == null || imports.check(List.of(event)).lines().getFirst().state() == EventImportService.ImportState.ERROR;
     }
 
     /** 이름과 날짜가 같은 줄이 하나뿐일 때만 */

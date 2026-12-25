@@ -464,6 +464,36 @@ class EventSheetApiTest {
     }
 
     @Test
+    void 고쳐야_하는_새_행사만_판단_대기로_바뀐다() throws Exception {
+        int planned = add("등록 예정", "지역을 모르는 행사", 3, "a");
+        int tooLong = add("등록 예정", "안내가 긴 행사", 3, "b");
+        int unlucky = add("등록 예정", "잠깐 오류 난 행사", 3, "c");
+        int done = add("등록 완료", "올린 행사", 3, "d");
+        int stale = add("최신화 필요", "다시 볼 행사", 3, "e");
+        for (int row : List.of(planned, done, stale)) {
+            GOOGLE.put(row, EventSheet.AREA, "지역 문의 필요");
+        }
+        GOOGLE.put(tooLong, EventSheet.INFO, "가".repeat(6000));
+        List<Map<String, Object>> handled = List.of(handled("지역을 모르는 행사", 3, null, "지역"), handled("안내가 긴 행사", 3, null, "안내"),
+                handled("잠깐 오류 난 행사", 3, null, "잠시 뒤 다시"), handled("올린 행사", 3, null, "지역"), handled("다시 볼 행사", 3, null, "지역"));
+        results(handled).andExpect(jsonPath("$.written").value(5)).andExpect(jsonPath("$.skipped.length()").value(0));
+        assertThat(GOOGLE.value(planned, JUDGMENT)).isEqualTo("판단 대기");
+        assertThat(GOOGLE.value(planned, MEMO)).isEqualTo("등록 실패: 지역");
+        assertThat(GOOGLE.value(tooLong, JUDGMENT)).isEqualTo("판단 대기");
+        assertThat(GOOGLE.value(unlucky, JUDGMENT)).isEqualTo("등록 예정");
+        assertThat(GOOGLE.value(done, JUDGMENT)).isEqualTo("등록 완료");
+        assertThat(GOOGLE.value(stale, JUDGMENT)).isEqualTo("최신화 필요");
+
+        // 같은 화면에서 다시 적어도 조용하다
+        results(handled).andExpect(jsonPath("$.written").value(0)).andExpect(jsonPath("$.skipped.length()").value(0));
+
+        // 고쳐서 되돌리면 다시 읽는다
+        GOOGLE.put(planned, EventSheet.AREA, "서울 가상구");
+        GOOGLE.put(planned, JUDGMENT, "등록 예정");
+        load().andExpect(jsonPath("$.events[?(@.row == " + planned + ")].event.title").value("지역을 모르는 행사"));
+    }
+
+    @Test
     void 못_넣은_이유는_메모_끝에_한_줄이고_사람이_쓴_글과_식은_그대로다() throws Exception {
         int broken = add("등록 예정", "틀린 행사", 3, "a");
         GOOGLE.put(broken, MEMO, "사람이 쓴 메모\n\n둘째 문단\n등록 실패: 옛 이유");

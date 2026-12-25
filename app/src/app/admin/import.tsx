@@ -337,6 +337,7 @@ function Import() {
       {opened?.rejected.length ? (
         <View style={{ gap: space.sm }}>
           <Section title={`시트에서 고칠 행사 ${opened.rejected.length}`} />
+          {opened.file ? null : <Note>시트에 적을 때 등록 예정이던 행사는 판단 대기로 바뀌어요. 고친 뒤 등록 예정으로 바꾸면 다시 불러올 수 있어요.</Note>}
           {opened.rejected.map((r) => (
             <Note key={r.row}>{`${r.row}행 ${r.title}: ${r.reason}`}</Note>
           ))}
