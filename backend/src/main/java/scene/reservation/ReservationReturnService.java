@@ -71,7 +71,7 @@ public class ReservationReturnService {
         }
         ReservationStore.ClubRow club = store.lockClub(clubId);
         ReservationStore.Row target = store.lockReservation(club, reservationId);
-        if (target.view().kind() != ReservationKind.RESERVATION) {
+        if (target.view().kind() != ReservationKind.RESERVATION || target.resourceKind() != ResourceKind.SPACE) {
             throw new SceneException(ErrorCode.RESERVATION_NOT_FOUND);
         }
         if (target.ownerUserIdOrZero() != userId) {

@@ -75,6 +75,11 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 1. `DELETE FROM notifications WHERE type = 'SERVICE_NOTICE';`
 2. `deploy/deploy.sh --tag <태그>`
 
+**물품 대여가 없는 서버(`ef189e4` 이전)로 되돌릴 때**도 같은 까닭으로 늦은 반납 알림을 먼저 지운다. 물품과 대여 기록은 그대로 두고, 다시 올리면 이어진다. 되돌린 동안에는 물품 예약이 '내 예약'과 승인 대기 목록에 연습 공간처럼 섞여 보이고, 반납한 예약은 열리지 않는다.
+
+1. `DELETE FROM notifications WHERE type = 'ITEM_OVERDUE';`
+2. `deploy/deploy.sh --tag <태그>`
+
 ## 백업 · 복원
 
 - Lightsail 자동 스냅샷(매일, 7개) + 매일 덤프(S3 `backups/`, 14일). 잃을 수 있는 최대 = 하루.

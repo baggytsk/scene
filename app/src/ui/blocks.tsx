@@ -180,14 +180,24 @@ export function Band({ icon, title, sub, ink, onPress }: { icon?: IconName; titl
 
 /** 동그란 메뉴 (내 동아리 홈) */
 export function RoundMenu({ items }: { items: { icon: IconName; label: string; sub?: string; onPress: () => void }[] }) {
+  const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  // 다섯 칸이 좁아 이름이 끊기면(폭 360 이하 · 큰 글씨) 네 칸씩 나눈다. 남는 칸은 비워 줄을 맞춘다
+  const columns = items.length > 4 && width > 0 && width / items.length < 64 * fontScale ? 4 : items.length;
+  const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, r) => items.slice(r * columns, (r + 1) * columns));
   return (
-    <View style={{ flexDirection: 'row' }}>
-      {items.map((i) => (
-        <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.roundItem, pressed && { opacity: 0.7 }]}>
-          <IconCircle icon={i.icon} size={52} />
-          <Text style={[type.captionStrong, { paddingTop: 6 }]}>{i.label}</Text>
-          {i.sub ? <Text style={[type.tinySub, { color: color.sub }]}>{i.sub}</Text> : null}
-        </Pressable>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: space.md }}>
+      {rows.map((row) => (
+        <View key={row[0].label} style={{ flexDirection: 'row' }}>
+          {row.map((i) => (
+            <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.roundItem, pressed && { opacity: 0.7 }]}>
+              <IconCircle icon={i.icon} size={52} />
+              <Text style={[type.captionStrong, { paddingTop: 6, textAlign: 'center' }]}>{i.label}</Text>
+              {i.sub ? <Text style={[type.tinySub, { color: color.sub, textAlign: 'center' }]}>{i.sub}</Text> : null}
+            </Pressable>
+          ))}
+          {row.length < columns ? <View style={{ flex: columns - row.length }} /> : null}
+        </View>
       ))}
     </View>
   );

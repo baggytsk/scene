@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { messageOf } from '../../api/errors';
@@ -9,6 +9,7 @@ import { LeaveRow } from '../../club/LeaveRow';
 import { canManage, myPermissions, roleOf, useApplicants, useClub, useMyClubs, type MyClub } from '../../club/api';
 import { CLUB_TYPES } from '../../club/codes';
 import { UpcomingRow, upcomingOf } from '../../club/upcoming';
+import { useItems, useLoans } from '../../item/api';
 import { TodayCard } from '../../reservation/TodayCard';
 import { useMyReservations, usePendingReservations } from '../../reservation/api';
 import { seoulDate, todaySeoul } from '../../reservation/seoul';
@@ -91,6 +92,14 @@ function ClubHome({ current }: { current: MyClub }) {
   const todays = reservations.filter((r) => seoulDate(r.reservation.startsAt) === today);
   const applicants = useApplicants(id, perms.has('MEMBER_MANAGE')).data?.items?.length ?? 0;
   const requests = usePendingReservations(id, perms.has('RESERVATION_APPROVE')).data?.items?.length ?? 0;
+  const items = useItems(id).data;
+  const borrowed = items?.mine.filter((l) => l.state === 'OUT' || l.state === 'OVERDUE').length ?? 0;
+  const loans = (useLoans(id, perms.has('RESERVATION_APPROVE') && !!items?.items.length).data?.items ?? []).filter((l) => l.state === 'PENDING').length;
+  const waiting = [
+    { count: applicants, label: '가입 신청', path: 'manage/applications' },
+    { count: requests, label: '예약 승인', path: 'reservations/requests' },
+    { count: loans, label: '물품 대여', path: 'manage/loans' },
+  ].filter((w) => w.count);
   const pinned = usePosts(id).data?.pages[0]?.pinned ?? [];
   const schedule = useClubSchedule(id).data?.items ?? [];
   const upcoming = upcomingOf({ pinned, schedule }).slice(0, MAX_UPCOMING);
@@ -127,14 +136,16 @@ function ClubHome({ current }: { current: MyClub }) {
             { icon: 'schedule', label: '동아리 일정', sub: '다가오는 일정', onPress: () => router.push(`/clubs/${id}/upcoming`) },
             { icon: 'megaphone', label: '공지, 게시판', sub: pinned.length ? `고정 ${pinned.length}개` : undefined, onPress: () => router.push(`/clubs/${id}/board`) },
             { icon: 'club', label: '부원', sub: club.data ? `${club.data.memberCount}명` : undefined, onPress: () => router.push(`/clubs/${id}/members`) },
+            // 물품이 없는 동아리에는 보이지 않는다
+            ...(items?.items.length ? [{ icon: 'item' as const, label: '물품', sub: borrowed ? `대여 중 ${borrowed}건` : `${items.items.length}개`, onPress: () => router.push(`/clubs/${id}/items`) }] : []),
           ]}
         />
-        {applicants + requests ? (
+        {waiting.length ? (
           <Band
             ink
-            title={`승인 대기 ${applicants + requests}건`}
-            sub={[applicants && `가입 신청 ${applicants}건`, requests && `예약 승인 ${requests}건`].filter(Boolean).join(', ')}
-            onPress={() => router.push(applicants ? (requests ? `/clubs/${id}/manage` : `/clubs/${id}/manage/applications`) : `/clubs/${id}/reservations/requests`)}
+            title={`승인 대기 ${waiting.reduce((sum, w) => sum + w.count, 0)}건`}
+            sub={waiting.map((w) => `${w.label} ${w.count}건`).join(', ')}
+            onPress={() => router.push(waiting.length > 1 ? `/clubs/${id}/manage` : (`/clubs/${id}/${waiting[0].path}` as Href))}
           />
         ) : null}
         {upcoming.length ? (

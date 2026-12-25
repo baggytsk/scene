@@ -148,6 +148,36 @@ class ConcurrentReservationTest {
                 + "WHERE r.status = 'CONFIRMED' AND u.public_id <> ?", Long.class, owner.userPublicId())).isZero();
     }
 
+    @Test
+    void 물품을_겹치게_동시에_빌리면_하나만_되고_반납과_취소가_겹쳐도_하나만_된다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = club(owner);
+        TestTokens.Login a = join(club, "멤버");
+        TestTokens.Login b = join(club, "멤버");
+        HttpResponse<String> made = http.send(request(owner, "POST", "/clubs/" + club + "/items",
+                "{\"name\":\"스피커\",\"approvalMode\":\"AUTO\"}"), HttpResponse.BodyHandlers.ofString());
+        String item = made.headers().firstValue("Location").orElseThrow();
+        String today = "{\"startsOn\":\"" + ReservationApiTest.TODAY + "\",\"returnsOn\":\"" + ReservationApiTest.TODAY + "\"}";
+
+        List<HttpResponse<String>> borrowed = race(request(a, "POST", item + "/reservations", today),
+                request(b, "POST", item + "/reservations", today));
+        assertThat(borrowed).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(201, 409);
+        String loan = id(borrowed.get(0).statusCode() == 201 ? borrowed.get(0) : borrowed.get(1));
+        TestTokens.Login borrower = borrowed.get(0).statusCode() == 201 ? a : b;
+
+        // 두 사람이 동시에 반납해도 둘 다 성공으로 보이고 한 번만 남는다. 시작한 대여의 취소는 진다
+        String back = "/clubs/" + club + "/item-reservations/" + loan + "/return";
+        assertThat(race(request(borrower, "POST", back, ""), request(owner, "POST", back, "")))
+                .extracting(HttpResponse::statusCode).containsOnly(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations WHERE status = 'RETURNED'", Long.class))
+                .isEqualTo(1);
+        String again = id(http.send(request(borrower, "POST", item + "/reservations", today),
+                HttpResponse.BodyHandlers.ofString()));
+        assertThat(race(request(borrower, "POST", "/clubs/" + club + "/item-reservations/" + again + "/return", ""),
+                request(owner, "POST", "/clubs/" + club + "/reservations/" + again + "/cancel", "")))
+                .extracting(HttpResponse::statusCode).containsExactly(200, 409);
+    }
+
     private HttpRequest recur(TestTokens.Login login, String club, String room, LocalDate startsOn, LocalDate endsOn) {
         return request(login, "POST", "/clubs/" + club + "/recurring-reservations",
                 recurJson(room, startsOn, endsOn, null));

@@ -10,11 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubMember;
 import scene.club.RequiresClubPermission;
-import scene.common.error.ErrorCode;
-import scene.common.error.SceneException;
 import scene.notification.NotificationType;
 
-/** 연습 공간 등록 · 수정 · 삭제 · 목록 (FN-3). 물품(ITEM)은 물품 예약 때 */
+/** 연습 공간 등록 · 수정 · 삭제 · 목록 (FN-3). 물품은 {@link ItemService} */
 @Service
 public class ResourceService {
 
@@ -43,7 +41,7 @@ public class ResourceService {
     @Transactional
     public ResourceView create(UUID clubId, long userId, Input input) {
         ReservationStore.ClubRow club = store.lockClub(clubId);
-        checkName(club, input.name(), null);
+        store.checkResourceName(club, input.name(), null);
         UUID created = jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, capacity, approval_mode,
                                                booking_window_days, max_hours, return_record_enabled)
@@ -69,7 +67,7 @@ public class ResourceService {
     public ResourceView update(UUID clubId, long userId, UUID resourceId, Input input) {
         ReservationStore.ClubRow club = store.lockClub(clubId);
         ReservationStore.ResourceRow resource = store.lockResource(club, resourceId);
-        checkName(club, input.name(), resource.id());
+        store.checkResourceName(club, input.name(), resource.id());
         jdbc.sql("""
                         UPDATE resources
                         SET name = :name, notice = :notice, capacity = :capacity, approval_mode = :mode,
@@ -107,24 +105,7 @@ public class ResourceService {
                 .param("now", ReservationStore.utc(now))
                 .param("id", resource.id())
                 .update();
-        store.notifyOwners(store.cancelFuture(resource.id(), EndReason.RESOURCE_DELETED, userId, now),
+        store.notifyOwners(store.cancelFuture(resource, EndReason.RESOURCE_DELETED, userId, now),
                 NotificationType.RESERVATION_CANCELED, userId, now);
-    }
-
-    /** 동아리 안 살아 있는 공간끼리 이름 중복 금지. resources_club_name_key와 같은 식 */
-    private void checkName(ReservationStore.ClubRow club, String name, @Nullable Long except) {
-        boolean taken = jdbc.sql("""
-                        SELECT EXISTS (SELECT 1 FROM resources
-                                       WHERE club_id = :club AND deleted_at IS NULL AND id <> :except
-                                         AND lower(name COLLATE "C") = lower(CAST(:name AS varchar) COLLATE "C"))
-                        """)
-                .param("club", club.id())
-                .param("except", except == null ? 0L : except)
-                .param("name", name)
-                .query(Boolean.class)
-                .single();
-        if (taken) {
-            throw new SceneException(ErrorCode.RESOURCE_NAME_TAKEN);
-        }
     }
 }
