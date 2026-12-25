@@ -7,7 +7,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import scene.club.ClubType;
@@ -19,31 +18,9 @@ import scene.event.EventKind;
 import scene.event.TimeKnown;
 
 /**
- * 공유 페이지의 화면 이름 · 날짜 모양. 앱의 이름표(app/src/club/codes.ts · app/src/event/codes.ts)와 같은 글자를 쓴다.
- * 공유 페이지만 서버가 그리므로 서버에 둔다
+ * 공유 페이지의 글자 · 날짜 모양. 공유 페이지만 서버가 그리므로 서버에 둔다
  */
 final class ShareLabels {
-
-    private static final Map<Region, String> REGIONS = Map.ofEntries(Map.entry(Region.SEOUL, "서울"),
-            Map.entry(Region.BUSAN, "부산"), Map.entry(Region.DAEGU, "대구"), Map.entry(Region.INCHEON, "인천"),
-            Map.entry(Region.GWANGJU, "광주"), Map.entry(Region.DAEJEON, "대전"), Map.entry(Region.ULSAN, "울산"),
-            Map.entry(Region.SEJONG, "세종"), Map.entry(Region.GYEONGGI, "경기"), Map.entry(Region.GANGWON, "강원"),
-            Map.entry(Region.CHUNGBUK, "충북"), Map.entry(Region.CHUNGNAM, "충남"), Map.entry(Region.JEONBUK, "전북"),
-            Map.entry(Region.JEONNAM, "전남"), Map.entry(Region.GYEONGBUK, "경북"), Map.entry(Region.GYEONGNAM, "경남"),
-            Map.entry(Region.JEJU, "제주"));
-
-    private static final Map<Genre, String> GENRES = Map.ofEntries(Map.entry(Genre.HIPHOP, "힙합"),
-            Map.entry(Genre.BREAKING, "브레이킹"), Map.entry(Genre.LOCKING, "락킹"),
-            Map.entry(Genre.WAACKING, "왁킹"), Map.entry(Genre.HOUSE, "하우스"),
-            Map.entry(Genre.POPPING, "팝핑"), Map.entry(Genre.KRUMP, "크럼프"),
-            Map.entry(Genre.VOGUING, "보깅"), Map.entry(Genre.CHOREOGRAPHY, "코레오그래피"),
-            Map.entry(Genre.GIRLS_HIPHOP, "걸스힙합"), Map.entry(Genre.DANCEHALL, "댄스홀"),
-            Map.entry(Genre.SOUL, "소울"), Map.entry(Genre.TUTTING, "텃팅"),
-            Map.entry(Genre.AFRO, "아프로"), Map.entry(Genre.ALL, "올장르"));
-
-    private static final Map<EventKind, String> KINDS = Map.of(EventKind.BATTLE, "배틀", EventKind.COMPETITION, "경연",
-            EventKind.SHOWCASE, "쇼케이스", EventKind.REGULAR_SHOW, "정기공연", EventKind.PARTY, "파티",
-            EventKind.MEETUP, "세션", EventKind.CLASS, "클래스", EventKind.WORKSHOP, "워크샵");
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M.d E", Locale.KOREAN);
     private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("M.d HH:mm", Locale.KOREAN);
@@ -52,15 +29,15 @@ final class ShareLabels {
     }
 
     static String region(Region region) {
-        return REGIONS.get(region);
+        return region.label();
     }
 
     static String genre(Genre genre) {
-        return GENRES.get(genre);
+        return genre.label();
     }
 
     static String kinds(List<EventKind> kinds) {
-        return String.join(" · ", kinds.stream().map(KINDS::get).toList());
+        return String.join(" · ", kinds.stream().map(EventKind::label).toList());
     }
 
     static String type(ClubType type) {

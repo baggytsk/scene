@@ -119,6 +119,23 @@ class NotificationApiTest {
     }
 
     @Test
+    void 모르는_종류나_대상의_알림은_목록과_안_읽은_수에서_빠진다() throws Exception {
+        TestTokens.Login me = login();
+        long club = fixtures().club("크루", userId(me));
+        for (int i = 1; i <= 3; i++) {
+            write(userId(me), NotificationType.CLUB_APPROVED, NotificationTarget.club(club), userId(me), i);
+        }
+        List<Long> ids = jdbc.queryForList("SELECT id FROM notifications ORDER BY id", Long.class);
+        jdbc.update("UPDATE notifications SET type = 'FROM_NEWER_SERVER' WHERE id = ?", ids.get(0));
+        jdbc.update("UPDATE notifications SET target_type = 'NEW_TARGET' WHERE id = ?", ids.get(2));
+
+        authed(get("/me/notifications"), me)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.unreadCount").value(1));
+    }
+
+    @Test
     void 스무_개씩_커서로_넘긴다() throws Exception {
         TestTokens.Login me = login();
         long club = fixtures().club("크루", userId(me));

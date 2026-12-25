@@ -137,6 +137,31 @@ class ClubBrowseApiTest {
     }
 
     @Test
+    void 찾기의_낱말은_학교_장르_지역에도_맞고_모두_맞아야_한다() throws Exception {
+        TestTokens.Login owner = login();
+        UUID school = ClubTestSchools.create(jdbc, "T-한빛대학교");
+        String club = create(owner, Map.of("type", "CLUB", "name", "Hype", "schoolId", school.toString(),
+                "region", "SEOUL", "genres", List.of("LOCKING")));
+        String crew = create(owner, Map.of("type", "CREW", "name", "웨이브", "region", "BUSAN", "genres", List.of("LOCKING")));
+
+        found("한빛대", club);
+        found("락킹", crew, club);
+        found("Locking", crew, club);
+        found("한빛대 락킹", club);
+        found("부산 락킹", crew);
+        found("한빛대 웨이브");
+        found("락");
+    }
+
+    /** 찾은 동아리(최신순)와 전체 수 */
+    private void found(String q, String... clubIds) throws Exception {
+        mockMvc.perform(get("/clubs").param("q", q))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].clubId").value(org.hamcrest.Matchers.equalTo(List.of(clubIds))))
+                .andExpect(jsonPath("$.total").value(clubIds.length));
+    }
+
+    @Test
     void 커서로_끝까지_넘기면_중복_누락이_없다() throws Exception {
         TestTokens.Login owner = login();
         List<String> made = new ArrayList<>();

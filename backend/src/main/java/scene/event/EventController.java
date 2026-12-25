@@ -74,7 +74,10 @@ class EventController {
         return values == null ? List.of() : values;
     }
 
-    /** 검색: 아직 안 끝난 공개 · 취소 행사, 시작순 50개까지. 띄어 쓴 낱말이 제목 · 장소 · 주소 · 주최 동아리에 모두 있어야 한다 */
+    /**
+     * 검색: 아직 안 끝난 공개 · 취소 행사, 시작순 100개까지. 띄어 쓴 낱말이 저마다 글자(제목 · 장소 · 주소 · 주최)나
+     * 이름표(장르 · 형태 · 지역)에 맞아야 한다
+     */
     @GetMapping("/events/search")
     ResponseEntity<EventQueryService.EventSearch> search(@RequestParam @NotBlank @Size(max = 50) String q) {
         return ResponseEntity.ok()

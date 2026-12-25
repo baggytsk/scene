@@ -52,9 +52,10 @@ public class NotificationQueryService {
                         SELECT id, public_id, type, target_type, target_id, actor_user_id, read_at, created_at
                         FROM notifications
                         WHERE user_id = :user AND created_at > :since AND (CAST(:before AS bigint) IS NULL OR id < :before)
+                          AND {known}
                         ORDER BY id DESC
                         LIMIT :limit
-                        """)
+                        """.replace("{known}", NotificationContents.KNOWN))
                 .param("user", userId)
                 .param("since", since)
                 .param("before", before)
@@ -77,8 +78,8 @@ public class NotificationQueryService {
         String next = rows.size() > PAGE_SIZE ? IdCursor.encode(page.get(size - 1).source().id()) : null;
         int unread = jdbc.sql("""
                         SELECT count(*) FROM notifications
-                        WHERE user_id = :user AND created_at > :since AND read_at IS NULL
-                        """)
+                        WHERE user_id = :user AND created_at > :since AND read_at IS NULL AND {known}
+                        """.replace("{known}", NotificationContents.KNOWN))
                 .param("user", userId)
                 .param("since", since)
                 .query(Integer.class)

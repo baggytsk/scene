@@ -5,7 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +19,7 @@ import scene.club.NoClubPermission;
 import scene.club.RequiresClubPermission;
 import scene.common.code.Genre;
 import scene.common.code.Region;
+import scene.common.code.SearchWords;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.security.SceneAuthentication;
@@ -168,7 +169,7 @@ public class EventQueryService {
     public record Filter(List<EventKind> kinds, List<Genre> genres, List<Region> regions) {
     }
 
-    /** @param truncated 50개를 넘어 잘렸다 (앱: 검색어를 더 자세히) */
+    /** @param truncated 100개를 넘어 잘렸다 (앱: 검색어를 더 자세히) */
     public record EventSearch(List<EventCard> items, boolean truncated) {
     }
 
@@ -257,9 +258,15 @@ public class EventQueryService {
         return new EventList(items, truncated, nextDate, total);
     }
 
-    static final int SEARCH_LIMIT = 50;
-    /** 이보다 많은 낱말은 보지 않는다 */
-    private static final int MAX_WORDS = 5;
+    static final int SEARCH_LIMIT = 100;
+
+    /** 낱말 하나가 글자나 이름표(지역 · 형태 · 장르)에 맞는다. #은 낱말 번호 */
+    private static final String WORD_MATCHES = """
+             AND (concat_ws(' ', e.title, e.place_name, e.address, c.name, e.host_name) ILIKE :word#
+                  OR e.region = ANY (string_to_array(:region#, ','))
+                  OR e.kinds && string_to_array(:kinds#, ',')
+                  OR EXISTS (SELECT 1 FROM event_genres g WHERE g.event_id = e.id AND g.genre = ANY (string_to_array(:genres#, ','))))
+            """;
 
     /** 아직 안 끝난 공개 · 취소 행사에서 찾기, 시작순. {@code q}는 비어 있지 않다 */
     @Transactional(readOnly = true)
@@ -268,16 +275,20 @@ public class EventQueryService {
         if (text == null) {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
-        List<String> patterns = Arrays.stream(text.split("\\s+")).limit(MAX_WORDS).map(Like::contains).toList();
-        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + STILL_OPEN + """
-
-                         AND e.last_ends_at > :now
-                         AND concat_ws(' ', e.title, e.place_name, e.address, c.name, e.host_name) ILIKE ALL (ARRAY[:patterns])
-                        ORDER BY e.starts_at, e.id
-                        LIMIT :limit
-                        """)
+        StringBuilder matches = new StringBuilder();
+        Map<String, Object> params = new HashMap<>();
+        for (String word : SearchWords.of(text)) {
+            String n = String.valueOf(params.size());
+            matches.append(WORD_MATCHES.replace("#", n));
+            params.put("word" + n, Like.contains(word));
+            params.put("region" + n, SearchWords.codes(word, Region.values(), Region::label));
+            params.put("kinds" + n, SearchWords.codes(word, EventKind.values(), EventKind::label));
+            params.put("genres" + n, SearchWords.eventGenres(word));
+        }
+        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + STILL_OPEN + " AND e.last_ends_at > :now\n"
+                        + matches + "ORDER BY e.starts_at, e.id LIMIT :limit")
+                .params(params)
                 .param("now", Timestamp.from(clock.instant()))
-                .param("patterns", patterns)
                 .param("limit", SEARCH_LIMIT + 1));
         boolean truncated = rows.size() > SEARCH_LIMIT;
         return new EventSearch(truncated ? rows.subList(0, SEARCH_LIMIT) : rows, truncated);

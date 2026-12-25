@@ -36,8 +36,8 @@ export function ClubFinder({ header, initial = '' }: { header?: ReactElement; in
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder="동아리 이름 검색"
-        accessibilityLabel="동아리 이름 검색"
+        placeholder="동아리 이름, 학교, 장르 검색"
+        accessibilityLabel="동아리 이름, 학교, 장르 검색"
       />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Chip label={school?.name ?? '학교'} name={school ? `${school.name} 빼기` : undefined} removable={!!school} on={!!school} onPress={() => (school ? setSchool(undefined) : setPicking(true))} />
