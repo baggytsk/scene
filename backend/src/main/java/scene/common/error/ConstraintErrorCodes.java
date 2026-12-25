@@ -153,6 +153,12 @@ public final class ConstraintErrorCodes {
             "reservation_return_photos_position_check", "reservation_return_photos_photo_id_key",
             // 서비스 관리자: 운영 절차로만 넣는다
             "service_admins_pkey", "service_admins_user_id_fkey", "service_admins_granted_by_fkey",
+            // 관리 기록 · 지표 (V33): 서버가 만든 값만 들어가고, 이유는 입력 검증이 먼저 막는다
+            "admin_actions_pkey", "admin_actions_admin_fkey", "admin_actions_subject_fkey", "admin_actions_club_fkey",
+            "admin_actions_previous_fkey", "admin_actions_action_check", "admin_actions_fields_check",
+            "admin_actions_reason_check", "event_view_stats_pkey", "event_view_stats_event_fkey",
+            "event_view_stats_count_check", "weekly_metrics_pkey", "weekly_metrics_monday_check",
+            "weekly_metrics_metric_check", "weekly_metrics_value_check",
             // 서비스 공지 (V28): 키는 서버가 만들고, 값은 입력 검증 · 서비스가 먼저 막는다
             "service_notices_pkey", "service_notices_public_id_key", "service_notices_public_id_v7_check",
             "service_notices_written_by_fkey", "service_notices_removed_by_fkey",

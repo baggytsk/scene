@@ -136,7 +136,8 @@ public class NotificationContents {
             case CLUB_APPLIED -> nickname(actors.get(source.actorUserId())) + "님이 가입을 신청했어요";
             case CLUB_APPROVED -> "가입이 승인됐어요";
             case CLUB_REJECTED -> "가입 신청이 거절됐어요";
-            case CLUB_OWNER_ASSIGNED -> "소유자가 탈퇴해 이 동아리의 소유자가 됐어요";
+            case CLUB_OWNER_ASSIGNED -> "이 동아리의 소유자가 됐어요";
+            case CLUB_OWNER_CHANGED -> "SCENE 운영팀이 동아리 소유자를 바꿨어요. 궁금한 점은 문의해 주세요";
             case CLUB_OWNER_WITHDRAWING -> "탈퇴를 신청한 소유자가 있어요. 새 소유자를 정해 주세요";
             case CLUB_EXPIRED -> "가입 신청이 30일 동안 처리되지 않아 끝났어요";
             default -> throw unexpected(source);

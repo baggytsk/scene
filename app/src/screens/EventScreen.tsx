@@ -8,6 +8,7 @@ import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useScrapEvent, type EventDetail } from '../event/api';
 import { isInstagram, kindsLabel, manageStatus, openLink, peopleLabel } from '../event/codes';
+import { countLinkOpen, useCountView } from '../event/count';
 import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, detailTitle, fieldsOf, noteLines } from '../event/detail';
 import { PhotoViewer } from '../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
@@ -24,6 +25,7 @@ export default function EventScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const me = useMe();
   const event = useEvent(eventId);
+  useCountView(eventId, event.data?.status === 'PUBLISHED' || event.data?.status === 'CANCELED');
   const like = useLikeEvent(eventId);
   const scrap = useScrapEvent();
   const [viewing, setViewing] = useState(false);
@@ -184,7 +186,11 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
   const [leaving, setLeaving] = useState<string>();
   const links = applyLinks(e);
   // 인스타 게시물은 신청 화면이 아니라 원본 공지라, 나가기 전에 알린다
-  const go = (url: string) => (isInstagram(url) ? setLeaving(url) : openLink(url));
+  const leave = (url: string) => {
+    countLinkOpen(e.eventId);
+    openLink(url);
+  };
+  const go = (url: string) => (isInstagram(url) ? setLeaving(url) : leave(url));
   if (!links.length) return <Button variant="secondary" label="원본 공지 보기" onPress={() => openLink(originOf(e) ?? e.externalUrl)} />;
   return (
     <>
@@ -215,7 +221,7 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
             label="이동하기"
             onPress={() => {
               setLeaving(undefined);
-              openLink(leaving);
+              leave(leaving);
             }}
           />
           <Button variant="secondary" label="돌아가기" onPress={() => setLeaving(undefined)} />

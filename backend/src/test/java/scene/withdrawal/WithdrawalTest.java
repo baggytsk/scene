@@ -434,6 +434,9 @@ class WithdrawalTest {
                 "동닉" + k, "동소개" + k, clubPhoto, club, id);
         jdbc.update("INSERT INTO membership_history (club_id, user_id, action, actor_user_id, reason) VALUES (?, ?, 'REJECTED', ?, ?)",
                 club, id, id, "거절이유" + k);
+        jdbc.update("""
+                INSERT INTO admin_actions (action, admin_user_id, subject_user_id, club_id, previous_user_id, reason, created_at)
+                VALUES ('OWNER_RECOVERED', ?, ?, ?, ?, ?, now())""", id, id, club, id, "복구이유" + k);
         // 게시판: 글 · 사진 · 댓글 · 좋아요 + 예전에 지운 글
         long post = writePost(club, id, "글" + k, false);
         jdbc.update("INSERT INTO post_photos (club_id, post_id, photo_id, position) VALUES (?, ?, ?, 0)", club, post,
@@ -473,7 +476,7 @@ class WithdrawalTest {
         jdbc.update("INSERT INTO notifications (user_id, type, target_type, target_id, dedupe_key) VALUES (?, 'CLUB_APPROVED', 'CLUB', ?, ?)",
                 id, club, "seed" + id);
         List<String> personal = new ArrayList<>(List.of(p.nickname()));
-        for (String word : List.of("실명", "소개", "동닉", "동소개", "거절이유", "지운글", "메모", "반납", "계좌", "예금주", "연락처",
+        for (String word : List.of("실명", "소개", "동닉", "동소개", "거절이유", "복구이유", "지운글", "메모", "반납", "계좌", "예금주", "연락처",
                 "소속", "입금자", "답")) {
             personal.add(word + k);
         }

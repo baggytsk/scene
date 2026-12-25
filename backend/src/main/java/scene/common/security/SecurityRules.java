@@ -192,6 +192,15 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/admin/notices").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(PUT, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(DELETE, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                // 소유권 복구 · 관리자 추가와 빼기 · 주간 숫자: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
+                .requestMatchers(GET, "/admin/clubs/{clubId}/owner-recovery", "/admin/admins", "/admin/admins/candidate",
+                        "/admin/metrics").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(POST, "/admin/clubs/{clubId}/owner-recovery", "/admin/admins")
+                        .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(DELETE, "/admin/admins/{userId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                // 행사 조회 · 신청 링크 열기 세기: 공개 (횟수만 남긴다)
+                .requestMatchers(POST, "/events/{eventId:" + UUID_PATTERN + "}/views",
+                        "/events/{eventId:" + UUID_PATTERN + "}/link-opens").permitAll()
                 // 차단 목록 · 차단 · 풀기: 활동 회원
                 .requestMatchers(GET, "/me/blocks").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/me/blocks/{userId}").hasAuthority(SceneAuthorities.ACTIVE)

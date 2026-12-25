@@ -40,6 +40,7 @@ public enum ErrorCode {
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "신고를 찾을 수 없습니다."),
     REPORT_ALREADY_DONE(HttpStatus.CONFLICT, "다른 관리자가 이미 처리한 신고입니다."),
     SERVICE_ADMIN_PROTECTED(HttpStatus.CONFLICT, "서비스 관리자는 정지할 수 없습니다."),
+    LAST_SERVICE_ADMIN(HttpStatus.CONFLICT, "마지막 관리자는 뺄 수 없습니다. 다른 관리자를 먼저 추가해 주세요."),
     ALREADY_SUSPENDED(HttpStatus.CONFLICT, "이미 같거나 더 긴 기간으로 정지되어 있습니다."),
     SUSPENSION_NOT_FOUND(HttpStatus.NOT_FOUND, "정지 기록을 찾을 수 없습니다."),
 
@@ -65,6 +66,8 @@ public enum ErrorCode {
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 가입 신청이 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리 부원이 아닙니다."),
     OWNER_MUST_TRANSFER(HttpStatus.CONFLICT, "소유자인 동아리가 있어 탈퇴할 수 없습니다. 먼저 소유자를 넘기거나 동아리를 지워 주세요."),
+    CLUB_OWNER_CHANGED(HttpStatus.CONFLICT, "그 사이 소유자가 바뀌었습니다. 다시 확인해 주세요."),
+    NEW_OWNER_NOT_ALLOWED(HttpStatus.CONFLICT, "새 소유자로 고를 수 없는 회원입니다. 목록을 다시 확인해 주세요."),
     OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요."),
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
     ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
