@@ -55,6 +55,8 @@ class EventSheet {
     /** 넣기로 한 판단. '공지 대기' 같은 나머지는 읽지 않는다 */
     static final String PLANNED = "등록 예정";
     static final String DONE = "등록 완료";
+    /** 시트를 고쳐야 넣을 수 있는 새 행사. 사람이 고친 뒤 등록 예정으로 되돌린다 */
+    static final String WAITING = "판단 대기";
     /** 이미 올린 행사에 새 정보가 들어와 시트를 고쳐 다시 반영할 것. 바뀐 내용을 반영한 뒤에만 등록 완료로 바꾼다 */
     static final String STALE = "최신화 필요";
     /** 앱에 쓰지 않아 달라고 하지 않는 칸: 구분 · 장소(지역 · 장소명 · 주소가 정본) */
@@ -237,6 +239,13 @@ class EventSheet {
         /** 못 넣은 행사: 메모 끝에 이유 한 줄 (전 이유는 바꿔 쓴다). 메모를 못 고치면 거짓 */
         boolean failed(Row row, String reason) {
             return memo(row, FAILED + reason.replaceAll("\\s+", " ").strip());
+        }
+
+        /** 시트를 고쳐야 넣을 수 있는 새 행사를 판단 대기로. 이미 올린 행사의 판단은 그대로 둔다 */
+        void waiting(Row row) {
+            if (row.text(JUDGMENT).equals(PLANNED)) {
+                put(row, JUDGMENT, Map.of("stringValue", WAITING), null);
+            }
         }
 
         private boolean memo(Row row, @Nullable String line) {
