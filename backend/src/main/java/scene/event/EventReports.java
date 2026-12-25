@@ -67,7 +67,7 @@ class EventReports implements ReportableContent {
         store.withdrawPending(id, now);
         if (row.status() == EventStatus.PUBLISHED) {
             store.cancel(id, now);
-            if (row.fields().endsAt().isAfter(now)) {
+            if (!row.over(now)) {
                 notifications.write(applications.applicants(id), NotificationType.EVENT_CANCELED,
                         NotificationTarget.event(id), null, null, now);
             }

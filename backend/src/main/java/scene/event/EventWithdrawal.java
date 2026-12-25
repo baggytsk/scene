@@ -55,7 +55,7 @@ class EventWithdrawal {
         List<Long> applied = jdbc.sql("""
                         SELECT e.id FROM events e
                         WHERE e.id IN (SELECT event_id FROM event_applications WHERE user_id = :user AND status = 'APPLIED')
-                          AND e.status = 'PUBLISHED' AND e.deleted_at IS NULL AND e.starts_at > :now
+                          AND e.status = 'PUBLISHED' AND e.deleted_at IS NULL AND CASE WHEN e.weekly_days IS NULL THEN e.starts_at ELSE e.last_ends_at END > :now
                         ORDER BY e.id FOR SHARE
                         """)
                 .param("user", userId)
@@ -79,7 +79,7 @@ class EventWithdrawal {
         List<Long> hosted = jdbc.sql("""
                         SELECT id FROM events
                         WHERE created_by_user_id = :user AND host_club_id IS NULL AND host_name IS NULL AND deleted_at IS NULL
-                          AND status <> 'CANCELED' AND ends_at > :now
+                          AND status <> 'CANCELED' AND last_ends_at > :now
                         ORDER BY id
                         """)
                 .param("user", userId)
@@ -107,6 +107,7 @@ class EventWithdrawal {
         long user = event.userId();
         Timestamp now = Timestamp.from(event.at());
         jdbc.sql("DELETE FROM event_likes WHERE user_id = :user").param("user", user).update();
+        jdbc.sql("DELETE FROM event_scraps WHERE user_id = :user").param("user", user).update();
         jdbc.sql("DELETE FROM event_comment_likes WHERE user_id = :user").param("user", user).update();
         jdbc.sql("""
                         UPDATE event_applications

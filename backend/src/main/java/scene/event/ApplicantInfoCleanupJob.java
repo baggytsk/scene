@@ -22,7 +22,7 @@ public class ApplicantInfoCleanupJob {
 
     /** LEAST는 빈 값을 빼고 고른다: 취소 · 지우기가 없으면 끝나는 때 */
     private static final String DUE_EVENTS =
-            "SELECT id FROM events WHERE LEAST(ends_at, canceled_at, deleted_at) <= :cutoff";
+            "SELECT id FROM events WHERE LEAST(last_ends_at, canceled_at, deleted_at) <= :cutoff";
 
     private final JdbcClient jdbc;
     private final BatchRuns batchRuns;

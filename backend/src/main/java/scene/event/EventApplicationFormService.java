@@ -67,7 +67,7 @@ public class EventApplicationFormService {
         if (row.status() == EventStatus.CANCELED) {
             throw new SceneException(ErrorCode.EVENT_CANCELED);
         }
-        if (!row.fields().endsAt().isAfter(now)) {
+        if (row.over(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
         }
         if (row.version() != version) {
@@ -179,7 +179,7 @@ public class EventApplicationFormService {
             if (in.closesAt().getEpochSecond() % 60 != 0 || in.closesAt().getNano() != 0) {
                 throw EventService.invalid("closesAt", "시각은 분 단위입니다");
             }
-            if (in.closesAt().isAfter(row.fields().startsAt())) {
+            if (in.closesAt().isAfter(row.applyUntil())) {
                 throw EventService.invalid("closesAt", "신청 마감은 행사 시작 전이어야 합니다");
             }
         }

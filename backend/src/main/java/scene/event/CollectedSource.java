@@ -10,11 +10,17 @@ import scene.common.time.SceneTime;
  *
  * @param checkedOn 원본을 마지막으로 확인한 날
  * @param priceNote '유료 · 무료' 대신 보일 글
+ * @param details   시트에만 있는 칸 (파일로 넣은 행사에는 없다)
  */
-public record CollectedSource(String hostName, LocalDate checkedOn, @Nullable String priceNote, TimeKnown timeKnown) {
+public record CollectedSource(String hostName, LocalDate checkedOn, @Nullable String priceNote, TimeKnown timeKnown,
+        @Nullable CollectedDetails details) {
 
     CollectedSource checkedOn(LocalDate day) {
-        return new CollectedSource(hostName, day, priceNote, timeKnown);
+        return new CollectedSource(hostName, day, priceNote, timeKnown, details);
+    }
+
+    CollectedSource details(@Nullable CollectedDetails value) {
+        return new CollectedSource(hostName, checkedOn, priceNote, timeKnown, value);
     }
 
     /** 모르는 시각을 채운다 (서울 0시) */

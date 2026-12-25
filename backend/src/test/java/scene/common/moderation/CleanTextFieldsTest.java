@@ -29,7 +29,8 @@ class CleanTextFieldsTest {
             "SignupRequest.signupToken", "AppleTokenRequest.identityToken", "AppleTokenRequest.nonce",
             "ExchangeRequest.code", "ExchangeRequest.codeVerifier", "RefreshRequest.refreshToken",
             "PushDeviceRequest.token", "WithdrawalRequest.appleAuthorizationCode",
-            "EventBody.externalUrl", "EventBody.instagramUrl");
+            "EventBody.externalUrl", "EventBody.instagramUrl", "ImportRowRequest.posterMd5",
+            "SheetPosterRequest.fileId");
 
     @Test
     void 요청의_글자_칸은_금칙어를_보거나_예외로_적혀_있다() {

@@ -87,6 +87,12 @@ scene:
     # 동아리 내부 사진 서명 주소: CloudFront 공개 키 ID · RSA 개인 키(PKCS#8 DER을 Base64 한 줄로). 비우면 서명 없음
     sign-key-id: ${SCENE_PHOTOS_SIGN_KEY_ID:}
     sign-private-key: ${SCENE_PHOTOS_SIGN_PRIVATE_KEY:}
+  # 행사 시트 자동 반영 (구글 서비스 계정). 하나라도 비면 이 기능만 503. 키는 JSON의 private_key에서 앞뒤 줄 · 줄바꿈을 뺀 Base64 한 줄
+  google:
+    client-email: ${SCENE_GOOGLE_CLIENT_EMAIL:}
+    private-key: ${SCENE_GOOGLE_PRIVATE_KEY:}
+    sheet-id: ${SCENE_EVENT_SHEET_ID:}
+    poster-folder-id: ${SCENE_EVENT_POSTER_FOLDER_ID:}
   # 약관 글이 있는 웹 주소 앞부분 (비우면 경로만: 웹과 같은 도메인). 글은 배포 전에 웹에 올린다
   terms:
     base-url: ${SCENE_TERMS_BASE_URL:}

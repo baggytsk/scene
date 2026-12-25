@@ -66,7 +66,7 @@ public class PhotoService {
         if (purpose.visibility() != PhotoVisibility.PUBLIC) {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
-        return store(input, processed -> Photo.publicTemp(ownerUserId, purpose, processed.width(),
+        return store(input, purpose, processed -> Photo.publicTemp(ownerUserId, purpose, processed.width(),
                 processed.height(), clock.instant()));
     }
 
@@ -81,16 +81,16 @@ public class PhotoService {
                 .query(Long.class)
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
-        return store(input, processed -> Photo.clubTemp(ownerUserId, club, purpose, processed.width(),
+        return store(input, purpose, processed -> Photo.clubTemp(ownerUserId, club, purpose, processed.width(),
                 processed.height(), clock.instant()));
     }
 
-    private UUID store(byte[] input, Function<ImageProcessor.Processed, Photo> toRow) {
+    private UUID store(byte[] input, PhotoPurpose purpose, Function<ImageProcessor.Processed, Photo> toRow) {
         PhotoStorage store = storage.getIfAvailable();
         if (store == null) {
             throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
         }
-        ImageProcessor.Processed processed = processWithSlot(input);
+        ImageProcessor.Processed processed = processWithSlot(input, purpose == PhotoPurpose.EVENT);
 
         Photo photo = photos.save(toRow.apply(processed));
         UUID publicId = photo.publicId();
@@ -289,7 +289,7 @@ public class PhotoService {
         return id;
     }
 
-    private ImageProcessor.Processed processWithSlot(byte[] input) {
+    private ImageProcessor.Processed processWithSlot(byte[] input, boolean card) {
         boolean acquired;
         try {
             acquired = processing.tryAcquire(PROCESSING_WAIT.toMillis(), TimeUnit.MILLISECONDS);
@@ -301,7 +301,7 @@ public class PhotoService {
             throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
         }
         try {
-            return processor.process(input);
+            return processor.process(input, card);
         } finally {
             processing.release();
         }

@@ -37,6 +37,34 @@
         "tags" : [ "admin-event-import-controller" ]
       }
     },
+    "/admin/events/import/posters" : {
+      "post" : {
+        "operationId" : "poster",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SheetPosterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadedPoster"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
     "/admin/events/import/rows" : {
       "post" : {
         "operationId" : "apply_2",
@@ -56,6 +84,52 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/events/import/sheet" : {
+      "get" : {
+        "operationId" : "sheet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SheetImport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-event-import-controller" ]
+      }
+    },
+    "/admin/events/import/sheet/results" : {
+      "post" : {
+        "operationId" : "results",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SheetResultsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SheetResult"
                 }
               }
             },
@@ -2897,6 +2971,17 @@
           }
         }, {
           "in" : "query",
+          "name" : "kinds",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+            }
+          }
+        }, {
+          "in" : "query",
           "name" : "kind",
           "required" : false,
           "schema" : {
@@ -2914,7 +2999,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           }
         }, {
@@ -3452,6 +3537,44 @@
         "tags" : [ "event-comment-controller" ]
       }
     },
+    "/events/{eventId}/scrap" : {
+      "delete" : {
+        "operationId" : "unscrap",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-comment-controller" ]
+      },
+      "put" : {
+        "operationId" : "scrap",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-comment-controller" ]
+      }
+    },
     "/me" : {
       "get" : {
         "operationId" : "me",
@@ -3792,6 +3915,34 @@
           }
         },
         "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/me/scraps" : {
+      "get" : {
+        "operationId" : "scraps",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "when",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "UPCOMING",
+            "enum" : [ "UPCOMING", "PAST" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventSearch"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
       }
     },
     "/me/settings" : {
@@ -4407,7 +4558,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           },
           "intro" : {
@@ -4481,7 +4632,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           },
           "intro" : {
@@ -4529,7 +4680,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           },
           "intro" : {
@@ -4558,6 +4709,140 @@
           }
         },
         "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "type" ]
+      },
+      "CollectedDetails" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "pattern" : "[\\w.]{1,30}"
+          },
+          "applyVia" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 30,
+              "minLength" : 0
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "area" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "closed" : {
+            "type" : "boolean"
+          },
+          "closesNote" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "contact" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "earlyBirdOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "format" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "hosts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CollectedHost"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CollectedLink"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "opensOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "prices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CollectedPrice"
+            },
+            "maxItems" : 40,
+            "minItems" : 0
+          },
+          "viewing" : {
+            "type" : "string",
+            "enum" : [ "YES", "NO", "ASK" ]
+          }
+        },
+        "required" : [ "closed" ]
+      },
+      "CollectedHost" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "pattern" : "https?://\\S+"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "CollectedLink" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "https?://\\S+"
+          }
+        },
+        "required" : [ "label", "url" ]
+      },
+      "CollectedPrice" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "group" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "label" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "group" ]
       },
       "CommentRequest" : {
         "type" : "object",
@@ -4652,7 +4937,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             },
             "uniqueItems" : true
           },
@@ -4827,7 +5112,7 @@
           },
           "eligibility" : {
             "type" : "string",
-            "maxLength" : 1000,
+            "maxLength" : 3000,
             "minLength" : 0
           },
           "endsAt" : {
@@ -4848,9 +5133,9 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             },
-            "maxItems" : 13,
+            "maxItems" : 15,
             "minItems" : 0
           },
           "instagramUrl" : {
@@ -4863,14 +5148,23 @@
             "type" : "string",
             "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
           },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          },
           "lineup" : {
             "type" : "string",
-            "maxLength" : 1000,
+            "maxLength" : 3000,
             "minLength" : 0
           },
           "notes" : {
             "type" : "string",
-            "maxLength" : 1000,
+            "maxLength" : 3000,
             "minLength" : 0
           },
           "onsiteAlso" : {
@@ -4910,9 +5204,12 @@
             "maxLength" : 100,
             "minLength" : 0,
             "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "weekly" : {
+            "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
-        "required" : [ "address", "applyMethod", "endsAt", "kind", "paid", "placeName", "region", "startsAt", "title" ]
+        "required" : [ "address", "applyMethod", "endsAt", "paid", "placeName", "region", "startsAt", "title" ]
       },
       "EventCard" : {
         "type" : "object",
@@ -4940,7 +5237,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           },
           "host" : {
@@ -4949,6 +5246,13 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+            }
           },
           "maxPrice" : {
             "type" : "integer",
@@ -4984,9 +5288,12 @@
           },
           "title" : {
             "type" : "string"
+          },
+          "weekly" : {
+            "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
-        "required" : [ "applyClosed", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "paid", "placeName", "region", "startsAt", "status", "title" ]
+        "required" : [ "applyClosed", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "kinds", "paid", "placeName", "region", "startsAt", "status", "title" ]
       },
       "EventCommentRequest" : {
         "type" : "object",
@@ -5100,7 +5407,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             }
           },
           "host" : {
@@ -5112,6 +5419,17 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "WORKSHOP", "BATTLE", "JAM", "PERFORMANCE", "PARTY", "MEETUP", "CLASS", "PROJECT" ]
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+            }
+          },
+          "lastEndsAt" : {
+            "type" : "string",
+            "format" : "date-time"
           },
           "likeCount" : {
             "type" : "integer",
@@ -5152,6 +5470,9 @@
             "type" : "string",
             "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
           },
+          "scrappedByMe" : {
+            "type" : "boolean"
+          },
           "shareUrl" : {
             "type" : "string"
           },
@@ -5168,9 +5489,12 @@
           },
           "title" : {
             "type" : "string"
+          },
+          "weekly" : {
+            "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
-        "required" : [ "address", "applyMethod", "commentCount", "endsAt", "eventId", "genres", "host", "kind", "likeCount", "likedByMe", "onsiteAlso", "paid", "placeName", "posters", "region", "startsAt", "status", "title" ]
+        "required" : [ "address", "applyMethod", "commentCount", "endsAt", "eventId", "genres", "host", "kind", "kinds", "lastEndsAt", "likeCount", "likedByMe", "onsiteAlso", "paid", "placeName", "posters", "region", "scrappedByMe", "startsAt", "status", "title" ]
       },
       "EventEditRequest" : {
         "type" : "object",
@@ -5525,6 +5849,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "posterMd5" : {
+            "type" : "string"
+          },
           "registeredAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -5557,6 +5884,9 @@
       "ImportRowRequest" : {
         "type" : "object",
         "properties" : {
+          "dropPoster" : {
+            "type" : "boolean"
+          },
           "event" : {
             "$ref" : "#/components/schemas/EventBody"
           },
@@ -5567,6 +5897,10 @@
           "importId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "posterMd5" : {
+            "type" : "string",
+            "pattern" : "[0-9a-f]{32}"
           },
           "takenDownOk" : {
             "type" : "boolean"
@@ -5983,6 +6317,9 @@
           },
           "title" : {
             "type" : "string"
+          },
+          "weekly" : {
+            "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
         "required" : [ "endsAt", "eventId", "kind", "placeName", "startsAt", "status", "title" ]
@@ -7779,6 +8116,201 @@
         },
         "required" : [ "items" ]
       },
+      "SheetEvent" : {
+        "type" : "object",
+        "properties" : {
+          "done" : {
+            "type" : "boolean"
+          },
+          "event" : {
+            "$ref" : "#/components/schemas/EventBody"
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetPoster"
+            }
+          },
+          "look" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "poster" : {
+            "type" : "string"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stale" : {
+            "type" : "boolean"
+          },
+          "written" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "done", "event", "files", "look", "row", "stale", "written" ]
+      },
+      "SheetImport" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetEvent"
+            }
+          },
+          "missing" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetMissing"
+            }
+          },
+          "rejected" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetRejected"
+            }
+          }
+        },
+        "required" : [ "events", "missing", "rejected" ]
+      },
+      "SheetMissing" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "judgment" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "eventId", "startsAt", "title" ]
+      },
+      "SheetPoster" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
+          "md5" : {
+            "type" : "string"
+          },
+          "modifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fileId", "md5", "modifiedAt", "size" ]
+      },
+      "SheetPosterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "string",
+            "pattern" : "[\\w-]{1,200}"
+          }
+        },
+        "required" : [ "fileId" ]
+      },
+      "SheetRejected" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "row", "title" ]
+      },
+      "SheetResult" : {
+        "type" : "object",
+        "properties" : {
+          "misplaced" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "skipped" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Skipped"
+            }
+          },
+          "written" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "misplaced", "skipped", "written" ]
+      },
+      "SheetResultRow" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "reflected" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "title" ]
+      },
+      "SheetResultsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetResultRow"
+            },
+            "maxItems" : 200,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "events" ]
+      },
       "SignupRequest" : {
         "type" : "object",
         "properties" : {
@@ -7820,12 +8352,31 @@
         },
         "required" : [ "signupToken", "signupTokenExpiresAt" ]
       },
+      "Skipped" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string",
+            "enum" : [ "NOT_FOUND", "JUDGMENT_CHANGED", "NOT_IN_APP", "MEMO_KEPT" ]
+          }
+        },
+        "required" : [ "title", "why" ]
+      },
       "Source" : {
         "type" : "object",
         "properties" : {
           "checkedOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/CollectedDetails"
           },
           "priceNote" : {
             "type" : "string"
@@ -7846,6 +8397,9 @@
           "checkedOn" : {
             "type" : "string",
             "format" : "date"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/CollectedDetails"
           },
           "hostName" : {
             "type" : "string",
@@ -8039,7 +8593,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING" ]
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             },
             "uniqueItems" : true
           },
@@ -8067,6 +8621,38 @@
           }
         },
         "required" : [ "photoId" ]
+      },
+      "UploadedPoster" : {
+        "type" : "object",
+        "properties" : {
+          "md5" : {
+            "type" : "string"
+          },
+          "photoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "md5", "photoId" ]
+      },
+      "WeeklyClass" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ]
+            },
+            "maxItems" : 7,
+            "minItems" : 1
+          },
+          "until" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "days" ]
       },
       "WithdrawalClub" : {
         "type" : "object",

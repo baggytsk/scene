@@ -6,7 +6,7 @@ import { confirmBlock } from '../report/ReportMenu';
 import { useReport, useSetBlock } from '../report/api';
 import { REASONS, TARGETS, type ReportReason, type ReportTarget } from '../report/labels';
 import { Finished, RadioCard } from '../ui/blocks';
-import { Button, Empty, ErrorText, Field, Header, Screen, Section, goBack, notify } from '../ui/kit';
+import { Button, Empty, ErrorText, Field, Header, Note, Screen, Section, goBack, notify } from '../ui/kit';
 import { space } from '../ui/tokens';
 
 /** 신고하기: 사유 → 설명 → 접수 (FN-7) */
@@ -34,10 +34,10 @@ export default function Report() {
       <Screen footer={<Button label="확인" onPress={goBack} />}>
         <Header title="신고하기" />
         <Finished
-          title="신고를 접수했어요"
+          title="신고가 접수됐어요"
           action={userId ? block.isSuccess ? <Button variant="secondary" label="차단했어요" onPress={() => undefined} disabled /> : <Button variant="secondary" label="이 회원 차단하기" onPress={doBlock} busy={block.isPending} /> : undefined}
         >
-          24시간 안에 확인할게요. 누가 신고했는지는 상대에게 알리지 않아요.
+          24시간 안에 확인할게요.
         </Finished>
       </Screen>
     );
@@ -51,7 +51,8 @@ export default function Report() {
       <Header title={`${TARGETS[type]} 신고`} />
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
         <View style={{ gap: space.sm }}>
-          <Section title="어떤 문제인가요?" />
+          <Section title="신고 사유를 골라주세요" />
+          <Note>신고한 사람은 상대에게 알려지지 않아요</Note>
           {(Object.keys(REASONS) as ReportReason[]).map((r) => (
             <RadioCard key={r} title={REASONS[r]} on={reason === r} onPress={() => setReason(r)} />
           ))}

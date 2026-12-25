@@ -34,11 +34,14 @@ public class ImageProcessor {
     /** 줄인 본 · 썸네일의 긴 변 */
     static final int DISPLAY_LONG_EDGE = 2048;
     static final int THUMB_LONG_EDGE = 400;
+    /** 행사 카드는 화면 너비만큼 크다: 세로 포스터의 너비가 표시 크기(약 340)의 두 배를 넘게 */
+    static final int CARD_LONG_EDGE = 1200;
     /** 헤더로 막는 상한. 앱이 2048px로 줄여 보내므로 넉넉하다 */
     static final int MAX_EDGE = 6000;
     static final long MAX_PIXELS = 24_000_000L;
     static final int MAX_RATIO = 20;
     static final float JPEG_QUALITY = 0.85f;
+    static final float CARD_QUALITY = 0.92f;
 
     static {
         // 디코딩 중 임시 파일을 만들지 않는다 (원본이 디스크에 남지 않게)
@@ -49,12 +52,18 @@ public class ImageProcessor {
     }
 
     public Processed process(byte[] input) {
+        return process(input, false);
+    }
+
+    /** @param card 썸네일을 큰 카드에 쓴다 (행사 포스터) */
+    public Processed process(byte[] input, boolean card) {
         Format format = Format.detect(input);
         BufferedImage decoded = decode(input, format);
         int orientation = format == Format.JPEG ? ExifOrientation.read(input) : 1;
         BufferedImage display = scale(orient(decoded, orientation), DISPLAY_LONG_EDGE);
-        BufferedImage thumb = scale(display, THUMB_LONG_EDGE);
-        return new Processed(encode(display), encode(thumb), display.getWidth(), display.getHeight());
+        BufferedImage thumb = scale(display, card ? CARD_LONG_EDGE : THUMB_LONG_EDGE);
+        return new Processed(encode(display, JPEG_QUALITY),
+                encode(thumb, card ? CARD_QUALITY : JPEG_QUALITY), display.getWidth(), display.getHeight());
     }
 
     enum Format {
@@ -181,14 +190,14 @@ public class ImageProcessor {
     }
 
     /** 메타데이터 없이 새로 쓴다 (JFIF 머리만 들어간다) */
-    static byte[] encode(BufferedImage image) {
+    static byte[] encode(BufferedImage image, float quality) {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ImageOutputStream out = ImageIO.createImageOutputStream(bytes)) {
             writer.setOutput(out);
             ImageWriteParam param = writer.getDefaultWriteParam();
             param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(JPEG_QUALITY);
+            param.setCompressionQuality(quality);
             writer.write(null, new IIOImage(image, null, null), param);
         } catch (IOException e) {
             throw new IllegalStateException("jpg 쓰기 실패", e);

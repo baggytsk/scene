@@ -15,22 +15,22 @@ const AFTER = choice('뒤풀이 참가', ['참가', '불참']);
 
 /** 행사 장르가 둘 이상이면 고르기, 아니면 직접 적기 */
 const genre = (event: Pick<EventDetail, 'genres'>) =>
-  event.genres.length > 1 ? choice('참가 장르', event.genres.map((g) => GENRES[g])) : short('참가 장르');
+  event.genres.length > 1 && !event.genres.includes('ALL') ? choice('참가 장르', event.genres.map((g) => GENRES[g])) : short('참가 장르');
 
 /** 자주 쓰는 질문 */
 export const commonQuestions = (event: Pick<EventDetail, 'genres'>): QuestionDraft[] => [NAME, YEAR, CAREER, genre(event), SIDE, AFTER];
 
-/** 형태별 예시 (FN-10): 종류 이름과 질문. 저장된 양식이 없을 때만 채운다 */
-export function templateOf(event: Pick<EventDetail, 'kind' | 'genres'>): { tickets: string[]; questions: QuestionDraft[] } {
+/** 첫 형태의 예시 (FN-10): 종류 이름과 질문. 저장된 양식이 없을 때만 채운다 */
+export function templateOf(event: Pick<EventDetail, 'kinds' | 'genres'>): { tickets: string[]; questions: QuestionDraft[] } {
   const templates: Record<EventKind, { tickets: string[]; questions: QuestionDraft[] }> = {
     BATTLE: { tickets: ['참가', '관람'], questions: [NAME, YEAR, genre(event), SIDE] },
+    COMPETITION: { tickets: ['참가', '관람'], questions: [NAME, YEAR, genre(event)] },
     WORKSHOP: { tickets: ['참가'], questions: [NAME, CAREER] },
     CLASS: { tickets: ['수강'], questions: [NAME, CAREER] },
-    PROJECT: { tickets: ['참가'], questions: [NAME, CAREER] },
-    PERFORMANCE: { tickets: ['관람'], questions: [] },
-    JAM: { tickets: ['참가'], questions: [AFTER] },
+    SHOWCASE: { tickets: ['관람'], questions: [] },
+    REGULAR_SHOW: { tickets: ['관람'], questions: [] },
     PARTY: { tickets: ['참가'], questions: [AFTER] },
     MEETUP: { tickets: ['참가'], questions: [AFTER] },
   };
-  return templates[event.kind];
+  return templates[event.kinds[0]];
 }

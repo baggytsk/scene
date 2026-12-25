@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useEvent, useUpdateEvent, type EventDetail } from '../../../event/api';
+import { isClass } from '../../../event/codes';
 import { EventForm } from '../../../event/EventForm';
 import { Empty, Header, Loading, Screen, goBackOr, notify } from '../../../ui/kit';
 
@@ -30,7 +31,7 @@ function Edit({ event }: { event: EventDetail }) {
   const review = opened.status === 'PUBLISHED';
   return (
     <EventForm
-      heading="행사 수정"
+      heading={isClass(opened.kinds) ? '클래스 수정' : '행사 수정'}
       event={opened}
       submitLabel="저장"
       note={opened.source ? '저장하면 바로 바뀌고 오늘 확인한 것으로 적혀요. 다음 일괄 등록 때 시트 내용으로 돌아가니 시트도 함께 고쳐 주세요.' : review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}

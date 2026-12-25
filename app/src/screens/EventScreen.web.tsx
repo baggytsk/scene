@@ -1,22 +1,23 @@
 import { useLocalSearchParams, usePathname } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { GENRES, REGIONS } from '../club/codes';
-import { useCancelApplication, useEvent, useLikeEvent, type EventDetail } from '../event/api';
-import { EVENT_KINDS, isInstagram, manageStatus, seatsLabel } from '../event/codes';
-import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, externalClosed, feeOf, fieldsOf } from '../event/detail';
+import { GENRES } from '../club/codes';
+import { useCancelApplication, useEvent, useLikeEvent, useScrapEvent, type EventDetail } from '../event/api';
+import { isInstagram, kindsLabel, manageStatus } from '../event/codes';
+import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, fieldsOf } from '../event/detail';
+import { applyLinks, applyNote, cancelNote, closingOf, originOf } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { monthDay } from '../reservation/seoul';
 import { goBackOr } from '../ui/kit';
-import { ask, toast } from '../web/dialog';
+import { Dialog, ask, toast } from '../web/dialog';
+import { EventSections, KeyBox } from '../web/EventSections';
 import { EventSocial } from '../web/EventSocial';
-import { closingLine, domainOf, whenRange } from '../web/format';
 import { Go, Out } from '../web/Go';
 import { Icon } from '../web/Icon';
 import { Page, correctionMail, removalMail } from '../web/Page';
-import { Empty, Failed, Loading, Poster } from '../web/parts';
+import { Empty, Failed, Loading } from '../web/parts';
 import { ReportDialog } from '../web/ReportDialog';
 
 /** 웹 행사 상세. 공유 링크 · 알림이 여기로 온다. 로그인하지 않아도 본다 */
@@ -49,7 +50,7 @@ export default function EventScreen() {
               </Go>
             }
           >
-            지워졌거나 아직 공개되지 않은 행사예요.
+            삭제됐거나 주소가 바뀐 행사예요
           </Empty>
         ) : (
           <Failed error={event.error} onRetry={() => void event.refetch()} />
@@ -83,62 +84,64 @@ export default function EventScreen() {
 
 function Detail({ event: e, loggedIn, reviewing }: { event: EventDetail; loggedIn: boolean; reviewing: boolean }) {
   const [at, setAt] = useState(0);
+  const [viewing, setViewing] = useState(false);
   const poster = e.posters[at] ?? e.posters[0];
   const review = e.manage?.review;
   const isPublic = e.status === 'PUBLISHED' || e.status === 'CANCELED';
+  const account = e.source?.details?.account;
   return (
     <>
-      <div className="detail">
-        <div className="detail-poster">
-          {poster ? (
-            <Out className="poster-link" href={poster.url} aria-label={`${e.title} 포스터 크게 보기, 새 창`}>
-              <Poster url={poster.url} title={e.title} kind={e.kind} eager />
-            </Out>
-          ) : (
-            <Poster title={e.title} kind={e.kind} />
-          )}
-          {e.posters.length > 1 ? (
-            <div className="poster-picks">
-              {e.posters.map((p, i) => (
-                <button key={p.photoId} type="button" aria-pressed={i === at} aria-label={`포스터 ${i + 1}`} onClick={() => setAt(i)}>
-                  <img src={p.thumbnailUrl} alt="" />
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {e.source ? (
-            <p className="source">
-              {`${poster ? '포스터 출처' : '출처'}: ${e.host.nickname ?? '주최자'} 게시물`}
-              <br />
-              {e.source.url ? (
-                <>
-                  <Out href={e.source.url}>원본 게시물 보기, 외부 사이트</Out>
-                  <br />
-                </>
+      <div className={poster ? 'detail' : 'detail bare'}>
+        {poster ? (
+          <div className="detail-poster">
+            <div className="ev-poster">
+              <button type="button" aria-label={`${e.title} 포스터 크게 보기`} onClick={() => setViewing(true)}>
+                <img src={poster.url} alt={`${e.title} 포스터`} />
+              </button>
+              {e.source?.url ? (
+                <Out className="ev-poster-origin" href={e.source.url}>
+                  원본 공지
+                  <Icon name="external" size={14} />
+                </Out>
               ) : null}
-              {poster ? <a href={removalMail(e.title)}>포스터 삭제 요청</a> : null}
+            </div>
+            {e.posters.length > 1 ? (
+              <div className="poster-picks">
+                {e.posters.map((p, i) => (
+                  <button key={p.photoId} type="button" aria-pressed={i === at} aria-label={`포스터 ${i + 1}`} onClick={() => setAt(i)}>
+                    <img src={p.thumbnailUrl} alt="" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {e.source ? (
+              <p className="source">
+                <span>{`포스터 출처 ${account ? `@${account}` : (e.host.nickname ?? '주최자 게시물')}`}</span>
+                <a href={removalMail(e.title)}>포스터 삭제 요청</a>
+              </p>
+            ) : null}
+            {viewing ? <PosterViewer src={poster.url} title={e.title} onClose={() => setViewing(false)} /> : null}
+          </div>
+        ) : null}
+        <div>
+          <Badge event={e} />
+          <h1>{e.title}</h1>
+          <p className="ev-format">{e.source?.details?.format ?? [kindsLabel(e.kinds), ...e.genres.map((g) => GENRES[g])].join(', ')}</p>
+          {!isPublic && review?.status === 'REJECTED' && review.rejectReason ? <p className="notice">{`반려 사유: ${review.rejectReason}`}</p> : null}
+          {reviewing || !isPublic ? null : <Actions event={e} loggedIn={loggedIn} />}
+          <KeyBox event={e} />
+          <EventSections event={e} />
+          {e.source ? (
+            <p className="where">
+              {`공개된 게시물을 보고 ${monthDay(e.source.checkedOn)}에 정리했어요. 신청 전에 원본을 확인해 주세요. `}
+              <a href={correctionMail(e.title)}>주최자 수정 요청</a>
             </p>
           ) : null}
-        </div>
-        <div>
-          <div className="tags">
-            {[EVENT_KINDS[e.kind], ...e.genres.map((g) => GENRES[g]), REGIONS[e.region]].map((t) => (
-              <span key={t} className="tag">
-                {t}
-              </span>
-            ))}
-          </div>
-          <h1>{e.title}</h1>
-          <Badge event={e} />
-          {!isPublic && review?.status === 'REJECTED' && review.rejectReason ? <p className="notice">{`반려 사유: ${review.rejectReason}`}</p> : null}
-          {e.description ? <p className="lead prose">{e.description}</p> : null}
-          <Info event={e} />
-          <ApplyNotice event={e} />
-          {reviewing ? null : <Actions event={e} loggedIn={loggedIn} />}
+          {reviewing || !isPublic || e.manage ? null : <Report event={e} loggedIn={loggedIn} />}
         </div>
       </div>
       {reviewing ? null : (
-        <div className="mobile-cta">
+        <div className={poster ? 'apply-bar' : 'apply-bar bare'}>
           <ApplyButton event={e} loggedIn={loggedIn} />
         </div>
       )}
@@ -146,93 +149,48 @@ function Detail({ event: e, loggedIn, reviewing }: { event: EventDetail; loggedI
   );
 }
 
+/** 포스터 크게 보기. 바탕이나 Esc, 닫기 버튼으로 닫힌다 */
+function PosterViewer({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="sw ev-viewer"
+      aria-label={`${title} 포스터 크게 보기`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => event.target === ref.current && onClose()}
+    >
+      <img src={src} alt={`${title} 포스터`} />
+      <button type="button" aria-label="포스터 닫기" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+    </dialog>
+  );
+}
+
 /** 평소와 다른 상태만 제목 아래에 적는다 */
 function Badge({ event: e }: { event: EventDetail }) {
-  const text = e.status === 'PUBLISHED' ? (applyStep(e) === 'ENDED' ? badgeOf(e) : e.manage?.manageable ? manageStatus(e.status, e.manage.review) : undefined) : e.status === 'CANCELED' ? badgeOf(e) : manageStatus(e.status, e.manage?.review);
+  const text = e.status === 'PUBLISHED' ? (applyStep(e) === 'ENDED' ? badgeOf(e) : e.manage?.review?.kind === 'CHANGE' && e.manage.review.status !== 'APPROVED' ? manageStatus(e.status, e.manage.review) : undefined) : e.status === 'CANCELED' ? badgeOf(e) : manageStatus(e.status, e.manage?.review);
   return text ? <p className="status">{text}</p> : null;
 }
 
-function Info({ event: e }: { event: EventDetail }) {
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(e.address);
-      toast('주소를 복사했어요');
-    } catch {
-      toast('주소를 복사하지 못했어요');
-    }
-  };
-  const { club, nickname } = e.host;
-  const closesAt = e.applyMethod === 'EXTERNAL' ? e.externalClosesAt : e.apply?.closesAt;
-  const seats = e.apply?.tickets.length ? seatsLabel(e.apply.tickets) : undefined;
-  return (
-    <dl className="info">
-      <Row name="일시">{whenRange(e)}</Row>
-      <Row name="장소">
-        <span className="place">{[e.placeName, e.address].filter(Boolean).join(', ')}</span>
-        {e.address ? (
-          <button className="copybtn" type="button" onClick={copy}>
-            <Icon name="copy" size={16} />
-            주소 복사
-          </button>
-        ) : null}
-      </Row>
-      <Row name="주최">{club ? <Go href={`/clubs/${club.clubId}`}>{club.name}</Go> : (nickname ?? '(탈퇴한 회원)')}</Row>
-      <Row name="참가비">{feeOf(e)}</Row>
-      {closesAt ? <Row name="신청 마감">{closingLine(closesAt)}</Row> : null}
-      <Row name="신청 방식">{methodOf(e)}</Row>
-      {seats ? <Row name="신청 현황">{seats}</Row> : null}
-      {e.paid ? <Row name="환불">환불은 주최자에게 문의해 주세요.</Row> : null}
-      {e.lineup ? <Row name="라인업">{e.lineup}</Row> : null}
-      {e.eligibility ? <Row name="참가 자격">{e.eligibility}</Row> : null}
-      {e.notes ? <Row name="유의사항">{e.notes}</Row> : null}
-    </dl>
-  );
-}
-
-function Row({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="info-row">
-      <dt>{name}</dt>
-      <dd className="prose">{children}</dd>
-    </div>
-  );
-}
-
-function methodOf(e: EventDetail): string {
-  const onsite = e.onsiteAlso ? ' 현장에서도 신청할 수 있어요.' : '';
-  if (e.applyMethod === 'ONSITE') return '신청은 현장에서 받아요.';
-  if (e.applyMethod === 'IN_APP') return `SCENE에서 신청해요.${onsite}`;
-  if (externalClosed(e)) return e.onsiteAlso ? '사전 신청은 끝났고 현장에서 접수해요.' : '사전 신청이 끝났어요.';
-  return `${isInstagram(e.externalUrl) ? '주최자 원본 게시물에서' : '주최자의 신청 페이지에서'} 신청해요. SCENE에서는 신청이 접수되지 않아요.${onsite}`;
-}
-
-/** 신청 버튼 위 안내 */
-function ApplyNotice({ event: e }: { event: EventDetail }) {
-  const step = applyStep(e);
-  return (
-    <>
-      {step === 'EXTERNAL' ? (
-        <div className="notice">
-          <b>{`${domainOf(e.externalUrl) ?? '원본'}으로 이동해요.`}</b> 신청, 입금, 취소는 주최자 안내를 따라 주세요.
-        </div>
-      ) : null}
-      {e.source ? (
-        <p className="where">
-          {`공개된 게시물을 보고 ${monthDay(e.source.checkedOn)}에 정리했어요. 신청 전에 원본을 확인해 주세요. `}
-          <a href={correctionMail(e.title)}>주최자 수정 요청</a>
-        </p>
-      ) : null}
-    </>
-  );
-}
-
-/** 신청 · 좋아요 · 공유 · 신고 */
+/** 제목 아래 한 줄: 좋아요, 댓글, 공유, 스크랩. 신청은 아래에 늘 보이는 바에 */
 function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
   const like = useLikeEvent(e.eventId);
-  const [reporting, setReporting] = useState(false);
+  const scrap = useScrapEvent();
   const here = `/events/${e.eventId}`;
   const share = e.status === 'PUBLISHED' ? e.shareUrl : undefined;
-  const toggle = () => (loggedIn ? like.mutate(!e.likedByMe, { onError: (error) => toast(messageOf(error)) }) : loginThenReturn(here));
+  const failed = { onError: (error: unknown) => toast(messageOf(error)) };
+  const toggle = () => (loggedIn ? like.mutate(!e.likedByMe, failed) : loginThenReturn(here));
+  const toggleScrap = () => (loggedIn ? scrap.mutate({ eventId: e.eventId, on: !e.scrappedByMe }, failed) : loginThenReturn(here));
   const doShare = async () => {
     if (!share) return;
     if (navigator.share) {
@@ -250,31 +208,42 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
       toast(share);
     }
   };
-  const isPublic = e.status === 'PUBLISHED' || e.status === 'CANCELED';
   return (
-    <>
-      <div className="actions">
-        <div className="cta">
-          <ApplyButton event={e} loggedIn={loggedIn} />
-        </div>
-        {e.status === 'PUBLISHED' ? (
-          <button className="secondary" type="button" aria-pressed={e.likedByMe} onClick={toggle}>
-            <Icon name="heart" filled={e.likedByMe} />
-            {`좋아요 ${e.likeCount}`}
-          </button>
-        ) : null}
-        {share ? (
-          <button className="secondary" type="button" onClick={doShare}>
-            <Icon name="share" />
-            공유
-          </button>
-        ) : null}
-      </div>
-      {isPublic && !e.manage ? (
-        <button className="textbtn report" type="button" onClick={() => (loggedIn ? setReporting(true) : loginThenReturn(here))}>
-          행사 신고
+    <div className="ev-acts">
+      {e.status === 'PUBLISHED' ? (
+        <button type="button" aria-pressed={e.likedByMe} aria-label={`좋아요 ${e.likeCount}`} onClick={toggle}>
+          <Icon name="heart" size={18} filled={e.likedByMe} />
+          {e.likeCount}
         </button>
       ) : null}
+      <button type="button" aria-label={`댓글 ${e.commentCount}`} onClick={() => document.querySelector('.social')?.scrollIntoView({ behavior: 'smooth' })}>
+        <Icon name="comment" size={18} />
+        {e.commentCount}
+      </button>
+      {share ? (
+        <button type="button" onClick={doShare}>
+          <Icon name="share" size={18} />
+          공유
+        </button>
+      ) : null}
+      {/* 취소된 행사는 스크랩을 빼기만 할 수 있다 */}
+      {e.status === 'PUBLISHED' || e.scrappedByMe ? (
+        <button className="scrap" type="button" aria-pressed={e.scrappedByMe} onClick={toggleScrap}>
+          <Icon name="scrap" size={18} filled={e.scrappedByMe} />
+          스크랩
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Report({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
+  const [reporting, setReporting] = useState(false);
+  return (
+    <>
+      <button className="textbtn report" type="button" onClick={() => (loggedIn ? setReporting(true) : loginThenReturn(`/events/${e.eventId}`))}>
+        행사 신고
+      </button>
       {reporting ? <ReportDialog title="행사 신고" target={{ type: 'EVENT', id: e.eventId }} onClose={() => setReporting(false)} /> : null}
     </>
   );
@@ -286,7 +255,7 @@ function ApplyButton({ event: e, loggedIn }: { event: EventDetail; loggedIn: boo
   const step = applyStep(e);
   const applyHref = `/events/${e.eventId}/apply`;
   const manage = e.manage?.manageable ? (
-    <Go className={e.source ? 'secondary' : 'primary'} href={`/events/${e.eventId}/manage`}>
+    <Go className={e.source ? 'textbtn apply-manage' : 'primary'} href={`/events/${e.eventId}/manage`}>
       행사 관리하기
     </Go>
   ) : null;
@@ -311,23 +280,17 @@ function ApplyButton({ event: e, loggedIn }: { event: EventDetail; loggedIn: boo
       case 'ENDED':
         return (
           <button className="primary" type="button" disabled>
-            끝난 행사예요
+            지난 행사
           </button>
         );
       case 'EXTERNAL':
-        return (
-          <Out className="primary" href={e.externalUrl}>
-            {isInstagram(e.externalUrl) ? '원본 게시물에서 신청하기' : '신청 페이지에서 신청하기'}
-            <Icon name="external" size={18} />
-          </Out>
-        );
+        return <OutsideApply event={e} />;
       case 'EXTERNAL_CLOSED':
-        // 마감 뒤에도 원본은 볼 수 있게 (참가 마감 뒤 관람 예매만 받는 행사도 있다)
+        // 원본은 포스터 위와 본문 끝에서 볼 수 있다
         return (
-          <Out className="secondary" href={e.instagramUrl ?? e.externalUrl}>
-            신청이 마감됐어요, 원본 보기
-            <Icon name="external" size={18} />
-          </Out>
+          <button className="primary" type="button" disabled>
+            신청 마감
+          </button>
         );
       case 'MINE':
         return <Mine event={e} cancel={cancel} />;
@@ -357,6 +320,74 @@ function ApplyButton({ event: e, loggedIn }: { event: EventDetail; loggedIn: boo
   );
 }
 
+/** 앱 밖에서 신청하는 행사. 신청할 곳이 여럿이면(종목마다 폼이 다름) 고르게 한다 */
+function OutsideApply({ event: e }: { event: EventDetail }) {
+  const [picking, setPicking] = useState(false);
+  const [leaving, setLeaving] = useState<string>();
+  const links = applyLinks(e);
+  if (!links.length) {
+    return (
+      <Out className="secondary" href={originOf(e) ?? e.externalUrl}>
+        원본 공지 보기
+      </Out>
+    );
+  }
+  // 인스타 게시물은 신청 화면이 아니라 원본 공지라, 나가기 전에 알린다
+  const button = (l: { label: string; url: string }, className: string, text: string) =>
+    isInstagram(l.url) ? (
+      <button
+        key={l.label + l.url}
+        className={className}
+        type="button"
+        onClick={() => {
+          setPicking(false);
+          setLeaving(l.url);
+        }}
+      >
+        {text}
+      </button>
+    ) : (
+      <Out key={l.label + l.url} className={className} href={l.url}>
+        {text}
+      </Out>
+    );
+  return (
+    <>
+      <div className="apply-row">
+        <p>
+          <b>{closingOf(e)?.main ?? '앱 밖에서 신청'}</b>
+          <span>{applyNote(e)}</span>
+        </p>
+        {links.length > 1 ? (
+          <button className="primary" type="button" onClick={() => setPicking(true)}>
+            신청하러 가기
+          </button>
+        ) : (
+          button(links[0], 'primary', '신청하러 가기')
+        )}
+      </div>
+      {picking ? (
+        <Dialog stack title="어디에 신청할까요?" onClose={() => setPicking(false)}>
+          {links.map((l) => button(l, 'secondary', l.label))}
+          <button className="textbtn" type="button" onClick={() => setPicking(false)}>
+            닫기
+          </button>
+        </Dialog>
+      ) : null}
+      {leaving ? (
+        <Dialog title="원본 게시물로 이동할까요?" message="신청은 주최자 인스타그램에서 진행돼요. SCENE에서는 신청이 접수되지 않아요." onClose={() => setLeaving(undefined)}>
+          <button className="secondary" type="button" onClick={() => setLeaving(undefined)}>
+            돌아가기
+          </button>
+          <Out className="primary" href={leaving} onClick={() => setLeaving(undefined)}>
+            이동하기
+          </Out>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
 function Mine({ event: e, cancel }: { event: EventDetail; cancel: ReturnType<typeof useCancelApplication> }) {
   const apply = e.apply!;
   const mine = apply.tickets.find((t) => t.ticketId === apply.mine?.ticketId);
@@ -378,6 +409,7 @@ function Mine({ event: e, cancel }: { event: EventDetail; cancel: ReturnType<typ
           신청 취소하기
         </button>
       )}
+      {cancelNote(apply.closesAt) ? <p className="apply-note">{cancelNote(apply.closesAt)}</p> : null}
     </>
   );
 }

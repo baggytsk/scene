@@ -38,7 +38,7 @@ export default function ClubTab() {
   if (!mine.data) {
     return (
       <Screen>
-        <TopBar title="내 동아리" />
+        <TopBar title="동아리" />
         <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
       </Screen>
     );
@@ -56,7 +56,7 @@ export default function ClubTab() {
 function NoClub({ pending }: { pending: MyClub[] }) {
   return (
     <Screen>
-      <TopBar title="내 동아리" />
+      <TopBar title="동아리" />
       <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }}>
         {pending.map((c) => (
           <Row key={c.clubId} title={c.name} sub="운영진이 확인하고 있어요" right={<Badge label="승인 대기" />} onPress={() => router.push(`/clubs/${c.clubId}`)} />

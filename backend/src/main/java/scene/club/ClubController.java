@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.code.Region;
+import scene.common.error.ErrorCode;
+import scene.common.error.SceneException;
 import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 import scene.user.ProfileText;
@@ -43,7 +45,7 @@ class ClubController {
     @PostMapping("/clubs")
     ResponseEntity<ClubView> create(SceneAuthentication user, @Valid @RequestBody CreateClubRequest body) {
         ClubView club = creation.create(user.userId(), new ClubCreationService.NewClub(body.type(), body.name(),
-                body.schoolId(), body.region(), body.genres() == null ? Set.of() : EnumSet.copyOf(body.genres()),
+                body.schoolId(), body.region(), clubGenres(body.genres()),
                 body.intro(), Boolean.TRUE.equals(body.recruiting()), body.coverPhotoId()));
         return ResponseEntity.created(URI.create("/clubs/" + club.clubId())).body(club);
     }
@@ -66,12 +68,23 @@ class ClubController {
                 .body(query.preview(clubId, user == null ? null : user.userId()));
     }
 
+    /** 올장르는 행사에만 쓴다 */
+    private static Set<Genre> clubGenres(@Nullable Set<Genre> genres) {
+        if (genres == null || genres.isEmpty()) {
+            return EnumSet.noneOf(Genre.class);
+        }
+        if (genres.contains(Genre.ALL)) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        return EnumSet.copyOf(genres);
+    }
+
     /** 소개 고치기: 통째로 바꾼다. 대표 사진을 빼려면 {@code coverPhotoId}를 비운다 */
     @PutMapping("/clubs/{clubId}/profile")
     ClubPreview updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody UpdateProfileRequest body) {
         return profile.update(clubId, user.userId(), new ClubProfileService.Profile(body.region(),
-                body.genres().isEmpty() ? EnumSet.noneOf(Genre.class) : EnumSet.copyOf(body.genres()),
+                clubGenres(body.genres()),
                 body.intro(), body.recruiting(), body.coverPhotoId()));
     }
 

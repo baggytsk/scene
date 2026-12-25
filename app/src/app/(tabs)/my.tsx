@@ -6,7 +6,7 @@ import { signOut } from '../../auth/signOut';
 import { isWeb } from '../../auth/tokens';
 import { CONTACT_EMAIL, contactUs } from '../../contact';
 import { roleOf, useMyClubs } from '../../club/api';
-import { useAppliedEvents, useHostedEvents } from '../../event/api';
+import { useAppliedEvents, useHostedEvents, useScrapped } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
 import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, MenuCard, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
@@ -17,7 +17,7 @@ const STATUS: Record<string, string> = {
   WITHDRAWAL_PENDING: '탈퇴 대기 중인 계정이에요',
 };
 
-/** S-50 마이. 행사 검수 · 신고 처리는 서비스 관리자만 */
+/** S-50 프로필. 행사 검수 · 신고 처리는 서비스 관리자만 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -25,6 +25,7 @@ export default function My() {
   const pushSetting = usePushSetting();
   const clubs = useMyClubs(!!me.data).data?.items;
   const applied = useAppliedEvents(!!me.data).length;
+  const scrapped = useScrapped(!!me.data).size;
   const hosted = useHostedEvents('UPCOMING', !!me.data).data?.items.length;
 
   if (me.isPending) {
@@ -33,7 +34,7 @@ export default function My() {
   if (!me.data) {
     return (
       <Screen>
-        <TopBar title="마이" />
+        <TopBar title="프로필" />
         <Empty title="로그인이 필요해요" action={<Button label="로그인하기" onPress={() => router.push('/login')} />}>
           로그인하면 신청한 행사와 동아리 활동을 볼 수 있어요.
         </Empty>
@@ -53,7 +54,7 @@ export default function My() {
   const pending = clubs?.filter((c) => c.status === 'PENDING').length ?? 0;
   return (
     <Screen>
-      <TopBar title="마이" />
+      <TopBar title="프로필" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
         <Pressable accessibilityRole="button" accessibilityHint="프로필 수정" onPress={() => router.push('/me/profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingBottom: space.md }}>
           <Avatar uri={me.data.profilePhoto?.thumbUrl} name={me.data.nickname} size={64} />
@@ -73,6 +74,7 @@ export default function My() {
           <Section title="내 활동" />
           <MenuCard>
             <InfoRow label="내가 신청한 행사" value={count(applied)} onPress={() => router.push('/me/applications')} />
+            <InfoRow label="스크랩한 행사" value={count(scrapped)} onPress={() => router.push('/me/scraps')} />
             <InfoRow label="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} />
             <InfoRow label="내 글 활동" onPress={() => router.push('/me/posts')} />
             <InfoRow label="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />

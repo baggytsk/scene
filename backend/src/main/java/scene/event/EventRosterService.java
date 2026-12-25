@@ -108,7 +108,7 @@ public class EventRosterService {
 
     private EventRoster roster(EventStore.Row row, Instant now) {
         ApplicationForm form = store.form(row.id()).orElse(new ApplicationForm(null, false, false, List.of(), null));
-        boolean purged = purged(row.fields().endsAt(), row.canceledAt(), now);
+        boolean purged = purged(row.lastEndsAt(), row.canceledAt(), now);
         List<EventApplicant> applicants = jdbc.sql("""
                         SELECT a.public_id, a.status, a.cancel_reason, a.price, a.applied_at, a.canceled_at,
                                a.contact, a.affiliation, a.depositor_name, a.answers::text AS answers,

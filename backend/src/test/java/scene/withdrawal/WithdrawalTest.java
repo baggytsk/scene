@@ -468,6 +468,7 @@ class WithdrawalTest {
         long eventComment = jdbc.queryForObject("INSERT INTO event_comments (event_id, author_user_id, body) VALUES (?, ?, ?) RETURNING id",
                 Long.class, event, id, "행사댓글" + k);
         jdbc.update("INSERT INTO event_likes (event_id, user_id) VALUES (?, ?)", event, id);
+        jdbc.update("INSERT INTO event_scraps (event_id, user_id) VALUES (?, ?)", event, id);
         jdbc.update("INSERT INTO event_comment_likes (comment_id, user_id) VALUES (?, ?)", eventComment, id);
         jdbc.update("INSERT INTO notifications (user_id, type, target_type, target_id, dedupe_key) VALUES (?, 'CLUB_APPROVED', 'CLUB', ?, ?)",
                 id, club, "seed" + id);

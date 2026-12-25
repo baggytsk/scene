@@ -2,64 +2,66 @@ import type { ReactNode } from 'react';
 import { messageOf } from '../api/errors';
 import type { ClubSummary } from '../club/api';
 import { GENRES, REGIONS } from '../club/codes';
-import type { EventCard as Event } from '../event/api';
-import { EVENT_KINDS, type EventKind } from '../event/codes';
+import { loginThenReturn } from '../auth/returnTo';
+import { useMe } from '../auth/session';
+import { useScrapEvent, type EventCard as Event } from '../event/api';
+import { kindsLabel } from '../event/codes';
+import { areaOf, badgesOf } from '../event/sections';
+import { cardWhen } from '../event/when';
 import { dayLabel } from '../reservation/seoul';
-import { placeLine, priceLine, statusLine, whenLine } from './format';
-import { Go, Out } from './Go';
+import { toast } from './dialog';
+import { Go } from './Go';
+import { Icon } from './Icon';
 
 type Heading = 'h2' | 'h3';
 
-/** 포스터 자리(4:5). 사진이 없으면 형태와 제목을 적는다 */
-export function Poster({ url, title, kind, eager }: { url?: string; title: string; kind: EventKind; eager?: boolean }) {
-  if (url) {
-    return (
-      <div className="poster photo">
-        <img src={url} alt={`${title} 포스터`} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-      </div>
-    );
-  }
-  return (
-    <div className={`poster ${['', 'mid', 'light'][title.length % 3]}`} aria-hidden>
-      <small>{EVENT_KINDS[kind]}</small>
-      <strong>{title}</strong>
-    </div>
-  );
-}
-
-/** 행사 카드. 모은 행사는 포스터와 함께 출처 링크를 붙인다 */
-export function EventCard({ event: e, applied = false, eager, as: H = 'h3' }: { event: Event; applied?: boolean; eager?: boolean; as?: Heading }) {
-  const status = statusLine(e, applied);
+/** 목록 카드: 포스터, 배지 둘까지, 행사명, 형식, 일시, 장소. 가격은 상세에서 본다. 휴대폰 너비에서는 앱처럼 얇은 줄이 된다. 포스터가 없으면 배지부터 시작한다 */
+export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 'h3' }: { event: Event; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; eager?: boolean; as?: Heading }) {
+  const badges = badgesOf(e, applied);
   return (
     <article className="card">
       <Go className="card-link" href={`/events/${e.eventId}`}>
-        <Poster url={e.posterThumbnailUrl} title={e.title} kind={e.kind} eager={eager} />
-        {status ? <p className="status">{status}</p> : null}
-        <H className="card-title">{e.title}</H>
-        <p className="meta">
-          {whenLine(e)}
-          <span className="venue">{placeLine(e)}</span>
-        </p>
-        <p className="price">{priceLine(e)}</p>
+        {e.posterThumbnailUrl ? <img className="poster" src={e.posterThumbnailUrl} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" /> : <span className="poster none" aria-hidden />}
+        <div className="card-body">
+          {badges.length ? (
+            <div className="badges">
+              {badges.map((b) => (
+                <span key={b.label} className={b.strong ? 'badge strong' : 'badge'}>
+                  {b.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <H className="card-title">{e.title}</H>
+          <p className="card-format">{e.source?.details?.format ?? kindsLabel(e.kinds)}</p>
+          <p className="card-line">
+            <Icon name="events" size={17} />
+            <span>{cardWhen(e)}</span>
+          </p>
+          <p className="card-line">
+            <Icon name="place" size={17} />
+            <span>
+              {areaOf(e, REGIONS[e.region])} <span className="venue">{e.placeName}</span>
+            </span>
+          </p>
+        </div>
       </Go>
-      <p className="source-line">{applyLine(e, applied)}</p>
+      {scrapped === undefined ? null : <ScrapButton event={e} on={scrapped} />}
     </article>
   );
 }
 
-function applyLine(e: Event, applied: boolean): ReactNode {
-  if (e.source) {
-    return (
-      <>
-        출처: {e.source.url ? <Out href={e.source.url}>주최자 게시물</Out> : '주최자 게시물'}
-        {e.applyClosed ? '' : ', 신청은 원본에서 해요'}
-      </>
-    );
-  }
-  if (e.applyMethod === 'ONSITE') return '신청은 현장에서 받아요';
-  if (e.applyMethod === 'EXTERNAL') return '신청은 주최자 페이지에서 해요';
-  if (applied) return 'SCENE에서 신청한 행사예요';
-  return e.applyClosed ? 'SCENE에서 신청을 받은 행사예요' : 'SCENE에서 신청할 수 있어요';
+/** 로그인하지 않았으면 로그인하고 돌아온다. 취소된 행사는 빼기만 한다 */
+function ScrapButton({ event: e, on }: { event: Event; on: boolean }) {
+  const me = useMe();
+  const scrap = useScrapEvent();
+  if (e.status === 'CANCELED' && !on) return null;
+  const toggle = () => (me.data ? scrap.mutate({ eventId: e.eventId, on: !on, card: e }, { onError: (error) => toast(messageOf(error)) }) : loginThenReturn(window.location.pathname + window.location.search));
+  return (
+    <button className="iconbtn card-scrap" type="button" aria-pressed={on} aria-label={`${e.title} 스크랩`} onClick={toggle}>
+      <Icon name="scrap" filled={on} />
+    </button>
+  );
 }
 
 export function EventGrid({ children, busy }: { children: ReactNode; busy?: boolean }) {
@@ -153,8 +155,10 @@ export function CardsLoading({ count = 6 }: { count?: number }) {
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="card">
           <div className="poster skeleton" />
-          <div className="skeleton line" />
-          <div className="skeleton line short" />
+          <div className="card-body">
+            <div className="skeleton line" />
+            <div className="skeleton line short" />
+          </div>
         </div>
       ))}
     </div>

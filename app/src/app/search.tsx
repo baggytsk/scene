@@ -5,9 +5,8 @@ import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { useClubSearch, useMyClubs } from '../club/api';
 import { REGIONS } from '../club/codes';
-import { useAppliedEvents, useEventSearch } from '../event/api';
-import { EventRow } from '../event/EventRow';
-import { seoulDate } from '../reservation/seoul';
+import { useAppliedEvents, useEventSearch, useScrapped } from '../event/api';
+import { ExploreRow } from '../event/ExploreRow';
 import { recentSearches, rememberSearch } from '../search/recent';
 import { ListLoading, More } from '../ui/blocks';
 import { Avatar, Badge, Button, ChipGroup, Empty, ErrorState, HeaderAction, Note, Row, Screen, SearchField, Section, Text, goBack, useDebounced } from '../ui/kit';
@@ -18,7 +17,7 @@ const MAX_CLUBS = 5;
 /** 서버: 동아리 이름 30자 · 행사 50자 */
 const MAX_LENGTH = 30;
 
-/** S-12 전체 검색. only=events면 행사만 (행사 탭의 검색, S-21C) */
+/** S-12 전체 검색. only=events면 행사만 (탐색 탭의 검색, S-21C) */
 export default function Search() {
   const onlyEvents = useLocalSearchParams<{ only?: string }>().only === 'events';
   const me = useMe();
@@ -34,6 +33,8 @@ export default function Search() {
   const events = useEventSearch(q);
   const mine = new Set(useMyClubs(!!me.data).data?.items?.filter((c) => c.status === 'ACTIVE').map((c) => c.clubId));
   const applied = new Set(useAppliedEvents(!!me.data).map((a) => a.event.eventId));
+
+  const scrapped = useScrapped(!!me.data);
 
   const remember = () => {
     if (!typed) return;
@@ -83,9 +84,9 @@ export default function Search() {
         ) : !found ? (
           <Empty
             title="검색 결과가 없어요"
-            action={<Button variant="secondary" label="행사 둘러보기" onPress={() => router.dismissTo('/events')} />}
+            action={<Button label="행사 둘러보기" onPress={() => router.dismissTo('/events')} />}
           >
-            다른 검색어로 찾아보세요. 끝난 행사는 나오지 않아요.
+            다른 검색어로 찾아보세요
           </Empty>
         ) : (
           <>
@@ -111,7 +112,7 @@ export default function Search() {
               <View>
                 <Section title="행사" />
                 {foundEvents.map((e) => (
-                  <EventRow key={e.eventId} poster dated event={e} date={seoulDate(e.startsAt)} applied={applied.has(e.eventId)} onOpen={remember} />
+                  <ExploreRow key={e.eventId} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} onOpen={remember} />
                 ))}
                 {events.data?.truncated ? <Note>결과가 많아 일부만 보여요. 검색어를 더 자세히 적어 주세요.</Note> : null}
               </View>

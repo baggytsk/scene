@@ -61,7 +61,7 @@ export default function ClubPreviewScreen() {
     <Screen
       footer={
         status === 'ACTIVE' ? (
-          <Button label="내 동아리로 가기" onPress={() => router.dismissTo(`/club?clubId=${clubId}`)} />
+          <Button label="동아리 홈으로 가기" onPress={() => router.dismissTo(`/club?clubId=${clubId}`)} />
         ) : pending ? (
           <Button variant="secondary" label="가입 신청 현황 보기" onPress={() => router.push('/me/clubs')} />
         ) : (

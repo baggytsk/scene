@@ -88,6 +88,32 @@ public class EventCommentService {
                 .update();
     }
 
+    /** 공개 행사만 (취소된 행사 409). 멱등 */
+    @NoEventManager("로그인 회원 누구나")
+    @Transactional
+    public void scrap(UUID eventId, long userId) {
+        long event = openEvent(eventId, true);
+        jdbc.sql("""
+                        INSERT INTO event_scraps (event_id, user_id, created_at) VALUES (:event, :user, :now)
+                        ON CONFLICT DO NOTHING
+                        """)
+                .param("event", event)
+                .param("user", userId)
+                .param("now", Timestamp.from(clock.instant()))
+                .update();
+    }
+
+    /** 취소된 행사에서도 된다. 멱등 */
+    @NoEventManager("로그인 회원 누구나")
+    @Transactional
+    public void unscrap(UUID eventId, long userId) {
+        long event = openEvent(eventId, false);
+        jdbc.sql("DELETE FROM event_scraps WHERE event_id = :event AND user_id = :user")
+                .param("event", event)
+                .param("user", userId)
+                .update();
+    }
+
     // ── 댓글 ──
 
     /** 댓글 전체를 만든 순으로, 답글은 부모 밑에. 지운 댓글은 살아 있는 답글이 있을 때만 남고 본문 · 작성자를 비운다 */

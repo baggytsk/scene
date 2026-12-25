@@ -94,8 +94,10 @@ export const type = {
   /** 탭 화면 위 이름 ('SCENE.' · 동아리 이름) */
   brand: t(font.bold, 23, 32),
   pageTitle: t(font.bold, 21, 26),
-  /** 커버 아래 이름 (행사 상세) */
+  /** 커버 아래 이름 (동아리) */
   coverTitle: t(font.bold, 22, 30),
+  /** 행사 상세의 이름 */
+  eventTitle: t(font.bold, 26, 33),
   section: t(font.semibold, 17, 22),
   headerTitle: t(font.bold, 17, 22),
   /** 시트 · 확인 창 제목 */
@@ -106,6 +108,9 @@ export const type = {
   initial: t(font.bold, 20, 26),
   personName: t(font.bold, 20, 26),
   rowTitle: t(font.semibold, 16, 22),
+  /** 탐색 목록의 행사 이름 · 달력 아래 줄의 이름 */
+  eventRow: t(font.bold, 15, 20),
+  dayRow: t(font.bold, 14, 19),
   rowSub: t(font.medium, 13, 18),
   /** 메뉴 줄 (이름 · 값) */
   menu: t(font.medium, 15, 20),
@@ -126,11 +131,13 @@ export const type = {
   /** 배지 · 날짜 칸 요일 · 정보 카드 이름 */
   tiny: t(font.semibold, 12, 16),
   tinySub: t(font.medium, 12, 16),
-  tab: t(font.medium, 11.5, 14),
+  tab: t(font.semibold, 11, 13),
   /** 시간표 블록 (이름 · 시간) */
   gridName: t(font.semibold, 12, 16),
   gridHours: t(font.medium, 10.5, 14),
-  micro: t(font.semibold, 11, 12),
+  micro: t(font.semibold, 11, 14),
+  /** 달력 아래 줄의 시각 · 장소 */
+  meta: t(font.medium, 11, 15),
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 } as const;
@@ -138,4 +145,4 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 }
 export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, avatarLg: 96 } as const;
+export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, avatarLg: 96 } as const;

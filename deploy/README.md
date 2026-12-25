@@ -39,8 +39,15 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_PHOTOS_SIGN_KEY_ID` · `SCENE_PHOTOS_SIGN_PRIVATE_KEY` | 예 | 동아리 내부 사진 서명: CloudFront 공개 키 ID · RSA 개인 키(PKCS#8 DER을 Base64 한 줄로) |
 | `SCENE_SHARE_ANDROID_CERT_SHA256` | 예 | 업로드 키 · Play 앱 서명 키 SHA-256 (쉼표). **정식 앱을 폰에 깔기 전에** |
 | `SCENE_PUSH_EXPO_ENABLED` | 예 | `true` |
+| `SCENE_GOOGLE_CLIENT_EMAIL` · `SCENE_GOOGLE_PRIVATE_KEY` | 아니오 | 행사 시트 자동 반영: 구글 서비스 계정 메일 · 키(JSON의 `private_key`에서 첫 줄 · 끝 줄 · 줄바꿈을 뺀 Base64 한 줄). 비거나 틀리면 이 기능만 503 |
+| `SCENE_EVENT_SHEET_ID` · `SCENE_EVENT_POSTER_FOLDER_ID` | 아니오 | 행사 시트 파일 ID · 포스터 폴더 ID. 둘만 서비스 계정에 공유한다 |
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |
 | `SCENE_SHARE_APP_STORE_URL` · `SCENE_SHARE_PLAY_STORE_URL` | 아니오 | 비면 설치 안내 숨김 |
+
+행사 시트 연결은 서버가 뜰 때 기록에 `행사 시트 연결: 켜짐` 또는 `꺼짐 (빠진 설정: …)` 한 줄로 남는다. 구글 키는 만료가 없다.
+
+- 바꾸기: 새 키 만들기 → `prod.env` → `deploy.sh --env` → 관리자 화면에서 불러오기 확인 → 옛 키 지우기
+- 새었을 때: 구글 콘솔에서 키부터 지우고 시트 공유를 끊는다(나간 접근 토큰은 최대 1시간 남음) → 새 키 배포 → 시트의 버전 기록 확인
 
 `db.env` → `/etc/scene/db.env` (db). **DB를 처음 띄울 때만 쓰인다** — 그 뒤 비밀번호를 바꾸려면 DB 안에서 `ALTER ROLE`.
 
@@ -60,6 +67,8 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 ```
 
 마이그레이션은 뒤로 호환되게 쓴다(열을 지우는 일은 다음 배포로 미룸). 그래야 이전 태그로 되돌려도 뜬다.
+
+**행사 유형이 하나뿐인 서버(`a93c824`까지)로 되돌릴 때**는 먼저 장르가 아프로나 올장르인 행사를 고치거나 내린다(모은 행사는 관리자 화면의 '넣은 기록'에서 묶음째 되돌리기). 옛 서버는 두 장르를 몰라 행사 목록이 열리지 않는다. 유형은 옛 이름도 함께 저장돼 있어 그대로 읽힌다.
 
 **서비스 공지가 없는 서버(`affccfd` 이전)로 되돌릴 때**는 먼저 중요 공지 알림을 지운다. 옛 서버가 모르는 알림 종류를 읽으면 그 회원의 알림함과 모든 푸시가 멈춘다. 공지 글은 남는다.
 

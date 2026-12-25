@@ -13,8 +13,8 @@ import { Button, Empty, ErrorState, Header, Icon, Loading, Screen, Segmented, Te
 import { color, size, space, type } from '../ui/tokens';
 
 const TABS = [
-  { value: 'mine', label: '내 알림' },
   { value: 'notice', label: '전체 공지' },
+  { value: 'mine', label: '내 알림' },
 ] as const;
 
 /** S-11 알림함 (FN-6). 전체 공지는 로그인하지 않아도 보이고, 이용할 수 없는 회원(정지 · 탈퇴 대기)은 공지만 본다 */
@@ -97,7 +97,7 @@ function Mine() {
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button variant="secondary" label="알림 설정 보기" onPress={() => router.navigate('/my')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
+          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button label="알림 설정 보기" onPress={() => router.navigate('/my')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}

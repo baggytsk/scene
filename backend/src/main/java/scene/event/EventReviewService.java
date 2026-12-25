@@ -63,7 +63,7 @@ public class EventReviewService {
     public record Change(EventFields before, EventFields after) {
     }
 
-    public record ReviewEvent(UUID eventId, String title, EventKind kind, Instant startsAt, EventDetail.Host host) {
+    public record ReviewEvent(UUID eventId, String title, OldEventKind kind, Instant startsAt, EventDetail.Host host) {
     }
 
     /** 처리한 서비스 관리자 (닉네임만) */
@@ -89,7 +89,7 @@ public class EventReviewService {
                                cu.status AS creator_status,
                                e.starts_at AS e_starts_at, e.ends_at AS e_ends_at, e.region AS e_region,
                                e.place_name AS e_place_name, e.address AS e_address, e.apply_method AS e_apply_method,
-                               e.onsite_also AS e_onsite_also, e.external_url AS e_external_url,
+                               e.onsite_also AS e_onsite_also, e.external_url AS e_external_url, e.last_ends_at,
                                r.starts_at AS c_starts_at, r.ends_at AS c_ends_at, r.region AS c_region,
                                r.place_name AS c_place_name, r.address AS c_address, r.apply_method AS c_apply_method,
                                r.onsite_also AS c_onsite_also, r.external_url AS c_external_url
@@ -124,9 +124,9 @@ public class EventReviewService {
             Change change = kind == RevisionKind.CHANGE && status == RevisionStatus.REVIEW
                     ? new Change(published, EventStore.fields(rs, "c_")) : null;
             return new ReviewItem(reviewId, kind, status, rs.getInt("version"),
-                    EventStore.instant(rs, "created_at"), !published.endsAt().isAfter(now),
+                    EventStore.instant(rs, "created_at"), !EventStore.instant(rs, "last_ends_at").isAfter(now),
                     new ReviewEvent(rs.getObject("event_public_id", UUID.class), rs.getString("title"),
-                            EventKind.valueOf(rs.getString("event_kind")), published.startsAt(), host),
+                            OldEventKind.valueOf(rs.getString("event_kind")), published.startsAt(), host),
                     change, reviewer, EventStore.nullableInstant(rs, "reviewed_at"), rs.getString("reject_reason"));
         }).list();
         if (items.size() <= PAGE) {
@@ -187,7 +187,7 @@ public class EventReviewService {
             throw new SceneException(ErrorCode.REVIEW_STALE);
         }
         boolean approve = rejectReason == null;
-        if (approve && !event.fields().endsAt().isAfter(now)) {
+        if (approve && event.over(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
         }
         if (approve && revision.fields() != null && !revision.fields().startsAt().isAfter(now)) {

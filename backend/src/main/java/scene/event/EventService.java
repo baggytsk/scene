@@ -3,6 +3,7 @@ package scene.event;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +80,7 @@ public class EventService {
         if (row.status() == EventStatus.CANCELED) {
             throw new SceneException(ErrorCode.EVENT_CANCELED);
         }
-        if (!row.fields().endsAt().isAfter(now)) {
+        if (row.over(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
         }
         if (row.version() != version) {
@@ -153,7 +154,7 @@ public class EventService {
         if (row.status() != EventStatus.PUBLISHED) {
             throw new SceneException(ErrorCode.EVENT_NOT_PUBLISHED);
         }
-        if (!row.fields().endsAt().isAfter(now)) {
+        if (row.over(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
         }
         store.cancel(row.id(), now);
@@ -190,6 +191,9 @@ public class EventService {
             return input;
         }
         CollectedSource source = input.source() == null ? row.source() : input.source();
+        if (source.details() == null) {
+            source = source.details(CollectedDetails.kept(row.source(), source));
+        }
         return input.collected(source.checkedOn(SceneTime.date(now)));
     }
 
@@ -240,6 +244,9 @@ public class EventService {
         if (in.source() != null && f.applyMethod() == ApplyMethod.IN_APP) {
             throw invalid("applyMethod", "모은 행사는 앱 안에서 신청받지 않습니다");
         }
+        if (in.kinds().isEmpty()) {
+            throw invalid("kinds", "형태를 하나 이상 골라야 합니다");
+        }
         if (!onMinute(f.startsAt()) || !onMinute(f.endsAt())) {
             throw invalid("startsAt", "시각은 분 단위입니다");
         }
@@ -248,6 +255,22 @@ public class EventService {
         }
         if (Duration.between(f.startsAt(), f.endsAt()).compareTo(MAX_LENGTH) > 0) {
             throw invalid("endsAt", "행사는 7일까지입니다");
+        }
+        WeeklyClass weekly = in.weekly();
+        if (weekly != null) {
+            if (in.kinds().stream().noneMatch(k -> k == EventKind.CLASS || k == EventKind.WORKSHOP)) {
+                throw invalid("weekly", "매주 반복은 클래스와 워크샵만 됩니다");
+            }
+            if (Duration.between(f.startsAt(), f.endsAt()).compareTo(Duration.ofDays(1)) > 0) {
+                throw invalid("endsAt", "매주 하는 수업은 하루 안에 끝나야 합니다");
+            }
+            LocalDate first = SceneTime.date(f.startsAt());
+            if (!weekly.days().contains(first.getDayOfWeek())) {
+                throw invalid("weekly", "첫 수업 날의 요일이 들어 있어야 합니다");
+            }
+            if (weekly.until() != null && (weekly.until().isBefore(first) || weekly.until().isAfter(first.plusYears(1)))) {
+                throw invalid("weekly", "마지막 수업일은 첫 수업부터 1년 안이어야 합니다");
+            }
         }
         if ((f.applyMethod() == ApplyMethod.EXTERNAL) != (f.externalUrl() != null)) {
             throw invalid("externalUrl", "외부 신청이면 링크가 필요하고, 아니면 넣지 않습니다");
@@ -260,7 +283,7 @@ public class EventService {
             if (!onMinute(closesAt)) {
                 throw invalid("externalClosesAt", "시각은 분 단위입니다");
             }
-            if (closesAt.isAfter(f.endsAt())) {
+            if (closesAt.isAfter(in.lastEndsAt())) {
                 throw invalid("externalClosesAt", "신청 마감은 행사가 끝나기 전이어야 합니다");
             }
         }

@@ -2,7 +2,7 @@ import { useMe, type Me } from '../auth/session';
 import { loginThenReturn } from '../auth/returnTo';
 import { roleOf, useClubSearch, useMyClubs } from '../club/api';
 import { useAppliedEvents, useEventList, type EventCard as Event } from '../event/api';
-import { NO_FILTER } from '../event/filter';
+import { NO_FILTER, withTab } from '../event/filter';
 import { useMyReservations } from '../reservation/api';
 import { STATUSES } from '../reservation/codes';
 import { seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
@@ -12,6 +12,8 @@ import { Page } from '../web/Page';
 import { Avatar, CardsLoading, ClubCard, DateBlock, Empty, EventCard, EventGrid, Failed, Loading, SectionHead } from '../web/parts';
 
 /** 3열 · 2열 어느 쪽에서도 줄이 꽉 차는 수 */
+/** 매주 하는 수업이 늘 맨 위에 오지 않게 행사만 */
+const EVENTS = withTab(NO_FILTER, 'event');
 const CARDS = 6;
 const MAX_PLANS = 4;
 
@@ -21,7 +23,7 @@ export default function Home() {
 }
 
 function GuestHome() {
-  const events = useEventList(todaySeoul(), NO_FILTER, true).data?.pages[0]?.total;
+  const events = useEventList(todaySeoul(), EVENTS, true).data?.pages[0]?.total;
   const clubs = useClubSearch({ q: '' });
   const first = clubs.data?.pages[0];
   return (
@@ -71,7 +73,7 @@ function GuestHome() {
 
 /** 오늘 이후 행사 몇 개 */
 function SoonEvents({ applied }: { applied?: Set<string> }) {
-  const list = useEventList(todaySeoul(), NO_FILTER, true);
+  const list = useEventList(todaySeoul(), EVENTS, true);
   const now = Date.now();
   const items = (list.data?.pages[0]?.items ?? []).filter((e: Event) => e.status === 'PUBLISHED' && Date.parse(e.endsAt) > now).slice(0, CARDS);
   return (

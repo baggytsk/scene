@@ -40,6 +40,8 @@ export const GENRES: Record<Genre, string> = {
   DANCEHALL: '댄스홀',
   SOUL: '소울',
   TUTTING: '텃팅',
+  AFRO: '아프로',
+  ALL: '올장르',
 };
 
 export const CLUB_TYPES: Record<ClubType, string> = { CLUB: '동아리', CREW: '크루' };
@@ -77,8 +79,11 @@ export const AREA_OPTIONS = areaCodes.map((value) => ({ value, label: AREAS[valu
 
 export const regionCodes = Object.keys(REGIONS) as Region[];
 export const genreCodes = Object.keys(GENRES) as Genre[];
+/** 동아리가 고르는 장르. 올장르는 행사에만 있다 */
+const clubGenreCodes = genreCodes.filter((g) => g !== 'ALL');
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];
 
 /** 고르기 줄(PickRow)에 넣는 모양 */
 export const REGION_OPTIONS = regionCodes.map((value) => ({ value, label: REGIONS[value] }));
-export const GENRE_OPTIONS = genreCodes.map((value) => ({ value, label: GENRES[value] }));
+export const GENRE_OPTIONS = clubGenreCodes.map((value) => ({ value, label: GENRES[value] }));
+export const EVENT_GENRE_OPTIONS = genreCodes.map((value) => ({ value, label: GENRES[value] }));

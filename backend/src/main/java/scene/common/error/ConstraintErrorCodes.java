@@ -163,7 +163,7 @@ public final class ConstraintErrorCodes {
             // 검수 대기는 행사 행 잠금 안에서 하나만 만든다
             "events_pkey", "events_public_id_key", "events_public_id_v7_check", "events_created_by_fkey",
             "events_host_club_fkey", "events_status_check", "events_canceled_check", "events_published_check",
-            "events_version_check", "events_kind_check", "events_title_length_check", "events_period_check",
+            "events_version_check", "events_kind_check", "events_kinds_check", "events_source_details_check", "events_weekly_check", "events_title_length_check", "events_period_check",
             "events_region_check", "events_place_length_check", "events_apply_method_check", "events_apply_check",
             "events_text_nfc_check", "events_description_length_check",
             "event_revisions_pkey", "event_revisions_public_id_key", "event_revisions_public_id_v7_check",
@@ -176,6 +176,7 @@ public final class ConstraintErrorCodes {
             "event_photos_photo_id_fkey", "event_photos_position_check",
             // 행사 목록 · 좋아요 · 댓글 (V17): 길이는 서비스가 먼저 400, 부모 댓글은 서비스가 먼저 본다
             "events_length_check", "events_time_known_check", "events_collected_check", "events_collected_text_check",
+            "event_scraps_pkey", "event_scraps_event_fkey", "event_scraps_user_fkey",
             "event_likes_pkey", "event_likes_event_fkey", "event_likes_user_fkey",
             "event_comments_public_id_key", "event_comments_public_id_v7_check", "event_comments_event_id_id_key",
             "event_comments_event_fkey", "event_comments_parent_fkey", "event_comments_author_fkey",
