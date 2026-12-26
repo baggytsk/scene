@@ -50,8 +50,10 @@ export const PERMISSIONS: Record<Permission, string> = {
   POST_WRITE: '글쓰기',
   RESERVATION_CREATE: '예약하기',
   NOTICE_MANAGE: '공지 작성',
+  POST_MANAGE: '게시글 관리',
   RESERVATION_APPROVE: '예약 승인',
-  RESOURCE_MANAGE: '공간, 물품 관리',
+  RESOURCE_MANAGE: '공간 관리',
+  ITEM_MANAGE: '물품 관리',
   MEMBER_MANAGE: '부원, 역할 관리',
   CLUB_MANAGE: '동아리 정보, 행사',
 };
@@ -82,6 +84,9 @@ export const genreCodes = Object.keys(GENRES) as Genre[];
 /** 동아리가 고르는 장르. 올장르는 행사에만 있다 */
 const clubGenreCodes = genreCodes.filter((g) => g !== 'ALL');
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];
+export const MEMBER_PERMISSIONS: readonly Permission[] = ['POST_WRITE', 'RESERVATION_CREATE'];
+/** 운영진 역할과 매니저에게만 새로 줄 수 있다 (서버가 다시 막는다) */
+export const OPERATION_PERMISSIONS = permissionCodes.filter((p) => !MEMBER_PERMISSIONS.includes(p));
 
 /** 고르기 줄(PickRow)에 넣는 모양 */
 export const REGION_OPTIONS = regionCodes.map((value) => ({ value, label: REGIONS[value] }));

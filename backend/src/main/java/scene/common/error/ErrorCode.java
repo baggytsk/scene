@@ -72,6 +72,9 @@ public enum ErrorCode {
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
     ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
     JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다."),
+    OPERATION_PERMISSION_NOT_ALLOWED(HttpStatus.CONFLICT, "운영 권한은 운영진 역할이나 매니저에게만 줄 수 있습니다. 부원 관리에서 매니저로 정해 주세요."),
+    STAFF_ROLE_REQUIRED(HttpStatus.CONFLICT, "운영진 역할은 지울 수 없습니다. 이름과 권한은 바꿀 수 있습니다."),
+    STAFF_ROLE_NOT_FOR_JOIN(HttpStatus.CONFLICT, "운영진 역할은 가입 기본 역할로 고를 수 없습니다."),
     CLUB_HAS_MEMBERS(HttpStatus.CONFLICT, "부원이 남아 있는 동아리는 지울 수 없습니다. 부원을 내보내거나 소유자를 넘긴 뒤 지워 주세요."),
 
     // 연습 공간 · 예약

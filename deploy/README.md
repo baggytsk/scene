@@ -89,6 +89,89 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 2. `DELETE FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
 3. `deploy/deploy.sh --tag <태그>`
 
+**권한이 일곱 개뿐인 서버(`5121124`까지)로 되돌릴 때**는 새 권한 두 가지(물품 관리 · 게시글 관리)를 옮겨 두고 지운다. 옛 서버가 모르는 권한을 읽으면 그 역할 부원의 동아리 화면이 열리지 않는다. 이 순서를 담은 서버부터는 모르는 권한을 건너뛰므로 다음에 권한이 늘어도 필요 없다.
+
+아래 SQL은 서버에서 이 명령으로 연 창에 붙여 넣는다. 실패한 문장이 있으면 `COMMIT`이 `ROLLBACK`으로 끝나고 아무것도 바뀌지 않는다. 그때는 다음 단계로 가지 않는다.
+
+```bash
+sudo docker compose -f /opt/scene/compose.yaml exec db psql -U scene_admin -d scene
+```
+
+1. 서버를 멈춘다: `sudo docker compose -f /opt/scene/compose.yaml stop app`
+2. 새 권한을 옮긴다. 마지막 줄이 `COMMIT`인지 본다
+   ```sql
+   BEGIN;
+   CREATE TABLE rollback_role_permissions AS
+       SELECT * FROM club_role_permissions WHERE permission IN ('ITEM_MANAGE', 'POST_MANAGE');
+   -- 이 번호 뒤의 역할은 되돌린 동안 만든 것
+   CREATE TABLE rollback_last_role AS SELECT coalesce(max(id), 0) AS id FROM club_roles;
+   DELETE FROM club_role_permissions WHERE permission IN ('ITEM_MANAGE', 'POST_MANAGE');
+   COMMIT;
+   ```
+3. `deploy/deploy.sh --tag <태그>`
+
+되돌린 동안 공간 권한이 있으면 물품도, 공지 권한이 있으면 남의 글 지우기도 된다. 새 권한만 있던 사람은 못 한다. 매니저는 역할 목록에 보통 역할로 보인다. 역할을 고친 적이 있으면 '역할 변경' 기록 화면이 열리지 않는다(기록은 지우지 않는다).
+
+다시 올릴 때:
+
+1. **서버를 먼저 멈춘다**(위와 같은 명령). 확인한 뒤에 옛 서버에서 값이 바뀌지 않게 한다
+2. 매니저 역할이 가입 기본 역할이 됐는지 본다
+   ```sql
+   SELECT c.id, c.name FROM clubs c JOIN club_roles r ON r.id = c.default_join_role_id WHERE r.member_user_id IS NOT NULL;
+   ```
+3. 아래 '운영진 표시 세어 보기'를 돌린다
+4. 2나 3에서 가입 기본 역할을 바꿔야 하면 `sudo docker compose -f /opt/scene/compose.yaml start app`으로 옛 서버를 켜고, 가입 설정에서 멤버로 바꾼 뒤 1부터 다시 한다
+5. 권한을 되돌린다. 마지막 줄이 `COMMIT`인지 본다
+   ```sql
+   BEGIN;
+   -- 남의 매니저 역할을 받은 사람과, 그 사이 소유자가 된 매니저는 가입 기본 역할로
+   UPDATE club_memberships m SET role_id = c.default_join_role_id
+       FROM club_roles r, clubs c
+       WHERE r.id = m.role_id AND c.id = m.club_id AND r.member_user_id IS NOT NULL
+         AND (r.member_user_id <> m.user_id OR c.owner_user_id = m.user_id);
+   -- 주인이 쓰지 않는 매니저 역할
+   DELETE FROM club_roles r WHERE r.member_user_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM club_memberships m
+                       WHERE m.club_id = r.club_id AND m.role_id = r.id AND m.user_id = r.member_user_id);
+   INSERT INTO club_role_permissions (role_id, permission)
+       SELECT b.role_id, b.permission FROM rollback_role_permissions b JOIN club_roles r ON r.id = b.role_id
+       ON CONFLICT DO NOTHING;
+   -- 되돌린 동안 만든 역할: 공간 권한에는 물품을, 공지 권한에는 게시글 관리를 함께
+   INSERT INTO club_role_permissions (role_id, permission)
+       SELECT p.role_id, CASE p.permission WHEN 'RESOURCE_MANAGE' THEN 'ITEM_MANAGE' ELSE 'POST_MANAGE' END
+       FROM club_role_permissions p
+       WHERE p.permission IN ('RESOURCE_MANAGE', 'NOTICE_MANAGE') AND p.role_id > (SELECT id FROM rollback_last_role)
+       ON CONFLICT DO NOTHING;
+   -- 되돌린 동안 만든 동아리: 만든 기록이 없는 역할이 셋이면 첫 줄이 운영진
+   UPDATE club_roles r SET staff = true
+       FROM (SELECT b.club_id, min(b.id) AS id
+             FROM club_roles b
+             WHERE NOT EXISTS (SELECT 1 FROM club_role_history h WHERE h.role_public_id = b.public_id AND h.action = 'CREATED')
+             GROUP BY b.club_id HAVING count(*) = 3 AND NOT bool_or(b.staff)) base
+       WHERE r.id = base.id AND NOT EXISTS (SELECT 1 FROM club_roles s WHERE s.club_id = r.club_id AND s.staff);
+   DROP TABLE rollback_role_permissions, rollback_last_role;
+   UPDATE club_role_history h SET member_user_id = NULL FROM users u
+       WHERE u.id = h.member_user_id AND u.status = 'WITHDRAWN';
+   COMMIT;
+   ```
+6. `deploy/deploy.sh`. 되돌린 동안 고친 역할은 `club_role_history`의 시각으로 찾아 역할 화면에서 확인한다
+
+**운영진 표시 세어 보기** (V36을 처음 배포하기 전에도, 읽기만). 한 줄이라도 나오면 정한 뒤 배포한다.
+
+```sql
+SELECT c.id, c.name, count(b.id) AS base_roles, min(b.id) = c.default_join_role_id AS first_is_join
+FROM clubs c
+LEFT JOIN club_roles b ON b.club_id = c.id
+    AND NOT EXISTS (SELECT 1 FROM club_role_history h WHERE h.role_public_id = b.public_id AND h.action = 'CREATED')
+WHERE c.deleted_at IS NULL
+GROUP BY c.id HAVING count(b.id) <> 3 OR min(b.id) = c.default_join_role_id;
+```
+
+- `base_roles`가 3이고 `first_is_join`이 참: 운영진이 가입 기본 역할이다. 이대로 배포하면 새로 가입한 모두가 계속 운영진이 된다. 가입 설정에서 기본 역할을 멤버로 바꾼 뒤 배포
+- `base_roles`가 3보다 적음: 처음 셋 가운데 하나를 지운 동아리라 표시가 붙지 않는다. 운영진 역할이 남아 있으면 배포 뒤 그 줄에 `UPDATE club_roles SET staff = true WHERE id = 역할번호;`(역할번호는 `SELECT id, name FROM club_roles WHERE club_id = 동아리번호 ORDER BY id;`로 찾는다). 운영진을 지웠으면 그대로 두고 소유자와 매니저로 운영한다
+- `base_roles`가 3보다 많음: 만든 기록이 없는 역할이 더 있다. 화면으로는 생기지 않으므로 까닭을 찾은 뒤, 어느 줄이 운영진인지 보고 위와 같이 표시한다
+- 지운 동아리는 나오지 않는다. 지운 동아리를 DB에서 되살리는 일이 있으면 그 동아리의 가입 기본 역할을 먼저 확인한다
+
 ## 강제 업데이트
 
 최소 빌드보다 낮은 앱은 새로 켤 때 '업데이트가 필요해요' 화면에서 멈춘다. 빌드 8부터 확인하고, 웹은 확인하지 않는다. iOS와 Android의 빌드 번호는 따로 오른다.

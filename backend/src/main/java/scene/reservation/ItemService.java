@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.club.ClubAccess;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubPermission;
 import scene.common.error.ErrorCode;
@@ -19,11 +20,13 @@ public class ItemService {
 
     private final ReservationStore store;
     private final JdbcClient jdbc;
+    private final ClubAccess access;
     private final Clock clock;
 
-    ItemService(ReservationStore store, JdbcClient jdbc, Clock clock) {
+    ItemService(ReservationStore store, JdbcClient jdbc, ClubAccess access, Clock clock) {
         this.store = store;
         this.jdbc = jdbc;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -31,10 +34,11 @@ public class ItemService {
     }
 
     /** @return 만든 물품의 공개 ID */
-    @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
+    @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public UUID create(UUID clubId, long userId, Input input) {
         ReservationStore.ClubRow club = store.lockClub(clubId);
+        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
         store.checkResourceName(club, input.name(), null);
         return jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, approval_mode)
@@ -50,10 +54,11 @@ public class ItemService {
     }
 
     /** 통째로 바꾼다. 승인 방식을 바꿔도 쌓인 대기는 그대로 둔다 */
-    @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
+    @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public void update(UUID clubId, long userId, UUID itemId, Input input) {
         ReservationStore.ClubRow club = store.lockClub(clubId);
+        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
         store.checkResourceName(club, input.name(), item.id());
         jdbc.sql("""
@@ -69,10 +74,11 @@ public class ItemService {
     }
 
     /** 시작 전 예약은 취소하고 알린다. 빌려 간 채면 지우지 않는다. 지난 대여 기록은 남는다 */
-    @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
+    @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public void delete(UUID clubId, long userId, UUID itemId) {
         ReservationStore.ClubRow club = store.lockClub(clubId);
+        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
         Instant now = clock.instant();
         boolean out = jdbc.sql("""

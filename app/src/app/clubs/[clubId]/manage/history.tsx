@@ -33,9 +33,9 @@ const KINDS = [
 
 const when = (iso: string) => label(iso);
 
-/** 처리한 사람이 비어 있는 소유자 이전은 서비스 관리자가 바꾼 것 */
+/** 처리한 사람이 비어 있는 소유자 이전과 그때 함께 바뀐 역할은 서비스 관리자가 바꾼 것 */
 function handler(r: MemberRecord): string {
-  if (!r.actor) return r.action === 'OWNER_TRANSFERRED' ? '처리 SCENE 운영팀' : '';
+  if (!r.actor) return r.action === 'OWNER_TRANSFERRED' || r.action === 'ROLE_CHANGED' ? '처리 SCENE 운영팀' : '';
   return r.actor.userId === r.user.userId ? '' : `처리 ${r.actor.nickname ?? '(탈퇴한 회원)'}`;
 }
 
@@ -54,7 +54,7 @@ function roleLine(r: RoleRecord) {
   const renamed = r.before && r.after && r.before.name !== r.after.name ? ` (${r.before.name} → ${r.after.name})` : '';
   const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만' : '';
   return {
-    title: `${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
+    title: `${r.member ? `${r.member.nickname ?? '(탈퇴한 회원)'}님의 매니저 ` : ''}${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
     sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(', '),
   };
 }

@@ -70,6 +70,8 @@ public final class ConstraintErrorCodes {
             "clubs_owner_status_check", "clubs_owner_by_deleted_check", "clubs_region_check",
             "club_genres_genre_check",
             "club_roles_name_length_check", "club_roles_name_nfc_check",
+            // 매니저 · 운영진: 동아리 행을 잠그고 만들며, 표시는 서버만 붙인다
+            "club_roles_member_key", "club_roles_staff_key", "club_roles_staff_shared_check",
             "club_role_permissions_permission_check",
             "club_memberships_status_check", "club_memberships_role_by_status_check",
             "club_memberships_apply_reason_check",
@@ -93,7 +95,7 @@ public final class ConstraintErrorCodes {
             // 외래 키: 서비스가 대상을 먼저 찾고(없으면 404), 상태 전환은 한 트랜잭션에서 함께 한다
             "login_methods_user_id_fkey",
             "clubs_school_id_fkey", "clubs_owner_membership_fkey", "clubs_default_join_role_fkey",
-            "club_roles_club_id_fkey",
+            "club_roles_club_id_fkey", "club_roles_member_fkey", "club_role_history_member_user_id_fkey",
             "club_role_permissions_role_id_fkey",
             "club_memberships_club_id_fkey", "club_memberships_user_id_fkey", "club_memberships_role_fkey",
             "membership_history_membership_fkey", "membership_history_actor_user_id_fkey",

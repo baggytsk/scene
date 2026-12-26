@@ -42,12 +42,15 @@ public class MembershipService {
     private final NotificationWriter notifications;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final ManagerRoles managerRoles;
+    private final ClubAccess access;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     MembershipService(ClubRepository clubs, ClubRoleRepository roles, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, UserRepository users, NotificationWriter notifications,
-            EntityManager em, JdbcClient jdbc, Clock clock, ApplicationEventPublisher events) {
+            EntityManager em, JdbcClient jdbc, ManagerRoles managerRoles, ClubAccess access,
+            Clock clock, ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.roles = roles;
         this.memberships = memberships;
@@ -56,6 +59,8 @@ public class MembershipService {
         this.notifications = notifications;
         this.em = em;
         this.jdbc = jdbc;
+        this.managerRoles = managerRoles;
+        this.access = access;
         this.clock = clock;
         this.events = events;
     }
@@ -134,6 +139,7 @@ public class MembershipService {
     @Transactional
     public void approve(UUID clubId, long actorId, UUID applicantId) {
         Club club = clubForShare(clubId);
+        access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
         ClubMembership membership = pendingApplication(club, applicantId);
         Instant appliedAt = membership.getAppliedAt();
         ClubRole role = role(club, club.getDefaultJoinRoleId());
@@ -148,7 +154,8 @@ public class MembershipService {
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
     public void reject(UUID clubId, long actorId, UUID applicantId, @Nullable String reason) {
-        Club club = club(clubId);
+        Club club = clubForShare(clubId);
+        access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
         ClubMembership membership = pendingApplication(club, applicantId);
         membership.end(MembershipEndReason.REJECTED, clock.instant());
         history.save(new MembershipHistory(club.getId(), membership.getUserId(), MembershipAction.REJECTED, actorId,
@@ -184,8 +191,13 @@ public class MembershipService {
         if (club.getOwnerUserId().equals(targetUserId)) {
             throw new SceneException(ErrorCode.OWNER_PROTECTED);
         }
-        ClubMembership target = memberships.findForUpdateByClubIdAndUserId(club.getId(), targetUserId)
-                .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
+        // 서로 내보내도 교착이 없게 두 사람의 소속을 회원 순으로 잡는다
+        List<ClubMembership> locked = memberships.findForUpdateByClubIdAndUserIdInOrderByUserIdAsc(club.getId(),
+                List.of(actorId, targetUserId));
+        access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
+        ClubMembership target = locked.stream()
+                .filter(m -> m.getUserId().equals(targetUserId) && m.getStatus() == MembershipStatus.ACTIVE)
+                .findFirst()
                 .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
         if (club.getOwnerUserId() != actorId && !coversRole(club.getId(), actorId, target.getRoleId())) {
             throw new SceneException(ErrorCode.FORBIDDEN);
@@ -212,6 +224,7 @@ public class MembershipService {
         membership.end(reason, clock.instant());
         history.save(new MembershipHistory(club.getId(), membership.getUserId(), action, actorId, from, null, null));
         checkOwner();
+        managerRoles.remove(club.getId(), membership.getUserId());
         events.publishEvent(new MembershipEnded(club.getId(), membership.getUserId(), actorId, clock.instant()));
     }
 

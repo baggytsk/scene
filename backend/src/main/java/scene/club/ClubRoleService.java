@@ -1,6 +1,7 @@
 package scene.club;
 
 import jakarta.persistence.EntityManager;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -20,11 +21,15 @@ import scene.common.error.SceneException;
 import scene.user.UserStatus;
 
 /**
- * 역할 만들기 · 바꾸기 · 지우기 · 가입 설정 · 여러 명 역할 지정 · 소유자 넘기기 (FN-2 · 42).
+ * 역할 만들기 · 바꾸기 · 지우기 · 가입 설정 · 여러 명 역할 지정 · 매니저 정하기 · 소유자 넘기기 (FN-2 · 42).
  *
  * <p>권한 비교 (소유자는 모두 예외): A 넣는 권한 ⊆ 내 권한 · B 손대는 역할의 권한 ⊆ 내 권한 ·
  * C 내 역할은 내가 못 바꾼다 · D 소유자 멤버십의 역할은 손대지 않는다 ·
- * E 가입 기본 역할에는 부원 · 역할 관리와 동아리 정보 · 행사 권한이 없다 (소유자도).
+ * E 가입 기본 역할에는 부원 · 역할 관리와 동아리 정보 · 행사 권한이 없다 (소유자도) ·
+ * F 함께 쓰는 역할에는 운영 권한을 새로 넣지 못한다. 이미 든 것은 두거나 뺄 수만 있고, 운영진 역할만 예외다 (소유자도).
+ *
+ * <p>매니저는 한 사람만 쓰는 역할 한 줄이다. 역할 번호로는 다룰 수 없고({@link #role}이 404), 끝나는 길은 모두
+ * {@link ManagerRoles}가 지운다.
  *
  * <p>잠금: 모든 쓰기는 동아리 행 {@code FOR UPDATE}를 첫 읽기로, 그다음 멤버십을 user_id 순으로.
  */
@@ -35,6 +40,14 @@ public class ClubRoleService {
     static final Set<ClubPermission> NOT_FOR_JOIN_ROLE = EnumSet.of(ClubPermission.MEMBER_MANAGE,
             ClubPermission.CLUB_MANAGE);
 
+    /** 나누기 전의 권한 → 나뉜 짝. 짝을 모르는 옛 앱은 부모 스위치 하나로 둘을 켜고 끈다 */
+    private static final Map<ClubPermission, ClubPermission> SPLIT = Map.of(
+            ClubPermission.RESOURCE_MANAGE, ClubPermission.ITEM_MANAGE,
+            ClubPermission.NOTICE_MANAGE, ClubPermission.POST_MANAGE);
+
+    /** 매니저 이름으로 쓸 수 없는 말. 진짜 소유자 · 운영진으로 보이지 않게 (띄어쓰기 무시) */
+    private static final Set<String> RESERVED_NAMES = Set.of("소유자", "회장", "운영진");
+
     private static final String CHECK_JOIN_ROLE = "SET CONSTRAINTS clubs_default_join_role_fkey IMMEDIATE";
     private static final String DEFER_JOIN_ROLE = "SET CONSTRAINTS clubs_default_join_role_fkey DEFERRED";
     private static final String CHECK_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey IMMEDIATE";
@@ -42,51 +55,55 @@ public class ClubRoleService {
 
     private final ClubRepository clubs;
     private final ClubRoleRepository roles;
-    private final ClubRolePermissionRepository permissions;
     private final ClubMembershipRepository memberships;
     private final MembershipHistoryRepository history;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final ManagerRoles managers;
+    private final ClubAccess access;
+    private final Clock clock;
 
-    ClubRoleService(ClubRepository clubs, ClubRoleRepository roles, ClubRolePermissionRepository permissions,
-            ClubMembershipRepository memberships, MembershipHistoryRepository history, EntityManager em,
-            JdbcClient jdbc) {
+    ClubRoleService(ClubRepository clubs, ClubRoleRepository roles, ClubMembershipRepository memberships,
+            MembershipHistoryRepository history, EntityManager em, JdbcClient jdbc, ManagerRoles managers,
+            ClubAccess access, Clock clock) {
         this.clubs = clubs;
         this.roles = roles;
-        this.permissions = permissions;
         this.memberships = memberships;
         this.history = history;
         this.em = em;
         this.jdbc = jdbc;
+        this.managers = managers;
+        this.access = access;
+        this.clock = clock;
     }
 
-    /** 역할 한 줄. 권한은 정해진 순서(enum 순) */
+    /** 역할 한 줄. 권한은 정해진 순서(enum 순). {@code staff}는 동아리마다 하나인 운영진 역할 */
     public record RoleItem(UUID roleId, String name, List<ClubPermission> permissions, int memberCount,
-            boolean defaultJoin) {
+            boolean defaultJoin, boolean staff) {
     }
 
     public record JoinSettings(JoinPolicy joinPolicy, UUID defaultJoinRoleId) {
     }
 
-    /** 역할 목록: 만든 순. 부원 수는 그 역할의 활동 부원(소유자 포함) */
+    /** 함께 쓰는 역할 목록: 만든 순. 부원 수는 그 역할의 활동 부원(소유자 포함) */
     @RequiresClubMember
     @Transactional(readOnly = true)
     public MembershipQueryService.Items<RoleItem> roles(UUID clubId) {
         List<RoleItem> items = jdbc.sql("""
-                        SELECT r.public_id, r.name, r.id = c.default_join_role_id AS default_join,
+                        SELECT r.public_id, r.name, r.staff, r.id = c.default_join_role_id AS default_join,
                                (SELECT count(*) FROM club_memberships m
                                 WHERE m.club_id = r.club_id AND m.role_id = r.id AND m.status = 'ACTIVE') AS members,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
                                                      WHERE p.role_id = r.id), ',') AS permissions
                         FROM club_roles r
                         JOIN clubs c ON c.id = r.club_id
-                        WHERE c.public_id = :club AND c.deleted_at IS NULL
+                        WHERE c.public_id = :club AND c.deleted_at IS NULL AND r.member_user_id IS NULL
                         ORDER BY r.id
                         """)
                 .param("club", clubId)
                 .query((rs, n) -> new RoleItem(rs.getObject("public_id", UUID.class), rs.getString("name"),
                         ordered(parse(rs.getString("permissions"))), rs.getInt("members"),
-                        rs.getBoolean("default_join")))
+                        rs.getBoolean("default_join"), rs.getBoolean("staff")))
                 .list();
         return new MembershipQueryService.Items<>(items);
     }
@@ -97,21 +114,28 @@ public class ClubRoleService {
         Club club = lockedClub(clubId);
         Actor actor = actor(club, actorId);
         actor.require(granted);
+        requireNoNewOperation(Set.of(), granted);
         // 같은 이름은 club_roles_club_name_key가 ROLE_NAME_TAKEN으로 막는다 (IDENTITY라 바로 INSERT)
         ClubRole role = roles.save(new ClubRole(club.getId(), name));
-        permissions.saveAll(granted.stream().map(p -> new ClubRolePermission(role.getId(), p)).toList());
-        writeRoleHistory(club, role.getPublicId(), "CREATED", actorId, null, null, role.getName(), granted);
+        changePermissions(role, Set.of(), granted);
+        writeRoleHistory(club, role, "CREATED", actorId, null, null, role.getName(), granted);
         em.flush();
-        return new RoleItem(role.getPublicId(), role.getName(), ordered(granted), 0, false);
+        return new RoleItem(role.getPublicId(), role.getName(), ordered(granted), 0, false, false);
     }
 
-    /** 이름 · 권한을 통째로 바꾼다. 권한은 차이만 반영한다 (Hibernate가 INSERT를 DELETE보다 먼저 보냄) */
+    /**
+     * 이름 · 권한을 통째로 바꾼다.
+     *
+     * @param splitAware 나뉜 권한을 아는 앱인가. 모르는 옛 앱이면 짝 권한을 부모에 맞춘 뒤 검사한다
+     */
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
-    public RoleItem update(UUID clubId, long actorId, UUID roleId, String name, Set<ClubPermission> wanted) {
+    public RoleItem update(UUID clubId, long actorId, UUID roleId, String name, Set<ClubPermission> requested,
+            boolean splitAware) {
         Club club = lockedClub(clubId);
         ClubRole role = role(club, roleId);
         Set<ClubPermission> current = permissionsOf(role.getId());
+        Set<ClubPermission> wanted = splitAware ? requested : withSplit(current, requested);
         Actor actor = actor(club, actorId);
         actor.requireNotOwnRole(role.getId());
         actor.require(current);
@@ -120,21 +144,21 @@ public class ClubRoleService {
         if (defaultJoin) {
             requireJoinable(wanted);
         }
+        if (!role.isStaff()) {
+            requireNoNewOperation(current, wanted);
+        }
 
         String nameBefore = role.getName();
         boolean changed = !nameBefore.equals(name) || !current.equals(wanted);
         if (changed) {
             role.rename(name);
-            List<ClubRolePermission> rows = permissions.findByIdRoleId(role.getId());
-            permissions.deleteAll(rows.stream().filter(p -> !wanted.contains(p.getId().getPermission())).toList());
-            permissions.saveAll(wanted.stream().filter(p -> !current.contains(p))
-                    .map(p -> new ClubRolePermission(role.getId(), p)).toList());
-            writeRoleHistory(club, role.getPublicId(), "UPDATED", actorId, nameBefore, current, name, wanted);
+            changePermissions(role, current, wanted);
+            writeRoleHistory(club, role, "UPDATED", actorId, nameBefore, current, name, wanted);
         }
         // 이름 바꾸기 UPDATE를 여기서 보내야 같은 이름 위반이 ROLE_NAME_TAKEN으로 바뀐다
         em.flush();
         return new RoleItem(role.getPublicId(), role.getName(), ordered(wanted), memberCount(club, role),
-                defaultJoin);
+                defaultJoin, role.isStaff());
     }
 
     /** 지우기: 그 역할의 활동 부원(소유자 포함)은 가입 기본 역할로 옮기고 이력을 남긴다 */
@@ -151,6 +175,9 @@ public class ClubRoleService {
         Actor actor = actor(club, actorId);
         actor.requireNotOwnRole(role.getId());
         actor.require(current);
+        if (role.isStaff()) {
+            throw new SceneException(ErrorCode.STAFF_ROLE_REQUIRED);
+        }
         // 옮겨 갈 가입 기본 역할도 내 권한 안이어야 한다 (지우는 사람에게도 없는 권한이 퍼지지 않게)
         actor.require(permissionsOf(joinRole.getId()));
 
@@ -163,7 +190,7 @@ public class ClubRoleService {
                     role, joinRole, null));
         }
         history.saveAll(records);
-        writeRoleHistory(club, role.getPublicId(), "DELETED", actorId, role.getName(), current, null, null);
+        writeRoleHistory(club, role, "DELETED", actorId, role.getName(), current, null, null);
         em.flush();
         // 권한 행은 ON DELETE CASCADE, 이력의 역할 ID는 ON DELETE SET NULL (이름 복사본은 남는다)
         roles.delete(role);
@@ -179,6 +206,10 @@ public class ClubRoleService {
         ClubRole role = role(club, defaultJoinRoleId);
         Set<ClubPermission> rolePermissions = permissionsOf(role.getId());
         actor(club, actorId).require(rolePermissions);
+        // 막지 않으면 권한을 뺀 운영진을 기본 역할로 둔 뒤 다시 넣어, 새로 가입한 모두에게 운영 권한이 간다
+        if (role.isStaff()) {
+            throw new SceneException(ErrorCode.STAFF_ROLE_NOT_FOR_JOIN);
+        }
         requireJoinable(rolePermissions);
         club.changeJoinPolicy(policy);
         club.changeDefaultJoinRole(role.getId());
@@ -233,7 +264,60 @@ public class ClubRoleService {
         }
         history.saveAll(records);
         em.flush();
+        for (ClubMembership m : targets) {
+            managers.remove(club.getId(), m.getUserId());
+        }
         return records.size();
+    }
+
+    /**
+     * 한 사람을 매니저로: 이름과 권한을 그 사람에게만 정한다. 이미 매니저면 고친다.
+     * 운영 권한이 하나도 없으면 매니저가 아니라 부원이므로 거절한다 (앱이 가입 기본 역할을 지정한다).
+     */
+    @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
+    @Transactional
+    public void setManager(UUID clubId, long actorId, UUID userId, String name, Set<ClubPermission> granted) {
+        if (granted.stream().noneMatch(ClubPermission.OPERATION::contains)
+                || RESERVED_NAMES.contains(name.replaceAll("[\\s\\p{Z}\\p{Cf}]", ""))) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        Club club = lockedClub(clubId);
+        Actor actor = actor(club, actorId);
+        actor.require(granted);
+        Long targetId = activeUserIds(Set.of(userId)).get(userId);
+        if (targetId == null) {
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        if (targetId == actorId) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        // 탈퇴 완료는 동아리 행을 잡지 않으므로 소속 행도 잡고 상태를 본다
+        ClubMembership target = memberships.findForUpdateByClubIdAndUserId(club.getId(), targetId)
+                .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
+                .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
+        if (club.getOwnerUserId().equals(targetId)) {
+            throw new SceneException(ErrorCode.OWNER_PROTECTED);
+        }
+        ClubRole from = roles.findByClubIdAndId(club.getId(), target.getRoleId()).orElseThrow();
+        Set<ClubPermission> current = permissionsOf(from.getId());
+        actor.require(current);
+
+        if (from.isManager()) {
+            String nameBefore = from.getName();
+            if (!nameBefore.equals(name) || !current.equals(granted)) {
+                from.rename(name);
+                changePermissions(from, current, granted);
+                writeRoleHistory(club, from, "UPDATED", actorId, nameBefore, current, name, granted);
+            }
+        } else {
+            ClubRole role = roles.save(ClubRole.manager(club.getId(), targetId, name));
+            changePermissions(role, Set.of(), granted);
+            writeRoleHistory(club, role, "CREATED", actorId, null, null, name, granted);
+            target.changeRole(role.getId());
+            history.save(new MembershipHistory(club.getId(), targetId, MembershipAction.ROLE_CHANGED, actorId, from,
+                    role, null));
+        }
+        em.flush();
     }
 
     /**
@@ -278,6 +362,7 @@ public class ClubRoleService {
         }
         history.saveAll(records);
         em.flush();
+        managers.becameOwner(club.getId(), targetId, actorId, clock.instant());
         jdbc.sql(CHECK_OWNER).update();
         jdbc.sql(DEFER_OWNER).update();
     }
@@ -312,7 +397,9 @@ public class ClubRoleService {
         }
     }
 
+    /** 동아리 행을 잡은 뒤에 부른다. '부원 · 역할 관리'가 아직 있는지부터 본다 */
     private Actor actor(Club club, long actorId) {
+        access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
         if (club.getOwnerUserId() == actorId) {
             return new Actor(true, null, EnumSet.allOf(ClubPermission.class));
         }
@@ -330,10 +417,52 @@ public class ClubRoleService {
         }
     }
 
+    /** 규칙 F */
+    private static void requireNoNewOperation(Set<ClubPermission> current, Set<ClubPermission> wanted) {
+        if (wanted.stream().anyMatch(p -> ClubPermission.OPERATION.contains(p) && !current.contains(p))) {
+            throw new SceneException(ErrorCode.OPERATION_PERMISSION_NOT_ALLOWED);
+        }
+    }
+
+    /** 옛 앱의 요청: 부모를 켜거나 끄면 짝도 함께, 부모가 그대로면 짝은 지금 값 그대로 */
+    private static Set<ClubPermission> withSplit(Set<ClubPermission> current, Set<ClubPermission> requested) {
+        Set<ClubPermission> result = EnumSet.noneOf(ClubPermission.class);
+        result.addAll(requested);
+        SPLIT.forEach((parent, half) -> {
+            boolean on = requested.contains(parent);
+            if (on == current.contains(parent) ? current.contains(half) : on) {
+                result.add(half);
+            } else {
+                result.remove(half);
+            }
+        });
+        return result;
+    }
+
+    /** 이 서버가 모르는 권한(더 새 서버가 넣은 것)은 빼고 읽는다 */
     private Set<ClubPermission> permissionsOf(Long roleId) {
         Set<ClubPermission> result = EnumSet.noneOf(ClubPermission.class);
-        permissions.findByIdRoleId(roleId).forEach(p -> result.add(p.getId().getPermission()));
+        jdbc.sql("SELECT permission FROM club_role_permissions WHERE role_id = :role")
+                .param("role", roleId)
+                .query(String.class)
+                .list()
+                .forEach(p -> result.addAll(parse(p)));
         return result;
+    }
+
+    /** 차이만 반영한다. 이 서버가 모르는 권한 행은 건드리지 않는다 */
+    private void changePermissions(ClubRole role, Set<ClubPermission> current, Set<ClubPermission> wanted) {
+        for (ClubPermission p : ClubPermission.values()) {
+            if (current.contains(p) == wanted.contains(p)) {
+                continue;
+            }
+            jdbc.sql(wanted.contains(p)
+                            ? "INSERT INTO club_role_permissions (role_id, permission) VALUES (:role, :permission)"
+                            : "DELETE FROM club_role_permissions WHERE role_id = :role AND permission = :permission")
+                    .param("role", role.getId())
+                    .param("permission", p.name())
+                    .update();
+        }
     }
 
     /** 공개 ID → 내부 ID. 활동 회원만 (정지 · 탈퇴 대기는 빠져 404가 된다) */
@@ -359,18 +488,21 @@ public class ClubRoleService {
                 .single();
     }
 
-    private void writeRoleHistory(Club club, UUID rolePublicId, String action, long actorId,
+    private void writeRoleHistory(Club club, ClubRole role, String action, long actorId,
             @Nullable String nameBefore, @Nullable Set<ClubPermission> before, @Nullable String nameAfter,
             @Nullable Set<ClubPermission> after) {
         jdbc.sql("""
                         INSERT INTO club_role_history (club_id, role_public_id, action, actor_user_id,
-                                                       name_before, name_after, permissions_before, permissions_after)
+                                                       name_before, name_after, permissions_before, permissions_after,
+                                                       member_user_id)
                         VALUES (:club, :role, :action, :actor, :nameBefore, :nameAfter,
                                 CAST(string_to_array(:before, ',') AS varchar(30)[]),
-                                CAST(string_to_array(:after, ',') AS varchar(30)[]))
+                                CAST(string_to_array(:after, ',') AS varchar(30)[]),
+                                CAST(:member AS bigint))
                         """)
                 .param("club", club.getId())
-                .param("role", rolePublicId)
+                .param("role", role.getPublicId())
+                .param("member", role.getMemberUserId())
                 .param("action", action)
                 .param("actor", actorId)
                 .param("nameBefore", nameBefore)
@@ -385,8 +517,9 @@ public class ClubRoleService {
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
     }
 
+    /** 함께 쓰는 역할. 매니저 역할의 번호는 없는 역할로 본다 */
     private ClubRole role(Club club, UUID roleId) {
-        return roles.findByClubIdAndPublicId(club.getId(), roleId)
+        return roles.findByClubIdAndPublicIdAndMemberUserIdIsNull(club.getId(), roleId)
                 .orElseThrow(() -> new SceneException(ErrorCode.ROLE_NOT_FOUND));
     }
 
@@ -394,10 +527,12 @@ public class ClubRoleService {
         return permissions.isEmpty() ? List.of() : List.copyOf(EnumSet.copyOf(permissions));
     }
 
+    /** 쉼표로 이은 권한. 이 서버가 모르는 값은 건너뛴다 (되돌린 서버에서 동아리 화면이 멈추지 않게) */
     static Set<ClubPermission> parse(@Nullable String joined) {
         Set<ClubPermission> result = EnumSet.noneOf(ClubPermission.class);
-        if (joined != null && !joined.isEmpty()) {
-            Arrays.stream(joined.split(",")).map(ClubPermission::valueOf).forEach(result::add);
+        if (joined != null) {
+            List<String> names = Arrays.asList(joined.split(","));
+            Arrays.stream(ClubPermission.values()).filter(p -> names.contains(p.name())).forEach(result::add);
         }
         return result;
     }

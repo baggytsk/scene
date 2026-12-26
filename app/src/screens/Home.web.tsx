@@ -1,6 +1,7 @@
 import { useMe, type Me } from '../auth/session';
 import { loginThenReturn } from '../auth/returnTo';
-import { roleOf, useClubSearch, useMyClubs } from '../club/api';
+import { useClubSearch, useMyClubs } from '../club/api';
+import { roleOf } from '../club/members';
 import { useAppliedEvents, useEventList, type EventCard as Event } from '../event/api';
 import { NO_FILTER, withTab } from '../event/filter';
 import { daysOf } from '../event/when';

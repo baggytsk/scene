@@ -93,7 +93,8 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/clubs/{clubId}/roles", "/clubs/{clubId}/owner-transfer")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/clubs/{clubId}/roles/{roleId}", "/clubs/{clubId}/join-settings",
-                        "/clubs/{clubId}/members/roles").hasAuthority(SceneAuthorities.ACTIVE)
+                        "/clubs/{clubId}/members/roles", "/clubs/{clubId}/members/{userId}/manager")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/roles/{roleId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 부원 목록 · 내 동아리 프로필 · 동아리 삭제: 활동 회원 + 메서드의 부원 확인 · 소유자 확인
                 .requestMatchers(GET, "/clubs/{clubId}/members").hasAuthority(SceneAuthorities.ACTIVE)

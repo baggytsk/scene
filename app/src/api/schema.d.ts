@@ -820,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/members/{userId}/manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/owner-transfer": {
         parameters: {
             query?: never;
@@ -2655,6 +2671,10 @@ export interface components {
             /** @enum {string} */
             status: "REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
         };
+        ManagerRequest: {
+            name: string;
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+        };
         Me: {
             bio?: string;
             /** Format: date-time */
@@ -2680,6 +2700,7 @@ export interface components {
             bio?: string;
             /** Format: date-time */
             joinedAt?: string;
+            managerPermissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
             nickname: string;
             owner: boolean;
             profilePhotoThumbUrl?: string;
@@ -2771,7 +2792,7 @@ export interface components {
             bio?: string;
             nickname?: string;
             owner: boolean;
-            permissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            permissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
             profilePhotoThumbUrl?: string;
             role?: components["schemas"]["RoleRef"];
             /** @enum {string} */
@@ -3362,9 +3383,10 @@ export interface components {
             /** Format: int32 */
             memberCount: number;
             name: string;
-            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
             /** Format: uuid */
             roleId: string;
+            staff: boolean;
         };
         RoleName: {
             name: string;
@@ -3378,21 +3400,26 @@ export interface components {
             before?: components["schemas"]["RoleState"];
             /** Format: date-time */
             createdAt: string;
+            member?: components["schemas"]["Person"];
             /** Format: uuid */
             roleId: string;
         };
         RoleRef: {
+            manager: boolean;
             name: string;
             /** Format: uuid */
             roleId: string;
+            staff: boolean;
         };
         RoleRequest: {
             name: string;
-            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            /** Format: int32 */
+            permissionsVersion?: number;
         };
         RoleState: {
             name: string;
-            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
         };
         ScheduleItem: {
             /** Format: uuid */
@@ -5109,6 +5136,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

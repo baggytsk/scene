@@ -32,12 +32,15 @@ import scene.user.UserStatus;
 public class OwnerRecoveryService {
 
     private final JdbcClient jdbc;
+    private final ManagerRoles managers;
     private final AdminActions actions;
     private final NotificationWriter notifications;
     private final Clock clock;
 
-    OwnerRecoveryService(JdbcClient jdbc, AdminActions actions, NotificationWriter notifications, Clock clock) {
+    OwnerRecoveryService(JdbcClient jdbc, ManagerRoles managers, AdminActions actions,
+            NotificationWriter notifications, Clock clock) {
         this.jdbc = jdbc;
+        this.managers = managers;
         this.actions = actions;
         this.notifications = notifications;
         this.clock = clock;
@@ -132,6 +135,7 @@ public class OwnerRecoveryService {
                 .param("next", next)
                 .param("now", Timestamp.from(now))
                 .update();
+        managers.becameOwner(club.id(), next, null, now);
         actions.ownerRecovered(adminId, club.id(), club.ownerId(), next, reason, now);
 
         NotificationTarget target = NotificationTarget.club(club.id());

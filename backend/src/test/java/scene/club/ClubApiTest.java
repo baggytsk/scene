@@ -94,7 +94,7 @@ class ClubApiTest {
                         LEFT JOIN club_role_permissions p ON p.role_id = r.id
                         WHERE r.club_id = ? GROUP BY r.id, r.name ORDER BY r.id
                         """, String.class, club))
-                .containsExactly("운영진:7", "멤버:2", "뷰어:0");
+                .containsExactly("운영진:9", "멤버:2", "뷰어:0");
         assertThat(jdbc.queryForMap("""
                         SELECT m.status, r.name AS role FROM club_memberships m JOIN club_roles r ON r.id = m.role_id
                         WHERE m.club_id = ? AND m.user_id = ?

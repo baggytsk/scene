@@ -101,7 +101,7 @@ public class CommentService {
         return queries.comment(created.id(), userId);
     }
 
-    /** 작성자 · 공지 작성 권한자. 지운 사람을 남긴다 (알림 없음, 진 12/13) */
+    /** 작성자 · 게시글 관리 권한자 (공지에 달린 댓글도). 지운 사람을 남긴다 (알림 없음, 진 12/13) */
     @RequiresClubMember
     @Transactional
     public void delete(UUID clubId, long userId, UUID postId, UUID commentId) {
@@ -110,7 +110,7 @@ public class CommentService {
         long post = store.sharePost(club, postId).id();
         BoardStore.LockedComment comment = store.lockComment(post, commentId, false);
         if (comment.authorId() != userId) {
-            writer.require(ClubPermission.NOTICE_MANAGE);
+            writer.require(ClubPermission.POST_MANAGE);
         }
         jdbc.sql("UPDATE post_comments SET deleted_at = :now, deleted_by_user_id = :user WHERE id = :id")
                 .param("now", Timestamp.from(clock.instant()))

@@ -591,7 +591,7 @@ const BADGE = {
 export function Badge({ label, tone = 'default', small }: { label: string; tone?: keyof typeof BADGE; /** 행사 줄 */ small?: boolean }) {
   return (
     <View style={[styles.badge, small && styles.badgeSmall, BADGE[tone].box]}>
-      <Text style={[styles.badgeText, small && type.micro, { color: BADGE[tone].text }]}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.badgeText, small && type.micro, { color: BADGE[tone].text }]}>{label}</Text>
     </View>
   );
 }

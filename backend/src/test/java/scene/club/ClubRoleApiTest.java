@@ -62,7 +62,9 @@ class ClubRoleApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(3))
                 .andExpect(jsonPath("$.items[0].name").value("운영진"))
-                .andExpect(jsonPath("$.items[0].permissions.length()").value(7))
+                .andExpect(jsonPath("$.items[0].permissions.length()").value(9))
+                .andExpect(jsonPath("$.items[0].staff").value(true))
+                .andExpect(jsonPath("$.items[1].staff").value(false))
                 .andExpect(jsonPath("$.items[0].memberCount").value(1))
                 .andExpect(jsonPath("$.items[1].name").value("멤버"))
                 .andExpect(jsonPath("$.items[1].permissions[0]").value("POST_WRITE"))
@@ -79,12 +81,12 @@ class ClubRoleApiTest {
         TestTokens.Login owner = login();
         String club = club(owner);
 
-        createRole(owner, club, "회계", List.of("RESERVATION_APPROVE", "POST_WRITE"))
+        createRole(owner, club, "회계", List.of("RESERVATION_CREATE", "POST_WRITE"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.LOCATION, Matchers.startsWith("/clubs/" + club + "/roles/")))
                 .andExpect(jsonPath("$.name").value("회계"))
                 .andExpect(jsonPath("$.permissions[0]").value("POST_WRITE"))
-                .andExpect(jsonPath("$.permissions[1]").value("RESERVATION_APPROVE"))
+                .andExpect(jsonPath("$.permissions[1]").value("RESERVATION_CREATE"))
                 .andExpect(jsonPath("$.memberCount").value(0));
         expectProblem(createRole(owner, club, "멤버", List.of()), 409, "ROLE_NAME_TAKEN");
         expectProblem(createRole(owner, club, "", List.of()), 400, "VALIDATION_FAILED");
@@ -94,7 +96,7 @@ class ClubRoleApiTest {
                         SELECT action, name_after, array_to_string(permissions_after, ',') AS perms, name_before
                         FROM club_role_history WHERE club_id = ?""", clubId(club)))
                 .containsEntry("action", "CREATED").containsEntry("name_after", "회계")
-                .containsEntry("perms", "POST_WRITE,RESERVATION_APPROVE").containsEntry("name_before", null);
+                .containsEntry("perms", "POST_WRITE,RESERVATION_CREATE").containsEntry("name_before", null);
     }
 
     @Test
@@ -129,27 +131,27 @@ class ClubRoleApiTest {
     void 역할을_바꾸면_권한은_차이만_반영되고_기록이_남고_같은_이름은_409() throws Exception {
         TestTokens.Login owner = login();
         String club = club(owner);
-        String role = createRoleId(owner, club, "회계", List.of("POST_WRITE", "RESERVATION_CREATE"));
+        String role = createRoleId(owner, club, "회계", List.of("POST_WRITE", "NOTICE_MANAGE"));
         long keptRow = jdbc.queryForObject("""
                 SELECT count(*) FROM club_role_permissions p JOIN club_roles r ON r.id = p.role_id
                 WHERE r.public_id = ?::uuid AND p.permission = 'POST_WRITE'""", Long.class, role);
         assertThat(keptRow).isEqualTo(1);
 
-        updateRole(owner, club, role, "총무", List.of("POST_WRITE", "NOTICE_MANAGE"))
+        updateRole(owner, club, role, "총무", List.of("POST_WRITE", "RESERVATION_CREATE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("총무"))
                 .andExpect(jsonPath("$.permissions.length()").value(2));
-        assertThat(permissions(role)).containsExactly("NOTICE_MANAGE", "POST_WRITE");
+        assertThat(permissions(role)).containsExactly("POST_WRITE", "RESERVATION_CREATE");
         Map<String, Object> updated = jdbc.queryForMap("""
                 SELECT name_before, name_after, array_to_string(permissions_before, ',') AS before,
                        array_to_string(permissions_after, ',') AS after
                 FROM club_role_history WHERE action = 'UPDATED'""");
         assertThat(updated).containsEntry("name_before", "회계").containsEntry("name_after", "총무")
-                .containsEntry("before", "POST_WRITE,RESERVATION_CREATE")
-                .containsEntry("after", "POST_WRITE,NOTICE_MANAGE");
+                .containsEntry("before", "POST_WRITE,NOTICE_MANAGE")
+                .containsEntry("after", "POST_WRITE,RESERVATION_CREATE");
 
         // 바뀐 게 없으면 기록 없음
-        updateRole(owner, club, role, "총무", List.of("NOTICE_MANAGE", "POST_WRITE")).andExpect(status().isOk());
+        updateRole(owner, club, role, "총무", List.of("RESERVATION_CREATE", "POST_WRITE")).andExpect(status().isOk());
         assertThat(count("club_role_history WHERE action = 'UPDATED'")).isEqualTo(1);
         // 이름 바꾸기로 같은 이름 (대소문자 무시)
         createRole(owner, club, "Crew", List.of()).andExpect(status().isCreated());
@@ -162,7 +164,8 @@ class ClubRoleApiTest {
         String club = club(owner);
         expectProblem(updateRole(owner, club, roleId(club, "멤버"), "멤버", List.of("MEMBER_MANAGE")), 409,
                 "JOIN_ROLE_TOO_BROAD");
-        expectProblem(joinSettings(owner, club, "AUTO", roleId(club, "운영진")), 409, "JOIN_ROLE_TOO_BROAD");
+        createRoleId(owner, club, "관리", List.of("MEMBER_MANAGE"));
+        expectProblem(joinSettings(owner, club, "AUTO", roleId(club, "관리")), 409, "JOIN_ROLE_TOO_BROAD");
     }
 
     // ── 지우기 ──
@@ -172,8 +175,11 @@ class ClubRoleApiTest {
         TestTokens.Login owner = login();
         String club = club(owner);
         TestTokens.Login manager = login();
-        joinAs(club, manager, "운영진");
-        String managerRole = roleId(club, "운영진");
+        String managerRole = createRoleId(owner, club, "집행부",
+                List.of("POST_WRITE", "NOTICE_MANAGE", "MEMBER_MANAGE"));
+        joinAs(club, manager, "집행부");
+        jdbc.update("UPDATE club_memberships SET role_id = (SELECT id FROM club_roles WHERE public_id = ?::uuid) "
+                + "WHERE user_id = ?", managerRole, userId(owner));
 
         expectProblem(deleteRole(owner, club, roleId(club, "멤버")), 409, "ROLE_IS_DEFAULT_JOIN");
         deleteRole(owner, club, managerRole).andExpect(status().isNoContent());
@@ -183,11 +189,11 @@ class ClubRoleApiTest {
         assertThat(jdbc.queryForList("""
                         SELECT from_role_name || '>' || to_role_name FROM membership_history
                         WHERE club_id = ? AND action = 'ROLE_CHANGED' AND from_role_id IS NULL""",
-                String.class, clubId(club))).containsExactly("운영진>멤버", "운영진>멤버");
+                String.class, clubId(club))).containsExactly("집행부>멤버", "집행부>멤버");
         assertThat(jdbc.queryForMap("""
                         SELECT role_public_id::text AS role, name_before, array_length(permissions_before, 1) AS n
                         FROM club_role_history WHERE action = 'DELETED'"""))
-                .containsEntry("role", managerRole).containsEntry("name_before", "운영진").containsEntry("n", 7);
+                .containsEntry("role", managerRole).containsEntry("name_before", "집행부").containsEntry("n", 3);
         assertThat(count("club_role_permissions p JOIN club_roles r ON r.id = p.role_id WHERE r.public_id = '"
                 + managerRole + "'")).isZero();
     }
@@ -322,7 +328,7 @@ class ClubRoleApiTest {
                 String.class, clubId(club))).endsWith("OWNER_TRANSFERRED", "ROLE_CHANGED");
         authed(get("/clubs/" + club), next)
                 .andExpect(jsonPath("$.myMembership.owner").value(true))
-                .andExpect(jsonPath("$.myMembership.permissions.length()").value(7));
+                .andExpect(jsonPath("$.myMembership.permissions.length()").value(9));
 
         authed(delete("/clubs/" + club + "/members/me"), owner).andExpect(status().isNoContent());
         expectProblem(authed(delete("/clubs/" + club + "/members/me"), next), 409, "OWNER_PROTECTED");
@@ -445,8 +451,17 @@ class ClubRoleApiTest {
                 .content(ClubApiTest.json(Map.of("name", name, "permissions", permissions))), login);
     }
 
+    /** 운영 권한이 든 역할은 API로 못 만든다. 규칙이 생기기 전에 만든 역할처럼 바로 넣는다 */
     private String createRoleId(TestTokens.Login login, String club, String name, List<String> permissions)
             throws Exception {
+        if (permissions.stream().anyMatch(p -> !p.equals("POST_WRITE") && !p.equals("RESERVATION_CREATE"))) {
+            String role = jdbc.queryForObject("""
+                    INSERT INTO club_roles (club_id, name) SELECT id, ? FROM clubs WHERE public_id = ?::uuid
+                    RETURNING public_id::text""", String.class, name, club);
+            permissions.forEach(p -> jdbc.update("INSERT INTO club_role_permissions (role_id, permission) "
+                    + "SELECT id, ? FROM club_roles WHERE public_id = ?::uuid", p, role));
+            return role;
+        }
         String body = createRole(login, club, name, permissions).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.roleId");

@@ -5,7 +5,7 @@ import { messageOf } from '../../../api/errors';
 import { useMe } from '../../../auth/session';
 import { useMembers, type Member } from '../../../club/api';
 import { useManaged } from '../../../club/manage';
-import { memberName, memberRole } from '../../../club/members';
+import { memberName, memberRole, roleName } from '../../../club/members';
 import { ReportSheet } from '../../../report/ReportMenu';
 import { ListLoading } from '../../../ui/blocks';
 import { Avatar, Button, Empty, ErrorState, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
@@ -29,15 +29,15 @@ export default function Members() {
     const word = q.trim().toLowerCase();
     const list = (members.data?.items ?? []).filter((m) => !word || [m.nickname, m.realName, memberRole(m)].some((v) => v?.toLowerCase().includes(word)));
     const groups = new Map<string, { title: string; data: Member[] }>();
-    // 소유자는 운영진 묶음의 맨 앞에
-    const staff = list.find((m) => !m.owner && m.role.name === '운영진')?.role.roleId;
     for (const m of list) {
-      const key = m.owner ? (staff ?? 'owner') : m.role.roleId;
-      const group = groups.get(key) ?? { title: m.owner ? '운영진' : m.role.name, data: [] };
+      // 소유자는 운영진 묶음의 맨 앞에, 매니저는 이름이 달라도 한 묶음
+      const key = m.owner || m.role.staff ? 'staff' : m.role.manager ? 'manager' : m.role.roleId;
+      const group = groups.get(key) ?? { title: key === 'staff' ? '운영진' : key === 'manager' ? '매니저' : roleName(m.role), data: [] };
       group.data.push(m);
       groups.set(key, group);
     }
-    return [...groups.values()].map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
+    const rank = (key: string) => (key === 'staff' ? 0 : key === 'manager' ? 1 : 2);
+    return [...groups].sort(([a], [b]) => rank(a) - rank(b)).map(([, g]) => g).map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
   }, [members.data, q]);
 
   return (

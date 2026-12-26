@@ -17,10 +17,12 @@ import scene.user.WithdrawalRequested;
 class MembershipWithdrawal {
 
     private final JdbcClient jdbc;
+    private final ManagerRoles managers;
     private final ApplicationEventPublisher events;
 
-    MembershipWithdrawal(JdbcClient jdbc, ApplicationEventPublisher events) {
+    MembershipWithdrawal(JdbcClient jdbc, ManagerRoles managers, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.managers = managers;
         this.events = events;
     }
 
@@ -69,6 +71,7 @@ class MembershipWithdrawal {
                 .param("now", now)
                 .param("user", event.userId())
                 .update();
+        managers.removeAll(event.userId());
         jdbc.sql("""
                         UPDATE club_memberships SET nickname = NULL, bio = NULL, profile_photo_id = NULL
                         WHERE user_id = :user

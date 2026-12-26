@@ -21,7 +21,7 @@ export default function EditItem() {
   };
 
   return (
-    <ManageScreen title={current?.name ?? '물품'} club={club} need="RESOURCE_MANAGE">
+    <ManageScreen title={current?.name ?? '물품'} club={club} need="ITEM_MANAGE">
       {list.isPending ? <Loading /> : null}
       {list.error ? <ErrorText>{messageOf(list.error)}</ErrorText> : null}
       {list.data && !current ? <Empty title="볼 수 없는 물품이에요">지워진 물품일 수 있어요.</Empty> : null}

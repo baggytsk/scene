@@ -100,7 +100,7 @@ public class ClubCreationService {
         Club club = clubs.save(newClub);
 
         // 2. 기본 역할 3개 + 권한
-        ClubRole manager = roles.save(new ClubRole(club.getId(), MANAGER_ROLE));
+        ClubRole manager = roles.save(ClubRole.staff(club.getId(), MANAGER_ROLE));
         ClubRole member = roles.save(new ClubRole(club.getId(), MEMBER_ROLE));
         roles.save(new ClubRole(club.getId(), VIEWER_ROLE));
         permissions.saveAll(EnumSet.allOf(ClubPermission.class).stream()
