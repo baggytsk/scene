@@ -107,7 +107,7 @@ public class ReservationReturnService {
     @RequiresClubPermission(ClubPermission.RESERVATION_APPROVE)
     @Transactional
     public ReturnRecord confirm(UUID clubId, long userId, UUID reservationId) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.Row target = store.lockReservation(club, reservationId);
         Instant now = clock.instant();
         jdbc.sql("""

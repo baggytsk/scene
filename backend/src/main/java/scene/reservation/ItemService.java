@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import scene.club.ClubAccess;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubPermission;
 import scene.common.error.ErrorCode;
@@ -20,13 +19,11 @@ public class ItemService {
 
     private final ReservationStore store;
     private final JdbcClient jdbc;
-    private final ClubAccess access;
     private final Clock clock;
 
-    ItemService(ReservationStore store, JdbcClient jdbc, ClubAccess access, Clock clock) {
+    ItemService(ReservationStore store, JdbcClient jdbc, Clock clock) {
         this.store = store;
         this.jdbc = jdbc;
-        this.access = access;
         this.clock = clock;
     }
 
@@ -37,8 +34,7 @@ public class ItemService {
     @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public UUID create(UUID clubId, long userId, Input input) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
-        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE);
         store.checkResourceName(club, input.name(), null);
         return jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, approval_mode)
@@ -57,8 +53,7 @@ public class ItemService {
     @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public void update(UUID clubId, long userId, UUID itemId, Input input) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
-        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
         store.checkResourceName(club, input.name(), item.id());
         jdbc.sql("""
@@ -77,8 +72,7 @@ public class ItemService {
     @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
     @Transactional
     public void delete(UUID clubId, long userId, UUID itemId) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
-        access.recheck(club.id(), userId, ClubPermission.ITEM_MANAGE);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
         Instant now = clock.instant();
         boolean out = jdbc.sql("""

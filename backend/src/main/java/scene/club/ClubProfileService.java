@@ -28,15 +28,17 @@ public class ClubProfileService {
     private final ClubQueryService query;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final ClubAccess access;
 
     ClubProfileService(ClubRepository clubs, ClubGenreRepository genres, PhotoService photos, ClubQueryService query,
-            EntityManager em, JdbcClient jdbc) {
+            EntityManager em, JdbcClient jdbc, ClubAccess access) {
         this.clubs = clubs;
         this.genres = genres;
         this.photos = photos;
         this.query = query;
         this.em = em;
         this.jdbc = jdbc;
+        this.access = access;
     }
 
     /** 바꿀 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
@@ -47,8 +49,9 @@ public class ClubProfileService {
     @RequiresClubPermission(ClubPermission.CLUB_MANAGE)
     @Transactional
     public ClubPreview update(UUID clubId, long userId, Profile input) {
-        Club club = clubs.findByPublicIdAndDeletedAtIsNull(clubId)
+        Club club = clubs.findForUpdateByPublicIdAndDeletedAtIsNull(clubId)
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        access.recheck(club.getId(), userId, ClubPermission.CLUB_MANAGE);
 
         club.changeRegion(input.region());
         club.describe(input.intro(), input.recruiting());

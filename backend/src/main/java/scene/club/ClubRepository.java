@@ -13,7 +13,7 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
     Optional<Club> findByPublicIdAndDeletedAtIsNull(UUID publicId);
 
     /**
-     * 동아리 구조(역할 · 가입 설정 · 소유자 · 삭제)를 바꾸는 쓰기의 첫 읽기 ({@code FOR UPDATE}).
+     * 동아리 구조(역할 · 가입 설정 · 소유자 · 삭제)와 정보를 바꾸는 쓰기의 첫 읽기 ({@code FOR UPDATE}).
      * 이미 읽은 엔티티를 다시 잠그면 값이 새로 읽히지 않으므로 처음부터 이것으로 읽는다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

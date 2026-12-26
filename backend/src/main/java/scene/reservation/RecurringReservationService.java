@@ -95,7 +95,8 @@ public class RecurringReservationService {
         ReservationStore.ClubRow club = store.lockClub(clubId);
         long ownerId = input.ownerId() == null ? userId
                 : store.userIds(Set.of(input.ownerId())).get(input.ownerId());
-        store.lockActiveMembers(club, Set.of(ownerId));
+        store.lockActiveMembers(club, List.of(userId, ownerId));
+        store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.ResourceRow resource = store.lockResource(club, input.resourceId());
 
         checkSchedule(input.schedule());
@@ -148,7 +149,8 @@ public class RecurringReservationService {
         // 잠그지 않고 읽어 잠글 멤버십 · 공간을 정한다. 나가기(멤버십 → 규칙)와 순서를 맞춘다
         Rule peek = rule(club, recurrenceId, false);
         long newOwner = store.userIds(Set.of(input.ownerId())).get(input.ownerId());
-        lockMemberships(club, new TreeSet<>(List.of(peek.ownerUserId(), newOwner)));
+        lockMemberships(club, new TreeSet<>(List.of(userId, peek.ownerUserId(), newOwner)));
+        store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
         store.lockActiveMembers(club, Set.of(newOwner));
         ReservationStore.ResourceRow resource = store.lockResource(club, peek.resourcePublicId());
         Rule rule = rule(club, recurrenceId, true);
@@ -240,7 +242,7 @@ public class RecurringReservationService {
     @Transactional
     public void cancel(UUID clubId, long userId, UUID recurrenceId) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         Rule rule = rule(club, recurrenceId, true);
         if (rule.canceled()) {
             throw new SceneException(ErrorCode.RESERVATION_STATE_CHANGED);
