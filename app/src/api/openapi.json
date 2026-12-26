@@ -1650,6 +1650,33 @@
         "tags" : [ "item-controller" ]
       }
     },
+    "/clubs/{clubId}/item-reservations/mine" : {
+      "get" : {
+        "operationId" : "myEndedItemReservations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemReservationList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
     "/clubs/{clubId}/item-reservations/{reservationId}" : {
       "get" : {
         "operationId" : "itemReservation",
@@ -5253,6 +5280,24 @@
         "tags" : [ "club-activity-controller" ]
       }
     },
+    "/me/club-applications/rejected" : {
+      "get" : {
+        "operationId" : "rejectedApplications",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsRejectedApplication"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
     "/me/clubs" : {
       "get" : {
         "operationId" : "myClubs",
@@ -6519,6 +6564,10 @@
           "intro" : {
             "type" : "string"
           },
+          "lastActiveAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "memberCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -7170,6 +7219,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "oneDay" : {
+            "type" : "boolean"
+          },
           "paid" : {
             "type" : "boolean"
           },
@@ -7201,7 +7253,7 @@
             "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
-        "required" : [ "applyClosed", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "kinds", "paid", "placeName", "region", "startsAt", "status", "title" ]
+        "required" : [ "applyClosed", "applyMethod", "endsAt", "eventId", "genres", "host", "kind", "kinds", "oneDay", "paid", "placeName", "region", "startsAt", "status", "title" ]
       },
       "EventCommentRequest" : {
         "type" : "object",
@@ -7358,6 +7410,9 @@
           "notes" : {
             "type" : "string"
           },
+          "oneDay" : {
+            "type" : "boolean"
+          },
           "onsiteAlso" : {
             "type" : "boolean"
           },
@@ -7405,7 +7460,7 @@
             "$ref" : "#/components/schemas/WeeklyClass"
           }
         },
-        "required" : [ "address", "appliedMark", "applyMethod", "commentCount", "endsAt", "eventId", "genres", "host", "kind", "kinds", "lastEndsAt", "likeCount", "likedByMe", "onsiteAlso", "paid", "placeName", "posters", "region", "scrappedByMe", "startsAt", "status", "title" ]
+        "required" : [ "address", "appliedMark", "applyMethod", "commentCount", "endsAt", "eventId", "genres", "host", "kind", "kinds", "lastEndsAt", "likeCount", "likedByMe", "oneDay", "onsiteAlso", "paid", "placeName", "posters", "region", "scrappedByMe", "startsAt", "status", "title" ]
       },
       "EventEditRequest" : {
         "type" : "object",
@@ -8099,6 +8154,17 @@
           }
         }
       },
+      "ItemsRejectedApplication" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RejectedApplication"
+            }
+          }
+        }
+      },
       "ItemsRoleItem" : {
         "type" : "object",
         "properties" : {
@@ -8660,6 +8726,10 @@
           "coverThumbUrl" : {
             "type" : "string"
           },
+          "lastActiveAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "name" : {
             "type" : "string"
           },
@@ -8667,8 +8737,15 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "nickname" : {
+            "type" : "string"
+          },
           "owner" : {
             "type" : "boolean"
+          },
+          "pendingApprovals" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "role" : {
             "$ref" : "#/components/schemas/RoleRef"
@@ -9209,6 +9286,17 @@
           }
         },
         "required" : [ "closeHour", "openHour" ]
+      },
+      "OpeningRequest" : {
+        "type" : "object",
+        "properties" : {
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 7,
+            "minimum" : 1
+          }
+        }
       },
       "OwnerRecovery" : {
         "type" : "object",
@@ -10047,6 +10135,36 @@
           }
         }
       },
+      "RejectedApplication" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "coverThumbUrl" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "rejectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "school" : {
+            "$ref" : "#/components/schemas/SchoolRef"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CLUB", "CREW" ]
+          }
+        },
+        "required" : [ "clubId", "name", "rejectedAt", "type" ]
+      },
       "ReportAuthor" : {
         "type" : "object",
         "properties" : {
@@ -10494,6 +10612,9 @@
           "openHours" : {
             "$ref" : "#/components/schemas/OpenHoursRequest"
           },
+          "opening" : {
+            "$ref" : "#/components/schemas/OpeningRequest"
+          },
           "returnRecordEnabled" : {
             "type" : "boolean"
           }
@@ -10506,6 +10627,14 @@
           "approvalMode" : {
             "type" : "string",
             "enum" : [ "APPROVAL", "AUTO" ]
+          },
+          "bookableUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "bookingOpenWeekday" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "bookingWindowDays" : {
             "type" : "integer",

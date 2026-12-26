@@ -51,7 +51,7 @@ final class SheetEventConverter {
 
     private static final String NONE = "해당 없음";
     private static final String ONSITE = "현장 신청";
-    private static final String NO_APPLY = "신청 없음";
+    static final String NO_APPLY = "신청 없음";
     /** 정리하면서 적은 우리끼리의 말. 공개되기 전에 사람이 보게 한다 */
     private static final Pattern INTERNAL = regex("[^,\\n]*(?:미확인|안내 없음|확인 필요|미공지|원글|원본 캡션|원본 표기)[^,\\n]*");
     private static final Pattern HEADING = regex("\\[[^\\]]+\\]");

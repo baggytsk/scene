@@ -3,8 +3,8 @@ import { FlatList } from 'react-native';
 import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { usePendingReservations, useResources } from '../../../../../reservation/api';
+import { maintenanceText } from '../../../../../reservation/codes';
 import { openText } from '../../../../../reservation/hours';
-import { monthDay } from '../../../../../reservation/seoul';
 import { ListLoading } from '../../../../../ui/blocks';
 import { Empty, ErrorText, FAB_SPACE, FloatingButton, InfoRow, Row } from '../../../../../ui/kit';
 
@@ -24,7 +24,7 @@ export default function Spaces() {
         renderItem={({ item: r }) => (
           <Row
             title={r.name}
-            sub={[r.maintenance ? `점검 중, ${monthDay(r.maintenance.endsOn)}까지` : null, r.capacity ? `정원 ${r.capacity}명` : null, r.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', r.maxHours ? `최대 ${r.maxHours}시간` : null, openText(r)]
+            sub={[r.maintenance ? maintenanceText(r.maintenance) : null, r.capacity ? `정원 ${r.capacity}명` : null, r.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', r.maxHours ? `최대 ${r.maxHours}시간` : null, openText(r)]
               .filter(Boolean)
               .join(', ')}
             onPress={() => router.push(`/clubs/${clubId}/manage/spaces/${r.resourceId}`)}

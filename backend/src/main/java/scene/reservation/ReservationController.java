@@ -258,7 +258,8 @@ class ReservationController {
     /**
      * 이름은 NFC · 앞뒤 공백 정리 뒤 1~30자, 제어 문자 없음. 최대 시간을 비우면 제한 없음.
      * {@code noticeConsentRequired}를 안 보내면(이전 앱) 고칠 때 지금 값을 지킨다. 주의사항이 비면 꺼진다.
-     * {@code openHours}도 안 보내면 지금 값이고, 제한을 없애려면 0과 24를 보낸다
+     * {@code openHours}도 안 보내면 지금 값이고, 제한을 없애려면 0과 24를 보낸다.
+     * {@code opening}도 안 보내면 지금 값이고, 요일을 비워 보내면 매일 하루씩이다. 매주면 {@code bookingWindowDays}는 7부터
      */
     record ResourceRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") @CleanText String name,
             @Nullable @Size(max = 500) @CleanText String notice,
@@ -268,7 +269,8 @@ class ReservationController {
             @Nullable @Min(1) @Max(24) Integer maxHours,
             boolean returnRecordEnabled,
             @Nullable Boolean noticeConsentRequired,
-            @Nullable @Valid OpenHoursRequest openHours) {
+            @Nullable @Valid OpenHoursRequest openHours,
+            @Nullable @Valid OpeningRequest opening) {
 
         ResourceRequest {
             name = ProfileText.clean(name);
@@ -278,8 +280,13 @@ class ReservationController {
         ResourceService.Input input() {
             return new ResourceService.Input(name, notice, capacity, approvalMode, bookingWindowDays, maxHours,
                     returnRecordEnabled, noticeConsentRequired, openHours == null ? null
-                            : new ResourceService.OpenHours(openHours.openHour(), openHours.closeHour()));
+                            : new ResourceService.OpenHours(openHours.openHour(), openHours.closeHour()),
+                    opening == null ? null : new ResourceService.Opening(opening.weekday()));
         }
+    }
+
+    /** 예약이 열리는 요일, 1(월) ~ 7(일). 비면 매일 */
+    record OpeningRequest(@Nullable @Min(1) @Max(7) Integer weekday) {
     }
 
     /** 서울 시각. {@code closeHour}가 더 이르면 다음 날까지 (18 ~ 2). 같으면 안 된다 */
@@ -331,7 +338,7 @@ class ReservationController {
     }
 
     /** {@code cancelReservationIds}: 앞 409 응답에서 확인한 겹치는 예약 (취소된다) */
-    record BlockRequest(@NotNull Instant startsAt, @NotNull Instant endsAt, @Nullable @Size(max = 100) String memo,
+    record BlockRequest(@NotNull Instant startsAt, @NotNull Instant endsAt, @Nullable @Size(max = 100) @CleanText String memo,
             @Nullable @Size(max = 200) Set<UUID> cancelReservationIds) {
 
         BlockRequest {

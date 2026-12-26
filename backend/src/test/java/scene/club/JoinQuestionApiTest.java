@@ -111,8 +111,10 @@ class JoinQuestionApiTest {
 
     @Test
     void 질문은_다섯_개_예순_자_보기는_서로_다른_둘에서_열_개() throws Exception {
-        questions(text(false), text(false), text(false), text(false), text(false));
-        invalidQuestions(text(false), text(false), text(false), text(false), text(false), text(false));
+        questions(numbered(1), numbered(2), numbered(3), numbered(4), numbered(5));
+        invalidQuestions(numbered(1), numbered(2), numbered(3), numbered(4), numbered(5), numbered(6));
+        // 답은 질문 글로만 구분된다
+        invalidQuestions(text(false), with(choice(false), "label", " 경력 "));
         invalidQuestions(with(text(false), "label", "가".repeat(61)));
         invalidQuestions(with(text(false), "label", "씨발"));
         invalidQuestions(with(choice(false), "options", List.of("하나")));
@@ -233,15 +235,26 @@ class JoinQuestionApiTest {
                 .andExpect(jsonPath("$.application.rejectReason").value("정원 초과"));
         mine(untold).andExpect(jsonPath("$.application.status").value("REJECTED"))
                 .andExpect(jsonPath("$.application.rejectReason").doesNotExist());
+        rejected(told).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].clubId").value(club))
+                .andExpect(jsonPath("$.items[0].rejectedAt").isString())
+                .andExpect(jsonPath("$.items[0].rejectReason").value("정원 초과"));
+        String hidden = rejected(untold).andExpect(jsonPath("$.items.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(hidden).doesNotContain("운영진만 볼 말", owner.userPublicId().toString());
+        // 옛 앱이 읽는 목록에는 섞지 않는다
+        send(get("/me/clubs"), told, null).andExpect(jsonPath("$.items.length()").value(0));
 
         apply(untold, Map.of()).andExpect(status().isCreated());
         mine(untold).andExpect(jsonPath("$.application.status").value("PENDING"));
+        rejected(untold).andExpect(jsonPath("$.items.length()").value(0));
         send(delete(path("/applications/me")), untold, null).andExpect(status().isNoContent());
         mine(untold).andExpect(jsonPath("$.application").doesNotExist());
 
         jdbc.update("UPDATE membership_history SET created_at = ?::timestamptz - interval '91 days'",
                 clock.instant().toString());
         mine(told).andExpect(jsonPath("$.application").doesNotExist());
+        rejected(told).andExpect(jsonPath("$.items.length()").value(0));
     }
 
     // ── 지난 부원 ──
@@ -274,8 +287,15 @@ class JoinQuestionApiTest {
                 .andExpect(jsonPath("$.items.length()").value(1));
         send(get(path("/members/past")), left, null).andExpect(status().isForbidden());
 
-        // 다시 부원이 되거나 탈퇴가 끝나면 빠진다
+        // 다시 신청해 대기 중이면 신청 목록에만 나온다. 30일이 지난 신청은 대기로 보지 않는다
         apply(back, Map.of()).andExpect(status().isCreated());
+        send(get(path("/members/past")), owner, null).andExpect(jsonPath("$.items.length()").value(2));
+        Map<String, Object> applied = jdbc.queryForMap("SELECT applied_at FROM club_memberships WHERE user_id = ?", userId(back));
+        jdbc.update("UPDATE club_memberships SET applied_at = applied_at - interval '31 days' WHERE user_id = ?", userId(back));
+        send(get(path("/members/past")), owner, null).andExpect(jsonPath("$.items.length()").value(3));
+        jdbc.update("UPDATE club_memberships SET applied_at = ? WHERE user_id = ?", applied.get("applied_at"), userId(back));
+
+        // 다시 부원이 되거나 탈퇴가 끝나면 빠진다
         send(post(path("/applications/" + back.userPublicId() + "/approve")), owner, null)
                 .andExpect(status().isNoContent());
         jdbc.update("UPDATE users SET status = 'WITHDRAWN', nickname = NULL, real_name = NULL WHERE id = ?", userId(left));
@@ -292,6 +312,10 @@ class JoinQuestionApiTest {
 
     private static Map<String, Object> text(boolean required) {
         return new HashMap<>(Map.of("label", "경력", "kind", "SHORT", "required", required));
+    }
+
+    private static Map<String, Object> numbered(int n) {
+        return with(text(false), "label", "질문 " + n);
     }
 
     private static Map<String, Object> with(Map<String, Object> question, String key, Object value) {
@@ -338,6 +362,10 @@ class JoinQuestionApiTest {
 
     private ResultActions mine(TestTokens.Login login) throws Exception {
         return send(get(path("/applications/me")), login, null).andExpect(status().isOk());
+    }
+
+    private ResultActions rejected(TestTokens.Login login) throws Exception {
+        return send(get("/me/club-applications/rejected"), login, null).andExpect(status().isOk());
     }
 
     private Map<String, Object> membership(TestTokens.Login login) {

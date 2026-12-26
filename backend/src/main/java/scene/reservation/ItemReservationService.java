@@ -39,7 +39,9 @@ public class ItemReservationService {
             SELECT r.public_id, r.status, r.starts_at, r.ends_at, r.memo, r.end_reason, r.returned_at,
                    r.owner_user_id, u.public_id AS owner_public_id, COALESCE(m.nickname, u.nickname) AS owner_nickname,
                    s.public_id AS item_public_id, s.name AS item_name,
-                   r.reject_reason, r.reject_reason_shared, r.decided_at
+                   r.reject_reason, r.reject_reason_shared, r.decided_at, r.id,
+                   CASE r.status WHEN 'PENDING' THEN r.starts_at + interval '1 day'
+                                 WHEN 'RETURNED' THEN r.returned_at ELSE r.decided_at END AS ended_at
             FROM reservations r
             JOIN resources s ON s.id = r.resource_id AND s.kind = 'ITEM'
             JOIN users u ON u.id = r.owner_user_id
@@ -152,6 +154,30 @@ public class ItemReservationService {
         return new ItemReservationList(open(store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE), userId, true,
                 " AND (r.status = 'PENDING' OR r.starts_at <= :now)",
                 Map.of("now", ReservationStore.utc(clock.instant()))));
+    }
+
+    /**
+     * 내가 빌렸거나 신청한 것 가운데 90일 안에 끝난 것(반납 · 거절 · 취소), 늦게 끝난 순. 지운 물품도 남는다.
+     * 일괄 처리 전이라도 시작일이 끝난 대기는 거절로 본다. 거절 사유는 전달한 것만
+     */
+    @RequiresClubMember
+    @Transactional(readOnly = true)
+    public ItemReservationList myEnded(UUID clubId, long userId) {
+        Instant now = clock.instant();
+        return new ItemReservationList(jdbc.sql("SELECT * FROM (" + SELECT + """
+                         AND r.owner_user_id = :me
+                         AND (r.status IN ('REJECTED', 'CANCELED', 'RETURNED')
+                              OR (r.status = 'PENDING' AND r.starts_at <= :openAfter))
+                        ) ended
+                        WHERE ended_at > :since ORDER BY ended_at DESC, id DESC LIMIT :limit
+                        """)
+                .param("club", store.findClub(clubId).id())
+                .param("me", userId)
+                .param("openAfter", ReservationStore.utc(ResourceKind.ITEM.openAfter(now)))
+                .param("since", ReservationStore.utc(now.minus(ReservationBrowseService.HISTORY)))
+                .param("limit", MAX_LIST)
+                .query((rs, n) -> view(rs, userId, false, now))
+                .list());
     }
 
     /** 살아 있는 물품, 이름순. {@code itemId}가 있으면 그것만 */

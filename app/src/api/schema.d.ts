@@ -756,6 +756,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/item-reservations/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myEndedItemReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/item-reservations/{reservationId}": {
         parameters: {
             query?: never;
@@ -1988,6 +2004,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/club-applications/rejected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rejectedApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/clubs": {
         parameters: {
             query?: never;
@@ -2575,6 +2607,8 @@ export interface components {
             coverPhoto?: components["schemas"]["Cover"];
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
+            /** Format: date-time */
+            lastActiveAt?: string;
             /** Format: int32 */
             memberCount: number;
             name: string;
@@ -2781,6 +2815,7 @@ export interface components {
             maxPrice?: number;
             /** Format: int32 */
             minPrice?: number;
+            oneDay: boolean;
             paid: boolean;
             placeName: string;
             posterThumbnailUrl?: string;
@@ -2849,6 +2884,7 @@ export interface components {
             lineup?: string;
             manage?: components["schemas"]["Manage"];
             notes?: string;
+            oneDay: boolean;
             onsiteAlso: boolean;
             paid: boolean;
             placeName: string;
@@ -3099,6 +3135,9 @@ export interface components {
         ItemsMyClub: {
             items?: components["schemas"]["MyClub"][];
         };
+        ItemsRejectedApplication: {
+            items?: components["schemas"]["RejectedApplication"][];
+        };
         ItemsRoleItem: {
             items?: components["schemas"]["RoleItem"][];
         };
@@ -3296,10 +3335,15 @@ export interface components {
             /** Format: uuid */
             clubId: string;
             coverThumbUrl?: string;
+            /** Format: date-time */
+            lastActiveAt?: string;
             name: string;
             /** Format: int32 */
             newPostCount?: number;
+            nickname?: string;
             owner: boolean;
+            /** Format: int32 */
+            pendingApprovals?: number;
             role?: components["schemas"]["RoleRef"];
             school?: components["schemas"]["SchoolRef"];
             /** @enum {string} */
@@ -3486,6 +3530,10 @@ export interface components {
             closeHour: number;
             /** Format: int32 */
             openHour: number;
+        };
+        OpeningRequest: {
+            /** Format: int32 */
+            weekday?: number;
         };
         OwnerRecovery: {
             candidates: components["schemas"]["RecoveryCandidate"][];
@@ -3778,6 +3826,18 @@ export interface components {
             reason?: string;
             shareReason?: boolean;
         };
+        RejectedApplication: {
+            /** Format: uuid */
+            clubId: string;
+            coverThumbUrl?: string;
+            name: string;
+            rejectReason?: string;
+            /** Format: date-time */
+            rejectedAt: string;
+            school?: components["schemas"]["SchoolRef"];
+            /** @enum {string} */
+            type: "CLUB" | "CREW";
+        };
         ReportAuthor: {
             nickname?: string;
             /** Format: int32 */
@@ -3937,11 +3997,16 @@ export interface components {
             notice?: string;
             noticeConsentRequired?: boolean;
             openHours?: components["schemas"]["OpenHoursRequest"];
+            opening?: components["schemas"]["OpeningRequest"];
             returnRecordEnabled: boolean;
         };
         ResourceView: {
             /** @enum {string} */
             approvalMode: "APPROVAL" | "AUTO";
+            /** Format: date */
+            bookableUntil?: string;
+            /** Format: int32 */
+            bookingOpenWeekday?: number;
             /** Format: int32 */
             bookingWindowDays: number;
             /** Format: int32 */
@@ -5699,6 +5764,28 @@ export interface operations {
         };
     };
     listItemReservations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReservationList"];
+                };
+            };
+        };
+    };
+    myEndedItemReservations: {
         parameters: {
             query?: never;
             header?: never;
@@ -8381,6 +8468,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClubActivities"];
+                };
+            };
+        };
+    };
+    rejectedApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsRejectedApplication"];
                 };
             };
         };

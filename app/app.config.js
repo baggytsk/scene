@@ -12,6 +12,7 @@
 // iOS 서명 팀: APPLE_TEAM_ID (prebuild가 ios/를 다시 만들어도 남게)
 //
 // 카카오톡 공유의 네이티브 앱 키: KAKAO_NATIVE_APP_KEY, 없으면 ~/.config/scene/kakao-native-app-key (글자만)
+//   웹 빌드(build:web…)는 빈 값을 주어 뺀다: 설정이 통째로 웹 번들에 실린다
 //   EAS 정식 빌드는 EAS 환경 변수(production) — 없으면 빌드를 멈춘다. 없는 개발 앱은 공유 버튼만 빠진다
 //
 // 공유 링크(link.thescene.co.kr/e · /c)를 앱이 바로 연다: 정식 앱에만 (서버 /.well-known 두 파일과 짝).
@@ -33,7 +34,8 @@ const VARIANTS = {
 };
 
 function kakaoNativeAppKey() {
-  if (process.env.KAKAO_NATIVE_APP_KEY) return process.env.KAKAO_NATIVE_APP_KEY;
+  // 빈 값이면 일부러 뺀 것이다 (웹 빌드): 파일도 보지 않는다
+  if (process.env.KAKAO_NATIVE_APP_KEY !== undefined) return process.env.KAKAO_NATIVE_APP_KEY || undefined;
   const file = path.join(os.homedir(), '.config', 'scene', 'kakao-native-app-key');
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : undefined;
 }

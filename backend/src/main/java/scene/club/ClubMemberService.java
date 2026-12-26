@@ -68,7 +68,7 @@ public class ClubMemberService {
     /**
      * 부원 한 줄. 닉네임 · 소개 · 사진은 동아리 값 → 전역 값. 동아리 사진 주소는 최대 12분 뒤 만료된다.
      * 실명은 보는 사람이 소유자이거나 '부원 · 역할 관리' 권한자일 때만 (아니면 필드째 빠진다, ADR-001).
-     * 주 장르는 회원 정보에서 온다. 전공 여부와 입부 연도는 본인만 보는 값이라 싣지 않는다.
+     * 장르는 회원이 처음 고른 하나(주 장르)만, 운영진에게도 같다. 나머지 장르와 전공 여부, 입부 연도는 본인만 보는 값이라 싣지 않는다.
      * 매니저의 권한도 같은 사람에게만: 역할 목록에 없는 역할이라, 내가 고칠 수 있는 부원인지 앱이 이것으로 안다.
      */
     public record Member(UUID userId, String nickname, @Nullable String profilePhotoThumbUrl, @Nullable String bio,
@@ -201,7 +201,7 @@ public class ClubMemberService {
                                array_to_string(ARRAY(SELECT rp.permission FROM club_role_permissions rp
                                                      WHERE rp.role_id = r.id), ',') AS permissions,
                                c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name, m.cohort,
-                               array_to_string(up.genres, ',') AS genres
+                               up.genres[1] AS genre
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id
                         JOIN users u ON u.id = m.user_id
@@ -232,7 +232,7 @@ public class ClubMemberService {
                             manages ? rs.getString("real_name") : null,
                             manages && rs.getBoolean("role_manager")
                                     ? ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))) : null,
-                            rs.getObject("cohort", Integer.class), UserPositions.genres(rs.getString("genres")));
+                            rs.getObject("cohort", Integer.class), UserPositions.genres(rs.getString("genre")));
                 })
                 .list();
     }

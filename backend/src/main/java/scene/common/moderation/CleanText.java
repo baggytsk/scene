@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * 다른 사람에게 공개되는 글자 칸에 단다: 금칙어가 있으면 저장을 막는다 ({@link BlockedWords}).
- * 받는 사람이 정해진 칸(실명 · 가입 이유 · 물품 사용 목적 · 차단 사유 · 신청 답 · 신고 설명)에는 달지 않는다.
+ * 받는 사람이 정해진 칸(실명 · 가입 이유 · 물품 사용 목적 · 신청 답 · 신고 설명)에는 달지 않는다.
  */
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { useDeleteResource, useResources, useSaveResource } from '../../../../../reservation/api';
+import { maintenanceState } from '../../../../../reservation/codes';
 import { ResourceForm } from '../../../../../reservation/ResourceForm';
 import { Empty, ErrorText, InfoRow, Loading, confirm } from '../../../../../ui/kit';
 
@@ -37,7 +38,7 @@ export default function EditSpace() {
           }}
         >
           <View>
-            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="점검, 차단 관리" badge={current.maintenance ? '점검 중' : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
+            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="점검, 차단 관리" badge={current.maintenance && maintenanceState(current.maintenance)} onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
             <InfoRow danger label="공간 삭제하기" onPress={() => !remove.isPending && void doDelete()} />
           </View>
           <ErrorText>{remove.error ? messageOf(remove.error) : undefined}</ErrorText>

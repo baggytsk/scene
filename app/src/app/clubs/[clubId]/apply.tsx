@@ -8,7 +8,7 @@ import { AnswerFields, answersOf, missingAnswers } from '../../../event/AnswerFi
 import { askAfterAction } from '../../../notification/push';
 import { REGIONS } from '../../../club/codes';
 import { Finished } from '../../../ui/blocks';
-import { Badge, Button, CardSub, Check, ErrorText, Field, Header, Loading, Note, Row, Screen, notify } from '../../../ui/kit';
+import { Badge, Button, CardSub, Check, ErrorState, ErrorText, Field, Header, Loading, Note, Row, Screen, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
@@ -33,6 +33,16 @@ export default function Apply() {
 
   if (me.isPending || club.isPending || (me.data && asked.isPending)) {
     return <Loading />;
+  }
+  // 무엇을 묻는지 모르면 신청을 받지 않는다. 질문을 모르는 앞 서버(정기 연습 칸이 함께 없다)에서는 묻지 않고 신청한다
+  const unread = club.data ? (me.data && !asked.data && club.data.joinPolicy !== 'AUTO' && club.data.practiceTimes !== undefined ? asked : undefined) : club;
+  if (unread) {
+    return (
+      <Screen>
+        <Header title="가입 신청" />
+        <ErrorState message={messageOf(unread.error)} onRetry={() => void unread.refetch()} />
+      </Screen>
+    );
   }
   const needsRealName = !me.data?.realName;
   // 바로 가입되는 동아리는 읽을 사람이 없어 서버가 가입 이유를 바로 지운다. 그래서 묻지 않는다
@@ -74,7 +84,8 @@ export default function Apply() {
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === 'VALIDATION_FAILED' && e.problem.errors?.length) {
-        setErrors({ realName: e.fieldError('realName'), nickname: e.fieldError('nickname'), reason: e.fieldError('reason') });
+        const shown = { realName: e.fieldError('realName'), nickname: e.fieldError('nickname'), reason: e.fieldError('reason'), answers: e.fieldError('answers') };
+        setErrors(Object.values(shown).some(Boolean) ? shown : { form: messageOf(e) });
       } else if (e instanceof ApiError && e.code === 'REAL_NAME_REQUIRED') {
         setErrors({ realName: e.message });
       } else if (e instanceof ApiError && e.code === 'JOIN_QUESTIONS_CHANGED') {
@@ -133,7 +144,7 @@ export default function Apply() {
           <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
         )}
         <AnswerFields questions={questions} answers={answers} onAnswer={answer} onFocus={scroll.onFocus} />
-        <ErrorText>{errors.answers ?? (asked.error ? messageOf(asked.error) : undefined)}</ErrorText>
+        <ErrorText>{errors.answers}</ErrorText>
         {/* 서버의 MembershipService.CONSENT_VERSION '2027-01'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
         <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)}>
           <CardSub>받는 사람: 이 동아리의 운영진</CardSub>

@@ -156,7 +156,7 @@ function Form({ me }: { me: Me }) {
           <Section title="내 포지션" />
           <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={(g) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]))} />
           <View style={{ paddingTop: space.sm, paddingBottom: space.md }}>
-            <Note>주 장르예요. 같은 동아리 부원에게 보여요. 먼저 고른 둘이 부원 목록에 나와요.</Note>
+            <Note>처음 고른 장르가 주 장르예요. 공개되는 건 주 장르만이에요.</Note>
           </View>
           <PickRow label="춤 전공" options={MAJORS} selected={[major === undefined ? 'none' : major ? 'yes' : 'no']} onPick={(v) => setMajor(v === 'none' ? undefined : v === 'yes')} />
           <Note>고등학교나 대학에서 춤, 무용을 전공했거나 전공하고 있으면 전공이에요. 나만 볼 수 있어요.</Note>

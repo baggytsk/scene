@@ -1,17 +1,26 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
-import { useKnowsNewFields } from '../club/api';
+import { useKnowsNewFields, useKnowsOpening } from '../club/api';
 import { Button, ErrorText, Field, Note, PickRow, SheetRow, SwitchRow } from '../ui/kit';
 import { space } from '../ui/tokens';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
 import { closeText, openText } from './hours';
+import { openingPreview, WEEKLY_MIN_DAYS } from './opening';
+import { todaySeoul, weekdayName } from './seoul';
 
 const MODES = [
   { value: 'APPROVAL', label: '승인 필요' },
   { value: 'AUTO', label: '바로 예약' },
 ] as const;
+
+const OPENINGS = [
+  { value: 'DAILY', label: '매일 하루씩' },
+  { value: 'WEEKLY', label: '매주 정한 요일' },
+] as const;
+
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: `${weekdayName(value)}요일` }));
 
 /** 0은 제한 없음 */
 const HOURS = Array.from({ length: 25 }, (_, value) => ({ value, label: value ? `${value}시간` : '제한 없음' }));
@@ -51,7 +60,10 @@ export function ResourceForm({
 }) {
   const [name, setName] = useState(current?.name ?? '');
   const [mode, setMode] = useState<ResourceRequest['approvalMode']>(current?.approvalMode ?? 'APPROVAL');
-  const [windowDays, setWindowDays] = useState(current?.bookingWindowDays ?? 14);
+  // 앞 서버가 매주 여는 공간의 기간을 7일보다 줄여 놓았으면 서버가 세는 7일로 보이고 그대로 저장된다
+  const [windowDays, setWindowDays] = useState(Math.max(current?.bookingWindowDays ?? 14, current?.bookingOpenWeekday ? WEEKLY_MIN_DAYS : 1));
+  /** 여는 요일 1(월) ~ 7(일). 없으면 매일 */
+  const [openWeekday, setOpenWeekday] = useState(current?.bookingOpenWeekday);
   const [maxHours, setMaxHours] = useState(current ? (current.maxHours ?? 0) : FIRST_MAX_HOURS);
   const [open, setOpen] = useState({ openHour: current?.openHour ?? 0, closeHour: current?.closeHour ?? 24 });
   const [capacity, setCapacity] = useState(current?.capacity ? String(current.capacity) : '');
@@ -60,7 +72,15 @@ export function ResourceForm({
   const [returns, setReturns] = useState(current?.returnRecordEnabled ?? false);
   const [error, setError] = useState<unknown>();
   const knowsNew = useKnowsNewFields(clubId);
+  const knowsOpening = useKnowsOpening(clubId);
   const withOpenHours = current ? current.openHour !== undefined : knowsNew;
+  // 여는 방식을 모르는 앞 서버는 마지막 날도 주지 않는다
+  const withOpening = current ? current.bookableUntil !== undefined : knowsOpening;
+  const preview = openingPreview(todaySeoul(), windowDays, openWeekday);
+  const pickOpening = (value: 'DAILY' | 'WEEKLY') => {
+    setOpenWeekday(value === 'WEEKLY' ? (openWeekday ?? 1) : undefined);
+    if (value === 'WEEKLY') setWindowDays(Math.max(windowDays, WEEKLY_MIN_DAYS));
+  };
   const field = (f: string) => (error instanceof ApiError ? error.fieldError(f) : undefined);
 
   const submit = async () => {
@@ -72,6 +92,7 @@ export function ResourceForm({
         bookingWindowDays: windowDays,
         maxHours: maxHours || undefined,
         openHours: withOpenHours ? open : undefined,
+        opening: withOpening ? { weekday: openWeekday } : undefined,
         capacity: optionalNumber(capacity),
         notice: notice.trim() || undefined,
         returnRecordEnabled: returns,
@@ -88,9 +109,19 @@ export function ResourceForm({
         <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="연습실 A" error={field('name')} />
         <View>
           <PickRow label="승인 방식" options={MODES} selected={[mode]} onPick={setMode} />
-          <SheetRow label="며칠 뒤까지 예약" value={`${windowDays}일`}>
-            <NumberStepper label="며칠 뒤까지 예약" value={windowDays} min={1} max={90} format={(n) => `${n}일`} onChange={setWindowDays} />
+          {withOpening ? <PickRow label="예약이 열리는 방식" options={OPENINGS} selected={[openWeekday ? 'WEEKLY' : 'DAILY']} onPick={pickOpening} /> : null}
+          {withOpening && openWeekday ? <PickRow label="열리는 요일" options={WEEKDAYS} selected={[openWeekday]} onPick={setOpenWeekday} /> : null}
+          <SheetRow label="예약 가능 기간" value={`${windowDays}일`} error={field('bookingWindowDays')}>
+            <NumberStepper label="예약 가능 기간" value={windowDays} min={openWeekday ? WEEKLY_MIN_DAYS : 1} max={90} format={(n) => `${n}일`} onChange={setWindowDays} />
+            {withOpening ? <Note>{openWeekday ? '열리는 날을 넣어 세요. 매주 열리면 7일부터 고를 수 있어요.' : '오늘을 넣어 세요.'}</Note> : null}
           </SheetRow>
+          {withOpening ? (
+            <View style={{ paddingVertical: space.md }}>
+              <Note>
+                지금 예약할 수 있는 날짜는 {preview.range}예요. {preview.next}
+              </Note>
+            </View>
+          ) : null}
           <PickRow label="최대 예약 시간" options={HOURS} selected={[maxHours]} onPick={setMaxHours} error={field('maxHours')} />
           {withOpenHours ? (
             <SheetRow label="예약 가능 시간" value={openText(open) ?? '제한 없음'}>
