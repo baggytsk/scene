@@ -46,8 +46,9 @@ public class ClubHistoryQueryService {
     public record RoleState(String name, List<ClubPermission> permissions) {
     }
 
+    /** @param member 매니저 역할이면 그 사람. 함께 쓰는 역할이거나 그 회원이 탈퇴했으면 없음 */
     public record RoleRecord(String action, UUID roleId, @Nullable RoleState before, @Nullable RoleState after,
-            Person actor, Instant createdAt) {
+            Person actor, @Nullable Person member, Instant createdAt) {
     }
 
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
@@ -101,10 +102,13 @@ public class ClubHistoryQueryService {
                         SELECT h.id, h.action, h.role_public_id, h.name_before, h.name_after, h.created_at,
                                array_to_string(h.permissions_before, ',') AS permissions_before,
                                array_to_string(h.permissions_after, ',') AS permissions_after,
-                               a.public_id AS actor_public_id, coalesce(am.nickname, a.nickname) AS actor_nickname
+                               a.public_id AS actor_public_id, coalesce(am.nickname, a.nickname) AS actor_nickname,
+                               u.public_id AS member_public_id, coalesce(um.nickname, u.nickname) AS member_nickname
                         FROM club_role_history h
                         JOIN users a ON a.id = h.actor_user_id
                         LEFT JOIN club_memberships am ON am.club_id = h.club_id AND am.user_id = h.actor_user_id
+                        LEFT JOIN users u ON u.id = h.member_user_id
+                        LEFT JOIN club_memberships um ON um.club_id = h.club_id AND um.user_id = h.member_user_id
                         WHERE h.club_id = :club
                         """ + (before == null ? "" : " AND h.id < :before") + " ORDER BY h.id DESC LIMIT :limit")
                 .param("club", club)
@@ -113,12 +117,14 @@ public class ClubHistoryQueryService {
                     ids.add(rs.getLong("id"));
                     String nameBefore = rs.getString("name_before");
                     String nameAfter = rs.getString("name_after");
+                    UUID member = rs.getObject("member_public_id", UUID.class);
                     return new RoleRecord(rs.getString("action"), rs.getObject("role_public_id", UUID.class),
                             nameBefore == null ? null : new RoleState(nameBefore,
                                     ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions_before")))),
                             nameAfter == null ? null : new RoleState(nameAfter,
                                     ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions_after")))),
                             new Person(rs.getObject("actor_public_id", UUID.class), rs.getString("actor_nickname")),
+                            member == null ? null : new Person(member, rs.getString("member_nickname")),
                             rs.getTimestamp("created_at").toInstant());
                 })
                 .list();

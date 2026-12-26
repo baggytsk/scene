@@ -3,6 +3,7 @@ import { FlatList, Modal, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { messageOf } from '../api/errors';
 import { useMembers, type Member } from '../club/api';
+import { memberRole } from '../club/members';
 import { Button, Empty, ErrorText, Picked, Row, SearchField, Sub, Title } from '../ui/kit';
 import { color, space } from '../ui/tokens';
 
@@ -72,7 +73,7 @@ export function MemberPicker({
             renderItem={({ item }) => (
               <Row
                 title={item.nickname}
-                sub={item.owner ? '소유자' : item.role.name}
+                sub={memberRole(item)}
                 right={multiple ? <Picked on={isOn(item)} /> : undefined}
                 onPress={() => toggle(item)}
               />

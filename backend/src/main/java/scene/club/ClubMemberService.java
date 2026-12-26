@@ -53,10 +53,11 @@ public class ClubMemberService {
     /**
      * 부원 한 줄. 닉네임 · 소개 · 사진은 동아리 값 → 전역 값. 동아리 사진 주소는 최대 12분 뒤 만료된다.
      * 실명은 보는 사람이 소유자이거나 '부원 · 역할 관리' 권한자일 때만 (아니면 필드째 빠진다, ADR-001).
+     * 매니저의 권한도 같은 사람에게만: 역할 목록에 없는 역할이라, 내가 고칠 수 있는 부원인지 앱이 이것으로 안다.
      */
     public record Member(UUID userId, String nickname, @Nullable String profilePhotoThumbUrl, @Nullable String bio,
             MembershipQueryService.RoleRef role, boolean owner, @Nullable Instant joinedAt,
-            @Nullable String realName) {
+            @Nullable String realName, @Nullable List<ClubPermission> managerPermissions) {
     }
 
     /** 활동 부원 전체: 소유자 먼저 → 역할 만든 순 → 닉네임. 페이지 · 서버 찾기 없음 (앱이 거른다) */
@@ -132,7 +133,7 @@ public class ClubMemberService {
 
     private List<Member> query(UUID clubId, long viewerId, @Nullable Long onlyUserId,
             boolean invitable) {
-        boolean seesRealName = jdbc.sql("""
+        boolean manages = jdbc.sql("""
                         SELECT c.owner_user_id = :viewer
                                OR EXISTS (SELECT 1 FROM club_memberships m
                                           JOIN club_role_permissions p ON p.role_id = m.role_id
@@ -149,7 +150,10 @@ public class ClubMemberService {
                         SELECT u.public_id, coalesce(m.nickname, u.nickname) AS nickname,
                                coalesce(m.bio, u.bio) AS bio, p.public_id AS photo_public_id,
                                cp.public_id AS club_photo_public_id,
-                               r.public_id AS role_public_id, r.name AS role_name,
+                               r.public_id AS role_public_id, r.name AS role_name, r.staff AS role_staff,
+                               r.member_user_id IS NOT NULL AS role_manager,
+                               array_to_string(ARRAY(SELECT rp.permission FROM club_role_permissions rp
+                                                     WHERE rp.role_id = r.id), ',') AS permissions,
                                c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id
@@ -175,10 +179,11 @@ public class ClubMemberService {
                             clubPhoto != null ? photoUrls.internal(clubPhoto, PhotoKeys.Variant.THUMB)
                                     : photo == null ? null : photoUrls.published(photo, PhotoKeys.Variant.THUMB),
                             rs.getString("bio"),
-                            new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
-                                    rs.getString("role_name")),
+                            MembershipQueryService.RoleRef.of(rs),
                             rs.getBoolean("owner"), joined == null ? null : joined.toInstant(),
-                            seesRealName ? rs.getString("real_name") : null);
+                            manages ? rs.getString("real_name") : null,
+                            manages && rs.getBoolean("role_manager")
+                                    ? ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))) : null);
                 })
                 .list();
     }

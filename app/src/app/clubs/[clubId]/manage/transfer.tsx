@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMembers, useRoles, useTransferOwner } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { memberName } from '../../../../club/members';
+import { memberName, memberRole, roleName } from '../../../../club/members';
 import { RadioCard } from '../../../../ui/blocks';
 import { Button, Empty, ErrorText, Note, PickRow, Sub, Title, confirm } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
@@ -24,14 +24,14 @@ export default function Transfer() {
 
   useEffect(() => {
     const items = roles.data?.items ?? [];
-    const staff = items.find((r) => r.name === '운영진') ?? items.find((r) => r.permissions.includes('MEMBER_MANAGE'));
+    const staff = items.find((r) => r.staff) ?? items.find((r) => r.permissions.includes('MEMBER_MANAGE'));
     if (staff && !myRole) setMyRole(staff.roleId);
   }, [roles.data, myRole]);
 
   const submit = async () => {
     if (!target) return;
-    const roleName = roles.data?.items?.find((r) => r.roleId === myRole)?.name ?? '';
-    if (!(await confirm('소유자를 이전할까요?', `${target.nickname}님이 소유자가 되고, 나는 '${roleName}' 역할이 돼요. 되돌리려면 새 소유자가 다시 이전해야 해요.`, '이전하기'))) return;
+    const mine = roles.data?.items?.find((r) => r.roleId === myRole);
+    if (!(await confirm('소유자를 이전할까요?', `${target.nickname}님이 소유자가 되고, 나는 '${mine ? roleName(mine) : ''}' 역할이 돼요.${target.role.manager ? ` ${target.nickname}님의 매니저는 끝나요.` : ''} 되돌리려면 새 소유자가 다시 이전해야 해요.`, '이전하기'))) return;
     setError(undefined);
     try {
       await transfer.mutateAsync({ userId: target.userId, previousOwnerRoleId: myRole });
@@ -50,11 +50,11 @@ export default function Transfer() {
         </View>
         <View style={{ gap: space.sm }}>
           {candidates.map((m) => (
-            <RadioCard key={m.userId} title={memberName(m)} sub={m.role.name} on={m.userId === to} onPress={() => setTo(m.userId)} />
+            <RadioCard key={m.userId} title={memberName(m)} sub={memberRole(m)} on={m.userId === to} onPress={() => setTo(m.userId)} />
           ))}
           {!candidates.length ? <Empty title={members.isPending ? '불러오는 중…' : '넘길 부원이 없어요'} /> : null}
         </View>
-        <PickRow label="이전한 뒤 내 역할" options={(roles.data?.items ?? []).map((r) => ({ value: r.roleId, label: r.name }))} selected={myRole ? [myRole] : []} onPick={setMyRole} />
+        <PickRow label="이전한 뒤 내 역할" options={(roles.data?.items ?? []).map((r) => ({ value: r.roleId, label: roleName(r) }))} selected={myRole ? [myRole] : []} onPick={setMyRole} />
         <Note>되돌리려면 새 소유자가 다시 이전해야 해요.</Note>
         <ErrorText>{error}</ErrorText>
       </ScrollView>

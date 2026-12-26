@@ -152,7 +152,7 @@ public class PostService {
         return store.detail(club, postId, userId);
     }
 
-    /** 작성자 · 공지 작성 권한자. 남이 지우면 누가 지웠는지 남기고 작성자에게 알린다 */
+    /** 작성자 · 남의 공지는 공지 작성, 남의 글은 게시글 관리 권한자. 남이 지우면 누가 지웠는지 남기고 작성자에게 알린다 */
     @RequiresClubMember
     @Transactional
     public void delete(UUID clubId, long userId, UUID postId) {
@@ -161,7 +161,7 @@ public class PostService {
         BoardStore.LockedPost post = store.lockPost(club, postId);
         boolean mine = post.authorId() == userId;
         if (!mine) {
-            writer.require(ClubPermission.NOTICE_MANAGE);
+            writer.require(post.kind() == PostKind.NOTICE ? ClubPermission.NOTICE_MANAGE : ClubPermission.POST_MANAGE);
         }
         Instant now = clock.instant();
         jdbc.sql("""

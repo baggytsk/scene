@@ -14,7 +14,7 @@ import org.testcontainers.utility.DockerImageName;
 public class TestcontainersConfiguration {
 
     /** compose.yaml과 같은 버전으로 맞춘다. */
-    static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:18.7-alpine");
+    public static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:18.7-alpine");
 
     @Bean
     @ServiceConnection

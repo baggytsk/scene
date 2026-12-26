@@ -1825,6 +1825,44 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/clubs/{clubId}/members/{userId}/manager" : {
+      "put" : {
+        "operationId" : "setManager",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManagerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
     "/clubs/{clubId}/owner-transfer" : {
       "post" : {
         "operationId" : "transfer",
@@ -7002,6 +7040,24 @@
         },
         "required" : [ "kind", "status" ]
       },
+      "ManagerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,20}"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "name", "permissions" ]
+      },
       "Me" : {
         "type" : "object",
         "properties" : {
@@ -7066,6 +7122,13 @@
           "joinedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "managerPermissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+            }
           },
           "nickname" : {
             "type" : "string"
@@ -7302,7 +7365,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             }
           },
           "profilePhotoThumbUrl" : {
@@ -8947,15 +9010,18 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             }
           },
           "roleId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "staff" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "defaultJoin", "memberCount", "name", "permissions", "roleId" ]
+        "required" : [ "defaultJoin", "memberCount", "name", "permissions", "roleId", "staff" ]
       },
       "RoleName" : {
         "type" : "object",
@@ -8989,6 +9055,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "member" : {
+            "$ref" : "#/components/schemas/Person"
+          },
           "roleId" : {
             "type" : "string",
             "format" : "uuid"
@@ -8999,15 +9068,21 @@
       "RoleRef" : {
         "type" : "object",
         "properties" : {
+          "manager" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "roleId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "staff" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "name", "roleId" ]
+        "required" : [ "manager", "name", "roleId", "staff" ]
       },
       "RoleRequest" : {
         "type" : "object",
@@ -9020,9 +9095,15 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             },
             "uniqueItems" : true
+          },
+          "permissionsVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2,
+            "minimum" : 2
           }
         },
         "required" : [ "name", "permissions" ]
@@ -9037,7 +9118,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
+              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             }
           }
         },

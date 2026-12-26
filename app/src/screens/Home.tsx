@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useMe } from '../auth/session';
-import { roleOf, useClubSearch, useMyClubs } from '../club/api';
+import { useClubSearch, useMyClubs } from '../club/api';
+import { roleOf } from '../club/members';
 import { useAppliedEvents, useEventWindow, useInvalidateEvents } from '../event/api';
 import { ExploreRow } from '../event/ExploreRow';
 import { NO_FILTER, withTab } from '../event/filter';
@@ -78,7 +79,7 @@ function MemberHome() {
               left={<Avatar uri={c.coverThumbUrl} name={c.name} />}
               title={c.name}
               sub={c.school?.name}
-              right={<Badge label={roleOf(c)} />}
+              right={<View style={{ maxWidth: 160 }}><Badge label={roleOf(c)} /></View>}
               onPress={() => router.navigate(`/club?clubId=${c.clubId}`)}
             />
           ))}

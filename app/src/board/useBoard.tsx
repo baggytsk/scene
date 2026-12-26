@@ -20,5 +20,5 @@ export function useBoard(title: string) {
       {club.data ? <Empty title="동아리 부원만 볼 수 있어요" /> : <ErrorState message={messageOf(club.error)} onRetry={() => void club.refetch()} />}
     </Screen>
   );
-  return { clubId, active, blocked, canWrite: perms.has('POST_WRITE'), canNotice: perms.has('NOTICE_MANAGE') };
+  return { clubId, active, blocked, canWrite: perms.has('POST_WRITE'), canNotice: perms.has('NOTICE_MANAGE'), canModerate: perms.has('POST_MANAGE') };
 }

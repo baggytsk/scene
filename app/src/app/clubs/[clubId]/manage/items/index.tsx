@@ -12,7 +12,7 @@ export default function ManageItems() {
   const list = useItems(clubId);
 
   return (
-    <ManageScreen title="물품 관리" club={club} need="RESOURCE_MANAGE">
+    <ManageScreen title="물품 관리" club={club} need="ITEM_MANAGE">
       <ErrorText>{list.error ? messageOf(list.error) : undefined}</ErrorText>
       <FlatList
         data={list.data?.items ?? []}

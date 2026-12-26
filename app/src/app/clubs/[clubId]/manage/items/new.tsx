@@ -7,7 +7,7 @@ export default function NewItem() {
   const { clubId, club } = useManaged();
   const save = useSaveItem(clubId);
   return (
-    <ManageScreen title="물품 추가" club={club} need="RESOURCE_MANAGE">
+    <ManageScreen title="물품 추가" club={club} need="ITEM_MANAGE">
       <ItemForm
         busy={save.isPending}
         onSubmit={async (body) => {

@@ -163,17 +163,14 @@ export function useUpdateMyClubProfile(clubId: string) {
   });
 }
 
-/** 내 역할 이름 */
-export const roleOf = (club: Pick<MyClub, 'owner' | 'role'>) => (club.owner ? '소유자' : (club.role?.name ?? '부원'));
-
-/** 관리 화면 입구를 보일지 (서버가 매 요청 다시 검사한다) */
+/** 관리 화면 입구를 보일지 (서버가 매 요청 다시 검사한다). 게시글 관리는 관리 화면에 할 일이 없어 뺀다 */
 export function canManage(club: ClubPreview | undefined): boolean {
   const my = club?.myMembership;
   if (my?.status !== 'ACTIVE') return false;
   return (
     my.owner ||
     !!my.permissions?.some(
-      (p) => p === 'MEMBER_MANAGE' || p === 'CLUB_MANAGE' || p === 'RESERVATION_APPROVE' || p === 'RESOURCE_MANAGE',
+      (p) => p === 'MEMBER_MANAGE' || p === 'CLUB_MANAGE' || p === 'RESERVATION_APPROVE' || p === 'RESOURCE_MANAGE' || p === 'ITEM_MANAGE',
     )
   );
 }
@@ -275,11 +272,20 @@ export function useKick(clubId: string) {
   );
 }
 
+/** permissionsVersion: 나뉜 권한을 아는 앱이라는 표시. 빠지면 서버가 물품 · 게시글 권한을 공간 · 공지 권한에 맞춘다 */
 export function useSaveRole(clubId: string) {
-  return useClubWrite(clubId, ({ roleId, body }: { roleId?: string; body: RoleRequest }) =>
-    roleId
+  return useClubWrite(clubId, ({ roleId, ...role }: { roleId?: string } & Omit<RoleRequest, 'permissionsVersion'>) => {
+    const body: Required<RoleRequest> = { ...role, permissionsVersion: 2 };
+    return roleId
       ? unwrap(api.PUT('/clubs/{clubId}/roles/{roleId}', { params: { path: { clubId, roleId } }, body }))
-      : unwrap(api.POST('/clubs/{clubId}/roles', { params: { path: { clubId } }, body })),
+      : unwrap(api.POST('/clubs/{clubId}/roles', { params: { path: { clubId } }, body }));
+  });
+}
+
+/** 매니저로 정하거나, 이미 매니저면 이름과 권한을 고친다 */
+export function useSetManager(clubId: string) {
+  return useClubWrite(clubId, ({ userId, ...body }: { userId: string; name: string; permissions: Permission[] }) =>
+    unwrap(api.PUT('/clubs/{clubId}/members/{userId}/manager', { params: { path: { clubId, userId } }, body })),
   );
 }
 

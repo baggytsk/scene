@@ -47,11 +47,11 @@ export default function Manage() {
               <InfoRow label="기록" onPress={go('history')} />
             </View>
           ) : null}
-          {approver || perms.has('RESOURCE_MANAGE') || perms.has('CLUB_MANAGE') ? (
+          {approver || perms.has('RESOURCE_MANAGE') || perms.has('ITEM_MANAGE') || perms.has('CLUB_MANAGE') ? (
             <View>
               <Section title="운영" />
               {perms.has('RESOURCE_MANAGE') ? <InfoRow label="연습실, 사용 규칙" onPress={go('spaces')} /> : null}
-              {perms.has('RESOURCE_MANAGE') ? <InfoRow label="물품" onPress={go('items')} /> : null}
+              {perms.has('ITEM_MANAGE') ? <InfoRow label="물품" onPress={go('items')} /> : null}
               {approver ? (
                 <>
                   <InfoRow label="예약 승인 대기" badge={requests ? String(requests) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} />

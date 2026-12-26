@@ -19,7 +19,7 @@ const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
 /** S-38 글 상세 + 댓글. 알림(새 공지 · 댓글 · 일정 바뀜)이 여기로 온다 */
 export default function PostScreen() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
-  const { clubId, blocked, canWrite, canNotice } = useBoard('글');
+  const { clubId, blocked, canWrite, canNotice, canModerate } = useBoard('글');
   const me = useMe();
   const post = usePost(clubId, postId);
   const comments = usePostComments(clubId, postId);
@@ -58,7 +58,7 @@ export default function PostScreen() {
   };
   const myId = me.data?.publicId;
   const mine = !!myId && p.author.userId === myId;
-  const actions = { edit: mine && (p.kind === 'NOTICE' ? canNotice : canWrite), pin: p.kind === 'NOTICE' && canNotice, remove: mine || canNotice };
+  const actions = { edit: mine && (p.kind === 'NOTICE' ? canNotice : canWrite), pin: p.kind === 'NOTICE' && canNotice, remove: mine || (p.kind === 'NOTICE' ? canNotice : canModerate) };
 
   const toItem = (c: components['schemas']['CommentView']): CommentItem => ({
     commentId: c.commentId,
@@ -66,7 +66,7 @@ export default function PostScreen() {
     name: c.author ? authorName(c.author) : undefined,
     authorId: c.author?.userId,
     mine: !!myId && c.author?.userId === myId,
-    removable: canNotice || (!!myId && c.author?.userId === myId),
+    removable: canModerate || (!!myId && c.author?.userId === myId),
     tag: c.author?.roleName,
     createdAt: c.createdAt,
     deleted: c.deleted,

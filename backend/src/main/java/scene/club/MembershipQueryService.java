@@ -1,5 +1,7 @@
 package scene.club;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,7 +36,14 @@ public class MembershipQueryService {
             @Nullable Instant appliedAt) {
     }
 
-    public record RoleRef(UUID roleId, String name) {
+    /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
+    public record RoleRef(UUID roleId, String name, boolean staff, boolean manager) {
+
+        /** {@code role_public_id · role_name · role_staff · role_manager} 열 */
+        static RoleRef of(ResultSet rs) throws SQLException {
+            return new RoleRef(rs.getObject("role_public_id", UUID.class), rs.getString("role_name"),
+                    rs.getBoolean("role_staff"), rs.getBoolean("role_manager"));
+        }
     }
 
     public record Items<T>(List<T> items) {
@@ -51,7 +60,8 @@ public class MembershipQueryService {
         List<MyClub> items = jdbc.sql("""
                         SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
-                               r.name AS role_name, c.owner_user_id = m.user_id AS owner, m.applied_at
+                               r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
+                               c.owner_user_id = m.user_id AS owner, m.applied_at
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
                         LEFT JOIN schools s ON s.id = c.school_id
@@ -74,7 +84,7 @@ public class MembershipQueryService {
                             ClubType.valueOf(rs.getString("type")),
                             school == null ? null : new ClubView.SchoolRef(school, rs.getString("school_name")),
                             cover == null ? null : photoUrls.published(cover, PhotoKeys.Variant.THUMB), status,
-                            role == null ? null : new RoleRef(role, rs.getString("role_name")),
+                            role == null ? null : RoleRef.of(rs),
                             rs.getBoolean("owner"),
                             status == MembershipStatus.PENDING && applied != null ? applied.toInstant() : null);
                 })

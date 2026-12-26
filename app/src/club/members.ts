@@ -1,14 +1,25 @@
-import type { Member } from './api';
+import type { Member, MyClub, RoleItem } from './api';
 import { covers } from './api';
 import type { Permission } from './codes';
 
 /** 역할을 바꾸거나 내보낼 수 없는 까닭. 없으면 할 수 있다 (판정은 서버가 다시 한다) */
-export function lockedReason(m: Member, my: { userId?: string; owner: boolean; perms: Set<Permission> }, rolePerms: readonly Permission[] | undefined): string | undefined {
+export function lockedReason(m: Member, my: { userId?: string; owner: boolean; perms: Set<Permission> }, roles: readonly RoleItem[] | undefined): string | undefined {
   if (m.userId === my.userId) return '나';
   if (m.owner) return '소유자';
-  if (!my.owner && !covers(my.perms, rolePerms)) return '내게 없는 권한을 가진 역할';
+  // 매니저의 권한이 응답에 없으면 바꿀 수 있는지 모른다: 모르고 저장하면 있던 권한이 사라진다
+  if (m.role.manager && !m.managerPermissions) return '내게 없는 권한을 가진 역할';
+  if (!my.owner && !covers(my.perms, m.managerPermissions ?? roles?.find((r) => r.roleId === m.role.roleId)?.permissions)) return '내게 없는 권한을 가진 역할';
   return undefined;
 }
 
 export const memberName = (m: Member) => (m.realName ? `${m.nickname} (${m.realName})` : m.nickname);
-export const memberRole = (m: Member) => (m.owner ? '소유자' : m.role.name);
+
+/** 역할 이름은 마음대로 지을 수 있어, 운영진과 매니저는 그 사실을 먼저 적는다 */
+export function roleName(role: { name: string; staff: boolean; manager?: boolean }): string {
+  if (role.manager) return `매니저, ${role.name}`;
+  if (role.staff) return role.name === '운영진' ? role.name : `운영진, ${role.name}`;
+  return role.name.replace(/[\s\p{Cf}]/gu, '') === '운영진' ? '운영진 (부원 역할)' : role.name;
+}
+/** 내 역할 이름 */
+export const roleOf = (club: Pick<MyClub, 'owner' | 'role'>) => (club.owner ? '소유자' : club.role ? roleName(club.role) : '부원');
+export const memberRole = (m: Member) => (m.owner ? '소유자' : roleName(m.role));

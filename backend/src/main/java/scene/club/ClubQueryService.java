@@ -149,7 +149,7 @@ public class ClubQueryService {
         return jdbc.sql("""
                         SELECT m.status, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
                                m.nickname, m.bio, ph.public_id AS photo_public_id,
-                               r.name AS role_name,
+                               r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
                                                      WHERE p.role_id = m.role_id), ',') AS permissions
                         FROM club_memberships m
@@ -171,8 +171,7 @@ public class ClubQueryService {
                     boolean owner = rs.getBoolean("owner");
                     UUID photo = rs.getObject("photo_public_id", UUID.class);
                     return new ClubPreview.MyMembership(status, owner,
-                            new MembershipQueryService.RoleRef(rs.getObject("role_public_id", UUID.class),
-                                    rs.getString("role_name")),
+                            MembershipQueryService.RoleRef.of(rs),
                             owner ? List.copyOf(EnumSet.allOf(ClubPermission.class))
                                     : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))),
                             rs.getString("nickname"), rs.getString("bio"),
