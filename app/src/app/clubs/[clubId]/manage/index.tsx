@@ -46,6 +46,7 @@ export default function Manage() {
               <InfoRow label="부원 목록" badge={`${club.data.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/members`)} />
               <InfoRow label="여러 명 역할 바꾸기" onPress={go('members')} />
               <InfoRow label="가입 방식" value={club.data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요'} onPress={go('join')} />
+              <InfoRow label="가입 질문" onPress={go('questions')} />
               <InfoRow label="기록" onPress={go('history')} />
             </View>
           ) : null}

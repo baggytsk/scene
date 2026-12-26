@@ -6,18 +6,26 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.common.code.Genre;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.notification.NotificationTarget;
+import scene.notification.NotificationType;
+import scene.notification.NotificationWriter;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoPurpose;
 import scene.photo.PhotoService;
 import scene.photo.PhotoUrls;
+import scene.user.User;
+import scene.user.UserPositions;
+import scene.user.UserRepository;
 
 /** 부원 목록 · 내 동아리 프로필 (FN-2 · 1) · 동아리 삭제 (FN-2) */
 @Service
@@ -33,12 +41,16 @@ public class ClubMemberService {
     private final PhotoUrls photoUrls;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final ClubAccess access;
+    private final NotificationWriter notifications;
+    private final UserRepository users;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     ClubMemberService(ClubRepository clubs, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, PhotoService photos, PhotoUrls photoUrls, EntityManager em,
-            JdbcClient jdbc, Clock clock, ApplicationEventPublisher events) {
+            JdbcClient jdbc, ClubAccess access, NotificationWriter notifications, UserRepository users, Clock clock,
+            ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.memberships = memberships;
         this.history = history;
@@ -46,6 +58,9 @@ public class ClubMemberService {
         this.photoUrls = photoUrls;
         this.em = em;
         this.jdbc = jdbc;
+        this.access = access;
+        this.notifications = notifications;
+        this.users = users;
         this.clock = clock;
         this.events = events;
     }
@@ -53,11 +68,13 @@ public class ClubMemberService {
     /**
      * 부원 한 줄. 닉네임 · 소개 · 사진은 동아리 값 → 전역 값. 동아리 사진 주소는 최대 12분 뒤 만료된다.
      * 실명은 보는 사람이 소유자이거나 '부원 · 역할 관리' 권한자일 때만 (아니면 필드째 빠진다, ADR-001).
+     * 주 장르는 회원 정보에서 온다. 전공 여부와 입부 연도는 본인만 보는 값이라 싣지 않는다.
      * 매니저의 권한도 같은 사람에게만: 역할 목록에 없는 역할이라, 내가 고칠 수 있는 부원인지 앱이 이것으로 안다.
      */
     public record Member(UUID userId, String nickname, @Nullable String profilePhotoThumbUrl, @Nullable String bio,
             MembershipQueryService.RoleRef role, boolean owner, @Nullable Instant joinedAt,
-            @Nullable String realName, @Nullable List<ClubPermission> managerPermissions) {
+            @Nullable String realName, @Nullable List<ClubPermission> managerPermissions,
+            @Nullable Integer cohort, List<Genre> genres) {
     }
 
     /** 활동 부원 전체: 소유자 먼저 → 역할 만든 순 → 닉네임. 페이지 · 서버 찾기 없음 (앱이 거른다) */
@@ -96,6 +113,35 @@ public class ClubMemberService {
         }
         em.flush();
         return query(clubId, userId, userId, false).getFirst();
+    }
+
+    /** 기수를 바꾸거나 비운다. 본인이거나 부원 · 역할 관리 권한자. 권한자가 남의 것을 바꾸면 그 사람에게 알린다 */
+    @RequiresClubMember
+    @Transactional
+    public void changeCohort(UUID clubId, long actorId, UUID targetId, @Nullable Integer cohort) {
+        Club club = clubs.findForShareByPublicIdAndDeletedAtIsNull(clubId)
+                .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+        long targetUserId = users.findByPublicId(targetId).map(User::getId)
+                .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
+        boolean mine = targetUserId == actorId;
+        // 권한 확인이 내 소속 행도 잡으므로, 서로 고쳐도 교착이 없게 회원 순으로 잡는다
+        List<ClubMembership> locked = memberships.findForUpdateByClubIdAndUserIdInOrderByUserIdAsc(club.getId(),
+                mine ? List.of(actorId) : List.of(actorId, targetUserId));
+        if (!mine) {
+            access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
+        }
+        ClubMembership target = locked.stream()
+                .filter(m -> m.getUserId() == targetUserId && m.getStatus() == MembershipStatus.ACTIVE)
+                .findFirst()
+                .orElseThrow(() -> new SceneException(ErrorCode.MEMBER_NOT_FOUND));
+        if (Objects.equals(target.getCohort(), cohort)) {
+            return;
+        }
+        target.changeCohort(cohort);
+        if (!mine) {
+            notifications.write(List.of(targetUserId), NotificationType.CLUB_COHORT_CHANGED,
+                    NotificationTarget.club(club.getId()), targetUserId, actorId, clock.instant());
+        }
     }
 
     /**
@@ -154,11 +200,13 @@ public class ClubMemberService {
                                r.member_user_id IS NOT NULL AS role_manager,
                                array_to_string(ARRAY(SELECT rp.permission FROM club_role_permissions rp
                                                      WHERE rp.role_id = r.id), ',') AS permissions,
-                               c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name
+                               c.owner_user_id = m.user_id AS owner, m.joined_at, u.real_name, m.cohort,
+                               array_to_string(up.genres, ',') AS genres
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id
                         JOIN users u ON u.id = m.user_id
                         JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        LEFT JOIN user_positions up ON up.user_id = u.id
                         LEFT JOIN photos p ON p.id = u.profile_photo_id
                         LEFT JOIN photos cp ON cp.id = m.profile_photo_id
                         WHERE c.public_id = :club AND c.deleted_at IS NULL AND m.status = 'ACTIVE'
@@ -183,7 +231,8 @@ public class ClubMemberService {
                             rs.getBoolean("owner"), joined == null ? null : joined.toInstant(),
                             manages ? rs.getString("real_name") : null,
                             manages && rs.getBoolean("role_manager")
-                                    ? ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))) : null);
+                                    ? ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))) : null,
+                            rs.getObject("cohort", Integer.class), UserPositions.genres(rs.getString("genres")));
                 })
                 .list();
     }

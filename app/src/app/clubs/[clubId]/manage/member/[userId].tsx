@@ -3,15 +3,16 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../../api/errors';
 import { useMe } from '../../../../../auth/session';
-import { covers, useAssignRoles, useKick, useMembers, useRoles, useSetManager, type Member, type RoleItem } from '../../../../../club/api';
-import { MEMBER_PERMISSIONS, OPERATION_PERMISSIONS, PERMISSIONS, permissionCodes, type Permission } from '../../../../../club/codes';
+import { covers, useAssignRoles, useKick, useMembers, useRoles, useSetCohort, useSetManager, type Member, type RoleItem } from '../../../../../club/api';
+import { CohortField } from '../../../../../club/CohortField';
+import { GENRES, MEMBER_PERMISSIONS, OPERATION_PERMISSIONS, PERMISSIONS, permissionCodes, type Permission } from '../../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
-import { lockedReason, memberRole, roleName } from '../../../../../club/members';
+import { cohortText, lockedReason, memberRole, roleName } from '../../../../../club/members';
 import { PermissionSwitches } from '../../../../../club/PermissionSwitches';
 import { ReportRows } from '../../../../../report/ReportMenu';
 import { monthDay, seoulDate } from '../../../../../reservation/seoul';
 import { RadioCard } from '../../../../../ui/blocks';
-import { Avatar, Button, Empty, Field, Header, InfoRow, Loading, Note, Screen, Section, Sub, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
+import { Avatar, Button, Empty, Field, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
 import { useFormScroll } from '../../../../../ui/keyboard';
 import { useConfirmLeave } from '../../../../../ui/leave';
 import { space } from '../../../../../ui/tokens';
@@ -27,6 +28,9 @@ export default function ManageMember() {
   const members = useMembers(clubId);
   const roles = useRoles(clubId);
   const kick = useKick(clubId);
+  const setCohort = useSetCohort(clubId);
+  /** 고치는 중인 기수 */
+  const [cohort, editCohort] = useState<string>();
   const [changing, setChanging] = useState(false);
   if (club.isPending || members.isPending || roles.isPending) return <Loading />;
 
@@ -48,6 +52,15 @@ export default function ManageMember() {
     }
   };
 
+  const saveCohort = async () => {
+    try {
+      await setCohort.mutateAsync({ userId, cohort: cohort ? Number(cohort) : undefined });
+      editCohort(undefined);
+    } catch (e) {
+      notify('기수를 바꾸지 못했어요', messageOf(e));
+    }
+  };
+
   return (
     <ManageScreen title="부원 관리" club={club} need="MEMBER_MANAGE">
       {!m ? (
@@ -65,6 +78,8 @@ export default function ManageMember() {
             {m.realName ? <InfoRow label="실명" value={m.realName} /> : null}
             <InfoRow label="역할" value={memberRole(m)} onPress={locked ? undefined : () => setChanging(true)} />
             {m.managerPermissions ? <InfoRow label="권한" value={m.managerPermissions.map((p) => PERMISSIONS[p]).join(', ')} /> : null}
+            <InfoRow label="기수" value={cohortText(m.cohort) ?? '없음'} onPress={() => editCohort(m.cohort ? String(m.cohort) : '')} />
+            {m.genres.length ? <InfoRow label="주 장르" value={m.genres.map((g) => GENRES[g]).join(', ')} /> : null}
             {m.joinedAt ? <InfoRow label="가입일" value={`${seoulDate(m.joinedAt).slice(0, 4)}년 ${monthDay(seoulDate(m.joinedAt))}`} /> : null}
           </View>
           {locked ? (
@@ -80,6 +95,12 @@ export default function ManageMember() {
           {locked === '나' ? null : <ReportRows target={{ type: 'USER', id: m.userId, clubId, author: { userId: m.userId, name: m.nickname } }} onClose={() => undefined} />}
         </ScrollView>
       )}
+      {m && cohort !== undefined ? (
+        <Sheet title="기수" onClose={() => editCohort(undefined)}>
+          <CohortField value={cohort} onChange={editCohort} hint={userId === me.data?.publicId ? undefined : '바꾸면 이 부원에게 알림이 가요. 비우면 지워져요.'} />
+          <Button label="저장하기" onPress={saveCohort} busy={setCohort.isPending} disabled={cohort === String(m.cohort ?? '')} />
+        </Sheet>
+      ) : null}
     </ManageScreen>
   );
 }

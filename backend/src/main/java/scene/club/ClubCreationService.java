@@ -77,7 +77,7 @@ public class ClubCreationService {
 
     /** 만들 동아리. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
     public record NewClub(ClubType type, String name, @Nullable UUID schoolId, Region region, Set<Genre> genres,
-            @Nullable String intro, boolean recruiting, @Nullable UUID coverPhotoId) {
+            @Nullable String intro, boolean recruiting, @Nullable UUID coverPhotoId, boolean smallGroup) {
     }
 
     @Transactional
@@ -87,7 +87,7 @@ public class ClubCreationService {
             school = schools.findByPublicId(input.schoolId())
                     .orElseThrow(() -> new SceneException(ErrorCode.VALIDATION_FAILED));
             // 동시 요청은 clubs_school_name_key 변환이 막는다
-            if (clubs.existsActiveNameInSchool(school.getId(), input.name())) {
+            if (clubs.existsActiveNameInSchool(school.getId(), input.name(), 0)) {
                 throw new SceneException(ErrorCode.CLUB_NAME_TAKEN);
             }
         }
@@ -97,6 +97,7 @@ public class ClubCreationService {
         Club newClub = Club.create(input.type(), input.name(), school == null ? null : school.getId(),
                 input.region(), userId);
         newClub.describe(input.intro(), input.recruiting());
+        newClub.changeSmallGroup(input.smallGroup());
         Club club = clubs.save(newClub);
 
         // 2. 기본 역할 3개 + 권한
@@ -139,6 +140,6 @@ public class ClubCreationService {
         return new ClubView(club.getPublicId(), club.getType(), club.getName(),
                 school == null ? null : new ClubView.SchoolRef(school.getPublicId(), school.getName()),
                 club.getRegion(), sorted, club.getIntro(), club.isRecruiting(), club.getJoinPolicy(), cover,
-                club.getCreatedAt());
+                club.getCreatedAt(), club.isSmallGroup());
     }
 }

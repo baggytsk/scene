@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/clubs/{clubId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clubNames"];
+        put: operations["forceName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/clubs/{clubId}/owner-recovery": {
         parameters: {
             query?: never;
@@ -516,6 +532,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/name-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkName"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}": {
         parameters: {
             query?: never;
@@ -555,10 +587,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["myApplication"];
         put?: never;
         post?: never;
-        delete: operations["cancel_2"];
+        delete: operations["cancel_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -740,6 +772,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/join-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["questions"];
+        put: operations["saveQuestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/join-settings": {
         parameters: {
             query?: never;
@@ -804,6 +852,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/members/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pastMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/members/roles": {
         parameters: {
             query?: never;
@@ -836,6 +900,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/members/{userId}/cohort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeCohort"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/members/{userId}/manager": {
         parameters: {
             query?: never;
@@ -845,6 +925,22 @@ export interface paths {
         };
         get?: never;
         put: operations["setManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1470,7 +1566,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["cancel_1"];
+        delete: operations["cancel_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1780,6 +1876,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/posts": {
         parameters: {
             query?: never;
@@ -2012,6 +2124,10 @@ export interface components {
             type?: string;
             version?: string;
         };
+        Answer: {
+            answer: string;
+            label: string;
+        };
         AppFeatures: {
             eventCreation: boolean;
         };
@@ -2020,6 +2136,7 @@ export interface components {
             nonce?: string;
         };
         Applicant: {
+            answers: components["schemas"]["Answer"][];
             /** Format: date-time */
             appliedAt: string;
             bio?: string;
@@ -2030,6 +2147,8 @@ export interface components {
             reason?: string;
             /** Format: uuid */
             userId: string;
+            /** @enum {string} */
+            withoutAnswers?: "OLD_APP" | "AUTO_JOIN";
         };
         ApplicationCreated: {
             /** Format: uuid */
@@ -2070,6 +2189,9 @@ export interface components {
         };
         ApplyRequest: {
             agreed: boolean;
+            answers?: {
+                [key: string]: string;
+            };
             bio?: string;
             nickname?: string;
             realName?: string;
@@ -2134,6 +2256,13 @@ export interface components {
             after: components["schemas"]["EventFields"];
             before: components["schemas"]["EventFields"];
         };
+        ClubNameRequest: {
+            name: string;
+        };
+        ClubNames: {
+            changes: components["schemas"]["NameChange"][];
+            name: string;
+        };
         ClubPreview: {
             /** Format: uuid */
             clubId: string;
@@ -2148,11 +2277,13 @@ export interface components {
             memberCount: number;
             myMembership?: components["schemas"]["MyMembership"];
             name: string;
+            practiceTimes: components["schemas"]["PracticeTime"][];
             recruiting: boolean;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
             shareUrl?: string;
+            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2176,6 +2307,7 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
+            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2194,8 +2326,13 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
+            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
+        };
+        CohortRequest: {
+            /** Format: int32 */
+            cohort?: number;
         };
         CollectedDetails: {
             account?: string;
@@ -2267,6 +2404,7 @@ export interface components {
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             /** Format: uuid */
             schoolId?: string;
+            smallGroup?: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2500,6 +2638,11 @@ export interface components {
             code?: string;
             codeVerifier?: string;
         };
+        ForceNameRequest: {
+            name: string;
+            reason: string;
+            seenName: string;
+        };
         FormRequest: {
             bankAccount?: components["schemas"]["BankAccountRequest"];
             /** Format: date-time */
@@ -2519,6 +2662,10 @@ export interface components {
         };
         HistoryPageMemberRecord: {
             items?: components["schemas"]["MemberRecord"][];
+            nextCursor?: string;
+        };
+        HistoryPagePastMember: {
+            items?: components["schemas"]["PastMember"][];
             nextCursor?: string;
         };
         HistoryPageRoleRecord: {
@@ -2654,6 +2801,9 @@ export interface components {
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
         };
+        ItemsJoinQuestion: {
+            items?: components["schemas"]["JoinQuestion"][];
+        };
         ItemsMember: {
             items?: components["schemas"]["Member"][];
         };
@@ -2662,6 +2812,27 @@ export interface components {
         };
         ItemsRoleItem: {
             items?: components["schemas"]["RoleItem"][];
+        };
+        JoinQuestion: {
+            /** @enum {string} */
+            kind: "SHORT" | "CHOICE";
+            label: string;
+            options: string[];
+            /** Format: uuid */
+            questionId: string;
+            required: boolean;
+        };
+        JoinQuestionRequest: {
+            /** @enum {string} */
+            kind: "SHORT" | "CHOICE";
+            label: string;
+            options?: string[];
+            /** Format: uuid */
+            questionId?: string;
+            required: boolean;
+        };
+        JoinQuestionsRequest: {
+            questions: components["schemas"]["JoinQuestionRequest"][];
         };
         JoinSettings: {
             /** Format: uuid */
@@ -2721,6 +2892,7 @@ export interface components {
             nickname: string;
             /** Format: date-time */
             nicknameChangeableAt?: string;
+            position: components["schemas"]["Position"];
             profilePhoto?: components["schemas"]["ProfilePhoto"];
             /** Format: uuid */
             publicId: string;
@@ -2737,6 +2909,9 @@ export interface components {
         };
         Member: {
             bio?: string;
+            /** Format: int32 */
+            cohort?: number;
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             /** Format: date-time */
             joinedAt?: string;
             managerPermissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
@@ -2792,6 +2967,9 @@ export interface components {
             /** Format: uuid */
             ticketId: string;
         };
+        MyApplicationResponse: {
+            application?: components["schemas"]["MyJoinApplication"];
+        };
         MyApplications: {
             items: components["schemas"]["MyApplication"][];
             nextCursor?: string;
@@ -2806,6 +2984,7 @@ export interface components {
             owner: boolean;
             role?: components["schemas"]["RoleRef"];
             school?: components["schemas"]["SchoolRef"];
+            smallGroup: boolean;
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
             /** @enum {string} */
@@ -2827,6 +3006,18 @@ export interface components {
             title: string;
             weekly?: components["schemas"]["WeeklyClass"];
         };
+        MyJoinApplication: {
+            answers: components["schemas"]["Answer"][];
+            /** Format: date-time */
+            appliedAt?: string;
+            nickname?: string;
+            reason?: string;
+            rejectReason?: string;
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** @enum {string} */
+            status: "PENDING" | "REJECTED";
+        };
         MyMembership: {
             bio?: string;
             nickname?: string;
@@ -2844,6 +3035,19 @@ export interface components {
         MyPosts: {
             items: components["schemas"]["MyPost"][];
             nextCursor?: string;
+        };
+        NameChange: {
+            actorNickname?: string;
+            after: string;
+            before: string;
+            byAdmin: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            reason?: string;
+        };
+        NameCheck: {
+            similar: components["schemas"]["SameNameClub"][];
+            taken: boolean;
         };
         NewEventRequest: {
             event: components["schemas"]["EventBody"];
@@ -2899,7 +3103,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_CHANGED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_CHANGED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "CLUB_COHORT_CHANGED" | "CLUB_RENAMED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -2907,7 +3111,7 @@ export interface components {
             /** Format: uuid */
             eventId?: string;
             /** @enum {string} */
-            kind: "CLUB" | "CLUB_APPLICATIONS" | "RESERVATION" | "ITEM_RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "SERVICE_NOTICE" | "TERMS" | "NOTIFICATIONS";
+            kind: "CLUB" | "CLUB_APPLICATIONS" | "CLUB_PROFILE" | "RESERVATION" | "ITEM_RESERVATION" | "RESERVATION_REQUESTS" | "RECURRENCE" | "POST" | "CLUB_BOARD" | "EVENT" | "ADMIN_REVIEWS" | "ADMIN_REPORTS" | "SERVICE_NOTICE" | "TERMS" | "NOTIFICATIONS";
             /** Format: uuid */
             noticeId?: string;
             /** Format: uuid */
@@ -2952,6 +3156,16 @@ export interface components {
             /** Format: int32 */
             total?: number;
         };
+        PastMember: {
+            /** Format: date-time */
+            endedAt: string;
+            /** Format: date-time */
+            joinedAt?: string;
+            nickname: string;
+            roleName?: string;
+            /** Format: uuid */
+            userId: string;
+        };
         PastSuspension: {
             /** Format: date-time */
             endsAt?: string;
@@ -2975,6 +3189,18 @@ export interface components {
             photoId: string;
             thumbnailUrl: string;
             url: string;
+        };
+        Position: {
+            danceMajor?: boolean;
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
+            /** Format: int32 */
+            joinedYear?: number;
+        };
+        PositionRequest: {
+            danceMajor?: boolean;
+            genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
+            /** Format: int32 */
+            joinedYear?: number;
         };
         PostAuthor: {
             left: boolean;
@@ -3064,6 +3290,12 @@ export interface components {
             photoId: string;
             thumbnailUrl: string;
             url: string;
+        };
+        PracticeTime: {
+            /** @enum {string} */
+            day: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+            endsAt: string;
+            startsAt: string;
         };
         ProblemDetail: {
             detail?: string;
@@ -3173,6 +3405,7 @@ export interface components {
         };
         RejectRequest: {
             reason?: string;
+            shareReason?: boolean;
         };
         ReportAuthor: {
             nickname?: string;
@@ -3196,6 +3429,8 @@ export interface components {
             reportId: string;
             /** @enum {string} */
             status: "OPEN" | "RESOLVED" | "DISMISSED";
+            /** Format: uuid */
+            targetClubId?: string;
             /** @enum {string} */
             targetType: "POST" | "POST_COMMENT" | "EVENT" | "EVENT_COMMENT" | "CLUB" | "USER";
         };
@@ -3460,6 +3695,14 @@ export interface components {
             name: string;
             permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
         };
+        SameNameClub: {
+            /** Format: uuid */
+            clubId: string;
+            name: string;
+            /** @enum {string} */
+            region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            schoolName?: string;
+        };
         ScheduleItem: {
             /** Format: uuid */
             postId: string;
@@ -3704,9 +3947,11 @@ export interface components {
             coverPhotoId?: string;
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             intro?: string;
+            practiceTimes?: components["schemas"]["PracticeTime"][];
             recruiting: boolean;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
+            smallGroup?: boolean;
         };
         UploadResponse: {
             /** Format: uuid */
@@ -3876,6 +4121,52 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clubNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubNames"];
+                };
+            };
+        };
+    };
+    forceName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForceNameRequest"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -4621,6 +4912,30 @@ export interface operations {
             };
         };
     };
+    checkName: {
+        parameters: {
+            query: {
+                name: string;
+                schoolId?: string;
+                exceptClubId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameCheck"];
+                };
+            };
+        };
+    };
     preview: {
         parameters: {
             query?: never;
@@ -4711,7 +5026,29 @@ export interface operations {
             };
         };
     };
-    cancel_2: {
+    myApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyApplicationResponse"];
+                };
+            };
+        };
+    };
+    cancel_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -5062,6 +5399,54 @@ export interface operations {
             };
         };
     };
+    questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsJoinQuestion"];
+                };
+            };
+        };
+    };
+    saveQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsJoinQuestion"];
+                };
+            };
+        };
+    };
     joinSettings: {
         parameters: {
             query?: never;
@@ -5158,6 +5543,31 @@ export interface operations {
             };
         };
     };
+    pastMembers: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPagePastMember"];
+                };
+            };
+        };
+    };
     assign: {
         parameters: {
             query?: never;
@@ -5205,6 +5615,31 @@ export interface operations {
             };
         };
     };
+    changeCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CohortRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     setManager: {
         parameters: {
             query?: never;
@@ -5227,6 +5662,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClubNameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubPreview"];
+                };
             };
         };
     };
@@ -6746,7 +7207,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -7289,6 +7750,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    updatePosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
             };
         };
     };

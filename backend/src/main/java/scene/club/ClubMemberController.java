@@ -1,6 +1,8 @@
 package scene.club;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -47,11 +49,22 @@ class ClubMemberController {
                 Boolean.TRUE.equals(body.removePhoto()));
     }
 
+    /** 본인이거나 부원 · 역할 관리 권한자. 비우면 지운다 */
+    @PutMapping("/clubs/{clubId}/members/{userId}/cohort")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changeCohort(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID userId,
+            @Valid @RequestBody CohortRequest body) {
+        members.changeCohort(clubId, user.userId(), userId, body.cohort());
+    }
+
     /** 소유자 혼자 남은 동아리만 */
     @DeleteMapping("/clubs/{clubId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(SceneAuthentication user, @PathVariable UUID clubId) {
         members.delete(clubId, user.userId());
+    }
+
+    record CohortRequest(@Nullable @Min(1) @Max(999) Integer cohort) {
     }
 
     record ClubProfileRequest(@Nullable @Nickname @CleanText String nickname, @Nullable @Size(max = 30) @CleanText String bio,

@@ -5,12 +5,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe, useRefreshMe } from '../../../auth/session';
+import { AnswerFields, answersOf, missingAnswers } from '../../../event/AnswerFields';
 import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail } from '../../../event/api';
 import { isClass, isFull, priceLabel, seatLabel } from '../../../event/codes';
 import { CancelNote } from '../../../event/EventSections';
 import { askAfterAction } from '../../../notification/push';
 import { Finished, RadioCard } from '../../../ui/blocks';
-import { Button, Card, CardSub, Check, Chip, Empty, ErrorState, ErrorText, Field, Header, Label, Loading, Note, Screen, Text, goBackOr, notify } from '../../../ui/kit';
+import { Button, Card, CardSub, Check, Empty, ErrorState, ErrorText, Field, Header, Loading, Note, Screen, Text, goBackOr, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { color, radius, size, space, type } from '../../../ui/tokens';
 
@@ -120,7 +121,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
     if (form.collectContact && !contact.trim()) found.contact = '연락처를 적어 주세요';
     else if (form.collectContact && !/^[0-9+\- ]+$/.test(contact.trim())) found.contact = '숫자와 + - 만 쓸 수 있어요';
     if (form.collectAffiliation && !affiliation.trim()) found.affiliation = '소속 동아리를 적어 주세요';
-    const missing = form.questions.filter((q) => q.required && !answers[q.questionId]?.trim());
+    const missing = missingAnswers(form.questions, answers);
     if (missing.length) found.answers = `답이 필요해요: ${missing.map((q) => q.label).join(', ')}`;
     if (paid && !depositor.trim()) found.depositorName = '입금자명을 적어 주세요';
     if (paid && !deposited) found.depositConfirmed = '입금한 다음 눌러 주세요';
@@ -136,7 +137,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
         affiliation: form.collectAffiliation ? affiliation.trim() : undefined,
         depositorName: paid ? depositor.trim() : undefined,
         depositConfirmed: paid ? true : undefined,
-        answers: Object.fromEntries(form.questions.map((q) => [q.questionId, answers[q.questionId]?.trim()]).filter(([, v]) => v)),
+        answers: answersOf(form.questions, answers),
         agreed: true,
       });
       onDone(paid);
@@ -215,21 +216,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
         {form.collectAffiliation ? (
           <Field onFocus={scroll.onFocus} label="소속 동아리" placeholder="없으면 '없음'" value={affiliation} onChangeText={(v) => { setAffiliation(v); clear('affiliation'); }} error={errors.affiliation} maxLength={50} />
         ) : null}
-        {form.questions.map((q) => {
-          const name = q.required ? q.label : `${q.label} (선택)`;
-          return q.kind === 'CHOICE' ? (
-            <View key={q.questionId} style={{ gap: space.sm }}>
-              <Label>{name}</Label>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {q.options.map((o) => (
-                  <Chip key={o} label={o} on={answers[q.questionId] === o} onPress={() => answer(q.questionId, answers[q.questionId] === o ? '' : o)} />
-                ))}
-              </View>
-            </View>
-          ) : (
-            <Field key={q.questionId} onFocus={scroll.onFocus} label={name} value={answers[q.questionId] ?? ''} onChangeText={(v) => answer(q.questionId, v)} maxLength={200} />
-          );
-        })}
+        <AnswerFields questions={form.questions} answers={answers} onAnswer={answer} onFocus={scroll.onFocus} />
         <ErrorText>{errors.answers}</ErrorText>
         {paid && form.bankAccount ? (
           <View style={{ gap: space.md }}>

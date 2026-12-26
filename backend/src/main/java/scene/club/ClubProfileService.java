@@ -1,6 +1,7 @@
 package scene.club;
 
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -41,9 +42,9 @@ public class ClubProfileService {
         this.access = access;
     }
 
-    /** 바꿀 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
+    /** 바꿀 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다. 소모임 표시와 정기 연습은 없으면(옛 앱) 그대로 둔다 */
     public record Profile(Region region, Set<Genre> genres, @Nullable String intro, boolean recruiting,
-            @Nullable UUID coverPhotoId) {
+            @Nullable UUID coverPhotoId, @Nullable Boolean smallGroup, @Nullable List<PracticeTime> practiceTimes) {
     }
 
     @RequiresClubPermission(ClubPermission.CLUB_MANAGE)
@@ -58,6 +59,13 @@ public class ClubProfileService {
         jdbc.sql("DELETE FROM club_genres WHERE club_id = :club").param("club", club.getId()).update();
         genres.saveAll(input.genres().stream().map(g -> new ClubGenre(club.getId(), g)).toList());
 
+        if (input.smallGroup() != null) {
+            club.changeSmallGroup(input.smallGroup());
+        }
+        if (input.practiceTimes() != null) {
+            savePracticeTimes(club.getId(), input.practiceTimes());
+        }
+
         // 대표 사진은 마지막에: 같으면 그대로, 다르면 옛 사진을 떼고 새 사진을 붙인다 (photos.md)
         UUID current = club.getCoverPhotoId() == null ? null : photos.publicIdOf(club.getCoverPhotoId());
         if (!Objects.equals(current, input.coverPhotoId())) {
@@ -70,5 +78,24 @@ public class ClubProfileService {
 
         em.flush();
         return query.preview(clubId, userId);
+    }
+
+    private void savePracticeTimes(long clubId, List<PracticeTime> times) {
+        long starts = times.stream().map(t -> t.day() + t.startsAt()).distinct().count();
+        if (starts != times.size() || times.stream().anyMatch(t -> t.startsAt().equals(t.endsAt()))) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        jdbc.sql("DELETE FROM club_practice_times WHERE club_id = :club").param("club", clubId).update();
+        for (PracticeTime t : times) {
+            jdbc.sql("""
+                            INSERT INTO club_practice_times (club_id, weekday, starts_at, ends_at)
+                            VALUES (:club, :weekday, CAST(:starts AS time), CAST(:ends AS time))
+                            """)
+                    .param("club", clubId)
+                    .param("weekday", t.day().getValue())
+                    .param("starts", t.startsAt())
+                    .param("ends", t.endsAt())
+                    .update();
+        }
     }
 }

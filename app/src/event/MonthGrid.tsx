@@ -106,14 +106,14 @@ export function MonthGrid({
 const MINUTES = [0, 15, 30, 45];
 
 /** ‹ 시 › + 분. 15분 단위가 아닌 값으로 저장된 행사도 그 값을 잃지 않게 칩을 하나 더 보인다 */
-export function TimePicker({ hour, minute, onChange }: { hour: number; minute: number; onChange: (hour: number, minute: number) => void }) {
-  const minutes = MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort((a, b) => a - b);
+export function TimePicker({ hour, minute, choices = MINUTES, wrap, onChange }: { hour: number; minute: number; /** 고를 수 있는 분 */ choices?: readonly number[]; /** 23시 다음이 0시 (날짜 없이 시각만 고를 때) */ wrap?: boolean; onChange: (hour: number, minute: number) => void }) {
+  const minutes = choices.includes(minute) ? choices : [...choices, minute].sort((a, b) => a - b);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <StepButton dir="prev" name="한 시간 앞" disabled={hour <= 0} onPress={() => onChange(hour - 1, minute)} />
+        <StepButton dir="prev" name="한 시간 앞" disabled={!wrap && hour <= 0} onPress={() => onChange((hour + 23) % 24, minute)} />
         <Text style={[type.bodyStrong, { minWidth: 36, textAlign: 'center' }]}>{`${hour}시`}</Text>
-        <StepButton dir="next" name="한 시간 뒤" disabled={hour >= 23} onPress={() => onChange(hour + 1, minute)} />
+        <StepButton dir="next" name="한 시간 뒤" disabled={!wrap && hour >= 23} onPress={() => onChange((hour + 1) % 24, minute)} />
       </View>
       <View style={{ flexDirection: 'row', gap: space.xs }}>
         {minutes.map((m) => {

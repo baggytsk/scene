@@ -24,6 +24,32 @@ SSH=(ssh -i "${SSH_KEY/#\~/$HOME}" -o StrictHostKeyChecking=accept-new -o Connec
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# V39가 겹치는 이름을 만나면 새 서버가 뜨지 않는다. 서버를 건드리기 전에 세고, 있으면 멈춘다 (README '겹치는 동아리 이름')
+check_club_names() {
+  local dup
+  dup="$("${SSH[@]}" "sudo bash -s" <<'SCRIPT'
+set -euo pipefail
+[[ -f /opt/scene/.env ]] || exit 0 # 처음 올리는 서버
+docker compose -f /opt/scene/compose.yaml exec -T db psql -U scene_admin -d scene -v ON_ERROR_STOP=1 -At <<'SQL'
+SELECT array_agg(id ORDER BY id), array_agg(name ORDER BY id) FROM clubs
+WHERE deleted_at IS NULL AND school_id IS NOT NULL
+GROUP BY school_id, lower(regexp_replace(name, '\s', '', 'g') COLLATE "C") HAVING count(*) > 1;
+SQL
+SCRIPT
+)" || { echo "겹치는 동아리 이름을 세지 못했습니다. 서버는 바꾸지 않았습니다." >&2; exit 1; }
+  if [[ -n "$dup" ]]; then
+    printf '같은 학교에 겹치는 동아리 이름이 있습니다. 서버는 바꾸지 않았습니다. deploy/README.md를 보세요.\n%s\n' "$dup" >&2
+    exit 1
+  fi
+}
+
+# V39가 없는 태그로 되돌릴 때만 세지 않는다 (겹치는 이름이 있어도 뜨므로 되돌리기를 막지 않는다).
+# 태그는 커밋 번호라 그 커밋의 파일을 본다. 이 맥에 없는 커밋이면 알 수 없으므로 센다
+tag_without_v39() {
+  git cat-file -e "$1^{commit}" 2>/dev/null \
+    && ! git cat-file -e "$1:backend/src/main/resources/db/migration/V39__club_practice_times_small_group_and_names.sql" 2>/dev/null
+}
+
 # 서버에서 root로 도는 부분: 컨테이너를 (다시) 띄우고 health를 기다린다
 UP_SCRIPT=$(cat <<'SCRIPT'
 set -euo pipefail
@@ -56,6 +82,10 @@ fi
 TAG=""
 if [[ "${1:-}" == "--tag" ]]; then
   TAG="${2:?태그를 주세요}"
+  if ! tag_without_v39 "$TAG"; then
+    echo "== 겹치는 동아리 이름 세기"
+    check_club_names
+  fi
 else
   if ! git diff --quiet || ! git diff --cached --quiet; then
     echo "커밋하지 않은 변경이 있습니다. 커밋한 것만 배포합니다." >&2
@@ -66,6 +96,9 @@ else
     exit 1
   fi
   TAG="$(git rev-parse --short=12 HEAD)"
+
+  echo "== 겹치는 동아리 이름 세기"
+  check_club_names
 
   echo "== ECR 로그인"
   aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
@@ -82,6 +115,9 @@ else
 
   echo "== 웹 이미지 $TAG"
   docker buildx build --platform linux/amd64 -f deploy/web.Dockerfile -t "$REGISTRY/scene-web:$TAG" --push .
+
+  # 빌드하는 동안 새로 생겼을 수 있어 한 번 더
+  check_club_names
 fi
 
 echo "== 서버 파일 (compose · DB 초기화 · 백업)"

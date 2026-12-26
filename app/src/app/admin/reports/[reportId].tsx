@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PhotoPager } from '../../../PhotoPager';
@@ -116,6 +116,7 @@ function Detail({ report: r, onBack }: { report: ReportDetail; onBack: () => voi
           <InfoRow label="닉네임" value={author.nickname ?? '(탈퇴한 회원)'} />
           <InfoRow label="계정" value={author.serviceAdmin ? '서비스 관리자' : ACCOUNTS[author.status]} />
           <InfoRow label="최근 90일 처리된 신고" value={`${author.recentHandled}건`} />
+          {r.targetClubId ? <InfoRow label="동아리 이름" value="기록, 바로잡기" onPress={() => router.push(`/admin/club-name/${r.targetClubId}`)} /> : null}
           {author.suspensions.map((s) => (
             <View key={s.suspensionId}>
               <InfoRow label={`정지, ${REASONS[s.reason]}`} value={s.liftedAt ? `${label(s.liftedAt)}에 풀림` : suspendedUntil(s.endsAt)} />

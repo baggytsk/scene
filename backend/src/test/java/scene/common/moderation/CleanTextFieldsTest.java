@@ -18,7 +18,7 @@ class CleanTextFieldsTest {
     /** 보는 사람이 정해져 있는 칸 (실명 · 신청 정보 · 이유 · 메모). 신고 설명 · 반려 사유는 나쁜 말을 옮겨 적을 수 있어야 한다 */
     private static final Set<String> LIMITED_READERS = Set.of(
             "SignupRequest.realName", "RealNameRequest.realName", "ApplyRequest.realName", "ApplyRequest.reason",
-            "RejectRequest.reason", "ReviewRejectRequest.reason", "ReportRequest.detail",
+            "ReviewRejectRequest.reason", "ReportRequest.detail",
             "ItemReservationRequest.memo", "BlockRequest.memo", "ReturnRequest.message",
             "EventApplyRequest.realName", "EventApplyRequest.contact", "EventApplyRequest.affiliation",
             "EventApplyRequest.depositorName",
@@ -30,7 +30,7 @@ class CleanTextFieldsTest {
             "ExchangeRequest.code", "ExchangeRequest.codeVerifier", "RefreshRequest.refreshToken",
             "PushDeviceRequest.token", "WithdrawalRequest.appleAuthorizationCode",
             "EventBody.externalUrl", "EventBody.instagramUrl", "ImportRowRequest.posterMd5",
-            "SheetPosterRequest.fileId", "ReservationRequest.agreedNoticeHash");
+            "SheetPosterRequest.fileId", "ReservationRequest.agreedNoticeHash", "ForceNameRequest.seenName");
 
     @Test
     void 요청의_글자_칸은_금칙어를_보거나_예외로_적혀_있다() {

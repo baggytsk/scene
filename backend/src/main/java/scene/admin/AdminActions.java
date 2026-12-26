@@ -14,7 +14,7 @@ import scene.user.WithdrawalCompleted;
 @Component
 public class AdminActions {
 
-    /** 소유자를 바꾼 이유의 보관 기간. 개인정보 처리방침에 적은 것과 같다 */
+    /** 소유자나 동아리 이름을 바꾼 이유의 보관 기간. 개인정보 처리방침에 적은 것과 같다 */
     static final Duration KEEP_REASON = Duration.ofDays(365);
 
     private final JdbcClient jdbc;
@@ -63,8 +63,12 @@ public class AdminActions {
     }
 
     int clearOldReasons(Instant now) {
-        return jdbc.sql("UPDATE admin_actions SET reason = NULL WHERE reason IS NOT NULL AND created_at <= :cutoff")
-                .param("cutoff", Timestamp.from(now.minus(KEEP_REASON)))
+        Timestamp cutoff = Timestamp.from(now.minus(KEEP_REASON));
+        int names = jdbc.sql("UPDATE club_name_history SET reason = NULL WHERE reason IS NOT NULL AND created_at <= :cutoff")
+                .param("cutoff", cutoff)
+                .update();
+        return names + jdbc.sql("UPDATE admin_actions SET reason = NULL WHERE reason IS NOT NULL AND created_at <= :cutoff")
+                .param("cutoff", cutoff)
                 .update();
     }
 }

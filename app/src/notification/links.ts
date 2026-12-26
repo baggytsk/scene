@@ -40,6 +40,8 @@ export function hrefOf(target: Target | null | undefined): Href {
   switch (target.kind) {
     case 'CLUB':
       return `/clubs/${target.clubId}`;
+    case 'CLUB_PROFILE':
+      return `/clubs/${target.clubId}/me`;
     case 'CLUB_APPLICATIONS':
       return `/clubs/${target.clubId}/manage/applications`;
     case 'RESERVATION':

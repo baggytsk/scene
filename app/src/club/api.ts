@@ -16,6 +16,8 @@ export type Applicant = components['schemas']['Applicant'];
 export type MemberRecord = components['schemas']['MemberRecord'];
 export type RoleRecord = components['schemas']['RoleRecord'];
 export type UpdateProfileRequest = components['schemas']['UpdateProfileRequest'];
+export type JoinQuestion = components['schemas']['JoinQuestion'];
+export type PracticeTime = components['schemas']['PracticeTime'];
 export type JoinSettingsRequest = components['schemas']['JoinSettingsRequest'];
 export type RoleRequest = components['schemas']['RoleRequest'];
 
@@ -32,6 +34,9 @@ export const keys = {
   members: (clubId: string) => ['club', clubId, 'members'] as const,
   roles: (clubId: string) => ['club', clubId, 'roles'] as const,
   applications: (clubId: string) => ['club', clubId, 'applications'] as const,
+  questions: (clubId: string) => ['club', clubId, 'questions'] as const,
+  myApplication: (clubId: string) => ['club', clubId, 'myApplication'] as const,
+  past: (clubId: string) => ['club', clubId, 'past'] as const,
   history: (clubId: string, kind: 'members' | 'roles') => ['club', clubId, 'history', kind] as const,
 };
 
@@ -137,6 +142,40 @@ export function useApply(clubId: string) {
   });
 }
 
+/** 가입 질문. 바로 가입이거나 모집을 닫았으면 빈 목록 (부원 관리 권한자는 늘 다 본다) */
+export function useJoinQuestions(clubId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.questions(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/join-questions', { params: { path: { clubId } } })),
+    enabled,
+  });
+}
+
+export function useSaveJoinQuestions(clubId: string) {
+  return useClubWrite(clubId, (questions: components['schemas']['JoinQuestionRequest'][]) =>
+    unwrap(api.PUT('/clubs/{clubId}/join-questions', { params: { path: { clubId } }, body: { questions } })),
+  );
+}
+
+/** 내가 낸 신청(답 포함)이나 90일 안에 거절된 신청 */
+export function useMyApplication(clubId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.myApplication(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/applications/me', { params: { path: { clubId } } })),
+    enabled,
+  });
+}
+
+/** 띄어쓰기 · 대소문자만 다른 같은 이름. 실패하면 조용히 넘어간다 (마지막 판정은 저장할 때 서버가) */
+export function useNameCheck(name: string, schoolId?: string, exceptClubId?: string) {
+  return useQuery({
+    queryKey: ['clubs', 'name-check', name, schoolId, exceptClubId],
+    queryFn: () => unwrap(api.GET('/clubs/name-check', { params: { query: { name, schoolId, exceptClubId } } })),
+    enabled: name.length >= 2,
+    retry: false,
+  });
+}
+
 export function useCancelApplication(clubId: string) {
   const invalidate = useInvalidateClub();
   return useMutation({
@@ -216,6 +255,18 @@ export function useMemberHistory(clubId: string) {
   });
 }
 
+/** 나갔거나 내보내진 부원. 끝난 날 최근순 */
+export function usePastMembers(clubId: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: keys.past(clubId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/clubs/{clubId}/members/past', { params: { path: { clubId }, query: { cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
 export function useRoleHistory(clubId: string) {
   return useInfiniteQuery({
     queryKey: keys.history(clubId, 'roles'),
@@ -254,9 +305,17 @@ export function useReject(clubId: string) {
     unwrap(
       api.POST('/clubs/{clubId}/applications/{userId}/reject', {
         params: { path: { clubId, userId } },
-        body: { reason: reason || undefined },
+        // 이 앱은 '신청자에게 전달돼요'라고 알리고 받는다. 이 표시가 없으면 서버가 동아리 기록에만 남긴다
+        body: { reason: reason || undefined, shareReason: true },
       }),
     ),
+  );
+}
+
+/** 비우면 지운다. 본인이거나 부원 관리 권한자 */
+export function useSetCohort(clubId: string) {
+  return useClubWrite(clubId, ({ userId, cohort }: { userId: string; cohort?: number }) =>
+    unwrap<unknown>(api.PUT('/clubs/{clubId}/members/{userId}/cohort', { params: { path: { clubId, userId } }, body: { cohort } })),
   );
 }
 
@@ -307,6 +366,16 @@ export function useUpdateClubProfile(clubId: string) {
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) =>
       unwrap(api.PUT('/clubs/{clubId}/profile', { params: { path: { clubId } }, body })),
+    onSuccess: () => Promise.all([invalidate(clubId), client.invalidateQueries({ queryKey: ['clubs'] })]),
+  });
+}
+
+/** 소유자만, 30일에 한 번 */
+export function useRenameClub(clubId: string) {
+  const client = useQueryClient();
+  const invalidate = useInvalidateClub();
+  return useMutation({
+    mutationFn: (name: string) => unwrap(api.PUT('/clubs/{clubId}/name', { params: { path: { clubId } }, body: { name } })),
     onSuccess: () => Promise.all([invalidate(clubId), client.invalidateQueries({ queryKey: ['clubs'] })]),
   });
 }

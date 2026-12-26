@@ -14,7 +14,8 @@ import scene.common.code.Region;
 public record ClubPreview(UUID clubId, ClubType type, String name, ClubView.@Nullable SchoolRef school,
         Region region, List<Genre> genres, @Nullable String intro, boolean recruiting, JoinPolicy joinPolicy,
         ClubView.@Nullable Cover coverPhoto, Instant createdAt, int memberCount,
-        @Nullable MyMembership myMembership, @Nullable String shareUrl) {
+        @Nullable MyMembership myMembership, @Nullable String shareUrl, boolean smallGroup,
+        List<PracticeTime> practiceTimes) {
 
     /**
      * 내 가입 상태. 활동일 때만 소유자 여부 · 역할 · 권한(소유자는 모두)을 싣는다 — 앱이 관리 버튼을 보일지 정하는 데 쓴다.

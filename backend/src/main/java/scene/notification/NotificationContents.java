@@ -67,6 +67,8 @@ public class NotificationContents {
             CLUB,
             /** 동아리 관리 → 가입 신청 목록 */
             CLUB_APPLICATIONS,
+            /** 내 동아리 프로필 (운영진이 기수를 바꿈) */
+            CLUB_PROFILE,
             /** 그 예약 */
             RESERVATION,
             /** 그 물품 예약 */
@@ -140,13 +142,19 @@ public class NotificationContents {
             case CLUB_OWNER_CHANGED -> "SCENE 운영팀이 동아리 소유자를 바꿨어요. 궁금한 점은 문의해 주세요";
             case CLUB_OWNER_WITHDRAWING -> "탈퇴를 신청한 소유자가 있어요. 새 소유자를 정해 주세요";
             case CLUB_EXPIRED -> "가입 신청이 30일 동안 처리되지 않아 끝났어요";
+            // 문구를 저장하지 않으므로 바뀐 값은 적지 않는다. 적으면 그 뒤에 또 바꿨을 때 옛 알림까지 달라진다
+            case CLUB_COHORT_CHANGED -> "운영진이 내 기수를 바꿨어요";
+            case CLUB_RENAMED -> "동아리 이름이 바뀌었어요";
             default -> throw unexpected(source);
         };
         if (club == null || club.deleted()) {
             return new Content(SERVICE_TITLE, body, null, null);
         }
-        NotificationLink.Kind kind = source.type() == NotificationType.CLUB_APPLIED
-                ? NotificationLink.Kind.CLUB_APPLICATIONS : NotificationLink.Kind.CLUB;
+        NotificationLink.Kind kind = switch (source.type()) {
+            case CLUB_APPLIED -> NotificationLink.Kind.CLUB_APPLICATIONS;
+            case CLUB_COHORT_CHANGED -> NotificationLink.Kind.CLUB_PROFILE;
+            default -> NotificationLink.Kind.CLUB;
+        };
         return new Content(club.name(), body, club.ref(), new NotificationLink(kind, club.publicId(), null, null, null, null));
     }
 

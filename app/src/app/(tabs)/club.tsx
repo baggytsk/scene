@@ -8,7 +8,7 @@ import { ClubFinder } from '../../club/ClubFinder';
 import { LeaveRow } from '../../club/LeaveRow';
 import { canManage, myPermissions, useApplicants, useClub, useMyClubs, type MyClub } from '../../club/api';
 import { roleOf } from '../../club/members';
-import { CLUB_TYPES } from '../../club/codes';
+import { clubPlace } from '../../club/codes';
 import { UpcomingRow, upcomingOf } from '../../club/upcoming';
 import { useItems, useLoans } from '../../item/api';
 import { TodayCard } from '../../reservation/TodayCard';
@@ -115,7 +115,7 @@ function ClubHome({ current }: { current: MyClub }) {
           photo={club.data?.coverPhoto?.url}
           preview={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
           name={current.name}
-          sub={[current.school?.name ?? CLUB_TYPES[current.type], members, roleOf(current) === '부원' ? undefined : roleOf(current)].filter(Boolean).join(', ')}
+          sub={[clubPlace(current), members, roleOf(current) === '부원' ? undefined : roleOf(current)].filter(Boolean).join(', ')}
           onName={() => router.push(`/clubs/switch?clubId=${id}`)}
           right={
             canManage(club.data) ? (

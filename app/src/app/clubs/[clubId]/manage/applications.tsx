@@ -5,11 +5,15 @@ import { useApplicants, useApprove, useMemberHistory, useReject, type Applicant 
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { monthDay, seoulDate } from '../../../../reservation/seoul';
 import { ListLoading } from '../../../../ui/blocks';
-import { Avatar, Badge, Button, Empty, ErrorState, Header, InfoRow, Note, Row, Screen, Section, Sub, Title, notify } from '../../../../ui/kit';
+import { Avatar, Badge, Button, Empty, ErrorState, Header, InfoRow, Note, Row, Screen, Section, Sub, Text, Title, notify } from '../../../../ui/kit';
 import { useConfirmLeave } from '../../../../ui/leave';
 import { ReasonScreen } from '../../../../ui/ReasonScreen';
-import { space } from '../../../../ui/tokens';
+import { space, type } from '../../../../ui/tokens';
 
+const WITHOUT = {
+  OLD_APP: '질문을 받지 못한 신청이에요. 예전 버전의 앱으로 신청했거나 질문을 정하기 전에 신청했어요.',
+  AUTO_JOIN: '바로 가입 동아리라 질문을 묻지 않았어요. 전에 내보낸 부원이에요.',
+} as const;
 const REASONS = ['모집 마감', '정원 초과', '정보 확인 필요'];
 
 /** S-43 가입 신청. 실명은 이 권한자에게만 온다 */
@@ -61,9 +65,11 @@ function Detail({ clubId, applicant: a, onBack }: { clubId: string; applicant: A
       <ReasonScreen
         heading="가입 거절"
         title="거절 사유를 골라주세요"
-        sub="신청자에게는 거절된 것만 알리고, 사유는 동아리 기록에 남아요."
+        sub="사유 없이 거절해도 돼요."
         reasons={REASONS}
-        placeholder="기록에 남길 말을 적어주세요"
+        placeholder="신청자에게 남길 말을 적어주세요"
+        hint="신청자에게 전달돼요"
+        optional
         maxLength={200}
         submitLabel="거절하기"
         busy={reject.isPending}
@@ -97,7 +103,19 @@ function Detail({ clubId, applicant: a, onBack }: { clubId: string; applicant: A
           {a.bio ? <InfoRow label="소개" value={a.bio} /> : null}
           {a.previouslyKicked ? <InfoRow label="지난 활동" value="내보낸 적이 있어요" /> : null}
         </View>
-        <Note>실명은 운영진에게만 보여요.</Note>
+        {a.answers.length || a.withoutAnswers ? (
+          <View style={{ gap: space.md }}>
+            <Section title="가입 질문" />
+            {a.answers.map((x, i) => (
+              <View key={i} style={{ gap: space.xs }}>
+                <Sub>{x.label}</Sub>
+                <Text selectable style={type.prose}>{x.answer}</Text>
+              </View>
+            ))}
+            {a.withoutAnswers ? <Note>{WITHOUT[a.withoutAnswers]}</Note> : null}
+          </View>
+        ) : null}
+        <Note>{a.answers.length ? '실명은 운영진에게만 보여요. 답은 승인하거나 거절하면 지워져요.' : '실명은 운영진에게만 보여요.'}</Note>
       </ScrollView>
     </Screen>
   );

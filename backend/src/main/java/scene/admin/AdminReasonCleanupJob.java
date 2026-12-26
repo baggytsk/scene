@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import scene.common.batch.BatchRuns;
 
-/** 1년이 지난 소유자 변경 이유를 비운다. 누가 누구로 바꿨는지는 남는다 */
+/** 1년이 지난 소유자 변경 · 동아리 이름 변경 이유를 비운다. 누가 무엇을 바꿨는지는 남는다 */
 @Component
 public class AdminReasonCleanupJob {
 

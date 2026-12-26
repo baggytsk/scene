@@ -1,14 +1,18 @@
 package scene.user;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import scene.common.code.Genre;
 import scene.common.moderation.CleanText;
 import scene.common.security.SceneAuthentication;
 
@@ -40,9 +44,19 @@ class MeController {
         return me.enterRealName(user, body.realName());
     }
 
+    @PutMapping("/me/position")
+    MeService.Me updatePosition(SceneAuthentication user, @Valid @RequestBody PositionRequest body) {
+        return me.updatePosition(user, new UserPositions.Position(body.danceMajor(), body.joinedYear(), body.genres()));
+    }
+
     @PutMapping("/me/settings")
     MeService.Me updateSettings(SceneAuthentication user, @Valid @RequestBody MeSettingsRequest body) {
         return me.updateSettings(user, body.pushEnabled());
+    }
+
+    /** 비운 칸은 안 적음. 연도가 올해보다 뒤인지는 서비스가 본다 */
+    record PositionRequest(@Nullable Boolean danceMajor, @Nullable @Min(1980) @Max(2100) Integer joinedYear,
+            @NotNull @Size(max = 14) List<@NotNull Genre> genres) {
     }
 
     /** 앱의 알림 설정 (웹은 푸시가 없어 이 칸을 쓰지 않는다) */

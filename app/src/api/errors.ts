@@ -67,6 +67,12 @@ export function overlapsOf(error: unknown): Overlap[] {
   return [];
 }
 
+/** 409 CLUB_NAME_CHANGE_TOO_SOON의 다시 바꿀 수 있는 때 */
+export function changeableAtOf(error: unknown): string | undefined {
+  const at = error instanceof ApiError && error.code === 'CLUB_NAME_CHANGE_TOO_SOON' ? (error.problem as { changeableAt?: unknown }).changeableAt : undefined;
+  return typeof at === 'string' ? at : undefined;
+}
+
 /** 409 RECURRENCE_OVERLAPS의 겹치는 날 */
 export function occurrencesOf(error: unknown): { date: string; reservations: Overlap[] }[] {
   if (error instanceof ApiError && error.code === 'RECURRENCE_OVERLAPS') {

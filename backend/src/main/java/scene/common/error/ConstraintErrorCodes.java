@@ -56,6 +56,13 @@ public final class ConstraintErrorCodes {
             // 일괄 처리: 서버(ShedLock · 실행 기록)만 쓴다
             "shedlock_pkey", "batch_runs_pkey", "batch_runs_result_check", "batch_runs_finished_check",
             "club_genres_pkey",
+            // 포지션 · 정기 연습 · 이름 기록: 값은 입력 검증과 서비스가 먼저 막고, 포지션은 ON CONFLICT로 쓴다
+            "user_positions_pkey", "user_positions_user_fkey", "user_positions_joined_year_check",
+            "user_positions_genres_check", "club_memberships_cohort_check",
+            "club_practice_times_pkey", "club_practice_times_club_fkey", "club_practice_times_weekday_check",
+            "club_practice_times_length_check",
+            "club_name_history_pkey", "club_name_history_club_fkey", "club_name_history_actor_fkey",
+            "club_name_history_reason_check",
             // 복합 외래 키가 가리키려고 두는 유일 제약 (행마다 이미 유일한 열을 묶음)
             "club_roles_club_id_id_key", "club_memberships_club_user_status_key", "photos_club_id_id_key",
             // 학교 목록은 기준 데이터 (마이그레이션으로만 넣는다)

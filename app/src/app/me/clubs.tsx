@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useCancelApplication, useMyClubs, type MyClub } from '../../club/api';
+import { clubPlace } from '../../club/codes';
 import { roleOf } from '../../club/members';
 import { monthDay, seoulDate } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
@@ -46,7 +47,7 @@ function Applications() {
             <View>
               <Section title="지난 신청" />
               {active.map((c) => (
-                <Row key={c.clubId} title={c.name} sub={`${c.school?.name ?? '크루'}, ${roleOf(c)}`} right={<Badge label="승인됨" tone="strong" />} onPress={() => router.navigate(`/club?clubId=${c.clubId}`)} />
+                <Row key={c.clubId} title={c.name} sub={`${clubPlace(c)}, ${roleOf(c)}`} right={<Badge label="승인됨" tone="strong" />} onPress={() => router.navigate(`/club?clubId=${c.clubId}`)} />
               ))}
             </View>
           ) : null}

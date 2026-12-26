@@ -10,7 +10,8 @@ export type QuestionDraft = { key: string; questionId?: string; kind: Question['
 
 const MAX_PRICE = 10_000_000;
 const MAX_CAPACITY = 100_000;
-const MAX_OPTIONS = 20;
+export type QuestionLimits = { label: number; minOptions: number; options: number; option: number };
+const EVENT_LIMITS: QuestionLimits = { label: 100, minOptions: 1, options: 20, option: 50 };
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** 신청 종류 하나: 이름 · 가격(유료 행사만) · 정원. 신청한 사람이 있으면 가격 · 빼기가 잠긴다 */
@@ -57,8 +58,10 @@ export function TicketSheet({ ticket, paid, locked, seatsOnly, onSave, onRemove,
 }
 
 /** 질문 하나: 단답 또는 고르기(보기는 한 줄에 하나) */
-export function QuestionSheet({ question, onSave, onRemove, onClose }: {
+export function QuestionSheet({ question, limits = EVENT_LIMITS, onSave, onRemove, onClose }: {
   question: QuestionDraft;
+  /** 가입 질문은 행사보다 짧다 */
+  limits?: QuestionLimits;
   onSave: (question: QuestionDraft) => void;
   onRemove?: () => void;
   onClose: () => void;
@@ -74,10 +77,10 @@ export function QuestionSheet({ question, onSave, onRemove, onClose }: {
     const found: typeof errors = {};
     if (!label.trim()) found.label = '질문을 적어 주세요';
     if (kind === 'CHOICE') {
-      if (list.length === 0) found.options = '보기를 하나 이상 적어 주세요';
-      else if (list.length > MAX_OPTIONS) found.options = `보기는 ${MAX_OPTIONS}개까지예요`;
+      if (list.length < limits.minOptions) found.options = limits.minOptions === 1 ? '보기를 하나 이상 적어 주세요' : `보기를 ${limits.minOptions}개 이상 적어 주세요`;
+      else if (list.length > limits.options) found.options = `보기는 ${limits.options}개까지예요`;
       else if (new Set(list).size !== list.length) found.options = '같은 보기가 두 번 있어요';
-      else if (list.some((o) => o.length > 50)) found.options = '보기 하나는 50자까지예요';
+      else if (list.some((o) => o.length > limits.option)) found.options = `보기 하나는 ${limits.option}자까지예요`;
     }
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -86,7 +89,7 @@ export function QuestionSheet({ question, onSave, onRemove, onClose }: {
 
   return (
     <Sheet title="질문" onClose={onClose}>
-      <Field label="질문" value={label} onChangeText={setLabel} error={errors.label} maxLength={100} />
+      <Field label="질문" value={label} onChangeText={setLabel} error={errors.label} maxLength={limits.label} />
       <View style={{ gap: space.sm }}>
         <Label>답하는 방법</Label>
         <View style={{ flexDirection: 'row', gap: space.sm }}>

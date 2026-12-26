@@ -94,6 +94,61 @@
         "tags" : [ "service-admin-controller" ]
       }
     },
+    "/admin/clubs/{clubId}/name" : {
+      "get" : {
+        "operationId" : "clubNames",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubNames"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "owner-recovery-controller" ]
+      },
+      "put" : {
+        "operationId" : "forceName",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForceNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "owner-recovery-controller" ]
+      }
+    },
     "/admin/clubs/{clubId}/owner-recovery" : {
       "get" : {
         "operationId" : "ownerRecovery",
@@ -1025,6 +1080,50 @@
         "tags" : [ "club-controller" ]
       }
     },
+    "/clubs/name-check" : {
+      "get" : {
+        "operationId" : "checkName",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "name",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "schoolId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "exceptClubId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NameCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
+      }
+    },
     "/clubs/{clubId}" : {
       "delete" : {
         "operationId" : "delete_3",
@@ -1134,7 +1233,7 @@
     },
     "/clubs/{clubId}/applications/me" : {
       "delete" : {
-        "operationId" : "cancel_2",
+        "operationId" : "cancel_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clubId",
@@ -1147,6 +1246,31 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      },
+      "get" : {
+        "operationId" : "myApplication",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyApplicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "membership-controller" ]
@@ -1649,6 +1773,68 @@
         "tags" : [ "item-controller" ]
       }
     },
+    "/clubs/{clubId}/join-questions" : {
+      "get" : {
+        "operationId" : "questions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsJoinQuestion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveQuestions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JoinQuestionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemsJoinQuestion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
     "/clubs/{clubId}/join-settings" : {
       "put" : {
         "operationId" : "joinSettings",
@@ -1778,6 +1964,53 @@
         "tags" : [ "club-member-controller" ]
       }
     },
+    "/clubs/{clubId}/members/past" : {
+      "get" : {
+        "operationId" : "pastMembers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HistoryPagePastMember"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "membership-controller" ]
+      }
+    },
     "/clubs/{clubId}/members/roles" : {
       "put" : {
         "operationId" : "assign",
@@ -1843,6 +2076,44 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/clubs/{clubId}/members/{userId}/cohort" : {
+      "put" : {
+        "operationId" : "changeCohort",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CohortRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-member-controller" ]
+      }
+    },
     "/clubs/{clubId}/members/{userId}/manager" : {
       "put" : {
         "operationId" : "setManager",
@@ -1879,6 +2150,43 @@
           }
         },
         "tags" : [ "club-role-controller" ]
+      }
+    },
+    "/clubs/{clubId}/name" : {
+      "put" : {
+        "operationId" : "rename",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClubNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-controller" ]
       }
     },
     "/clubs/{clubId}/owner-transfer" : {
@@ -4001,7 +4309,7 @@
     },
     "/events/{eventId}/applications/me" : {
       "delete" : {
-        "operationId" : "cancel_1",
+        "operationId" : "cancel_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "eventId",
@@ -4599,6 +4907,34 @@
         "tags" : [ "notification-controller" ]
       }
     },
+    "/me/position" : {
+      "put" : {
+        "operationId" : "updatePosition",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
     "/me/posts" : {
       "get" : {
         "operationId" : "myPosts",
@@ -5029,6 +5365,18 @@
           }
         }
       },
+      "Answer" : {
+        "type" : "object",
+        "properties" : {
+          "answer" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "answer", "label" ]
+      },
       "AppFeatures" : {
         "type" : "object",
         "properties" : {
@@ -5052,6 +5400,12 @@
       "Applicant" : {
         "type" : "object",
         "properties" : {
+          "answers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Answer"
+            }
+          },
           "appliedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -5077,9 +5431,13 @@
           "userId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "withoutAnswers" : {
+            "type" : "string",
+            "enum" : [ "OLD_APP", "AUTO_JOIN" ]
           }
         },
-        "required" : [ "appliedAt", "nickname", "previouslyKicked", "realName", "userId" ]
+        "required" : [ "answers", "appliedAt", "nickname", "previouslyKicked", "realName", "userId" ]
       },
       "ApplicationCreated" : {
         "type" : "object",
@@ -5183,6 +5541,12 @@
         "properties" : {
           "agreed" : {
             "type" : "boolean"
+          },
+          "answers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
           },
           "bio" : {
             "type" : "string",
@@ -5390,6 +5754,31 @@
         },
         "required" : [ "after", "before" ]
       },
+      "ClubNameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{2,30}"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "ClubNames" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NameChange"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "changes", "name" ]
+      },
       "ClubPreview" : {
         "type" : "object",
         "properties" : {
@@ -5428,6 +5817,12 @@
           "name" : {
             "type" : "string"
           },
+          "practiceTimes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PracticeTime"
+            }
+          },
           "recruiting" : {
             "type" : "boolean"
           },
@@ -5441,12 +5836,15 @@
           "shareUrl" : {
             "type" : "string"
           },
+          "smallGroup" : {
+            "type" : "boolean"
+          },
           "type" : {
             "type" : "string",
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "recruiting", "region", "type" ]
+        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "practiceTimes", "recruiting", "region", "smallGroup", "type" ]
       },
       "ClubProfileRequest" : {
         "type" : "object",
@@ -5505,12 +5903,15 @@
           "school" : {
             "$ref" : "#/components/schemas/SchoolRef"
           },
+          "smallGroup" : {
+            "type" : "boolean"
+          },
           "type" : {
             "type" : "string",
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "genres", "memberCount", "name", "recruiting", "region", "type" ]
+        "required" : [ "clubId", "genres", "memberCount", "name", "recruiting", "region", "smallGroup", "type" ]
       },
       "ClubView" : {
         "type" : "object",
@@ -5553,12 +5954,26 @@
           "school" : {
             "$ref" : "#/components/schemas/SchoolRef"
           },
+          "smallGroup" : {
+            "type" : "boolean"
+          },
           "type" : {
             "type" : "string",
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "type" ]
+        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "smallGroup", "type" ]
+      },
+      "CohortRequest" : {
+        "type" : "object",
+        "properties" : {
+          "cohort" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 999,
+            "minimum" : 1
+          }
+        }
       },
       "CollectedDetails" : {
         "type" : "object",
@@ -5810,6 +6225,9 @@
           "schoolId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "smallGroup" : {
+            "type" : "boolean"
           },
           "type" : {
             "type" : "string",
@@ -6494,6 +6912,24 @@
           }
         }
       },
+      "ForceNameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{2,30}"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 1
+          },
+          "seenName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "reason", "seenName" ]
+      },
       "FormRequest" : {
         "type" : "object",
         "properties" : {
@@ -6556,6 +6992,20 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MemberRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HistoryPagePastMember" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PastMember"
             }
           },
           "nextCursor" : {
@@ -6944,6 +7394,17 @@
           }
         }
       },
+      "ItemsJoinQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JoinQuestion"
+            }
+          }
+        }
+      },
       "ItemsMember" : {
         "type" : "object",
         "properties" : {
@@ -6976,6 +7437,80 @@
             }
           }
         }
+      },
+      "JoinQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SHORT", "CHOICE" ]
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "questionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kind", "label", "options", "questionId", "required" ]
+      },
+      "JoinQuestionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SHORT", "CHOICE" ]
+          },
+          "label" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "[^\\p{Cntrl}]*"
+          },
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 30,
+              "minLength" : 0,
+              "pattern" : "[^\\p{Cntrl}]*"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "questionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "required" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "kind", "label", "required" ]
+      },
+      "JoinQuestionsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JoinQuestionRequest"
+            },
+            "maxItems" : 5,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "questions" ]
       },
       "JoinSettings" : {
         "type" : "object",
@@ -7136,6 +7671,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "position" : {
+            "$ref" : "#/components/schemas/Position"
+          },
           "profilePhoto" : {
             "$ref" : "#/components/schemas/ProfilePhoto"
           },
@@ -7163,7 +7701,7 @@
             "$ref" : "#/components/schemas/Suspension"
           }
         },
-        "required" : [ "createdAt", "nickname", "publicId", "pushEnabled", "realNameEditable", "serviceAdmin", "status" ]
+        "required" : [ "createdAt", "nickname", "position", "publicId", "pushEnabled", "realNameEditable", "serviceAdmin", "status" ]
       },
       "MeSettingsRequest" : {
         "type" : "object",
@@ -7179,6 +7717,17 @@
         "properties" : {
           "bio" : {
             "type" : "string"
+          },
+          "cohort" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
+            }
           },
           "joinedAt" : {
             "type" : "string",
@@ -7211,7 +7760,7 @@
             "format" : "uuid"
           }
         },
-        "required" : [ "nickname", "owner", "role", "userId" ]
+        "required" : [ "genres", "nickname", "owner", "role", "userId" ]
       },
       "MemberRecord" : {
         "type" : "object",
@@ -7320,6 +7869,14 @@
         },
         "required" : [ "applicationId", "ticketId" ]
       },
+      "MyApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "application" : {
+            "$ref" : "#/components/schemas/MyJoinApplication"
+          }
+        }
+      },
       "MyApplications" : {
         "type" : "object",
         "properties" : {
@@ -7361,6 +7918,9 @@
           "school" : {
             "$ref" : "#/components/schemas/SchoolRef"
           },
+          "smallGroup" : {
+            "type" : "boolean"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "PENDING", "ACTIVE", "INACTIVE" ]
@@ -7370,7 +7930,7 @@
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "name", "owner", "status", "type" ]
+        "required" : [ "clubId", "name", "owner", "smallGroup", "status", "type" ]
       },
       "MyEvent" : {
         "type" : "object",
@@ -7409,6 +7969,39 @@
           }
         },
         "required" : [ "endsAt", "eventId", "kind", "placeName", "startsAt", "status", "title" ]
+      },
+      "MyJoinApplication" : {
+        "type" : "object",
+        "properties" : {
+          "answers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Answer"
+            }
+          },
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "rejectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "REJECTED" ]
+          }
+        },
+        "required" : [ "answers", "status" ]
       },
       "MyMembership" : {
         "type" : "object",
@@ -7468,6 +8061,46 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "NameChange" : {
+        "type" : "object",
+        "properties" : {
+          "actorNickname" : {
+            "type" : "string"
+          },
+          "after" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "byAdmin" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "after", "before", "byAdmin", "createdAt" ]
+      },
+      "NameCheck" : {
+        "type" : "object",
+        "properties" : {
+          "similar" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SameNameClub"
+            }
+          },
+          "taken" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "similar", "taken" ]
       },
       "NewEventRequest" : {
         "type" : "object",
@@ -7632,7 +8265,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_CHANGED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "ITEM_OVERDUE", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
+            "enum" : [ "CLUB_OWNER_ASSIGNED", "CLUB_OWNER_CHANGED", "CLUB_OWNER_WITHDRAWING", "CLUB_APPLIED", "CLUB_APPROVED", "CLUB_REJECTED", "CLUB_EXPIRED", "CLUB_COHORT_CHANGED", "CLUB_RENAMED", "RESERVATION_REQUESTED", "RESERVATION_AUTO_CONFIRMED", "RESERVATION_CONFIRMED", "RESERVATION_REJECTED", "RESERVATION_CANCELED", "RESERVATION_ASSIGNED", "RESERVATION_STARTING", "RESERVATION_ENDING", "ITEM_OVERDUE", "RECURRING_RESERVATION_ASSIGNED", "RECURRING_RESERVATION_CHANGED", "RECURRING_RESERVATION_CANCELED", "RECURRING_RESERVATION_OWNER_CHANGED", "NOTICE_POSTED", "NOTICE_SCHEDULE_CHANGED", "POST_COMMENTED", "COMMENT_REPLIED", "POST_REMOVED", "EVENT_REVIEW_REQUESTED", "EVENT_APPROVED", "EVENT_REJECTED", "EVENT_COMMENTED", "EVENT_COMMENT_REPLIED", "EVENT_APPLICATION_CANCELED", "EVENT_CANCELED", "EVENT_CHANGED", "REPORT_RECEIVED", "CONTENT_REMOVED", "SERVICE_NOTICE" ]
           }
         },
         "required" : [ "body", "createdAt", "id", "read", "title", "type" ]
@@ -7650,7 +8283,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "RESERVATION", "ITEM_RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "SERVICE_NOTICE", "TERMS", "NOTIFICATIONS" ]
+            "enum" : [ "CLUB", "CLUB_APPLICATIONS", "CLUB_PROFILE", "RESERVATION", "ITEM_RESERVATION", "RESERVATION_REQUESTS", "RECURRENCE", "POST", "CLUB_BOARD", "EVENT", "ADMIN_REVIEWS", "ADMIN_REPORTS", "SERVICE_NOTICE", "TERMS", "NOTIFICATIONS" ]
           },
           "noticeId" : {
             "type" : "string",
@@ -7773,6 +8406,30 @@
         },
         "required" : [ "items" ]
       },
+      "PastMember" : {
+        "type" : "object",
+        "properties" : {
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "roleName" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "endedAt", "nickname", "userId" ]
+      },
       "PastSuspension" : {
         "type" : "object",
         "properties" : {
@@ -7830,6 +8487,50 @@
           }
         },
         "required" : [ "photoId", "thumbnailUrl", "url" ]
+      },
+      "Position" : {
+        "type" : "object",
+        "properties" : {
+          "danceMajor" : {
+            "type" : "boolean"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
+            }
+          },
+          "joinedYear" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "genres" ]
+      },
+      "PositionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "danceMajor" : {
+            "type" : "boolean"
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
+            },
+            "maxItems" : 14,
+            "minItems" : 0
+          },
+          "joinedYear" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2100,
+            "minimum" : 1980
+          }
+        },
+        "required" : [ "genres" ]
       },
       "PostAuthor" : {
         "type" : "object",
@@ -8082,6 +8783,24 @@
           }
         },
         "required" : [ "photoId", "thumbnailUrl", "url" ]
+      },
+      "PracticeTime" : {
+        "type" : "object",
+        "properties" : {
+          "day" : {
+            "type" : "string",
+            "enum" : [ "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY" ]
+          },
+          "endsAt" : {
+            "type" : "string",
+            "pattern" : "([01]\\d|2[0-3]):[0-5]0"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "pattern" : "([01]\\d|2[0-3]):[0-5]0"
+          }
+        },
+        "required" : [ "day", "endsAt", "startsAt" ]
       },
       "ProblemDetail" : {
         "type" : "object",
@@ -8387,6 +9106,9 @@
             "type" : "string",
             "maxLength" : 200,
             "minLength" : 0
+          },
+          "shareReason" : {
+            "type" : "boolean"
           }
         }
       },
@@ -8449,6 +9171,10 @@
           "status" : {
             "type" : "string",
             "enum" : [ "OPEN", "RESOLVED", "DISMISSED" ]
+          },
+          "targetClubId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "targetType" : {
             "type" : "string",
@@ -9185,6 +9911,26 @@
         },
         "required" : [ "name", "permissions" ]
       },
+      "SameNameClub" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "schoolName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "clubId", "name", "region" ]
+      },
       "ScheduleItem" : {
         "type" : "object",
         "properties" : {
@@ -9915,12 +10661,23 @@
             "maxLength" : 500,
             "minLength" : 0
           },
+          "practiceTimes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PracticeTime"
+            },
+            "maxItems" : 14,
+            "minItems" : 0
+          },
           "recruiting" : {
             "type" : "boolean"
           },
           "region" : {
             "type" : "string",
             "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+          },
+          "smallGroup" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "genres", "recruiting", "region" ]

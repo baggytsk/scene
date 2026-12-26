@@ -10,7 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,11 +49,19 @@ public class ClubMembership {
     /** 이 동아리에서만 쓰는 프로필 사진. 비우면 전역 사진 */
     private Long profilePhotoId;
 
+    /** 기수 (1~999). 나가도 남아 다시 가입하면 이어진다 */
+    @JdbcTypeCode(SqlTypes.SMALLINT)
+    private Integer cohort;
+
     private Instant appliedAt;
 
     /** 가입 이유. 대기일 때만 (DB CHECK). 처리되면 비운다 */
     @Column(length = 100)
     private String applyReason;
+
+    /** 가입 질문의 답 (JSON). 처리되면 비운다. 묻지 못한 신청은 비어 있고, 물을 질문이 없었으면 빈 목록 */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String applyAnswers;
 
     /** 마지막 신청 때 동의한 개인정보 제공 문구의 판 */
     @Column(length = 10)
@@ -105,9 +115,10 @@ public class ClubMembership {
         this.appliedAt = now;
     }
 
-    /** 이번 신청의 가입 이유와 동의 (예전 신청의 것은 남기지 않는다) */
-    public void applyWith(@Nullable String reason, String consentVersion) {
+    /** 이번 신청의 가입 이유 · 답과 동의 (예전 신청의 것은 남기지 않는다) */
+    public void applyWith(@Nullable String reason, @Nullable String answers, String consentVersion) {
         this.applyReason = reason;
+        this.applyAnswers = answers;
         this.consentVersion = consentVersion;
     }
 
@@ -118,6 +129,7 @@ public class ClubMembership {
         this.endReason = null;
         this.joinedAt = now;
         this.applyReason = null;
+        this.applyAnswers = null;
     }
 
     /** 활동 아님으로. 역할은 비우고(이전 역할은 이력에), 강퇴면 그 시각을 남긴다 */
@@ -126,6 +138,7 @@ public class ClubMembership {
         this.roleId = null;
         this.endReason = reason;
         this.applyReason = null;
+        this.applyAnswers = null;
         if (reason == MembershipEndReason.KICKED) {
             this.kickedAt = now;
         }
@@ -139,6 +152,10 @@ public class ClubMembership {
 
     public void changeProfilePhoto(@Nullable Long photoId) {
         this.profilePhotoId = photoId;
+    }
+
+    public void changeCohort(@Nullable Integer cohort) {
+        this.cohort = cohort;
     }
 
     /** 역할 지정 · 역할 지우기로 옮기기. 활동 부원만 */
@@ -186,6 +203,10 @@ public class ClubMembership {
 
     public @Nullable Long getProfilePhotoId() {
         return profilePhotoId;
+    }
+
+    public @Nullable Integer getCohort() {
+        return cohort;
     }
 
     public Instant getAppliedAt() {

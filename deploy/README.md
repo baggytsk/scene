@@ -90,6 +90,27 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 2. `DELETE FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
 3. `deploy/deploy.sh --tag <태그>`
 
+**기수와 동아리 이름 알림이 없는 서버(`51cb100`까지)로 되돌릴 때**: 통합 검색 서버부터는 모르는 알림을 건너뛰므로 그대로 되돌린다. 그보다 앞선 서버로 가면 두 알림을 먼저 지운다: `DELETE FROM notifications WHERE type IN ('CLUB_COHORT_CHANGED', 'CLUB_RENAMED');`. 가입 질문 · 포지션 · 기수 · 정기 연습 · 이름 기록은 그대로 두고 다시 올리면 이어진다. **되돌린 시각을 적어 둔다.**
+
+되돌린 동안에는 옛 처리방침이 공개된다. 새 서버에서 받은 가입 질문의 답은 승인이나 거절을 해도 지워지지 않고, 탈퇴가 끝난 회원의 포지션과 기수도 남는다(옛 서버가 이 칸을 모른다). 그래서 **다시 올리기 전에 아래를 꼭 한다.** 다시 올리지 않기로 하면 그때 바로 한다.
+
+**다시 올리기 전에 개인정보 정리** (가입 질문이 든 서버를 한 번이라도 올렸다가 그보다 앞선 서버로 되돌렸으면, 어디까지 되돌렸든)
+
+1. 서버를 멈춘다: `sudo docker compose -f /opt/scene/compose.yaml stop app`. 켜 둔 채로 하면 정리한 뒤에 처리된 신청의 답이 또 남는다
+2. DB 창(`sudo docker compose -f /opt/scene/compose.yaml exec db psql -U scene_admin -d scene`)에 붙여 넣는다. '되돌린 시각'은 적어 둔 값으로 바꾼다(예: '2027-01-08 21:30+09'). 마지막 줄이 `COMMIT`인지 본다
+   ```sql
+   BEGIN;
+   -- 처리된 신청에 남은 답과, 되돌린 뒤 새로 낸 신청에 붙어 있는 예전 답
+   UPDATE club_memberships SET apply_answers = NULL
+       WHERE apply_answers IS NOT NULL AND (status <> 'PENDING' OR applied_at >= '되돌린 시각');
+   -- 되돌린 동안 탈퇴가 끝난 회원의 포지션과 기수
+   DELETE FROM user_positions p USING users u WHERE u.id = p.user_id AND u.status = 'WITHDRAWN';
+   UPDATE club_memberships m SET cohort = NULL FROM users u
+       WHERE u.id = m.user_id AND u.status = 'WITHDRAWN' AND m.cohort IS NOT NULL;
+   COMMIT;
+   ```
+3. `deploy/deploy.sh`. 전에 올린 이미지를 그대로 다시 쓰면 `--tag <태그>`가 빨라 멈춘 시간이 짧다. 이때도 겹치는 동아리 이름을 먼저 센다
+
 **권한이 일곱 개뿐인 서버(`5121124`까지)로 되돌릴 때**는 새 권한 두 가지(물품 관리 · 게시글 관리)를 옮겨 두고 지운다. 옛 서버가 모르는 권한을 읽으면 그 역할 부원의 동아리 화면이 열리지 않는다. 이 순서를 담은 서버부터는 모르는 권한을 건너뛰므로 다음에 권한이 늘어도 필요 없다.
 
 아래 SQL은 서버에서 이 명령으로 연 창에 붙여 넣는다. 실패한 문장이 있으면 `COMMIT`이 `ROLLBACK`으로 끝나고 아무것도 바뀌지 않는다. 그때는 다음 단계로 가지 않는다.
@@ -155,7 +176,23 @@ sudo docker compose -f /opt/scene/compose.yaml exec db psql -U scene_admin -d sc
        WHERE u.id = h.member_user_id AND u.status = 'WITHDRAWN';
    COMMIT;
    ```
-6. `deploy/deploy.sh`. 되돌린 동안 고친 역할은 `club_role_history`의 시각으로 찾아 역할 화면에서 확인한다
+6. 아래 '다시 올리기 전에 개인정보 정리'를 한 뒤 `deploy/deploy.sh`. 되돌린 동안 고친 역할은 `club_role_history`의 시각으로 찾아 역할 화면에서 확인한다
+
+**겹치는 동아리 이름** (V39를 처음 배포할 때). 같은 학교에 띄어쓰기나 대소문자만 다른 이름이 둘 있으면 V39가 실패해 새 서버가 뜨지 않는다. `deploy/deploy.sh`가 시작할 때와 서버를 바꾸기 바로 전에 세고, 있으면 서버를 건드리지 않고 멈추며 번호와 이름을 보여 준다(`--tag`도 센다. V39가 없는 태그로 되돌릴 때만 세지 않는다). 전날 미리 볼 때는 DB 창에서:
+
+```sql
+SELECT school_id, array_agg(id) AS ids, array_agg(name) AS names FROM clubs
+WHERE deleted_at IS NULL AND school_id IS NOT NULL
+GROUP BY school_id, lower(regexp_replace(name, '\s', '', 'g') COLLATE "C") HAVING count(*) > 1;
+```
+
+나오면:
+
+1. 두 동아리의 소유자에게 물어 어느 쪽 이름을 바꿀지 정한다. 같은 동아리를 두 번 만든 것이면 남길 쪽만 두고 다른 쪽은 소유자가 지운다(소유자 말고 부원이 없어야 지워진다). 답이 없으면 나중에 만든 쪽(번호가 큰 쪽)의 이름 뒤에 구분할 말을 붙인다
+2. `UPDATE clubs SET name = '<새 이름>' WHERE id = <번호> AND name = '<지금 이름>';` (한 줄이 바뀌어야 한다. 이때는 이름 기록과 알림이 남지 않으므로 소유자에게 따로 알린다)
+3. `deploy/deploy.sh`를 다시
+
+바꾸는 몇십 초 사이에 겹치는 이름이 새로 생겨 V39가 실패하면 `deploy/deploy.sh --tag <이전 태그>`로 되돌리고 위 1부터 한다. V37과 V38은 이미 들어갔지만 옛 서버가 그대로 뜬다.
 
 **운영진 표시 세어 보기** (V36을 처음 배포하기 전에도, 읽기만). 한 줄이라도 나오면 정한 뒤 배포한다.
 

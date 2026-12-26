@@ -46,6 +46,6 @@ class ClubCreationTransactionTest {
     }
 
     private static ClubCreationService.NewClub crew(String name) {
-        return new ClubCreationService.NewClub(ClubType.CREW, name, null, Region.SEOUL, Set.of(), null, false, null);
+        return new ClubCreationService.NewClub(ClubType.CREW, name, null, Region.SEOUL, Set.of(), null, false, null, false);
     }
 }

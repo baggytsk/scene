@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public class ClubQueryService {
             """;
 
     private static final String CLUB_COLUMNS = """
-            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
+            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at, c.small_group,
                    s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
             """ + CLUB_FROM;
 
@@ -116,7 +117,7 @@ public class ClubQueryService {
         List<ClubSummary> items = rows.stream()
                 .map(r -> new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
                         genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
-                        counts.getOrDefault(r.id(), 0), shorten(r.intro())))
+                        counts.getOrDefault(r.id(), 0), shorten(r.intro()), r.smallGroup()))
                 .toList();
         return new ClubSummary.Page(items, next, total);
     }
@@ -140,7 +141,20 @@ public class ClubQueryService {
         return new ClubPreview(r.publicId(), r.type(), r.name(), r.school(), r.region(),
                 genres(ids).getOrDefault(r.id(), List.of()), r.intro(), r.recruiting(), r.joinPolicy(),
                 cover(r.coverPublicId()), r.createdAt(), memberCounts(ids).getOrDefault(r.id(), 0),
-                userId == null ? null : myMembership(r.id(), userId), shareLinks.club(r.publicId()));
+                userId == null ? null : myMembership(r.id(), userId), shareLinks.club(r.publicId()),
+                r.smallGroup(), practiceTimes(r.id()));
+    }
+
+    /** 월요일부터, 시작 시각 순 */
+    private List<PracticeTime> practiceTimes(long clubId) {
+        return jdbc.sql("""
+                        SELECT weekday, to_char(starts_at, 'HH24:MI') AS starts_at, to_char(ends_at, 'HH24:MI') AS ends_at
+                        FROM club_practice_times WHERE club_id = :club ORDER BY weekday, club_practice_times.starts_at
+                        """)
+                .param("club", clubId)
+                .query((rs, n) -> new PracticeTime(DayOfWeek.of(rs.getInt("weekday")), rs.getString("starts_at"),
+                        rs.getString("ends_at")))
+                .list();
     }
 
     /** 신청 대기(30일 안) · 활동만. 끝난 멤버십 · 지난 신청은 없음 */
@@ -226,11 +240,11 @@ public class ClubQueryService {
                 schoolId == null ? null : new ClubView.SchoolRef(schoolId, rs.getString("school_name")),
                 Region.valueOf(rs.getString("region")), rs.getString("intro"), rs.getBoolean("recruiting"),
                 JoinPolicy.valueOf(rs.getString("join_policy")), rs.getTimestamp("created_at").toInstant(),
-                rs.getObject("cover_public_id", UUID.class));
+                rs.getObject("cover_public_id", UUID.class), rs.getBoolean("small_group"));
     }
 
     private record Row(long id, UUID publicId, ClubType type, String name, ClubView.@Nullable SchoolRef school,
             Region region, @Nullable String intro, boolean recruiting, JoinPolicy joinPolicy, Instant createdAt,
-            @Nullable UUID coverPublicId) {
+            @Nullable UUID coverPublicId, boolean smallGroup) {
     }
 }

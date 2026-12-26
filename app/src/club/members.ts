@@ -1,6 +1,6 @@
 import type { Member, MyClub, RoleItem } from './api';
 import { covers } from './api';
-import type { Permission } from './codes';
+import { GENRES, type Permission } from './codes';
 
 /** 역할을 바꾸거나 내보낼 수 없는 까닭. 없으면 할 수 있다 (판정은 서버가 다시 한다) */
 export function lockedReason(m: Member, my: { userId?: string; owner: boolean; perms: Set<Permission> }, roles: readonly RoleItem[] | undefined): string | undefined {
@@ -22,4 +22,10 @@ export function roleName(role: { name: string; staff: boolean; manager?: boolean
 }
 /** 내 역할 이름 */
 export const roleOf = (club: Pick<MyClub, 'owner' | 'role'>) => (club.owner ? '소유자' : club.role ? roleName(club.role) : '부원');
+export const cohortText = (cohort: number | undefined) => (cohort ? `${cohort}기` : undefined);
+/** '힙합, 락킹 외 2' */
+export const genresText = (m: Pick<Member, 'genres'>) => {
+  const more = m.genres.length - 2;
+  return [m.genres.slice(0, 2).map((g) => GENRES[g]).join(', '), more > 0 ? ` 외 ${more}` : ''].join('');
+};
 export const memberRole = (m: Member) => (m.owner ? '소유자' : roleName(m.role));

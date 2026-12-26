@@ -253,7 +253,7 @@ class MembershipApiTest {
         String applications = "/clubs/" + club + "/applications";
         apply(club, applicant, Map.of("reason", "  락킹을 꾸준히 하고 싶어요 ")).andExpect(status().isCreated());
         authed(get(applications), owner).andExpect(jsonPath("$.items[0].reason").value("락킹을 꾸준히 하고 싶어요"));
-        assertThat(membership(club, applicant)).containsEntry("consent_version", MembershipService.CONSENT_VERSION);
+        assertThat(membership(club, applicant)).containsEntry("consent_version", MembershipService.OLD_CONSENT_VERSION);
 
         cancel(applicant, club).andExpect(status().isNoContent());
         assertThat(membership(club, applicant)).containsEntry("apply_reason", null);
