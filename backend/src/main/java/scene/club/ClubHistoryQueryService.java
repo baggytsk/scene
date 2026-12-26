@@ -51,6 +51,42 @@ public class ClubHistoryQueryService {
             Person actor, @Nullable Person member, Instant createdAt) {
     }
 
+    /** 지난 부원. 실명 · 내보냈는지 · 이유는 싣지 않는다. {@code joinedAt}~{@code endedAt}은 마지막 활동 기간 */
+    public record PastMember(UUID userId, String nickname, @Nullable String roleName, @Nullable Instant joinedAt,
+            Instant endedAt) {
+    }
+
+    @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
+    @Transactional(readOnly = true)
+    public HistoryPage<PastMember> pastMembers(UUID clubId, @Nullable String cursor, int size) {
+        long club = clubId(clubId);
+        Long before = cursor == null ? null : IdCursor.decode(cursor);
+        List<Long> ids = new ArrayList<>();
+        List<PastMember> items = jdbc.sql("""
+                        SELECT h.id, u.public_id, coalesce(m.nickname, u.nickname) AS nickname, h.from_role_name,
+                               m.joined_at, h.created_at
+                        FROM membership_history h
+                        JOIN club_memberships m ON m.club_id = h.club_id AND m.user_id = h.user_id
+                                               AND m.status <> 'ACTIVE'
+                        JOIN users u ON u.id = h.user_id AND u.status <> 'WITHDRAWN'
+                        WHERE h.club_id = :club AND h.action IN ('LEFT', 'KICKED')
+                          AND NOT EXISTS (SELECT 1 FROM membership_history later
+                                          WHERE later.club_id = h.club_id AND later.user_id = h.user_id
+                                            AND later.action IN ('LEFT', 'KICKED') AND later.id > h.id)
+                        """ + (before == null ? "" : " AND h.id < :before") + " ORDER BY h.id DESC LIMIT :limit")
+                .param("club", club)
+                .params(optional(null, before, size))
+                .query((rs, n) -> {
+                    ids.add(rs.getLong("id"));
+                    var joined = rs.getTimestamp("joined_at");
+                    return new PastMember(rs.getObject("public_id", UUID.class), rs.getString("nickname"),
+                            rs.getString("from_role_name"), joined == null ? null : joined.toInstant(),
+                            rs.getTimestamp("created_at").toInstant());
+                })
+                .list();
+        return page(items, ids, size);
+    }
+
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional(readOnly = true)
     public HistoryPage<MemberRecord> members(UUID clubId, @Nullable UUID userId, @Nullable String cursor, int size) {

@@ -91,7 +91,7 @@ class SignupApiTest {
         assertThat(jdbc.queryForObject("SELECT provider || ':' || provider_user_id FROM login_methods", String.class))
                 .isEqualTo("KAKAO:kakao-1");
         assertThat(jdbc.queryForList("SELECT type || '@' || version FROM terms_agreements ORDER BY type", String.class))
-                .containsExactly("AGE_14@2026-12-01", "PRIVACY_POLICY@2026-12-01", "TERMS_OF_SERVICE@2026-12-01");
+                .containsExactly("AGE_14@2026-12-01", "PRIVACY_POLICY@2027-01", "TERMS_OF_SERVICE@2026-12-01");
         assertThat(jdbc.queryForObject("SELECT client FROM login_sessions", String.class)).isEqualTo("APP");
     }
 

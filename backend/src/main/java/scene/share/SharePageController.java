@@ -113,8 +113,8 @@ class SharePageController {
             return notFound(ex, ErrorCode.CLUB_NOT_FOUND, response);
         }
         String line = String.join(" · ", c.school() == null
-                ? List.of(ShareLabels.region(c.region()), ShareLabels.type(c.type()))
-                : List.of(ShareLabels.region(c.region()), c.school().name(), ShareLabels.type(c.type())));
+                ? List.of(ShareLabels.region(c.region()), ShareLabels.type(c.type(), c.smallGroup()))
+                : List.of(ShareLabels.region(c.region()), c.school().name(), ShareLabels.type(c.type(), c.smallGroup())));
         List<String> genres = c.genres().stream().map(ShareLabels::genre).toList();
         String url = pageUrl(links.club(c.clubId()), request);
         String web = webUrl == null ? null : webUrl + "/clubs/" + c.clubId();

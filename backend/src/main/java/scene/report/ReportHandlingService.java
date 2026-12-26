@@ -112,7 +112,9 @@ public class ReportHandlingService {
     public record Handling(Instant handledAt, @Nullable String handler, boolean contentRemoved) {
     }
 
+    /** @param targetClubId 신고된 것이 동아리면 그 동아리 (이름 바로잡기 · 소유자 바꾸기로 간다) */
     public record ReportDetail(UUID reportId, ReportTargetType targetType, ReportStatus status,
+            @Nullable UUID targetClubId,
             @Nullable String clubName, ContentState contentState, List<ReportEntry> entries, ReportAuthor author,
             @Nullable Handling handling) {
     }
@@ -203,7 +205,10 @@ public class ReportHandlingService {
         Map<Long, String> photos = photos(group.stream().flatMap(r -> r.photoIds().stream()).distinct().toList());
         String clubName = row.clubId() == null ? null
                 : jdbc.sql("SELECT name FROM clubs WHERE id = :club").param("club", row.clubId()).query(String.class).single();
-        return new ReportDetail(reportId, row.type(), row.status(), clubName, state,
+        UUID targetClub = row.type() != ReportTargetType.CLUB ? null
+                : jdbc.sql("SELECT public_id FROM clubs WHERE id = :club AND deleted_at IS NULL")
+                        .param("club", row.targetId()).query(UUID.class).optional().orElse(null);
+        return new ReportDetail(reportId, row.type(), row.status(), targetClub, clubName, state,
                 group.stream().map(r -> new ReportEntry(r.reason(), r.detail(), r.createdAt(), r.text(),
                         r.photoIds().stream().filter(photos::containsKey).map(photos::get).toList())).toList(),
                 author(authorOf(row, now), group.stream().map(Row::id).toList()),

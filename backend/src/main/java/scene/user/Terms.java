@@ -9,7 +9,7 @@ import java.util.Collection;
 public enum Terms {
 
     TERMS_OF_SERVICE("2026-12-01", "이용약관", "/terms/service"),
-    PRIVACY_POLICY("2026-12-01", "개인정보처리방침", "/terms/privacy"),
+    PRIVACY_POLICY("2027-01", "개인정보처리방침", "/terms/privacy"),
     AGE_14("2026-12-01", "만 14세 이상입니다", "/terms/age");
 
     private final String version;

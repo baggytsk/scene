@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AdminScreen, useIsAdmin } from '../../../admin/AdminScreen';
@@ -58,6 +58,7 @@ export default function OwnerRecovery() {
         <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           <Title>{data.clubName}</Title>
           <MenuCard>
+            <InfoRow label="동아리 이름" value="기록, 바로잡기" onPress={() => router.push(`/admin/club-name/${clubId}`)} />
             <InfoRow label="지금 소유자" value={data.owner.nickname} />
             {STATUS[data.owner.status] ? <InfoRow label="상태" value={STATUS[data.owner.status]} /> : null}
             <InfoRow label="마지막 접속" value={data.owner.lastSeen ? `${Number(data.owner.lastSeen.slice(0, 4))}년 ${monthDay(data.owner.lastSeen)}` : '접속 기록이 남아 있지 않아요'} />

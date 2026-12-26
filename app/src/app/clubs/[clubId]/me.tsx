@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useMe } from '../../../auth/session';
-import { useClub, useUpdateMyClubProfile } from '../../../club/api';
+import { useClub, useMembers, useSetCohort, useUpdateMyClubProfile } from '../../../club/api';
+import { CohortField } from '../../../club/CohortField';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../photo';
 import { PhotoCircle } from '../../../PhotoCircle';
 import { Button, ErrorText, Field, Header, Loading, Note, Screen } from '../../../ui/kit';
@@ -19,6 +20,10 @@ export default function MyClubProfile() {
   const me = useMe();
   const club = useClub(clubId);
   const save = useUpdateMyClubProfile(clubId);
+  const members = useMembers(clubId);
+  const saveCohort = useSetCohort(clubId);
+  /** 고치기 전에는 없음 */
+  const [cohort, setCohort] = useState<string>();
   const [nickname, setNickname] = useState('');
   const [bio, setBio] = useState('');
   const [photo, setPhoto] = useState<Photo>({ kind: 'keep' });
@@ -38,7 +43,9 @@ export default function MyClubProfile() {
     }
   }, [my, loaded]);
 
-  if (club.isPending || me.isPending) {
+  const myCohort = String(members.data?.items?.find((m) => m.userId === me.data?.publicId)?.cohort ?? '');
+
+  if (club.isPending || me.isPending || members.isPending) {
     return <Loading />;
   }
 
@@ -64,6 +71,9 @@ export default function MyClubProfile() {
         photoId: photo.kind === 'new' ? uploaded.current?.photoId : undefined,
         removePhoto: photo.kind === 'none' || undefined,
       });
+      if (cohort !== undefined && cohort !== myCohort) {
+        await saveCohort.mutateAsync({ userId: me.data!.publicId, cohort: cohort ? Number(cohort) : undefined });
+      }
       router.back();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'VALIDATION_FAILED' && e.problem.errors?.length) {
@@ -107,8 +117,9 @@ export default function MyClubProfile() {
           error={errors.nickname}
           maxLength={12}
           placeholder={me.data?.nickname}
-          hint="예: 23기 남진"
+          hint="예: 춤추는 하루"
         />
+        {members.data ? <CohortField value={cohort ?? myCohort} onChange={setCohort} onFocus={scroll.onFocus} hint="이 동아리 부원에게 보여요" /> : null}
         <Field onFocus={scroll.onFocus} label="한 줄 소개" value={bio} onChangeText={setBio} error={errors.bio} maxLength={30} placeholder={me.data?.bio} />
       </ScrollView>
     </Screen>

@@ -59,9 +59,12 @@ public enum ErrorCode {
     // 동아리
     CLUB_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리를 찾을 수 없습니다."),
     CLUB_NAME_TAKEN(HttpStatus.CONFLICT, "같은 학교에 같은 이름의 동아리가 있습니다."),
+    CLUB_NAME_CHANGE_TOO_SOON(HttpStatus.CONFLICT, "동아리 이름은 30일에 한 번 바꿀 수 있습니다."),
+    CLUB_NAME_CHANGED(HttpStatus.CONFLICT, "그 사이 동아리 이름이 바뀌었습니다. 다시 확인해 주세요."),
     ROLE_NAME_TAKEN(HttpStatus.CONFLICT, "같은 이름의 역할이 있습니다."),
     MEMBERSHIP_EXISTS(HttpStatus.CONFLICT, "이미 가입했거나 가입 신청한 동아리입니다."),
     CLUB_NOT_RECRUITING(HttpStatus.CONFLICT, "지금은 부원을 모집하지 않는 동아리입니다."),
+    JOIN_QUESTIONS_CHANGED(HttpStatus.CONFLICT, "가입 질문이 바뀌었습니다. 질문을 다시 확인해 주세요."),
     REAL_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "실명을 입력해 주세요."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "처리할 가입 신청이 없습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "동아리 부원이 아닙니다."),

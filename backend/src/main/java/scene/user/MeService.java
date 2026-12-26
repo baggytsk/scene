@@ -28,13 +28,16 @@ public class MeService {
     private final PhotoService photos;
     private final PhotoUrls photoUrls;
     private final Suspensions suspensions;
+    private final UserPositions positions;
     private final Clock clock;
 
-    MeService(UserRepository users, PhotoService photos, PhotoUrls photoUrls, Suspensions suspensions, Clock clock) {
+    MeService(UserRepository users, PhotoService photos, PhotoUrls photoUrls, Suspensions suspensions,
+            UserPositions positions, Clock clock) {
         this.users = users;
         this.photos = photos;
         this.photoUrls = photoUrls;
         this.suspensions = suspensions;
+        this.positions = positions;
         this.clock = clock;
     }
 
@@ -91,6 +94,13 @@ public class MeService {
         return toMe(user, me);
     }
 
+    /** 포지션을 통째로 바꾼다. 프로필과 나눈 까닭: 이 칸을 모르는 옛 앱이 닉네임만 고쳐도 지워지지 않게 */
+    @Transactional
+    public Me updatePosition(SceneAuthentication me, UserPositions.Position position) {
+        positions.save(me.userId(), position);
+        return toMe(user(me.userId()), me);
+    }
+
     /** 알림 설정을 통째로 바꾼다 (지금 칸은 푸시 켜기 · 끄기 하나) */
     @Transactional
     public Me updateSettings(SceneAuthentication me, boolean pushEnabled) {
@@ -122,7 +132,8 @@ public class MeService {
         return new Me(user.getPublicId(), user.getStatus(), user.getNickname(), user.getBio(), user.getRealName(),
                 user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
                 nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), me.serviceAdmin(), user.getCreatedAt(),
-                user.getStatus() == UserStatus.SUSPENDED ? suspensions.current(user.getId()).orElse(null) : null);
+                user.getStatus() == UserStatus.SUSPENDED ? suspensions.current(user.getId()).orElse(null) : null,
+                positions.of(user.getId()));
     }
 
     /**
@@ -134,7 +145,8 @@ public class MeService {
     public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
             @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
             @Nullable Instant nicknameChangeableAt, boolean pushEnabled, boolean serviceAdmin,
-            Instant createdAt, Suspensions.@Nullable Suspension suspension) {
+            Instant createdAt, Suspensions.@Nullable Suspension suspension,
+            UserPositions.Position position) {
     }
 
     public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {

@@ -10,6 +10,7 @@ const keys = {
   admins: ['admin', 'admins'] as const,
   candidate: (nickname: string) => ['admin', 'admins', 'candidate', nickname] as const,
   recovery: (clubId: string) => ['admin', 'owner-recovery', clubId] as const,
+  clubName: (clubId: string) => ['admin', 'club-name', clubId] as const,
   metrics: (week?: string) => ['admin', 'metrics', week] as const,
 };
 
@@ -32,6 +33,28 @@ export function useRecoverOwner(clubId: string) {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: keys.recovery(clubId) });
       void client.invalidateQueries({ queryKey: ['clubs'] });
+    },
+  });
+}
+
+/** 지금 이름과 최근 바꾼 기록 5번 */
+export function useClubNames(clubId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.clubName(clubId),
+    enabled,
+    staleTime: 0,
+    queryFn: () => unwrap(api.GET('/admin/clubs/{clubId}/name', { params: { path: { clubId } } })),
+  });
+}
+
+export function useForceClubName(clubId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: components['schemas']['ForceNameRequest']) =>
+      unwrap<unknown>(api.PUT('/admin/clubs/{clubId}/name', { params: { path: { clubId } }, body })),
+    // 그새 바뀌어 거절됐을 때도 지금 이름을 다시 읽는다
+    onSettled: () => {
+      for (const queryKey of [keys.clubName(clubId), keys.recovery(clubId), ['clubs'], ['club', clubId], ['me', 'clubs']]) void client.invalidateQueries({ queryKey });
     },
   });
 }

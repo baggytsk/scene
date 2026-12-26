@@ -23,11 +23,13 @@ public interface ClubRepository extends JpaRepository<Club, Long> {
     @Lock(LockModeType.PESSIMISTIC_READ)
     Optional<Club> findForShareByPublicIdAndDeletedAtIsNull(UUID publicId);
 
-    /** 같은 학교에 지우지 않은 같은 이름(대소문자 무시) 동아리가 있나. clubs_school_name_key와 같은 식 */
+    /** 같은 학교에 지우지 않은 같은 이름(대소문자 · 띄어쓰기 무시) 동아리가 있나. clubs_school_name_key와 같은 식. 이름을 고칠 때는 그 동아리를 뺀다 */
     @Query(value = """
             SELECT EXISTS (SELECT 1 FROM clubs
                            WHERE school_id = :schoolId AND deleted_at IS NULL
-                             AND lower(name COLLATE "C") = lower(:name COLLATE "C"))
+                             AND id <> :exceptId
+                             AND lower(regexp_replace(name, '\\s', '', 'g') COLLATE "C")
+                                 = lower(regexp_replace(:name, '\\s', '', 'g') COLLATE "C"))
             """, nativeQuery = true)
-    boolean existsActiveNameInSchool(long schoolId, String name);
+    boolean existsActiveNameInSchool(long schoolId, String name, long exceptId);
 }

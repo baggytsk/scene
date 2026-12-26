@@ -4,7 +4,8 @@ import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
-import { CLUB_TYPES, GENRE_OPTIONS, REGION_OPTIONS, type ClubType, type Genre, type Region } from '../../club/codes';
+import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
+import { useNameNotice } from '../../club/NameNotice';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { CoverField } from '../../CoverField';
@@ -12,14 +13,18 @@ import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Note, PickRow, Sc
 import { useFormScroll } from '../../ui/keyboard';
 import { space } from '../../ui/tokens';
 
-const TYPES = (Object.keys(CLUB_TYPES) as ClubType[]).map((value) => ({ value, label: CLUB_TYPES[value] }));
+const TYPES = [
+  { value: 'CLUB', label: '동아리' },
+  { value: 'CREW', label: '크루' },
+  { value: 'SMALL', label: '소모임' },
+] as const;
 
 type Errors = Partial<Record<'name' | 'schoolId' | 'intro' | 'form', string>>;
 
 /** S-32 동아리 만들기. 만든 사람이 소유자가 된다 */
 export default function NewClub() {
   const create = useCreateClub();
-  const [type, setType] = useState<ClubType>('CLUB');
+  const [type, setType] = useState<(typeof TYPES)[number]['value']>('CLUB');
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School | undefined>();
   const [region, setRegion] = useState<Region | undefined>();
@@ -32,7 +37,10 @@ export default function NewClub() {
   const [busy, setBusy] = useState(false);
   const scroll = useFormScroll();
 
-  const ready = name.trim().length >= 2 && !!region && (type === 'CREW' || !!school);
+  // 크루는 학교가 없고, 소모임은 있어도 없어도 된다
+  const schoolId = type === 'CREW' ? undefined : school?.schoolId;
+  const { taken, notice } = useNameNotice(name, schoolId);
+  const ready = name.trim().length >= 2 && !taken && !!region && (type !== 'CLUB' || !!schoolId);
 
   const choosePhoto = async () => {
     try {
@@ -49,9 +57,10 @@ export default function NewClub() {
     try {
       const coverPhotoId = photo ? await uploadPhoto(photo, 'CLUB_COVER') : undefined;
       const club = await create.mutateAsync({
-        type,
+        type: schoolId ? 'CLUB' : 'CREW',
+        smallGroup: type === 'SMALL',
         name,
-        schoolId: type === 'CLUB' ? school?.schoolId : undefined,
+        schoolId,
         region: region!,
         genres,
         intro: intro || undefined,
@@ -80,9 +89,16 @@ export default function NewClub() {
       <Header title="동아리 만들기" />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         <Field label="이름" value={name} onChangeText={setName} error={errors.name} placeholder="2~30자" maxLength={30} onFocus={scroll.onFocus} />
+        {notice}
         <View>
           <PickRow label="구분" options={TYPES} selected={[type]} onPick={setType} />
-          {type === 'CLUB' ? <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} /> : null}
+          {type === 'CREW' ? null : (
+            <>
+              <InfoRow label={type === 'SMALL' ? '학교 (선택)' : '학교'} value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
+              {type === 'SMALL' && school ? <Button variant="plain" label="학교 빼기" onPress={() => setSchool(undefined)} /> : null}
+              <Note>학교는 나중에 바꿀 수 없어요.</Note>
+            </>
+          )}
           <ErrorText>{errors.schoolId}</ErrorText>
           <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
           <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />

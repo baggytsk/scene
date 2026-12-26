@@ -144,11 +144,17 @@ class ServiceAdminApiTest {
         java.sql.Timestamp now = java.sql.Timestamp.from(clock.instant());
         jdbc.update(insert, first.id(), owner.id(), club, first.id(), "오래된 이유",
                 java.sql.Timestamp.from(clock.instant().minus(Duration.ofDays(365))));
+        jdbc.update("""
+                INSERT INTO club_name_history (club_id, name_before, name_after, actor_user_id, by_admin, reason, created_at)
+                VALUES (?, '가', '나', ?, true, '오래된 이유', ?), (?, '나', '다', ?, true, '새 이유', ?)""", club, first.id(),
+                java.sql.Timestamp.from(clock.instant().minus(Duration.ofDays(365))), club, first.id(), now);
         jdbc.update(insert, first.id(), owner.id(), club, first.id(), "새 이유", now);
 
         cleanup.run();
 
         assertThat(jdbc.queryForList("SELECT reason FROM admin_actions ORDER BY id", String.class))
+                .containsExactly(null, "새 이유");
+        assertThat(jdbc.queryForList("SELECT reason FROM club_name_history ORDER BY id", String.class))
                 .containsExactly(null, "새 이유");
     }
 

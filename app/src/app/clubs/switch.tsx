@@ -4,7 +4,7 @@ import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyClubs } from '../../club/api';
 import { roleOf } from '../../club/members';
-import { CLUB_TYPES } from '../../club/codes';
+import { clubPlace } from '../../club/codes';
 import { ListLoading } from '../../ui/blocks';
 import { Badge, Button, ErrorState, Header, Loading, Row, Screen, Section } from '../../ui/kit';
 import { space } from '../../ui/tokens';
@@ -30,7 +30,7 @@ export default function SwitchClub() {
             {(mine.data.items ?? [])
               .filter((c) => c.status !== 'INACTIVE')
               .map((c) => {
-                const place = c.school?.name ?? CLUB_TYPES[c.type];
+                const place = clubPlace(c);
                 return c.status === 'PENDING' ? (
                   <Row key={c.clubId} title={c.name} sub={`${place}, 운영진 확인 중`} right={<Badge label="승인 대기" />} onPress={() => router.push(`/clubs/${c.clubId}`)} />
                 ) : (

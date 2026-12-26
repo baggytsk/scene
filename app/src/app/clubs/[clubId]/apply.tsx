@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useMe, useRefreshMe } from '../../../auth/session';
-import { useApply, useClub } from '../../../club/api';
+import { useApply, useClub, useJoinQuestions } from '../../../club/api';
+import { AnswerFields, answersOf, missingAnswers } from '../../../event/AnswerFields';
 import { askAfterAction } from '../../../notification/push';
 import { REGIONS } from '../../../club/codes';
 import { Finished } from '../../../ui/blocks';
@@ -11,7 +12,7 @@ import { Badge, Button, CardSub, Check, ErrorText, Field, Header, Loading, Note,
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
-type Errors = Partial<Record<'realName' | 'nickname' | 'reason' | 'form', string>>;
+type Errors = Partial<Record<'realName' | 'nickname' | 'reason' | 'answers' | 'form', string>>;
 
 /** S-33 가입 신청. 실명은 회원에 없을 때만 묻는다 (동아리 가입엔 실명이 필요) */
 export default function Apply() {
@@ -23,12 +24,14 @@ export default function Apply() {
   const [realName, setRealName] = useState('');
   const [nickname, setNickname] = useState('');
   const [reason, setReason] = useState('');
+  const asked = useJoinQuestions(clubId, !!me.data);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [agreed, setAgreed] = useState(false);
   const [done, setDone] = useState(false);
   const scroll = useFormScroll();
   const [errors, setErrors] = useState<Errors>({});
 
-  if (me.isPending || club.isPending) {
+  if (me.isPending || club.isPending || (me.data && asked.isPending)) {
     return <Loading />;
   }
   const needsRealName = !me.data?.realName;
@@ -36,13 +39,27 @@ export default function Apply() {
   // (강퇴됐던 사람만 승인을 거치며, 이때도 이유 없이 신청된다)
   const auto = club.data?.joinPolicy === 'AUTO';
 
+  const questions = auto ? [] : (asked.data?.items ?? []);
+
+  const answer = (id: string, value: string) => {
+    setAnswers((a) => ({ ...a, [id]: value }));
+    setErrors((e) => ({ ...e, answers: undefined }));
+  };
+
   const submit = async () => {
     setErrors({});
+    const missing = missingAnswers(questions, answers);
+    if (missing.length) {
+      setErrors({ answers: `답이 필요해요: ${missing.map((q) => q.label).join(', ')}` });
+      return;
+    }
     try {
       const result = await apply.mutateAsync({
         realName: needsRealName ? realName : undefined,
         nickname: nickname || undefined,
         reason: auto ? undefined : reason || undefined,
+        // 질문이 없어도 보낸다: 빠지면 서버가 질문을 모르는 옛 앱으로 본다
+        answers: answersOf(questions, answers),
         agreed: true,
       });
       if (needsRealName) {
@@ -60,6 +77,10 @@ export default function Apply() {
         setErrors({ realName: e.fieldError('realName'), nickname: e.fieldError('nickname'), reason: e.fieldError('reason') });
       } else if (e instanceof ApiError && e.code === 'REAL_NAME_REQUIRED') {
         setErrors({ realName: e.message });
+      } else if (e instanceof ApiError && e.code === 'JOIN_QUESTIONS_CHANGED') {
+        // 가입 방식이 함께 바뀌었을 수 있어 동아리도 다시 읽는다. 남은 질문의 답은 번호로 이어진다
+        await Promise.all([asked.refetch(), club.refetch()]);
+        setErrors({ answers: '그사이 질문이 바뀌었어요. 바뀐 질문을 확인해 주세요.' });
       } else {
         setErrors({ form: messageOf(e) });
       }
@@ -111,15 +132,17 @@ export default function Apply() {
         {auto ? null : (
           <Field label="가입 이유 (선택)" value={reason} onChangeText={setReason} error={errors.reason} placeholder="운영진에게 하고 싶은 말" maxLength={100} onFocus={scroll.onFocus} />
         )}
-        {/* 서버의 MembershipService.CONSENT_VERSION '2026-12'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
+        <AnswerFields questions={questions} answers={answers} onAnswer={answer} onFocus={scroll.onFocus} />
+        <ErrorText>{errors.answers ?? (asked.error ? messageOf(asked.error) : undefined)}</ErrorText>
+        {/* 서버의 MembershipService.CONSENT_VERSION '2027-01'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
         <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)}>
           <CardSub>받는 사람: 이 동아리의 운영진</CardSub>
           <CardSub>쓰는 곳: 가입 확인 · 부원 관리</CardSub>
-          <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유'}`}</CardSub>
+          <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유와 가입 질문의 답'}`}</CardSub>
           <CardSub>
             {auto
-              ? '기간: 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'
-              : '기간: 가입 이유는 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임은 지난 예약 기록과 가입 · 역할 변경 기록에 남을 수 있어요.'}
+              ? '기간: 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임, 마지막 역할, 활동 기간은 나간 뒤에도 회원 탈퇴가 끝날 때까지 동아리 기록에 남아요.'
+              : '기간: 가입 이유와 답은 신청이 처리될 때까지, 나머지는 동아리를 나갈 때까지예요. 가입되지 않으면 신청이 끝날 때까지예요. 닉네임, 마지막 역할, 활동 기간은 나간 뒤에도 회원 탈퇴가 끝날 때까지 동아리 기록에 남아요.'}
           </CardSub>
           <CardSub>동의하지 않을 수 있지만, 그러면 가입을 신청할 수 없어요.</CardSub>
           <View style={{ paddingTop: space.sm }}>

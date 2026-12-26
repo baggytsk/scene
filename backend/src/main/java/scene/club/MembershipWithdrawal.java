@@ -32,7 +32,8 @@ class MembershipWithdrawal {
         jdbc.sql("""
                         WITH canceled AS (
                             UPDATE club_memberships
-                            SET status = 'INACTIVE', end_reason = 'CANCELED', apply_reason = NULL, updated_at = :now
+                            SET status = 'INACTIVE', end_reason = 'CANCELED', apply_reason = NULL,
+                                apply_answers = NULL, updated_at = :now
                             WHERE user_id = :user AND status = 'PENDING'
                             RETURNING club_id)
                         INSERT INTO membership_history (club_id, user_id, action, actor_user_id, created_at)
@@ -44,7 +45,7 @@ class MembershipWithdrawal {
     }
 
     /**
-     * 활동 중인 소속을 끝내고, 모든 소속(예전 것 포함)의 동아리 닉네임 · 소개 · 사진을 비운다.
+     * 활동 중인 소속을 끝내고, 모든 소속(예전 것 포함)의 동아리 닉네임 · 소개 · 사진 · 기수를 비운다.
      * 예약 · 이력 · 알림은 동아리 닉네임을 먼저 보여 주므로, 회원 닉네임만 비우면 이름이 남는다.
      */
     @EventListener
@@ -73,7 +74,8 @@ class MembershipWithdrawal {
                 .update();
         managers.removeAll(event.userId());
         jdbc.sql("""
-                        UPDATE club_memberships SET nickname = NULL, bio = NULL, profile_photo_id = NULL
+                        UPDATE club_memberships SET nickname = NULL, bio = NULL, profile_photo_id = NULL,
+                                                    cohort = NULL
                         WHERE user_id = :user
                         """)
                 .param("user", event.userId())

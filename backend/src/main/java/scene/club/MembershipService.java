@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +30,9 @@ import scene.user.UserStatus;
 public class MembershipService {
 
     /** 앱 가입 신청 화면의 개인정보 제공 동의 문구 판. 문구의 뜻이 바뀌면 같이 올린다 */
-    static final String CONSENT_VERSION = "2026-12";
+    static final String CONSENT_VERSION = "2027-01";
+    /** 가입 질문을 모르는 옛 앱의 문구 판 (빌드 7까지) */
+    static final String OLD_CONSENT_VERSION = "2026-12";
 
     private static final String CHECK_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey IMMEDIATE";
     private static final String DEFER_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey DEFERRED";
@@ -44,13 +47,14 @@ public class MembershipService {
     private final JdbcClient jdbc;
     private final ManagerRoles managerRoles;
     private final ClubAccess access;
+    private final JoinQuestionService questions;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     MembershipService(ClubRepository clubs, ClubRoleRepository roles, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, UserRepository users, NotificationWriter notifications,
             EntityManager em, JdbcClient jdbc, ManagerRoles managerRoles, ClubAccess access,
-            Clock clock, ApplicationEventPublisher events) {
+            JoinQuestionService questions, Clock clock, ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.roles = roles;
         this.memberships = memberships;
@@ -61,13 +65,18 @@ public class MembershipService {
         this.jdbc = jdbc;
         this.managerRoles = managerRoles;
         this.access = access;
+        this.questions = questions;
         this.clock = clock;
         this.events = events;
     }
 
-    /** 신청 양식. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
+    /**
+     * 신청 양식. 입력 규칙은 컨트롤러 요청에서 이미 검사했다.
+     *
+     * @param answers {질문 번호: 답}. 칸을 모르는 옛 앱이면 없음
+     */
     public record Application(@Nullable String realName, @Nullable String nickname, @Nullable String bio,
-            @Nullable String reason) {
+            @Nullable String reason, @Nullable Map<UUID, String> answers) {
     }
 
     /** 가입 신청. 승인 필요(또는 강퇴된 적 있음)면 대기, 바로 가입이면 활동 */
@@ -104,9 +113,11 @@ public class MembershipService {
             membership = memberships.save(ClubMembership.applicant(club.getId(), userId, now));
         }
         membership.fillProfile(input.nickname(), input.bio());
-        membership.applyWith(input.reason(), CONSENT_VERSION);
+        boolean auto = club.getJoinPolicy() == JoinPolicy.AUTO;
+        membership.applyWith(input.reason(), auto ? null : questions.check(club.getId(), input.answers()),
+                input.answers() == null ? OLD_CONSENT_VERSION : CONSENT_VERSION);
 
-        if (club.getJoinPolicy() == JoinPolicy.AUTO && membership.getKickedAt() == null) {
+        if (auto && membership.getKickedAt() == null) {
             ClubRole role = role(club, club.getDefaultJoinRoleId());
             membership.activate(role.getId(), now);
             history.save(new MembershipHistory(club.getId(), userId, MembershipAction.AUTO_JOINED, userId, null,
@@ -153,13 +164,12 @@ public class MembershipService {
 
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
-    public void reject(UUID clubId, long actorId, UUID applicantId, @Nullable String reason) {
+    public void reject(UUID clubId, long actorId, UUID applicantId, @Nullable String reason, boolean shareReason) {
         Club club = clubForShare(clubId);
         access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
         ClubMembership membership = pendingApplication(club, applicantId);
         membership.end(MembershipEndReason.REJECTED, clock.instant());
-        history.save(new MembershipHistory(club.getId(), membership.getUserId(), MembershipAction.REJECTED, actorId,
-                null, null, reason));
+        history.save(MembershipHistory.rejected(club.getId(), membership.getUserId(), actorId, reason, shareReason));
         notifications.write(List.of(membership.getUserId()), NotificationType.CLUB_REJECTED,
                 NotificationTarget.club(club.getId()), membership.getUserId(), actorId, membership.getAppliedAt());
     }

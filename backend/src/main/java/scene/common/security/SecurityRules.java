@@ -69,7 +69,7 @@ public final class SecurityRules {
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 내 정보 고치기: 활동 회원만
-                .requestMatchers(PUT, "/me/profile", "/me/real-name").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/me/profile", "/me/real-name", "/me/position").hasAuthority(SceneAuthorities.ACTIVE)
                 // 탈퇴 안내 · 신청: 활동 회원과 정지 회원 (취소는 다시 로그인)
                 .requestMatchers(GET, "/me/withdrawal")
                         .hasAnyAuthority(SceneAuthorities.ACTIVE, SceneAuthorities.SUSPENDED)
@@ -81,12 +81,16 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/clubs").hasAuthority(SceneAuthorities.ACTIVE)
                 // 학교 고르기 · 동아리 찾기 · 미리보기: 공개. 미리보기는 공개 ID 모양만 (뒤에 생길 /clubs/mine 같은 경로가 열리지 않게)
                 .requestMatchers(GET, "/schools", "/clubs", "/clubs/{clubId:" + UUID_PATTERN + "}").permitAll()
-                // 동아리 소개 고치기: 활동 회원 + 메서드의 CLUB_MANAGE
-                .requestMatchers(PUT, "/clubs/{clubId}/profile").hasAuthority(SceneAuthorities.ACTIVE)
+                // 같은 이름 확인: 활동 회원
+                .requestMatchers(GET, "/clubs/name-check").hasAuthority(SceneAuthorities.ACTIVE)
+                // 동아리 소개 · 이름 고치기 (이름은 메서드의 소유자 확인): 활동 회원 + 메서드의 CLUB_MANAGE
+                .requestMatchers(PUT, "/clubs/{clubId}/profile", "/clubs/{clubId}/name").hasAuthority(SceneAuthorities.ACTIVE)
                 // 내 동아리 · 가입 신청 · 취소 · 신청 목록 · 승인 · 거절 · 나가기 · 강퇴: 활동 회원 + 메서드의 동아리 권한
-                .requestMatchers(GET, "/me/clubs", "/clubs/{clubId}/applications").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(GET, "/me/clubs", "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/me",
+                        "/clubs/{clubId}/join-questions", "/clubs/{clubId}/members/past").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/{userId}/approve",
                         "/clubs/{clubId}/applications/{userId}/reject").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/join-questions").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/applications/me", "/clubs/{clubId}/members/{userId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 // 역할 · 가입 설정 · 역할 지정 · 소유자 넘기기 · 기록: 활동 회원 + 메서드의 동아리 권한 · 소유자 확인
@@ -100,7 +104,8 @@ public final class SecurityRules {
                 .requestMatchers(DELETE, "/clubs/{clubId}/roles/{roleId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 부원 목록 · 내 동아리 프로필 · 동아리 삭제: 활동 회원 + 메서드의 부원 확인 · 소유자 확인
                 .requestMatchers(GET, "/clubs/{clubId}/members").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/clubs/{clubId}/members/me/profile").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/members/me/profile", "/clubs/{clubId}/members/{userId}/cohort")
+                        .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 연습 공간 · 예약 · 차단 시간: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/resources", "/clubs/{clubId}/resources/{resourceId}/timetable",
@@ -205,10 +210,12 @@ public final class SecurityRules {
                 .requestMatchers(PUT, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(DELETE, "/admin/notices/{noticeId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 소유권 복구 · 관리자 추가와 빼기 · 주간 숫자: 서비스 관리자 (메서드에도 @RequiresServiceAdmin)
-                .requestMatchers(GET, "/admin/clubs/{clubId}/owner-recovery", "/admin/admins", "/admin/admins/candidate",
+                .requestMatchers(GET, "/admin/clubs/{clubId}/owner-recovery", "/admin/clubs/{clubId}/name",
+                        "/admin/admins", "/admin/admins/candidate",
                         "/admin/metrics").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(POST, "/admin/clubs/{clubId}/owner-recovery", "/admin/admins")
                         .hasAuthority(SceneAuthorities.SERVICE_ADMIN)
+                .requestMatchers(PUT, "/admin/clubs/{clubId}/name").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 .requestMatchers(DELETE, "/admin/admins/{userId}").hasAuthority(SceneAuthorities.SERVICE_ADMIN)
                 // 행사 조회 · 신청 링크 열기 세기: 공개 (횟수만 남긴다)
                 .requestMatchers(POST, "/events/{eventId:" + UUID_PATTERN + "}/views",

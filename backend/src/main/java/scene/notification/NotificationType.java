@@ -16,6 +16,10 @@ public enum NotificationType {
     CLUB_REJECTED,
     /** 가입 신청이 30일 동안 처리되지 않아 끝남 → 신청자 */
     CLUB_EXPIRED,
+    /** 운영진이 내 기수를 바꿈 → 그 부원 */
+    CLUB_COHORT_CHANGED,
+    /** 동아리 이름이 바뀜 → 바꾼 사람 뺀 활동 부원 */
+    CLUB_RENAMED,
     /** 승인이 필요한 예약 신청이 들어옴 → 예약 승인 권한자 */
     RESERVATION_REQUESTED,
     /** 바로 확정 공간에 예약이 들어옴 → 예약 승인 권한자 */
