@@ -14,10 +14,12 @@ const MAX_OPTIONS = 20;
 const digits = (v: string) => v.replace(/\D/g, '');
 
 /** 신청 종류 하나: 이름 · 가격(유료 행사만) · 정원. 신청한 사람이 있으면 가격 · 빼기가 잠긴다 */
-export function TicketSheet({ ticket, paid, locked, onSave, onRemove, onClose }: {
+export function TicketSheet({ ticket, paid, locked, seatsOnly, onSave, onRemove, onClose }: {
   ticket: TicketDraft;
   paid: boolean;
   locked: boolean;
+  /** 정원만 바꿀 수 있다 */
+  seatsOnly: boolean;
   onSave: (ticket: TicketDraft) => void;
   onRemove?: () => void;
   onClose: () => void;
@@ -42,9 +44,9 @@ export function TicketSheet({ ticket, paid, locked, onSave, onRemove, onClose }:
 
   return (
     <Sheet title="신청 종류" onClose={onClose}>
-      <Field label="이름" placeholder="예: 참가, 관람" value={name} onChangeText={setName} error={errors.name} maxLength={30} />
+      <Field label="이름" placeholder="예: 참가, 관람" value={name} onChangeText={setName} error={errors.name} maxLength={30} editable={!seatsOnly} />
       {paid ? (
-        <Field label="가격 (원)" value={price} onChangeText={(v) => setPrice(digits(v))} error={errors.price} keyboardType="number-pad" maxLength={8} editable={!priceLocked} hint={priceLocked ? '신청한 사람이 있어 가격은 바꿀 수 없어요' : '무료면 0'} />
+        <Field label="가격 (원)" value={price} onChangeText={(v) => setPrice(digits(v))} error={errors.price} keyboardType="number-pad" maxLength={8} editable={!priceLocked} hint={priceLocked ? seatsOnly ? '지금은 가격을 바꿀 수 없어요' : '신청한 사람이 있어 가격은 바꿀 수 없어요' : '무료면 0'} />
       ) : null}
       <Field label="정원 (선택)" value={capacity} onChangeText={(v) => setCapacity(digits(v))} error={errors.capacity} keyboardType="number-pad" maxLength={6} hint="비우면 제한이 없어요" />
       <Button label="확인" onPress={save} />

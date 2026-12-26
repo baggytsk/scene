@@ -6,6 +6,7 @@ import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { AREAS, GENRES } from '../club/codes';
 import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
+import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, type EventTab } from '../event/codes';
 import { byDate, classGroups, closedLast } from '../event/sections';
 import { DayRow, ExploreRow, RowsLoading } from '../event/ExploreRow';
@@ -42,6 +43,7 @@ export default function Events() {
   // 켜 둔 채 자정이 지나도 오늘이 맞게
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
 
+  const creation = useEventCreation();
   const register = () => (me.data ? router.push('/events/new') : loginThenReturn('/events/new'));
   const chosen = [
     ...filter.kinds.map((k) => ({ key: k, label: EVENT_KINDS[k], drop: () => setFilter({ ...filter, kinds: filter.kinds.filter((x) => x !== k) }) })),
@@ -54,7 +56,7 @@ export default function Events() {
       필터를 바꿔보세요
     </Empty>
   ) : (
-    <Empty title={`아직 ${what} 없어요`} action={<Button label={tab === 'class' ? '클래스 등록하기' : '행사 등록하기'} onPress={register} />} />
+    <Empty title={`아직 ${what} 없어요`} action={creation.on ? <Button label={tab === 'class' ? '클래스 등록하기' : '행사 등록하기'} onPress={register} /> : undefined} />
   );
   const showCalendar = tab === 'event' && calendar;
   const part = { today, tab, filter: withTab(filter, tab), applied: appliedIds, scrapped, empty };
@@ -69,9 +71,11 @@ export default function Events() {
           <>
             <IconButton icon="search" name="행사 검색" onPress={() => router.push('/search?only=events')} />
             <Bell />
-            <Pressable accessibilityRole="button" accessibilityLabel="행사나 클래스 등록" onPress={register} hitSlop={4} style={({ pressed }) => [styles.plus, pressed && { opacity: 0.7 }]}>
-              <Icon name="plus" color={color.onPrimary} />
-            </Pressable>
+            {creation.on ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="행사나 클래스 등록" onPress={register} hitSlop={4} style={({ pressed }) => [styles.plus, pressed && { opacity: 0.7 }]}>
+                <Icon name="plus" color={color.onPrimary} />
+              </Pressable>
+            ) : null}
           </>
         }
       />

@@ -30,6 +30,11 @@ public record EventInput(List<EventKind> kinds, String title, EventFields fields
                 instagramUrl, lineup, externalClosesAt, weekly, source);
     }
 
+    EventInput with(EventFields otherFields, @Nullable Instant otherClosesAt) {
+        return new EventInput(kinds, title, otherFields, paid, genres, posterIds, description, eligibility, notes,
+                instagramUrl, lineup, otherClosesAt, weekly, source);
+    }
+
     /** 마지막 수업 · 행사가 끝나는 때 */
     Instant lastEndsAt() {
         return WeeklyClass.lastEnd(fields, weekly);

@@ -407,6 +407,41 @@ public class EventQueryService {
         return managed("e.created_by_user_id = :owner AND e.host_club_id IS NULL AND e.host_name IS NULL", user.userId(), when);
     }
 
+    /**
+     * @param personal 내가 연 개인 행사가 있는가
+     * @param clubIds  내가 관리하는 동아리 중 동아리 명의 행사가 있는 곳
+     */
+    public record ManagedPresence(boolean personal, List<UUID> clubIds) {
+    }
+
+    /** 지운 행사만 빼고 있는지 본다 */
+    @NoEventManager("내가 관리하는 행사가 있는지만")
+    @Transactional(readOnly = true)
+    public ManagedPresence managedPresence(long userId) {
+        boolean personal = jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM events e
+                                       WHERE e.created_by_user_id = :user AND e.host_club_id IS NULL
+                                         AND e.host_name IS NULL AND e.deleted_at IS NULL)
+                        """)
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+        List<UUID> clubIds = jdbc.sql("""
+                        SELECT c.public_id
+                        FROM club_memberships m JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
+                        WHERE m.user_id = :user AND m.status = 'ACTIVE'
+                          AND (c.owner_user_id = :user
+                               OR EXISTS (SELECT 1 FROM club_role_permissions p
+                                          WHERE p.role_id = m.role_id AND p.permission = 'CLUB_MANAGE'))
+                          AND EXISTS (SELECT 1 FROM events e WHERE e.host_club_id = c.id AND e.deleted_at IS NULL)
+                        ORDER BY c.id
+                        """)
+                .param("user", userId)
+                .query(UUID.class)
+                .list();
+        return new ManagedPresence(personal, clubIds);
+    }
+
     /** 그 동아리 명의 행사 (동아리 관리 권한) */
     @RequiresClubPermission(ClubPermission.CLUB_MANAGE)
     @Transactional(readOnly = true)

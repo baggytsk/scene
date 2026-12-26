@@ -32,12 +32,15 @@ public class EventApplicationFormService {
     private final EventStore events;
     private final EventApplicationStore store;
     private final EventAccess access;
+    private final EventCreation creation;
     private final Clock clock;
 
-    EventApplicationFormService(EventStore events, EventApplicationStore store, EventAccess access, Clock clock) {
+    EventApplicationFormService(EventStore events, EventApplicationStore store, EventAccess access,
+            EventCreation creation, Clock clock) {
         this.events = events;
         this.store = store;
         this.access = access;
+        this.creation = creation;
         this.clock = clock;
     }
 
@@ -73,6 +76,9 @@ public class EventApplicationFormService {
         if (row.version() != version) {
             throw new SceneException(ErrorCode.EVENT_STALE);
         }
+        if (row.status() != EventStatus.PUBLISHED && !row.collected()) {
+            creation.require();
+        }
         check(input, row);
         Optional<ApplicationForm> current = store.form(row.id());
         List<ApplicationForm.Ticket> tickets = store.tickets(row.id());
@@ -80,6 +86,9 @@ public class EventApplicationFormService {
         tickets.forEach(t -> byId.put(t.publicId(), t));
         List<ApplicationForm.Question> questions = questions(input.questions(),
                 current.map(ApplicationForm::questions).orElse(List.of()));
+        if (!row.collected()) {
+            creation.requireSameForm(current, tickets, input, questions);
+        }
         boolean applicants = store.hasApplicants(row.id());
 
         Set<UUID> kept = new HashSet<>();

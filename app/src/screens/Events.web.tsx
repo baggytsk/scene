@@ -4,6 +4,7 @@ import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { AREA_OPTIONS, EVENT_GENRE_OPTIONS } from '../club/codes';
 import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
+import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
 import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
 import { GRID_DAYS, gridStart } from '../event/MonthGrid';
@@ -37,6 +38,7 @@ export default function Events() {
   const lesson = tab === 'class';
   const what = lesson ? '클래스' : '행사';
   const view = !lesson && params.view === 'calendar' ? 'calendar' : 'list';
+  const creation = useEventCreation();
   const [filtering, setFiltering] = useState(false);
   const [today, setToday] = useState(todaySeoul());
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
@@ -93,10 +95,12 @@ export default function Events() {
         <button className="iconbtn filter-toggle" type="button" aria-label="필터" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
           <Icon name="filter" size={18} />
         </button>
-        <button className="primary register" type="button" aria-label="행사나 클래스 등록" onClick={() => (me.data ? router.push('/events/new') : loginThenReturn('/events/new'))}>
-          <Icon name="plus" />
-          <span>등록하기</span>
-        </button>
+        {creation.on ? (
+          <button className="primary register" type="button" aria-label="행사나 클래스 등록" onClick={() => (me.data ? router.push('/events/new') : loginThenReturn('/events/new'))}>
+            <Icon name="plus" />
+            <span>등록하기</span>
+          </button>
+        ) : null}
       </div>
       <section className={filtering || filtered ? 'filter open' : 'filter'} aria-label="필터">
         <FilterRow label={lesson ? '구분' : '형태'}>

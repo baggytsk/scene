@@ -5,7 +5,7 @@ import { uploadPhoto, type PickedPhoto } from '../photo';
 import { ApiError, messageOf } from '../api/errors';
 import { EVENT_GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../club/codes';
 import { addDays, deviceIsNotSeoul, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul, weekdayName } from '../reservation/seoul';
-import { Button, ErrorText, Field, Header, HeaderNote, Note, PickRow, Screen, SwitchRow, goBack } from '../ui/kit';
+import { Button, ErrorText, Field, Header, HeaderNote, InfoRow, Note, PickRow, Screen, SwitchRow, goBack } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
@@ -130,6 +130,7 @@ export function EventForm({
   hostClubId,
   submitLabel,
   note,
+  limited = false,
   onSubmit,
 }: {
   /** 만들 때 고른 갈래. 고칠 때는 행사의 유형을 따른다 */
@@ -142,6 +143,8 @@ export function EventForm({
   hostClubId?: string;
   submitLabel: string;
   note: string;
+  /** 만들기를 꺼 둔 때라 일시 · 장소 · 신청 방식만 바꾼다. 나머지는 글로만 보이거나 숨기고, 있던 값을 그대로 보낸다 */
+  limited?: boolean;
   onSubmit: (body: EventBody, hostClubId?: string) => Promise<() => void>;
 }) {
   const [draft, setDraft] = useState<Draft>(() => (event ? draftOf(event) : blank(picked, hostClubId)));
@@ -175,7 +178,7 @@ export function EventForm({
     const length = Date.parse(draft.endsAt) - Date.parse(draft.startsAt);
     set('startsAt', startsAt);
     // 첫 수업을 옮기면 그 요일로. 요일이 여럿이면 더하기만 한다
-    if (draft.weekly) {
+    if (draft.weekly && !limited) {
       const day = weekdayOf(seoulDate(startsAt));
       const { days } = draft.weekly;
       set('weekly', { ...draft.weekly, days: days.length > 1 ? [...new Set([...days, day])] : [day] });
@@ -234,17 +237,34 @@ export function EventForm({
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         {step === 1 ? (
           <>
-            <PhotoField photos={posters} name="포스터" note="첫 장이 대표 포스터예요" />
-            <ErrorText>{errors.posterIds}</ErrorText>
-            {posters.items.length ? null : <Note>포스터 없이도 올릴 수 있어요. 나중에 수정에서 추가할 수 있어요.</Note>}
-            <Field onFocus={scroll.onFocus} label={lesson ? '클래스명' : '행사명'} value={draft.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={100} />
+            {limited ? (
+              <Note>지금은 일시, 장소, 신청 방식만 바꿀 수 있어요. 다른 내용을 바꿔야 하면 SCENE에 문의해 주세요.</Note>
+            ) : (
+              <>
+                <PhotoField photos={posters} name="포스터" note="첫 장이 대표 포스터예요" />
+                <ErrorText>{errors.posterIds}</ErrorText>
+                {posters.items.length ? null : <Note>포스터 없이도 올릴 수 있어요. 나중에 수정에서 추가할 수 있어요.</Note>}
+                <Field onFocus={scroll.onFocus} label={lesson ? '클래스명' : '행사명'} value={draft.title} onChangeText={(v) => set('title', v)} error={errors.title} maxLength={100} />
+              </>
+            )}
             <View>
-              <PickRow label={lesson ? '구분' : '형태'} multiple options={kinds.map((value) => ({ value, label: EVENT_KINDS[value] }))} selected={draft.kinds} onPick={(k) => set('kinds', toggled(draft.kinds, k))} error={errors.kinds} />
-              <PickRow label="장르" placeholder="선택" multiple options={EVENT_GENRE_OPTIONS} selected={draft.genres} onPick={(g) => set('genres', toggled(draft.genres, g))} error={errors.genres} />
+              {limited ? (
+                <>
+                  <InfoRow label={lesson ? '클래스명' : '행사명'} value={draft.title} />
+                  <InfoRow label={lesson ? '구분' : '형태'} value={draft.kinds.map((k) => EVENT_KINDS[k]).join(', ')} />
+                  {draft.weekly ? <InfoRow label="매주" value={WEEKDAYS.filter((d) => draft.weekly!.days.includes(d.value)).map((d) => d.label).join(', ')} /> : null}
+                  <ErrorText>{errors.weekly}</ErrorText>
+                </>
+              ) : (
+                <>
+                  <PickRow label={lesson ? '구분' : '형태'} multiple options={kinds.map((value) => ({ value, label: EVENT_KINDS[value] }))} selected={draft.kinds} onPick={(k) => set('kinds', toggled(draft.kinds, k))} error={errors.kinds} />
+                  <PickRow label="장르" placeholder="선택" multiple options={EVENT_GENRE_OPTIONS} selected={draft.genres} onPick={(g) => set('genres', toggled(draft.genres, g))} error={errors.genres} />
+                </>
+              )}
               {draft.source ? <PickRow label="아는 시각" options={TIMES} selected={[draft.source.timeKnown]} onPick={(timeKnown) => set('source', { ...draft.source!, timeKnown })} /> : null}
               <DateTimeField label={draft.weekly ? '첫 수업' : '시작'} value={draft.startsAt} onChange={setStart} error={errors.startsAt} />
               {draft.source && draft.source.timeKnown !== 'FULL' ? null : <DateTimeField label="끝" value={draft.endsAt} onChange={(v) => set('endsAt', v)} error={errors.endsAt} minDate={seoulDate(draft.startsAt)} />}
-              {lesson || draft.weekly ? (
+              {!limited && (lesson || draft.weekly) ? (
                 <>
                   <SwitchRow label="매주 하는 수업이에요" value={!!draft.weekly} onChange={(on) => set('weekly', on ? { days: [weekdayOf(seoulDate(draft.startsAt))] } : undefined)} />
                   {draft.weekly ? (
@@ -281,7 +301,7 @@ export function EventForm({
                   onPick={(id) => set('hostClubId', id || undefined)}
                 />
               ) : null}
-              <PickRow label={lesson ? '수강료' : '참가비'} options={FEES} selected={draft.paid === undefined ? [] : [draft.paid ? 'PAID' : 'FREE']} onPick={(v) => set('paid', v === 'PAID')} error={errors.paid} />
+              {limited ? <InfoRow label={lesson ? '수강료' : '참가비'} value={draft.paid ? '유료' : '무료'} /> : <PickRow label={lesson ? '수강료' : '참가비'} options={FEES} selected={draft.paid === undefined ? [] : [draft.paid ? 'PAID' : 'FREE']} onPick={(v) => set('paid', v === 'PAID')} error={errors.paid} />}
               <PickRow label="신청 방식" options={METHODS} selected={draft.applyMethod ? [draft.applyMethod] : []} onPick={(m) => set('applyMethod', m)} error={errors.applyMethod} />
               {draft.applyMethod && draft.applyMethod !== 'ONSITE' ? <SwitchRow label="현장에서도 신청할 수 있어요" value={draft.onsiteAlso} onChange={(v) => set('onsiteAlso', v)} /> : null}
             </View>
@@ -295,11 +315,15 @@ export function EventForm({
                 </View>
               </>
             ) : null}
-            <Field onFocus={scroll.onFocus} label="설명 (선택)" placeholder={lesson ? '수업 소개를 적어주세요' : '행사 소개를 적어주세요'} value={draft.description} onChangeText={(v) => set('description', v)} error={errors.description} maxLength={5000} multiline />
-            <Field onFocus={scroll.onFocus} label={lesson ? '강사 (선택)' : '라인업 (선택)'} placeholder={lesson ? '강사: 이름 (소속)' : 'JUDGE: 이름 (소속), 이름\nDJ: 이름'} value={draft.lineup} onChangeText={(v) => set('lineup', v)} error={errors.lineup} maxLength={3000} multiline />
-            <Field onFocus={scroll.onFocus} label="참가 자격 (선택)" value={draft.eligibility} onChangeText={(v) => set('eligibility', v)} error={errors.eligibility} maxLength={3000} multiline />
-            <Field onFocus={scroll.onFocus} label="안내 (선택)" placeholder="현장 가격, 환불, 준비물" value={draft.notes} onChangeText={(v) => set('notes', v)} error={errors.notes} maxLength={3000} multiline />
-            <Field onFocus={scroll.onFocus} label="인스타그램 링크 (선택)" placeholder="https://" value={draft.instagramUrl} onChangeText={(v) => set('instagramUrl', v)} error={errors.instagramUrl} maxLength={300} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+            {limited ? null : (
+              <>
+                <Field onFocus={scroll.onFocus} label="설명 (선택)" placeholder={lesson ? '수업 소개를 적어주세요' : '행사 소개를 적어주세요'} value={draft.description} onChangeText={(v) => set('description', v)} error={errors.description} maxLength={5000} multiline />
+                <Field onFocus={scroll.onFocus} label={lesson ? '강사 (선택)' : '라인업 (선택)'} placeholder={lesson ? '강사: 이름 (소속)' : 'JUDGE: 이름 (소속), 이름\nDJ: 이름'} value={draft.lineup} onChangeText={(v) => set('lineup', v)} error={errors.lineup} maxLength={3000} multiline />
+                <Field onFocus={scroll.onFocus} label="참가 자격 (선택)" value={draft.eligibility} onChangeText={(v) => set('eligibility', v)} error={errors.eligibility} maxLength={3000} multiline />
+                <Field onFocus={scroll.onFocus} label="안내 (선택)" placeholder="현장 가격, 환불, 준비물" value={draft.notes} onChangeText={(v) => set('notes', v)} error={errors.notes} maxLength={3000} multiline />
+                <Field onFocus={scroll.onFocus} label="인스타그램 링크 (선택)" placeholder="https://" value={draft.instagramUrl} onChangeText={(v) => set('instagramUrl', v)} error={errors.instagramUrl} maxLength={300} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+              </>
+            )}
             <Note>{note}</Note>
           </>
         )}

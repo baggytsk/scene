@@ -24,7 +24,8 @@ export function ManagedList({
   when: When;
   onWhen: (when: When) => void;
   query: { data?: { items: ManagedEvent[] }; isPending: boolean; isRefetching: boolean; error: unknown; refetch: () => unknown };
-  onRegister: () => void;
+  /** 없으면 등록 버튼을 그리지 않는다 (만들기를 꺼 둔 때) */
+  onRegister?: () => void;
   /** 목록 뒤에 이어지는 것 (동아리 명의 묶음) */
   more?: ReactElement;
 }) {
@@ -43,9 +44,13 @@ export function ManagedList({
           contentContainerStyle={{ paddingBottom: FAB_SPACE }}
           ListEmptyComponent={
             more ? undefined : when === 'UPCOMING' ? (
-              <Empty title="아직 연 행사가 없어요" action={<Button label="행사 등록하기" onPress={onRegister} />}>
-                배틀, 공연, 잼을 등록하면 검수 후 공개돼요.
-              </Empty>
+              onRegister ? (
+                <Empty title="아직 연 행사가 없어요" action={<Button label="행사 등록하기" onPress={onRegister} />}>
+                  배틀, 공연, 잼을 등록하면 검수 후 공개돼요.
+                </Empty>
+              ) : (
+                <Empty title="다가오는 행사가 없어요" />
+              )
             ) : (
               <Empty title="지난 행사가 없어요" />
             )
@@ -55,7 +60,7 @@ export function ManagedList({
           onRefresh={() => void query.refetch()}
         />
       )}
-      {query.data?.items.length || more ? <FloatingButton label="행사 등록" onPress={onRegister} /> : null}
+      {onRegister && (query.data?.items.length || more) ? <FloatingButton label="행사 등록" onPress={onRegister} /> : null}
     </>
   );
 }

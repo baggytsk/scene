@@ -44,6 +44,7 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |
 | `SCENE_SHARE_APP_STORE_URL` · `SCENE_SHARE_PLAY_STORE_URL` | 아니오 | 비면 설치 안내 숨김 |
 | `SCENE_APP_IOS_MIN_BUILD` · `_LATEST_BUILD` · `_UPDATE_URL`, `SCENE_APP_ANDROID_…` 셋 | 아니오 | 강제 업데이트. 비면 막지 않는다 (아래 '강제 업데이트') |
+| `SCENE_EVENT_CREATION` | 아니오 | `on`이면 회원이 행사를 올릴 수 있다. 비거나 다른 값이면 꺼짐 (아래 '행사 만들기 켜고 끄기') |
 
 행사 시트 연결은 서버가 뜰 때 기록에 `행사 시트 연결: 켜짐` 또는 `꺼짐 (빠진 설정: …)` 한 줄로 남는다. 구글 키는 만료가 없다.
 
@@ -171,6 +172,20 @@ GROUP BY c.id HAVING count(b.id) <> 3 OR min(b.id) = c.default_join_role_id;
 - `base_roles`가 3보다 적음: 처음 셋 가운데 하나를 지운 동아리라 표시가 붙지 않는다. 운영진 역할이 남아 있으면 배포 뒤 그 줄에 `UPDATE club_roles SET staff = true WHERE id = 역할번호;`(역할번호는 `SELECT id, name FROM club_roles WHERE club_id = 동아리번호 ORDER BY id;`로 찾는다). 운영진을 지웠으면 그대로 두고 소유자와 매니저로 운영한다
 - `base_roles`가 3보다 많음: 만든 기록이 없는 역할이 더 있다. 화면으로는 생기지 않으므로 까닭을 찾은 뒤, 어느 줄이 운영진인지 보고 위와 같이 표시한다
 - 지운 동아리는 나오지 않는다. 지운 동아리를 DB에서 되살리는 일이 있으면 그 동아리의 가입 기본 역할을 먼저 확인한다
+
+## 행사 만들기 켜고 끄기
+
+처음 값은 꺼짐이다. 꺼 두면 회원도 서비스 관리자도 행사와 클래스를 새로 올리지 못하고, 이미 공개된 행사는 일시 · 장소 · 신청 방식과 신청 양식의 정원 · 마감만 바꾼다. 시트 반영과 일괄 등록은 그대로 된다.
+
+**스토어 심사를 받은 뒤에는 서버 설정만으로 켜지 않는다.** 등록 화면이 보이는 앱 업데이트를 심사에 내고, 통과한 뒤 함께 켠다.
+
+1. `prod.env`에 `SCENE_EVENT_CREATION=on`을 넣는다
+2. `deploy/deploy.sh --env` (서버가 다시 시작한다) → 서버 기록에 `행사 만들기: 켜짐`
+3. `curl https://api.thescene.co.kr/app/features`가 `true`인지 보고, 앱을 새로 켜서 행사를 하나 만들어 본다
+
+끌 때는 그 줄을 지우고 `deploy/deploy.sh --env`. 켜 둔 앱에는 등록 버튼이 남아 있을 수 있지만 서버가 막는다. 값이 이상하면 서버는 꺼짐으로 뜨고 `행사 만들기 설정이 이상해` 한 줄을 남긴다.
+
+**이 설정이 없는 서버로 되돌리면 행사 만들기가 다시 열린다.** 되돌린 동안 올라온 행사는 승인하지 않는다.
 
 ## 강제 업데이트
 

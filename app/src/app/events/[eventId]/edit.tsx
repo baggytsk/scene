@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useEvent, useUpdateEvent, type EventDetail } from '../../../event/api';
+import { useEventCreation } from '../../../event/creation';
 import { isClass } from '../../../event/codes';
 import { EventForm } from '../../../event/EventForm';
 import { Empty, Header, Loading, Screen, goBackOr, notify } from '../../../ui/kit';
@@ -10,7 +11,8 @@ import { Empty, Header, Loading, Screen, goBackOr, notify } from '../../../ui/ki
 export default function EditEvent() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const event = useEvent(eventId);
-  if (event.isPending) return <Loading />;
+  const creation = useEventCreation();
+  if (event.isPending || creation.isPending) return <Loading />;
   if (!event.data?.manage?.manageable) {
     return (
       <Screen>
@@ -19,10 +21,20 @@ export default function EditEvent() {
       </Screen>
     );
   }
-  return <Edit event={event.data} />;
+  const limited = creation.off && !event.data.source;
+  if (limited && event.data.status !== 'PUBLISHED') {
+    return (
+      <Screen>
+        <Header title="행사 수정" />
+        <Empty title="지금은 이 행사를 고칠 수 없어요" />
+      </Screen>
+    );
+  }
+  return <Edit event={event.data} limited={limited} />;
 }
 
-function Edit({ event }: { event: EventDetail }) {
+/** limited: 만들기를 꺼 둔 때라 일시 · 장소 · 신청 방식만 바꿀 수 있다 (서버가 막는다) */
+function Edit({ event, limited }: { event: EventDetail; limited: boolean }) {
   // 열 때의 판을 붙잡아 둔다. 뒤에서 상세가 새로 읽혀 판이 올라가면 남의 수정을 모르고 덮어쓴다
   const [opened] = useState(event);
   const [version, setVersion] = useState(event.manage!.version);
@@ -34,7 +46,8 @@ function Edit({ event }: { event: EventDetail }) {
       heading={isClass(opened.kinds) ? '클래스 수정' : '행사 수정'}
       event={opened}
       submitLabel="저장"
-      note={opened.source ? '저장하면 바로 바뀌고 오늘 확인한 것으로 적혀요. 다음 일괄 등록 때 시트 내용으로 돌아가니 시트도 함께 고쳐 주세요.' : review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
+      limited={limited}
+      note={opened.source ? '저장하면 바로 바뀌고 오늘 확인한 것으로 적혀요. 다음 일괄 등록 때 시트 내용으로 돌아가니 시트도 함께 고쳐 주세요.' : limited ? '저장하면 다시 검수하고, 그동안 지금 내용이 그대로 보여요.' : review ? '일시, 장소, 신청 방식을 바꾸면 다시 검수하고, 그동안 지금 내용이 그대로 보여요. 나머지는 바로 바뀌어요.' : '저장하면 다시 검수를 받아요.'}
       onSubmit={async (body) => {
         try {
           const saved = await update.mutateAsync({ version, event: body });

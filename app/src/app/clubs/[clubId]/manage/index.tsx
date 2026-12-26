@@ -4,6 +4,7 @@ import { messageOf } from '../../../../api/errors';
 import { canManage, useApplicants } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
 import { useManaged } from '../../../../club/manage';
+import { useManagedRows } from '../../../../event/creation';
 import { useItems, useLoans } from '../../../../item/api';
 import { usePendingReservations, useReturns } from '../../../../reservation/api';
 import { Finished } from '../../../../ui/blocks';
@@ -21,6 +22,7 @@ export default function Manage() {
   const items = useItems(clubId, approver).data?.items.length ?? 0;
   // 승인할 것 + 늦은 것. 잘 쓰고 있는 대여는 할 일이 아니다
   const loans = (useLoans(clubId, approver && items > 0).data?.items ?? []).filter((l) => l.state !== 'OUT').length;
+  const events = useManagedRows(perms.has('CLUB_MANAGE'));
   const go = (path: string) => () => router.push(`/clubs/${clubId}/manage/${path}`);
 
   if (club.isPending) return <Loading />;
@@ -64,7 +66,7 @@ export default function Manage() {
                 <>
                   <InfoRow label="게시판 카테고리" onPress={go('categories')} />
                   <InfoRow label="동아리 정보" onPress={go('profile')} />
-                  <InfoRow label="동아리 행사" onPress={go('events')} />
+                  {events.ofClub(clubId) ? <InfoRow label="동아리 행사" onPress={go('events')} /> : null}
                 </>
               ) : null}
             </View>

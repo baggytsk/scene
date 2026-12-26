@@ -32,14 +32,16 @@ public class EventReviewService {
     private final EventStore store;
     private final NotificationWriter notifications;
     private final EventApplicationStore applications;
+    private final EventCreation creation;
     private final Clock clock;
 
     EventReviewService(JdbcClient jdbc, EventStore store, NotificationWriter notifications,
-            EventApplicationStore applications, Clock clock) {
+            EventApplicationStore applications, EventCreation creation, Clock clock) {
         this.applications = applications;
         this.jdbc = jdbc;
         this.store = store;
         this.notifications = notifications;
+        this.creation = creation;
         this.clock = clock;
     }
 
@@ -187,6 +189,10 @@ public class EventReviewService {
             throw new SceneException(ErrorCode.REVIEW_STALE);
         }
         boolean approve = rejectReason == null;
+        if (approve && revision.kind() == RevisionKind.NEW) {
+            // 꺼 두기 전에 쌓인 것도 새로 공개하지 않는다. 반려는 된다
+            creation.require();
+        }
         if (approve && event.over(now)) {
             throw new SceneException(ErrorCode.EVENT_ENDED);
         }
