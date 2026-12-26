@@ -95,9 +95,11 @@ public enum ErrorCode {
     RESERVATION_IN_PAST(HttpStatus.BAD_REQUEST, "지난 시간은 예약할 수 없습니다."),
     RESERVATION_TOO_LONG(HttpStatus.BAD_REQUEST, "한 번에 예약할 수 있는 시간을 넘었습니다."),
     OUTSIDE_BOOKING_WINDOW(HttpStatus.BAD_REQUEST, "아직 예약할 수 없는 날짜입니다."),
+    RESERVATION_OUTSIDE_HOURS(HttpStatus.BAD_REQUEST, "이 공간을 예약할 수 있는 시간이 아닙니다. 예약 가능 시간을 확인해 주세요."),
     RESERVATION_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "주의사항 동의가 필요한 공간입니다. 앱을 업데이트한 뒤 다시 예약해 주세요."),
     RESERVATION_NOTICE_CHANGED(HttpStatus.CONFLICT, "주의사항이 바뀌었습니다. 다시 확인하고 동의해 주세요."),
     BLOCK_OVERLAPS(HttpStatus.CONFLICT, "차단할 시간에 확정된 예약이 있습니다. 목록을 확인하고 다시 보내면 그 예약을 취소하고 차단합니다."),
+    MAINTENANCE_OVERLAPS_BLOCK(HttpStatus.CONFLICT, "이 기간에 차단한 시간이 있습니다. 먼저 풀어 주세요."),
     RECURRENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "정기 예약을 찾을 수 없습니다."),
     RECURRENCE_OVERLAPS(HttpStatus.CONFLICT, "이미 확정된 예약과 겹치는 회차가 있습니다. 목록을 확인하고 다시 보내면 그 회차를 건너뜁니다."),
 

@@ -38,9 +38,13 @@ class ReservationController {
     private final ResourceService resources;
     private final ReservationService reservations;
     private final ReservationReturnService returns;
+    private final ReservationBrowseService browse;
+    private final MaintenanceService maintenance;
 
     ReservationController(ResourceService resources, ReservationService reservations,
-            ReservationReturnService returns) {
+            ReservationReturnService returns, ReservationBrowseService browse, MaintenanceService maintenance) {
+        this.browse = browse;
+        this.maintenance = maintenance;
         this.resources = resources;
         this.reservations = reservations;
         this.returns = returns;
@@ -102,9 +106,19 @@ class ReservationController {
         return reservations.approve(clubId, user.userId(), reservationId);
     }
 
+    /** 공간 · 물품. 본문 없이도 된다 */
     @PostMapping("/clubs/{clubId}/reservations/{reservationId}/reject")
-    ReservationView rejectReservation(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId) {
-        return reservations.reject(clubId, user.userId(), reservationId);
+    ReservationView rejectReservation(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId,
+            @Valid @RequestBody(required = false) @Nullable ReservationRejectRequest body) {
+        return reservations.reject(clubId, user.userId(), reservationId, body == null ? null : body.reason(),
+                body != null && Boolean.TRUE.equals(body.shareReason()));
+    }
+
+    /** 예약 승인 권한자가 잘못 적은 거절 사유를 지운다 */
+    @DeleteMapping("/clubs/{clubId}/reservations/{reservationId}/reject-reason")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteRejectReason(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID reservationId) {
+        reservations.deleteRejectReason(clubId, user.userId(), reservationId);
     }
 
     @PostMapping("/clubs/{clubId}/reservations/{reservationId}/cancel")
@@ -140,6 +154,39 @@ class ReservationController {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
         return reservations.pendingReservations(clubId, user.userId());
+    }
+
+    /** 이 동아리의 내 예약: 다가오는 · 지난 · 거절, 취소. 뒤의 둘은 90일, 최대 100개 */
+    @GetMapping("/clubs/{clubId}/reservations/mine")
+    ReservationBrowse.ReservationRecords myClubReservations(SceneAuthentication user, @PathVariable UUID clubId,
+            @RequestParam ReservationBrowse.MineType type) {
+        return browse.mine(clubId, user.userId(), type);
+    }
+
+    /** 예약 승인 권한자: 최근 7일에 승인 · 거절한 것 20개 */
+    @GetMapping("/clubs/{clubId}/reservations/recent-decisions")
+    ReservationBrowse.ReservationRecords recentDecisions(SceneAuthentication user, @PathVariable UUID clubId) {
+        return browse.recentDecisions(clubId, user.userId());
+    }
+
+    /** 동아리의 오늘(서울) 확정 예약 전부 (부원) */
+    @GetMapping("/clubs/{clubId}/reservations/today")
+    ReservationBrowse.TodayReservations todayReservations(@PathVariable UUID clubId) {
+        return browse.today(clubId);
+    }
+
+    /** {@code startsAt}부터 {@code hours}시간이 찼을 때 권하는 다른 시간 · 공간 */
+    @GetMapping("/clubs/{clubId}/free-slots")
+    ReservationBrowse.FreeSlots freeSlots(SceneAuthentication user, @PathVariable UUID clubId,
+            @RequestParam UUID resourceId, @RequestParam Instant startsAt,
+            @RequestParam @Min(1) @Max(24) int hours) {
+        return browse.freeSlots(clubId, user.userId(), resourceId, startsAt, hours);
+    }
+
+    /** 최근 90일에 나와 함께 쓴 부원 */
+    @GetMapping("/clubs/{clubId}/members/recent-partners")
+    ReservationBrowse.RecentPartners recentPartners(SceneAuthentication user, @PathVariable UUID clubId) {
+        return browse.recentPartners(clubId, user.userId());
     }
 
     /** 내 다가오는 일정 */
@@ -187,9 +234,31 @@ class ReservationController {
         reservations.unblock(clubId, user.userId(), resourceId, reservationId);
     }
 
+    /** 끝나지 않은 차단 (예약 승인 권한자) */
+    @GetMapping("/clubs/{clubId}/resources/{resourceId}/blocks")
+    ReservationList listBlocks(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID resourceId) {
+        return maintenance.blocks(clubId, user.userId(), resourceId);
+    }
+
+    /** 점검 켜기 · 고치기. 겹치는 예약이 있으면 차단과 같은 409 뒤 확인한 목록을 다시 보낸다 */
+    @PutMapping("/clubs/{clubId}/resources/{resourceId}/maintenance")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void putMaintenance(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID resourceId,
+            @Valid @RequestBody MaintenanceRequest body) {
+        maintenance.put(clubId, user.userId(), resourceId, body.reason(), body.endsOn(),
+                body.cancelReservationIds() == null ? Set.of() : body.cancelReservationIds());
+    }
+
+    @DeleteMapping("/clubs/{clubId}/resources/{resourceId}/maintenance")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endMaintenance(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID resourceId) {
+        maintenance.end(clubId, user.userId(), resourceId);
+    }
+
     /**
      * 이름은 NFC · 앞뒤 공백 정리 뒤 1~30자, 제어 문자 없음. 최대 시간을 비우면 제한 없음.
-     * {@code noticeConsentRequired}를 안 보내면(이전 앱) 고칠 때 지금 값을 지킨다. 주의사항이 비면 꺼진다
+     * {@code noticeConsentRequired}를 안 보내면(이전 앱) 고칠 때 지금 값을 지킨다. 주의사항이 비면 꺼진다.
+     * {@code openHours}도 안 보내면 지금 값이고, 제한을 없애려면 0과 24를 보낸다
      */
     record ResourceRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") @CleanText String name,
             @Nullable @Size(max = 500) @CleanText String notice,
@@ -198,7 +267,8 @@ class ReservationController {
             @NotNull @Min(1) @Max(90) Integer bookingWindowDays,
             @Nullable @Min(1) @Max(24) Integer maxHours,
             boolean returnRecordEnabled,
-            @Nullable Boolean noticeConsentRequired) {
+            @Nullable Boolean noticeConsentRequired,
+            @Nullable @Valid OpenHoursRequest openHours) {
 
         ResourceRequest {
             name = ProfileText.clean(name);
@@ -207,7 +277,30 @@ class ReservationController {
 
         ResourceService.Input input() {
             return new ResourceService.Input(name, notice, capacity, approvalMode, bookingWindowDays, maxHours,
-                    returnRecordEnabled, noticeConsentRequired);
+                    returnRecordEnabled, noticeConsentRequired, openHours == null ? null
+                            : new ResourceService.OpenHours(openHours.openHour(), openHours.closeHour()));
+        }
+    }
+
+    /** 서울 시각. {@code closeHour}가 더 이르면 다음 날까지 (18 ~ 2). 같으면 안 된다 */
+    record OpenHoursRequest(@NotNull @Min(0) @Max(23) Integer openHour, @NotNull @Min(1) @Max(24) Integer closeHour) {
+    }
+
+    /** {@code shareReason}이 참일 때만 신청자에게 보인다. 빠지면 예약 승인 권한자만 본다 */
+    record ReservationRejectRequest(@Nullable @Size(max = 200) @CleanText String reason,
+            @Nullable Boolean shareReason) {
+
+        ReservationRejectRequest {
+            reason = ProfileText.clean(reason);
+        }
+    }
+
+    /** {@code reason}은 부원 모두에게 보인다. {@code endsOn}(서울 날짜)의 24시까지 */
+    record MaintenanceRequest(@NotNull @Size(min = 1, max = 50) @CleanText String reason, @NotNull LocalDate endsOn,
+            @Nullable @Size(max = 200) Set<UUID> cancelReservationIds) {
+
+        MaintenanceRequest {
+            reason = ProfileText.clean(reason);
         }
     }
 

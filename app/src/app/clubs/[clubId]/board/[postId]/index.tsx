@@ -156,7 +156,7 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
   const { pin, remove } = usePostActions(clubId, p.postId);
   const doRemove = async () => {
     const note = mine ? '댓글도 함께 사라지고 되돌릴 수 없어요.' : '댓글도 함께 사라지고 되돌릴 수 없어요. 글쓴이에게 지웠다고 알려요.';
-    if (!(await confirm('글을 삭제할까요?', note, '삭제하기'))) return;
+    if (!(await confirm('글을 삭제할까요?', note, '삭제하기', 'danger'))) return;
     remove.mutate(undefined, {
       onError: fail,
       onSuccess: () => {

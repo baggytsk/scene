@@ -42,6 +42,7 @@ export default function EditRecurrence() {
                 endHour: input.endHour,
                 endsOn: input.endsOn,
                 ownerId: input.ownerId ?? current.owner.userId,
+                participantIds: input.participantIds,
                 skipDates: input.skipDates,
               });
               router.back();

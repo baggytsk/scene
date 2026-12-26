@@ -1341,6 +1341,36 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/clubs/{clubId}/board-seen" : {
+      "put" : {
+        "operationId" : "boardSeen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardSeenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      }
+    },
     "/clubs/{clubId}/events" : {
       "get" : {
         "operationId" : "clubEvents",
@@ -1375,6 +1405,59 @@
           }
         },
         "tags" : [ "event-controller" ]
+      }
+    },
+    "/clubs/{clubId}/free-slots" : {
+      "get" : {
+        "operationId" : "freeSlots",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "startsAt",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "hours",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FreeSlots"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
       }
     },
     "/clubs/{clubId}/history/members" : {
@@ -2011,6 +2094,33 @@
         "tags" : [ "membership-controller" ]
       }
     },
+    "/clubs/{clubId}/members/recent-partners" : {
+      "get" : {
+        "operationId" : "recentPartners",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecentPartners"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
     "/clubs/{clubId}/members/roles" : {
       "put" : {
         "operationId" : "assign",
@@ -2150,6 +2260,42 @@
           }
         },
         "tags" : [ "club-role-controller" ]
+      }
+    },
+    "/clubs/{clubId}/my-comments" : {
+      "get" : {
+        "operationId" : "myComments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyComments"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "board-controller" ]
       }
     },
     "/clubs/{clubId}/name" : {
@@ -2386,6 +2532,15 @@
           "schema" : {
             "type" : "boolean",
             "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
           }
         }, {
           "in" : "query",
@@ -3110,6 +3265,95 @@
         "tags" : [ "reservation-controller" ]
       }
     },
+    "/clubs/{clubId}/reservations/mine" : {
+      "get" : {
+        "operationId" : "myClubReservations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "UPCOMING", "PAST", "ENDED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservationRecords"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/reservations/recent-decisions" : {
+      "get" : {
+        "operationId" : "recentDecisions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservationRecords"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/reservations/today" : {
+      "get" : {
+        "operationId" : "todayReservations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TodayReservations"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
     "/clubs/{clubId}/reservations/{reservationId}" : {
       "get" : {
         "operationId" : "reservation",
@@ -3308,6 +3552,15 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReservationRejectRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -3318,6 +3571,34 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/reservations/{reservationId}/reject-reason" : {
+      "delete" : {
+        "operationId" : "deleteRejectReason",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "reservationId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "reservation-controller" ]
@@ -3537,6 +3818,39 @@
       }
     },
     "/clubs/{clubId}/resources/{resourceId}/blocks" : {
+      "get" : {
+        "operationId" : "listBlocks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReservationList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      },
       "post" : {
         "operationId" : "blockTime",
         "parameters" : [ {
@@ -3609,6 +3923,70 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/resources/{resourceId}/maintenance" : {
+      "delete" : {
+        "operationId" : "endMaintenance",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      },
+      "put" : {
+        "operationId" : "putMaintenance",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -4796,6 +5174,24 @@
         "tags" : [ "block-controller" ]
       }
     },
+    "/me/club-activity" : {
+      "get" : {
+        "operationId" : "myClubActivity",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClubActivities"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-activity-controller" ]
+      }
+    },
     "/me/clubs" : {
       "get" : {
         "operationId" : "myClubs",
@@ -4945,6 +5341,14 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "WRITTEN", "LIKED", "COMMENTED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "clubId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }, {
           "in" : "query",
@@ -5723,6 +6127,16 @@
         },
         "required" : [ "items" ]
       },
+      "BoardSeenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "postId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "postId" ]
+      },
       "CategoryNameRequest" : {
         "type" : "object",
         "properties" : {
@@ -5753,6 +6167,43 @@
           }
         },
         "required" : [ "after", "before" ]
+      },
+      "ClubActivities" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClubActivity"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ClubActivity" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "comments" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "posts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "upcomingReservations" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clubId", "comments", "name", "posts", "upcomingReservations" ]
       },
       "ClubNameRequest" : {
         "type" : "object",
@@ -6969,6 +7420,39 @@
         },
         "required" : [ "collectAffiliation", "collectContact", "questions", "tickets", "version" ]
       },
+      "FreeSlot" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resourceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceName" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endsAt", "resourceId", "resourceName", "startsAt" ]
+      },
+      "FreeSlots" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FreeSlot"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
       "Handling" : {
         "type" : "object",
         "properties" : {
@@ -7279,6 +7763,9 @@
             "type" : "string",
             "maxLength" : 500,
             "minLength" : 0
+          },
+          "places" : {
+            "$ref" : "#/components/schemas/PlacesRequest"
           }
         },
         "required" : [ "approvalMode", "name" ]
@@ -7337,6 +7824,9 @@
           "mine" : {
             "type" : "boolean"
           },
+          "rejectReason" : {
+            "type" : "string"
+          },
           "reservationId" : {
             "type" : "string",
             "format" : "uuid"
@@ -7378,6 +7868,12 @@
             "type" : "string"
           },
           "notice" : {
+            "type" : "string"
+          },
+          "pickupPlace" : {
+            "type" : "string"
+          },
+          "storagePlace" : {
             "type" : "string"
           }
         },
@@ -7539,6 +8035,68 @@
           }
         },
         "required" : [ "defaultJoinRoleId", "joinPolicy" ]
+      },
+      "LastReserved" : {
+        "type" : "object",
+        "properties" : {
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clubName" : {
+            "type" : "string"
+          },
+          "resourceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "clubId", "clubName", "resourceId", "resourceName" ]
+      },
+      "Maintenance" : {
+        "type" : "object",
+        "properties" : {
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endsOn", "reason", "startsAt" ]
+      },
+      "MaintenanceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "cancelReservationIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "endsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "endsOn", "reason" ]
       },
       "Manage" : {
         "type" : "object",
@@ -7909,6 +8467,10 @@
           "name" : {
             "type" : "string"
           },
+          "newPostCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "owner" : {
             "type" : "boolean"
           },
@@ -7931,6 +8493,45 @@
           }
         },
         "required" : [ "clubId", "name", "owner", "smallGroup", "status", "type" ]
+      },
+      "MyComment" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "commentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "postId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "postTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "body", "commentId", "createdAt", "postId", "postTitle" ]
+      },
+      "MyComments" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyComment"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
       },
       "MyEvent" : {
         "type" : "object",
@@ -8173,6 +8774,16 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "participantIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 20,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
           "resourceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -8333,6 +8944,24 @@
         },
         "required" : [ "upTo" ]
       },
+      "OpenHoursRequest" : {
+        "type" : "object",
+        "properties" : {
+          "closeHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 24,
+            "minimum" : 1
+          },
+          "openHour" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 23,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "closeHour", "openHour" ]
+      },
       "OwnerRecovery" : {
         "type" : "object",
         "properties" : {
@@ -8487,6 +9116,21 @@
           }
         },
         "required" : [ "photoId", "thumbnailUrl", "url" ]
+      },
+      "PlacesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pickup" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "storage" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        }
       },
       "Position" : {
         "type" : "object",
@@ -8946,6 +9590,19 @@
         },
         "required" : [ "realName" ]
       },
+      "RecentPartners" : {
+        "type" : "object",
+        "properties" : {
+          "userIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "userIds" ]
+      },
       "RecoveryCandidate" : {
         "type" : "object",
         "properties" : {
@@ -9004,6 +9661,16 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "participantIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 20,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
           "skipDates" : {
             "type" : "array",
             "items" : {
@@ -9058,6 +9725,12 @@
           "owner" : {
             "$ref" : "#/components/schemas/ReservationOwner"
           },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReservationOwner"
+            }
+          },
           "recurrenceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -9089,7 +9762,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "endHour", "endsOn", "name", "owner", "recurrenceId", "resourceId", "resourceName", "skippedDates", "startHour", "startsOn", "weekday" ]
+        "required" : [ "endHour", "endsOn", "name", "owner", "participants", "recurrenceId", "resourceId", "resourceName", "skippedDates", "startHour", "startsOn", "weekday" ]
       },
       "RefreshRequest" : {
         "type" : "object",
@@ -9310,6 +9983,12 @@
       "ReservationDetail" : {
         "type" : "object",
         "properties" : {
+          "overlaps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReservationView"
+            }
+          },
           "reservation" : {
             "$ref" : "#/components/schemas/ReservationView"
           },
@@ -9323,7 +10002,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "reservation", "resourceName", "returnWritable" ]
+        "required" : [ "overlaps", "reservation", "resourceName", "returnWritable" ]
       },
       "ReservationList" : {
         "type" : "object",
@@ -9349,6 +10028,50 @@
           }
         },
         "required" : [ "userId" ]
+      },
+      "ReservationRecord" : {
+        "type" : "object",
+        "properties" : {
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reservation" : {
+            "$ref" : "#/components/schemas/ReservationView"
+          },
+          "resourceDeleted" : {
+            "type" : "boolean"
+          },
+          "resourceName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "reservation", "resourceDeleted", "resourceName" ]
+      },
+      "ReservationRecords" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReservationRecord"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "ReservationRejectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "shareReason" : {
+            "type" : "boolean"
+          }
+        }
       },
       "ReservationRequest" : {
         "type" : "object",
@@ -9410,6 +10133,9 @@
             "type" : "string",
             "enum" : [ "RESERVATION", "BLOCK" ]
           },
+          "maintenance" : {
+            "type" : "boolean"
+          },
           "memo" : {
             "type" : "string"
           },
@@ -9432,6 +10158,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "rejectReason" : {
+            "type" : "string"
+          },
           "reservationId" : {
             "type" : "string",
             "format" : "uuid"
@@ -9449,7 +10178,7 @@
             "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED", "RETURNED" ]
           }
         },
-        "required" : [ "endsAt", "kind", "mine", "openToShare", "participants", "reservationId", "resourceId", "startsAt", "status" ]
+        "required" : [ "endsAt", "kind", "maintenance", "mine", "openToShare", "participants", "reservationId", "resourceId", "startsAt", "status" ]
       },
       "ResourceList" : {
         "type" : "object",
@@ -9500,6 +10229,9 @@
           "noticeConsentRequired" : {
             "type" : "boolean"
           },
+          "openHours" : {
+            "$ref" : "#/components/schemas/OpenHoursRequest"
+          },
           "returnRecordEnabled" : {
             "type" : "boolean"
           }
@@ -9521,6 +10253,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "closeHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maintenance" : {
+            "$ref" : "#/components/schemas/Maintenance"
+          },
           "maxHours" : {
             "type" : "integer",
             "format" : "int32"
@@ -9537,6 +10276,10 @@
           "noticeHash" : {
             "type" : "string"
           },
+          "openHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "resourceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -9545,7 +10288,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "approvalMode", "bookingWindowDays", "name", "noticeConsentRequired", "resourceId", "returnRecordEnabled" ]
+        "required" : [ "approvalMode", "bookingWindowDays", "closeHour", "name", "noticeConsentRequired", "openHour", "resourceId", "returnRecordEnabled" ]
       },
       "ReturnItem" : {
         "type" : "object",
@@ -10558,6 +11301,49 @@
         },
         "required" : [ "items" ]
       },
+      "TodayReservation" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ownerNickname" : {
+            "type" : "string"
+          },
+          "reservationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "resourceName" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt", "reservationId", "resourceId", "resourceName", "startsAt" ]
+      },
+      "TodayReservations" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TodayReservation"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
       "TokenResponse" : {
         "type" : "object",
         "properties" : {
@@ -10631,6 +11417,9 @@
             "items" : {
               "$ref" : "#/components/schemas/UpcomingReservation"
             }
+          },
+          "lastReserved" : {
+            "$ref" : "#/components/schemas/LastReserved"
           },
           "returnsToWrite" : {
             "type" : "array",

@@ -81,7 +81,7 @@ function CommentRow({ comment, onReply, onLike, onDelete, onReport }: Actions & 
     return <Text style={{ color: color.sub }}>{comment.blocked ? '차단한 회원의 댓글이에요' : '삭제된 댓글이에요'}</Text>;
   }
   const remove = async () => {
-    if (await confirm('댓글을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', '삭제하기')) {
+    if (await confirm('댓글을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', '삭제하기', 'danger')) {
       onDelete(comment);
     }
   };

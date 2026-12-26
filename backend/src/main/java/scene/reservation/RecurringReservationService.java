@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.club.ClubPermission;
 import scene.club.RequiresClubPermission;
 import scene.common.error.ErrorCode;
@@ -40,10 +43,12 @@ public class RecurringReservationService {
     private final ReservationStore store;
     private final JdbcClient jdbc;
     private final NotificationWriter notifications;
+    private final UserBlocks blocks;
     private final Clock clock;
 
     RecurringReservationService(ReservationStore store, JdbcClient jdbc, NotificationWriter notifications,
-            Clock clock) {
+            UserBlocks blocks, Clock clock) {
+        this.blocks = blocks;
         this.store = store;
         this.jdbc = jdbc;
         this.notifications = notifications;
@@ -55,11 +60,12 @@ public class RecurringReservationService {
     }
 
     public record NewRecurrence(UUID resourceId, String name, Schedule schedule, LocalDate startsOn,
-            LocalDate endsOn, @Nullable UUID ownerId, Set<LocalDate> skipDates) {
+            LocalDate endsOn, @Nullable UUID ownerId, Set<LocalDate> skipDates, Set<UUID> participantIds) {
     }
 
+    /** {@code participantIds}가 비면(이 칸을 모르는 이전 앱) 함께 쓰는 부원은 그대로 */
     public record RecurrenceUpdate(String name, Schedule schedule, LocalDate endsOn, UUID ownerId,
-            Set<LocalDate> skipDates) {
+            Set<LocalDate> skipDates, @Nullable Set<UUID> participantIds) {
     }
 
     /** 409 {@code RECURRENCE_OVERLAPS}의 회차 하나 */
@@ -76,7 +82,7 @@ public class RecurringReservationService {
     @RequiresClubPermission(ClubPermission.RESERVATION_APPROVE)
     @Transactional(readOnly = true)
     public RecurringReservationList list(UUID clubId, long userId) {
-        return new RecurringReservationList(jdbc.sql(VIEW_SELECT + """
+        return new RecurringReservationList(withPeople(jdbc.sql(VIEW_SELECT + """
                          WHERE c.public_id = :club AND rr.canceled_at IS NULL AND rr.ends_on >= :today
                            AND s.deleted_at IS NULL
                          ORDER BY lower(s.name COLLATE "C"), s.id, rr.weekday, rr.start_hour, rr.id
@@ -84,7 +90,7 @@ public class RecurringReservationService {
                 .param("club", clubId)
                 .param("today", SceneTime.date(clock.instant()))
                 .query((rs, n) -> view(rs, List.of()))
-                .list());
+                .list()));
     }
 
     @RequiresClubPermission(ClubPermission.RESERVATION_APPROVE)
@@ -95,7 +101,13 @@ public class RecurringReservationService {
         ReservationStore.ClubRow club = store.lockClub(clubId);
         long ownerId = input.ownerId() == null ? userId
                 : store.userIds(Set.of(input.ownerId())).get(input.ownerId());
-        store.lockActiveMembers(club, List.of(userId, ownerId));
+        Set<Long> members = members(input.participantIds());
+        members.remove(ownerId);
+        checkNotBlocked(userId, members);
+        Set<Long> people = new HashSet<>(members);
+        people.add(userId);
+        people.add(ownerId);
+        store.lockActiveMembers(club, people);
         store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.ResourceRow resource = store.lockResource(club, input.resourceId());
 
@@ -132,7 +144,8 @@ public class RecurringReservationService {
                 .param("now", ReservationStore.utc(now))
                 .query(Long.class)
                 .single();
-        insertOccurrences(club, resource.id(), id, ownerId, input.name(), slots, overlaps, userId, now);
+        addMembers(club, id, members);
+        insertOccurrences(club, resource.id(), id, ownerId, members, input.name(), slots, overlaps, userId, now);
         if (ownerId != userId) {
             notify(List.of(ownerId), NotificationType.RECURRING_RESERVATION_ASSIGNED, id, ownerId, userId, now);
         }
@@ -149,12 +162,27 @@ public class RecurringReservationService {
         // 잠그지 않고 읽어 잠글 멤버십 · 공간을 정한다. 나가기(멤버십 → 규칙)와 순서를 맞춘다
         Rule peek = rule(club, recurrenceId, false);
         long newOwner = store.userIds(Set.of(input.ownerId())).get(input.ownerId());
-        lockMemberships(club, new TreeSet<>(List.of(userId, peek.ownerUserId(), newOwner)));
+        Set<Long> before = currentMembers(peek.id());
+        Set<Long> members = input.participantIds() == null ? new HashSet<>(before) : members(input.participantIds());
+        members.remove(newOwner);
+        Set<Long> added = new HashSet<>(members);
+        added.removeAll(before);
+        Set<Long> removed = new HashSet<>(before);
+        removed.removeAll(members);
+        // 이미 있던 사람은 그대로 둔다. 그 뒤에 나를 차단했어도 이번에 넣는 것이 아니다
+        checkNotBlocked(userId, added);
+        Set<Long> people = new TreeSet<>(List.of(userId, peek.ownerUserId(), newOwner));
+        people.addAll(before);
+        people.addAll(added);
+        lockMemberships(club, people);
         store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
-        store.lockActiveMembers(club, Set.of(newOwner));
+        Set<Long> mustBeActive = new HashSet<>(added);
+        mustBeActive.add(newOwner);
+        store.lockActiveMembers(club, mustBeActive);
         ReservationStore.ResourceRow resource = store.lockResource(club, peek.resourcePublicId());
         Rule rule = rule(club, recurrenceId, true);
-        if (rule.canceled() || rule.ownerUserId() != peek.ownerUserId() || rule.endsOn().isBefore(today)) {
+        if (rule.canceled() || rule.ownerUserId() != peek.ownerUserId() || rule.endsOn().isBefore(today)
+                || !currentMembers(rule.id()).equals(before)) {
             throw new SceneException(ErrorCode.RESERVATION_STATE_CHANGED);
         }
 
@@ -190,7 +218,7 @@ public class RecurringReservationService {
 
         boolean ownerChanged = newOwner != rule.ownerUserId();
         boolean changed = reschedule || !input.endsOn().equals(rule.endsOn());
-        if (!changed && !ownerChanged && input.name().equals(rule.name())) {
+        if (!changed && !ownerChanged && added.isEmpty() && removed.isEmpty() && input.name().equals(rule.name())) {
             return view(rule.id(), List.of());
         }
         jdbc.sql("""
@@ -208,10 +236,13 @@ public class RecurringReservationService {
                 .param("now", ReservationStore.utc(now))
                 .param("id", rule.id())
                 .update();
+        removeMembers(rule.id(), removed);
+        addMembers(club, rule.id(), added);
         // 없어지는 회차를 먼저 취소한다 (넣을 때 배타 제약이 검사한다)
         Instant cancelFrom = reschedule ? now : SceneTime.startOf(input.endsOn().plusDays(1));
         cancelOccurrences(rule.id(), cancelFrom, EndReason.RECURRENCE_CHANGED, userId, now);
-        insertOccurrences(club, resource.id(), rule.id(), newOwner, input.name(), slots, overlaps, userId, now);
+        insertOccurrences(club, resource.id(), rule.id(), newOwner, store.activeAmong(club, members), input.name(),
+                slots, overlaps, userId, now);
         // 남은 회차: 이름은 모두, 담당자는 옛 규칙 담당자였던 회차만 (회차 하나만 바꾼 담당자는 그대로)
         jdbc.sql("""
                         UPDATE reservations
@@ -226,6 +257,7 @@ public class RecurringReservationService {
                 .param("now", ReservationStore.utc(now))
                 .param("id", rule.id())
                 .update();
+        applyToRemaining(club, rule.id(), added, removed, now);
 
         if (ownerChanged) {
             notify(List.of(newOwner), NotificationType.RECURRING_RESERVATION_ASSIGNED, rule.id(), newOwner, userId,
@@ -310,15 +342,16 @@ public class RecurringReservationService {
         }
     }
 
-    /** 겹친 날은 빼고 확정 회차를 넣고, 회차마다 겹치는 대기는 거절한다 */
+    /** 겹친 날은 빼고 확정 회차를 넣고(함께 쓰는 부원도), 회차마다 겹치는 대기는 거절한다 */
     private void insertOccurrences(ReservationStore.ClubRow club, long resourceId, long recurrenceId, long ownerId,
-            String name, List<Slot> slots, Map<LocalDate, ?> skipped, long userId, Instant now) {
+            Set<Long> members, String name, List<Slot> slots, Map<LocalDate, ?> skipped, long userId, Instant now) {
         for (Slot slot : slots) {
             if (skipped.containsKey(slot.date())) {
                 continue;
             }
             long id = store.insert(club, resourceId, ReservationKind.RESERVATION, ReservationStatus.CONFIRMED,
                     ownerId, userId, slot.startsAt(), slot.endsAt(), name, recurrenceId, now);
+            store.addParticipants(club, id, members);
             store.notifyOwners(store.rejectOverlappingPending(resourceId, slot.startsAt(), slot.endsAt(), id, userId,
                     now), NotificationType.RESERVATION_REJECTED, userId, now);
         }
@@ -339,6 +372,106 @@ public class RecurringReservationService {
                 .param("from", ReservationStore.utc(from))
                 .param("id", recurrenceId)
                 .update();
+    }
+
+    // ── 함께 쓰는 부원 ──
+
+    private Set<Long> members(Set<UUID> publicIds) {
+        if (publicIds.size() > ReservationService.MAX_PARTICIPANTS) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
+        return new HashSet<>(store.userIds(publicIds).values());
+    }
+
+    /** 나를 차단한 사람은 고르는 목록에 나오지 않는다: 부원이 아닌 것과 같은 답 (예약 한 번과 같은 규칙) */
+    private void checkNotBlocked(long userId, Set<Long> added) {
+        if (!blocks.blockersOf(userId, added).isEmpty()) {
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+    }
+
+    private Set<Long> currentMembers(long recurrenceId) {
+        return new HashSet<>(jdbc.sql("SELECT user_id FROM recurring_reservation_members WHERE recurrence_id = :id")
+                .param("id", recurrenceId)
+                .query(Long.class)
+                .list());
+    }
+
+    private void addMembers(ReservationStore.ClubRow club, long recurrenceId, Set<Long> userIds) {
+        for (long user : userIds) {
+            jdbc.sql("""
+                            INSERT INTO recurring_reservation_members (club_id, recurrence_id, user_id)
+                            VALUES (:club, :id, :user) ON CONFLICT DO NOTHING
+                            """)
+                    .param("club", club.id())
+                    .param("id", recurrenceId)
+                    .param("user", user)
+                    .update();
+        }
+    }
+
+    private void removeMembers(long recurrenceId, Set<Long> userIds) {
+        if (!userIds.isEmpty()) {
+            jdbc.sql("DELETE FROM recurring_reservation_members WHERE recurrence_id = :id AND user_id IN (:users)")
+                    .param("id", recurrenceId)
+                    .param("users", userIds)
+                    .update();
+        }
+    }
+
+    /**
+     * 더하거나 뺀 사람만 시작 전 회차에 반영한다. 통째로 맞추면 한 회차에서 스스로 빠진 사람이 되돌아온다.
+     * 회차의 담당자는 함께 쓰는 사람에 넣지 않는다
+     */
+    private void applyToRemaining(ReservationStore.ClubRow club, long recurrenceId, Set<Long> added,
+            Set<Long> removed, Instant now) {
+        String remaining = "r.recurrence_id = :id AND r.status IN ('PENDING', 'CONFIRMED') AND r.starts_at > :now";
+        if (!added.isEmpty()) {
+            jdbc.sql("""
+                            INSERT INTO reservation_participants (club_id, reservation_id, user_id)
+                            SELECT :club, r.id, m.user_id FROM reservations r
+                            JOIN club_memberships m ON m.club_id = r.club_id AND m.user_id IN (:users)
+                            WHERE r.owner_user_id <> m.user_id AND\s""" + remaining + " ON CONFLICT DO NOTHING")
+                    .param("club", club.id())
+                    .param("users", added)
+                    .param("id", recurrenceId)
+                    .param("now", ReservationStore.utc(now))
+                    .update();
+        }
+        jdbc.sql("DELETE FROM reservation_participants p USING reservations r WHERE p.reservation_id = r.id AND "
+                        + "(p.user_id = r.owner_user_id OR p.user_id = ANY (:users)) AND " + remaining)
+                .param("users", removed.toArray(Long[]::new))
+                .param("id", recurrenceId)
+                .param("now", ReservationStore.utc(now))
+                .update();
+    }
+
+    /** 규칙마다 함께 쓰는 부원, 닉네임 순 */
+    private Map<UUID, List<ReservationView.ReservationOwner>> people(List<UUID> recurrenceIds) {
+        Map<UUID, List<ReservationView.ReservationOwner>> people = new HashMap<>();
+        if (!recurrenceIds.isEmpty()) {
+            jdbc.sql("""
+                            SELECT rr.public_id AS recurrence, u.public_id, COALESCE(m.nickname, u.nickname) AS nickname
+                            FROM recurring_reservation_members rm
+                            JOIN recurring_reservations rr ON rr.id = rm.recurrence_id
+                            JOIN users u ON u.id = rm.user_id
+                            JOIN club_memberships m ON m.club_id = rm.club_id AND m.user_id = rm.user_id
+                            WHERE rr.public_id IN (:ids) ORDER BY nickname, rm.user_id
+                            """)
+                    .param("ids", recurrenceIds)
+                    .query(rs -> {
+                        people.computeIfAbsent(rs.getObject("recurrence", UUID.class), k -> new ArrayList<>())
+                                .add(new ReservationView.ReservationOwner(rs.getObject("public_id", UUID.class),
+                                        rs.getString("nickname")));
+                    });
+        }
+        return people;
+    }
+
+    private List<RecurringReservationView> withPeople(List<RecurringReservationView> views) {
+        Map<UUID, List<ReservationView.ReservationOwner>> people = people(
+                views.stream().map(RecurringReservationView::recurrenceId).toList());
+        return views.stream().map(v -> v.withParticipants(people.getOrDefault(v.recurrenceId(), List.of()))).toList();
     }
 
     // ── 읽기 · 잠금 ──
@@ -400,10 +533,10 @@ public class RecurringReservationService {
             """;
 
     private RecurringReservationView view(long id, List<LocalDate> skipped) {
-        return jdbc.sql(VIEW_SELECT + " WHERE rr.id = :id")
+        return withPeople(jdbc.sql(VIEW_SELECT + " WHERE rr.id = :id")
                 .param("id", id)
                 .query((rs, n) -> view(rs, skipped))
-                .single();
+                .list()).getFirst();
     }
 
     private static RecurringReservationView view(ResultSet rs, List<LocalDate> skipped) throws SQLException {
@@ -413,6 +546,6 @@ public class RecurringReservationService {
                 rs.getObject("starts_on", LocalDate.class), rs.getObject("ends_on", LocalDate.class),
                 new ReservationView.ReservationOwner(rs.getObject("owner_public_id", UUID.class),
                         rs.getString("owner_nickname")),
-                skipped);
+                skipped, List.of());
     }
 }

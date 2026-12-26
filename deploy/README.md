@@ -94,6 +94,10 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 
 되돌린 동안에는 옛 처리방침이 공개된다. 새 서버에서 받은 가입 질문의 답은 승인이나 거절을 해도 지워지지 않고, 탈퇴가 끝난 회원의 포지션과 기수도 남는다(옛 서버가 이 칸을 모른다). 그래서 **다시 올리기 전에 아래를 꼭 한다.** 다시 올리지 않기로 하면 그때 바로 한다.
 
+**예약 거절 사유와 점검이 없는 서버(DB V39까지)로 되돌릴 때**: 그대로 되돌리고 시각을 적어 둔다. 점검은 끝나는 날까지 '차단'으로 남아 예약을 계속 막고, 운영진이 차단 풀기로 끝낸다. 되돌린 동안 예약 가능 시간은 지켜지지 않고, 거절 사유 · 물품 장소 · 새 글 수는 보이지 않는다. 거절 사유는 90일이 지나도 지워지지 않으므로 아래 정리를 한다. 다시 올리면 이어진다.
+
+회원이 거절 사유 하나를 지워 달라고 하면, 운영진이 앱의 예약 화면에서 '거절 사유 지우기'를 누르면 된다. 운영팀이 직접 지울 때는 예약 번호(앱 주소의 마지막 부분)로: `UPDATE reservations SET reject_reason = NULL, reject_reason_shared = false WHERE public_id = '<예약 번호>';`
+
 **다시 올리기 전에 개인정보 정리** (가입 질문이 든 서버를 한 번이라도 올렸다가 그보다 앞선 서버로 되돌렸으면, 어디까지 되돌렸든)
 
 1. 서버를 멈춘다: `sudo docker compose -f /opt/scene/compose.yaml stop app`. 켜 둔 채로 하면 정리한 뒤에 처리된 신청의 답이 또 남는다
@@ -107,6 +111,37 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
    DELETE FROM user_positions p USING users u WHERE u.id = p.user_id AND u.status = 'WITHDRAWN';
    UPDATE club_memberships m SET cohort = NULL FROM users u
        WHERE u.id = m.user_id AND u.status = 'WITHDRAWN' AND m.cohort IS NOT NULL;
+   COMMIT;
+   ```
+   예약 거절 사유가 든 서버(DB V40)를 올린 적이 있으면 이어서 이것도 붙여 넣는다
+   ```sql
+   BEGIN;
+   -- 90일이 지났거나 신청자의 탈퇴가 끝난 예약 거절 사유
+   UPDATE reservations r SET reject_reason = NULL, reject_reason_shared = false
+       WHERE r.reject_reason IS NOT NULL AND (r.decided_at < now() - interval '90 days'
+           OR EXISTS (SELECT 1 FROM users u WHERE u.id = r.owner_user_id AND u.status = 'WITHDRAWN'));
+   -- 탈퇴가 끝난 회원의 주의사항 동의 기록과 함께 쓰는 사람
+   UPDATE reservations r SET notice_agreed_at = NULL, notice_agreed_hash = NULL FROM users u
+       WHERE u.id = r.created_by_user_id AND u.status = 'WITHDRAWN' AND r.notice_agreed_at IS NOT NULL;
+   DELETE FROM reservation_participants p USING users u WHERE u.id = p.user_id AND u.status = 'WITHDRAWN';
+   -- 되돌린 동안 동아리를 나간 사람: 게시판을 어디까지 봤는지, 정기 예약의 부원
+   UPDATE club_memberships SET board_seen_post_id = NULL
+       WHERE board_seen_post_id IS NOT NULL AND (status <> 'ACTIVE' OR joined_at >= '되돌린 시각');
+   DELETE FROM recurring_reservation_members rm USING club_memberships m
+       WHERE m.club_id = rm.club_id AND m.user_id = rm.user_id
+         AND (m.status <> 'ACTIVE' OR m.joined_at >= '되돌린 시각');
+   -- 탈퇴를 신청한 사람도 뺀다 (탈퇴를 취소해도 정기 예약에는 돌아오지 않는다)
+   DELETE FROM recurring_reservation_members rm USING users u
+       WHERE u.id = rm.user_id AND u.status IN ('WITHDRAWAL_PENDING', 'WITHDRAWN');
+   DELETE FROM recurring_reservation_members rm USING recurring_reservations rr
+       WHERE rr.id = rm.recurrence_id AND rr.owner_user_id = rm.user_id;
+   -- 되돌린 동안 새로 만든 회차에 함께 쓰는 부원을 다시 넣는다
+   INSERT INTO reservation_participants (club_id, reservation_id, user_id)
+       SELECT r.club_id, r.id, rm.user_id FROM reservations r
+       JOIN recurring_reservation_members rm ON rm.recurrence_id = r.recurrence_id
+       WHERE r.status = 'CONFIRMED' AND r.starts_at > now() AND r.created_at >= '되돌린 시각'
+         AND r.owner_user_id <> rm.user_id
+       ON CONFLICT DO NOTHING;
    COMMIT;
    ```
 3. `deploy/deploy.sh`. 전에 올린 이미지를 그대로 다시 쓰면 `--tag <태그>`가 빨라 멈춘 시간이 짧다. 이때도 겹치는 동아리 이름을 먼저 센다

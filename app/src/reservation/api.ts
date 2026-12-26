@@ -15,6 +15,11 @@ export type ResourceRequest = components['schemas']['ResourceRequest'];
 export type ReturnRequest = components['schemas']['ReturnRequest'];
 export type ReturnState = components['schemas']['ReturnItem']['state'];
 export type BlockRequest = components['schemas']['BlockRequest'];
+export type MaintenanceRequest = components['schemas']['MaintenanceRequest'];
+export type ReservationRecord = components['schemas']['ReservationRecord'];
+export type FreeSlot = components['schemas']['FreeSlot'];
+/** 내 예약의 탭: 다가오는 · 지난 · 거절, 취소 */
+export type MineType = 'UPCOMING' | 'PAST' | 'ENDED';
 
 /** 동아리 안 질의는 모두 ['club', clubId] 아래 → 동아리 쓰기 무효화가 그대로 덮는다 */
 export const reservationKeys = {
@@ -26,6 +31,10 @@ export const reservationKeys = {
   returns: (clubId: string) => ['club', clubId, 'reservations', 'returns'] as const,
   recurring: (clubId: string) => ['club', clubId, 'recurring'] as const,
   mine: clubKeys.myReservations,
+  records: (clubId: string, type: MineType) => ['club', clubId, 'reservations', 'mine', type] as const,
+  decisions: (clubId: string) => ['club', clubId, 'reservations', 'decisions'] as const,
+  today: (clubId: string) => ['club', clubId, 'reservations', 'today'] as const,
+  blocks: (clubId: string, resourceId: string) => ['club', clubId, 'resources', resourceId, 'blocks'] as const,
 };
 
 export function useResources(clubId: string | undefined) {
@@ -66,6 +75,46 @@ export function useMyReservations(enabled: boolean) {
     queryKey: reservationKeys.mine,
     queryFn: () => unwrap(api.GET('/me/reservations')),
     enabled,
+  });
+}
+
+/* ---- 앞 서버에는 없는 조회. 실패하면 화면이 그 부분만 숨기므로 다시 묻지 않는다 ---- */
+
+/** 이 동아리의 내 예약 */
+export function useMyRecords(clubId: string, type: MineType, enabled = true) {
+  return useQuery({
+    queryKey: reservationKeys.records(clubId, type),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/reservations/mine', { params: { path: { clubId }, query: { type } } })),
+    enabled,
+    retry: false,
+  });
+}
+
+/** 오늘 걸친 확정 예약 전부 */
+export function useTodayReservations(clubId: string, enabled = true) {
+  return useQuery({
+    queryKey: reservationKeys.today(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/reservations/today', { params: { path: { clubId } } })),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useFreeSlots(clubId: string, want: { resourceId: string; startsAt: string; hours: number }) {
+  return useQuery({
+    queryKey: ['club', clubId, 'free-slots', want.resourceId, want.startsAt, want.hours] as const,
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/free-slots', { params: { path: { clubId }, query: want } })),
+    retry: false,
+  });
+}
+
+/** 최근 90일에 함께한 부원의 회원 번호 (최근 순) */
+export function useRecentPartners(clubId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['club', clubId, 'recent-partners'] as const,
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/members/recent-partners', { params: { path: { clubId } } })),
+    enabled,
+    retry: false,
   });
 }
 
@@ -131,11 +180,28 @@ export function useApproveReservation(clubId: string) {
   );
 }
 
-/** 거절 사유는 받지 않는다 (신청자에게 보이지 않음, push.md) */
+/** 사유는 늘 신청자에게 전달한다 */
+/** 사유가 없으면 본문 없이 보낸다: 앞 서버는 본문을 모른다 */
 export function useRejectReservation(clubId: string) {
-  return useClubWrite(clubId, (reservationId: string) =>
-    unwrap(api.POST('/clubs/{clubId}/reservations/{reservationId}/reject', { params: { path: { clubId, reservationId } } })),
+  return useClubWrite(clubId, ({ reservationId, reason }: { reservationId: string; reason?: string }) =>
+    unwrap(api.POST('/clubs/{clubId}/reservations/{reservationId}/reject', { params: { path: { clubId, reservationId } }, body: reason ? { reason, shareReason: true } : undefined })),
   );
+}
+
+export function useDeleteRejectReason(clubId: string) {
+  return useClubWrite(clubId, (reservationId: string) =>
+    unwrap(api.DELETE('/clubs/{clubId}/reservations/{reservationId}/reject-reason', { params: { path: { clubId, reservationId } } })),
+  );
+}
+
+/** 최근 7일에 승인하거나 거절한 예약 */
+export function useRecentDecisions(clubId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: reservationKeys.decisions(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/reservations/recent-decisions', { params: { path: { clubId } } })),
+    enabled,
+    retry: false,
+  });
 }
 
 export function useChangeReservationOwner(clubId: string) {
@@ -162,6 +228,29 @@ export function useDeleteBlock(clubId: string) {
         params: { path: { clubId, resourceId, reservationId } },
       }),
     ),
+  );
+}
+
+/** 끝나지 않은 차단 (점검은 공간에 따로 실린다) */
+export function useBlocks(clubId: string, resourceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: reservationKeys.blocks(clubId, resourceId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/resources/{resourceId}/blocks', { params: { path: { clubId, resourceId } } })),
+    enabled,
+    retry: false,
+  });
+}
+
+/** 점검 켜기 · 고치기 */
+export function useSaveMaintenance(clubId: string, resourceId: string) {
+  return useClubWrite(clubId, (body: MaintenanceRequest) =>
+    unwrap<unknown>(api.PUT('/clubs/{clubId}/resources/{resourceId}/maintenance', { params: { path: { clubId, resourceId } }, body })),
+  );
+}
+
+export function useEndMaintenance(clubId: string, resourceId: string) {
+  return useClubWrite(clubId, () =>
+    unwrap<unknown>(api.DELETE('/clubs/{clubId}/resources/{resourceId}/maintenance', { params: { path: { clubId, resourceId } } })),
   );
 }
 

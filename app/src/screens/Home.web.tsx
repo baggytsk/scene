@@ -1,11 +1,12 @@
 import { useMe, type Me } from '../auth/session';
 import { loginThenReturn } from '../auth/returnTo';
 import { useClubSearch, useMyClubs } from '../club/api';
-import { roleOf } from '../club/members';
+import { newPostsText, roleOf } from '../club/members';
 import { useAppliedEvents, useEventList, type EventCard as Event } from '../event/api';
 import { NO_FILTER, withTab } from '../event/filter';
 import { daysOf } from '../event/when';
 import { useMyReservations } from '../reservation/api';
+import { useShortcut } from '../reservation/useShortcut';
 import { STATUSES } from '../reservation/codes';
 import { addDays, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
 import { clock, fullDay } from '../web/format';
@@ -141,6 +142,7 @@ function MemberHome({ me }: { me: Me }) {
   const signedIn = me.status === 'ACTIVE';
   const { plans, applied, loading } = usePlans(signedIn);
   const clubs = useMyClubs(signedIn).data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  const shortcut = useShortcut(clubs);
   const today = plans.find((p) => p.date === todaySeoul());
   return (
     <>
@@ -174,8 +176,8 @@ function MemberHome({ me }: { me: Me }) {
                 <Go className="primary" href="/events" how="navigate">
                   행사 둘러보기
                 </Go>
-                {clubs.length ? (
-                  <Go className="secondary" href={`/clubs/${clubs[0].clubId}/reservations`}>
+                {shortcut ? (
+                  <Go className="secondary" href={shortcut.href}>
                     연습실 예약하기
                   </Go>
                 ) : null}
@@ -212,7 +214,7 @@ function MemberHome({ me }: { me: Me }) {
             <Avatar url={c.coverThumbUrl} name={c.name} />
             <span className="row-main">
               <b>{c.name}</b>
-              {c.school ? <span>{c.school.name}</span> : null}
+              {c.school || c.newPostCount ? <span>{[c.school?.name, newPostsText(c)].filter(Boolean).join(', ')}</span> : null}
             </span>
             <span className="row-side">{roleOf(c)}</span>
           </Go>

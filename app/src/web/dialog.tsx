@@ -35,8 +35,8 @@ type Question = { title: string; message: string; ok: string; danger: boolean; a
 let openQuestion: ((q: Question) => void) | undefined;
 let openToast: ((message: string) => void) | undefined;
 
-/** 웹 화면의 확인 창 (앱 kit의 confirm과 같은 차례) */
-export function ask(title: string, message: string, ok = '확인', tone: 'danger' | 'primary' = 'danger'): Promise<boolean> {
+/** 웹 화면의 확인 창 (앱 kit의 confirm과 같은 차례, 빨강은 지우기에만) */
+export function ask(title: string, message: string, ok = '확인', tone: 'danger' | 'primary' = 'primary'): Promise<boolean> {
   return new Promise((answer) => (openQuestion ? openQuestion({ title, message, ok, danger: tone === 'danger', answer }) : answer(false)));
 }
 

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { queryClient } from '../queryClient';
+import { clearShortcut } from '../reservation/shortcut';
 import { clearRecent } from '../search/recent';
 import { logout } from './tokens';
 
@@ -9,6 +10,7 @@ let ending: Promise<void> | null = null;
 export async function signOut() {
   await logout();
   await clearRecent();
+  await clearShortcut();
   // 화면을 먼저 옮긴 뒤 비운다: 떠 있는 탭이 토큰 없이 다시 읽지 않게
   router.replace('/login');
   queryClient.clear();

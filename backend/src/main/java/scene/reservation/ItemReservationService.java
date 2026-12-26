@@ -38,7 +38,8 @@ public class ItemReservationService {
     private static final String SELECT = """
             SELECT r.public_id, r.status, r.starts_at, r.ends_at, r.memo, r.end_reason, r.returned_at,
                    r.owner_user_id, u.public_id AS owner_public_id, COALESCE(m.nickname, u.nickname) AS owner_nickname,
-                   s.public_id AS item_public_id, s.name AS item_name
+                   s.public_id AS item_public_id, s.name AS item_name,
+                   r.reject_reason, r.reject_reason_shared, r.decided_at
             FROM reservations r
             JOIN resources s ON s.id = r.resource_id AND s.kind = 'ITEM'
             JOIN users u ON u.id = r.owner_user_id
@@ -62,16 +63,17 @@ public class ItemReservationService {
     @Transactional(readOnly = true)
     public ItemList items(UUID clubId, long userId) {
         ReservationStore.ClubRow club = store.findClub(clubId);
-        return new ItemList(items(club, null), open(club, userId, " AND r.owner_user_id = :me", Map.of("me", userId)));
+        return new ItemList(items(club, null), open(club, userId, false, " AND r.owner_user_id = :me", Map.of("me", userId)));
     }
 
     @RequiresClubMember
-    @Transactional(readOnly = true)
+    @Transactional
     public ItemDetail item(UUID clubId, long userId, UUID itemId) {
-        ReservationStore.ClubRow club = store.findClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId);
+        boolean approver = store.lockApprover(club, userId);
         ItemView item = items(club, itemId).stream().findFirst()
                 .orElseThrow(() -> new SceneException(ErrorCode.ITEM_NOT_FOUND));
-        return new ItemDetail(item, open(club, userId, " AND s.public_id = :item", Map.of("item", itemId)));
+        return new ItemDetail(item, open(club, userId, approver, " AND s.public_id = :item", Map.of("item", itemId)));
     }
 
     @RequiresClubPermission(ClubPermission.RESERVATION_CREATE)
@@ -95,15 +97,17 @@ public class ItemReservationService {
         if (!returnsOn.isBefore(startsOn.plusDays(MAX_LOAN_DAYS))) {
             throw new SceneException(ErrorCode.RESERVATION_TOO_LONG);
         }
-        long id = store.place(club, item, userId, Set.of(), userId, store.canApprove(club, userId),
+        boolean approver = store.canApprove(club, userId);
+        long id = store.place(club, item, userId, Set.of(), userId, approver,
                 SceneTime.startOf(startsOn), SceneTime.startOf(returnsOn.plusDays(1)), memo, now);
-        return one(club, userId, " AND r.id = :id", id, now);
+        return one(club, userId, approver, " AND r.id = :id", id, now);
     }
 
     @RequiresClubMember
-    @Transactional(readOnly = true)
+    @Transactional
     public ItemReservationView detail(UUID clubId, long userId, UUID reservationId) {
-        return one(store.findClub(clubId), userId, " AND r.public_id = :id", reservationId, clock.instant());
+        ReservationStore.ClubRow club = store.lockClub(clubId);
+        return one(club, userId, store.lockApprover(club, userId), " AND r.public_id = :id", reservationId, clock.instant());
     }
 
     /**
@@ -115,11 +119,12 @@ public class ItemReservationService {
     public ItemReservationView returnItem(UUID clubId, long userId, UUID reservationId) {
         Instant now = clock.instant();
         ReservationStore.ClubRow club = store.lockClub(clubId);
+        boolean approver = store.lockApprover(club, userId);
         ReservationStore.Row target = store.lockReservation(club, reservationId);
         if (target.resourceKind() != ResourceKind.ITEM) {
             throw new SceneException(ErrorCode.RESERVATION_NOT_FOUND);
         }
-        if (target.ownerUserIdOrZero() != userId && !store.canApprove(club, userId)) {
+        if (target.ownerUserIdOrZero() != userId && !approver) {
             throw new SceneException(ErrorCode.FORBIDDEN);
         }
         ReservationStatus status = target.view().status();
@@ -137,14 +142,14 @@ public class ItemReservationService {
                     .param("id", target.id())
                     .update();
         }
-        return one(club, userId, " AND r.id = :id", target.id(), now);
+        return one(club, userId, approver, " AND r.id = :id", target.id(), now);
     }
 
     /** 승인 대기 · 대여 중 · 반납 늦음 (시작 전 확정은 뺀다) */
     @RequiresClubPermission(ClubPermission.RESERVATION_APPROVE)
-    @Transactional(readOnly = true)
+    @Transactional
     public ItemReservationList toHandle(UUID clubId, long userId) {
-        return new ItemReservationList(open(store.findClub(clubId), userId,
+        return new ItemReservationList(open(store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE), userId, true,
                 " AND (r.status = 'PENDING' OR r.starts_at <= :now)",
                 Map.of("now", ReservationStore.utc(clock.instant()))));
     }
@@ -153,7 +158,8 @@ public class ItemReservationService {
     private List<ItemView> items(ReservationStore.ClubRow club, @Nullable UUID itemId) {
         Instant now = clock.instant();
         return jdbc.sql("""
-                        SELECT s.public_id, s.name, s.notice, s.approval_mode, l.ends_at, l.owner_public_id, l.owner_nickname
+                        SELECT s.public_id, s.name, s.notice, s.approval_mode, s.storage_place, s.pickup_place,
+                               l.ends_at, l.owner_public_id, l.owner_nickname
                         FROM resources s
                         LEFT JOIN LATERAL (
                             SELECT r.ends_at, u.public_id AS owner_public_id,
@@ -175,6 +181,7 @@ public class ItemReservationService {
                     Timestamp ends = rs.getTimestamp("ends_at");
                     return new ItemView(rs.getObject("public_id", UUID.class), rs.getString("name"),
                             rs.getString("notice"), ApprovalMode.valueOf(rs.getString("approval_mode")),
+                            rs.getString("storage_place"), rs.getString("pickup_place"),
                             ends == null ? null : new ItemView.CurrentLoan(new ReservationView.ReservationOwner(
                                     rs.getObject("owner_public_id", UUID.class), rs.getString("owner_nickname")),
                                     lastDay(ends.toInstant()), !ends.toInstant().isAfter(now)));
@@ -182,10 +189,9 @@ public class ItemReservationService {
                 .list();
     }
 
-    private List<ItemReservationView> open(ReservationStore.ClubRow club, long viewerId, String where,
+    private List<ItemReservationView> open(ReservationStore.ClubRow club, long viewerId, boolean approver, String where,
             Map<String, ?> params) {
         Instant now = clock.instant();
-        boolean approver = store.canApprove(club, viewerId);
         return jdbc.sql(SELECT + OPEN + where + " ORDER BY r.starts_at, r.id LIMIT :limit")
                 .param("club", club.id())
                 .param("openAfter", ReservationStore.utc(ResourceKind.ITEM.openAfter(now)))
@@ -195,9 +201,8 @@ public class ItemReservationService {
                 .list();
     }
 
-    private ItemReservationView one(ReservationStore.ClubRow club, long viewerId, String where, Object id,
-            Instant now) {
-        boolean approver = store.canApprove(club, viewerId);
+    private ItemReservationView one(ReservationStore.ClubRow club, long viewerId, boolean approver, String where,
+            Object id, Instant now) {
         return jdbc.sql(SELECT + where)
                 .param("club", club.id())
                 .param("id", id)
@@ -216,13 +221,17 @@ public class ItemReservationService {
         String reason = rs.getString("end_reason");
         boolean expired = status == ReservationStatus.PENDING && state != ItemReservationView.LoanState.PENDING;
         Timestamp returned = rs.getTimestamp("returned_at");
+        Timestamp decided = rs.getTimestamp("decided_at");
         return new ItemReservationView(rs.getObject("public_id", UUID.class),
                 rs.getObject("item_public_id", UUID.class), rs.getString("item_name"), state,
                 SceneTime.date(startsAt), lastDay(endsAt), mine || approver ? rs.getString("memo") : null,
                 new ReservationView.ReservationOwner(rs.getObject("owner_public_id", UUID.class),
                         rs.getString("owner_nickname")),
                 expired ? EndReason.EXPIRED : reason == null ? null : EndReason.valueOf(reason),
-                returned == null ? null : returned.toInstant(), mine);
+                returned == null ? null : returned.toInstant(), mine,
+                ReservationStore.visibleRejectReason(rs.getString("reject_reason"),
+                        rs.getBoolean("reject_reason_shared"), decided == null ? null : decided.toInstant(), mine,
+                        approver, now));
     }
 
     /** 끝은 반납일 다음 날 0시라 하루를 뺀다 */

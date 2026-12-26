@@ -27,7 +27,12 @@ public class ItemService {
         this.clock = clock;
     }
 
-    public record Input(String name, @Nullable String notice, ApprovalMode approvalMode) {
+    public record Input(String name, @Nullable String notice, ApprovalMode approvalMode,
+            @Nullable Places places) {
+    }
+
+    /** 보관 장소 · 대여 장소. 통째로 비면(이 칸을 모르는 이전 앱) 고칠 때 지금 값을 지킨다 */
+    public record Places(@Nullable String storage, @Nullable String pickup) {
     }
 
     /** @return 만든 물품의 공개 ID */
@@ -37,14 +42,17 @@ public class ItemService {
         ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE);
         store.checkResourceName(club, input.name(), null);
         return jdbc.sql("""
-                        INSERT INTO resources (club_id, kind, name, notice, approval_mode)
-                        VALUES (:club, 'ITEM', :name, :notice, :mode)
+                        INSERT INTO resources (club_id, kind, name, notice, approval_mode, storage_place,
+                                               pickup_place)
+                        VALUES (:club, 'ITEM', :name, :notice, :mode, :storage, :pickup)
                         RETURNING public_id
                         """)
                 .param("club", club.id())
                 .param("name", input.name())
                 .param("notice", input.notice())
                 .param("mode", input.approvalMode().name())
+                .param("storage", input.places() == null ? null : input.places().storage())
+                .param("pickup", input.places() == null ? null : input.places().pickup())
                 .query(UUID.class)
                 .single();
     }
@@ -56,13 +64,17 @@ public class ItemService {
         ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
         store.checkResourceName(club, input.name(), item.id());
+        Places places = input.places() == null ? new Places(item.storagePlace(), item.pickupPlace()) : input.places();
         jdbc.sql("""
-                        UPDATE resources SET name = :name, notice = :notice, approval_mode = :mode, updated_at = :now
+                        UPDATE resources SET name = :name, notice = :notice, approval_mode = :mode,
+                                             storage_place = :storage, pickup_place = :pickup, updated_at = :now
                         WHERE id = :id
                         """)
                 .param("name", input.name())
                 .param("notice", input.notice())
                 .param("mode", input.approvalMode().name())
+                .param("storage", places.storage())
+                .param("pickup", places.pickup())
                 .param("now", ReservationStore.utc(clock.instant()))
                 .param("id", item.id())
                 .update();

@@ -9,6 +9,7 @@ export default function NewItem() {
   return (
     <ManageScreen title="물품 추가" club={club} need="ITEM_MANAGE">
       <ItemForm
+        clubId={clubId}
         busy={save.isPending}
         onSubmit={async (body) => {
           await save.mutateAsync({ body });

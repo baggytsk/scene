@@ -8,6 +8,7 @@ import { useMe } from '../../auth/session';
 import { APPLE_USER_KEY, clearTokens, isWeb } from '../../auth/tokens';
 import { useWithdraw, useWithdrawalPreview } from '../../auth/withdrawal';
 import { queryClient } from '../../queryClient';
+import { clearShortcut } from '../../reservation/shortcut';
 import { clearRecent } from '../../search/recent';
 import { RadioCard } from '../../ui/blocks';
 import { Button, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, afterSheet, confirm, notify } from '../../ui/kit';
@@ -38,7 +39,7 @@ export default function Withdraw() {
   const { ownedClubs, events, reservations, applications, paidApplications, apple, completesAt } = preview.data;
 
   const submit = async () => {
-    if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${day(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소돼요.`, '탈퇴하기'))) return;
+    if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${day(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소돼요.`, '탈퇴하기', 'danger'))) return;
     setError(undefined);
     setBusy(true);
     let appleUser: string | null = null;
@@ -56,6 +57,7 @@ export default function Withdraw() {
       const receipt = await withdraw.mutateAsync({ deletePosts, appleAuthorizationCode: code });
       await clearTokens();
       await clearRecent();
+      await clearShortcut();
       router.replace('/login');
       queryClient.clear();
       notify(

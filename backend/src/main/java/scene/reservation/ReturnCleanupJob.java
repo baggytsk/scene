@@ -8,6 +8,7 @@ import scene.common.batch.BatchRuns;
 /**
  * 예약이 끝나고 90일 지난 사용 후 기록(메시지 · 사진)을 지운다. 처리방침 2절의 보유 기간.
  * 사진은 {@code DELETED} 표시까지 (파일 정리는 아직 없다)
+ * 거절하고 90일 지난 예약 거절 사유도 함께 비운다
  */
 @Component
 class ReturnCleanupJob {
@@ -16,9 +17,11 @@ class ReturnCleanupJob {
     static final int CHUNK = 200;
 
     private final ReservationReturnService returns;
+    private final ReservationService reservations;
     private final BatchRuns batchRuns;
 
-    ReturnCleanupJob(ReservationReturnService returns, BatchRuns batchRuns) {
+    ReturnCleanupJob(ReservationReturnService returns, ReservationService reservations, BatchRuns batchRuns) {
+        this.reservations = reservations;
         this.returns = returns;
         this.batchRuns = batchRuns;
     }
@@ -31,7 +34,7 @@ class ReturnCleanupJob {
     }
 
     int cleanAll() {
-        int total = 0;
+        int total = reservations.clearExpiredRejectReasons();
         int done;
         do {
             done = returns.deleteExpired(CHUNK);

@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/board-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["boardSeen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/events": {
         parameters: {
             query?: never;
@@ -636,6 +652,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["clubEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/free-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["freeSlots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -868,6 +900,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/members/recent-partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recentPartners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/members/roles": {
         parameters: {
             query?: never;
@@ -925,6 +973,22 @@ export interface paths {
         };
         get?: never;
         put: operations["setManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/my-comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myComments"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1188,6 +1252,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/reservations/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myClubReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/recent-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recentDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/reservations/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["todayReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/reservations/{reservationId}": {
         parameters: {
             query?: never;
@@ -1284,6 +1396,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/reservations/{reservationId}/reject-reason": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteRejectReason"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/reservations/{reservationId}/return": {
         parameters: {
             query?: never;
@@ -1355,7 +1483,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listBlocks"];
         put?: never;
         post: operations["blockTime"];
         delete?: never;
@@ -1375,6 +1503,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["unblockTime"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/{resourceId}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putMaintenance"];
+        post?: never;
+        delete: operations["endMaintenance"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1791,6 +1935,22 @@ export interface paths {
         put: operations["block"];
         post?: never;
         delete: operations["unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/club-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myClubActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2245,6 +2405,10 @@ export interface components {
         BlockedUsers: {
             items: components["schemas"]["BlockedUser"][];
         };
+        BoardSeenRequest: {
+            /** Format: uuid */
+            postId: string;
+        };
         CategoryNameRequest: {
             name: string;
         };
@@ -2255,6 +2419,20 @@ export interface components {
         Change: {
             after: components["schemas"]["EventFields"];
             before: components["schemas"]["EventFields"];
+        };
+        ClubActivities: {
+            items: components["schemas"]["ClubActivity"][];
+        };
+        ClubActivity: {
+            /** Format: uuid */
+            clubId: string;
+            /** Format: int32 */
+            comments: number;
+            name: string;
+            /** Format: int32 */
+            posts: number;
+            /** Format: int32 */
+            upcomingReservations: number;
         };
         ClubNameRequest: {
             name: string;
@@ -2654,6 +2832,18 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        FreeSlot: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            resourceId: string;
+            resourceName: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        FreeSlots: {
+            items: components["schemas"]["FreeSlot"][];
+        };
         Handling: {
             contentRemoved: boolean;
             /** Format: date-time */
@@ -2758,6 +2948,7 @@ export interface components {
             approvalMode: "APPROVAL" | "AUTO";
             name: string;
             notice?: string;
+            places?: components["schemas"]["PlacesRequest"];
         };
         ItemReservationList: {
             items: components["schemas"]["ItemReservationView"][];
@@ -2778,6 +2969,7 @@ export interface components {
             itemName: string;
             memo?: string;
             mine: boolean;
+            rejectReason?: string;
             /** Format: uuid */
             reservationId: string;
             /** Format: date-time */
@@ -2797,6 +2989,8 @@ export interface components {
             itemId: string;
             name: string;
             notice?: string;
+            pickupPlace?: string;
+            storagePlace?: string;
         };
         ItemsApplicant: {
             items?: components["schemas"]["Applicant"][];
@@ -2845,6 +3039,27 @@ export interface components {
             defaultJoinRoleId: string;
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
+        };
+        LastReserved: {
+            /** Format: uuid */
+            clubId: string;
+            clubName: string;
+            /** Format: uuid */
+            resourceId: string;
+            resourceName: string;
+        };
+        Maintenance: {
+            /** Format: date */
+            endsOn: string;
+            reason: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        MaintenanceRequest: {
+            cancelReservationIds?: string[];
+            /** Format: date */
+            endsOn: string;
+            reason: string;
         };
         Manage: {
             form: components["schemas"]["EventFields"];
@@ -2981,6 +3196,8 @@ export interface components {
             clubId: string;
             coverThumbUrl?: string;
             name: string;
+            /** Format: int32 */
+            newPostCount?: number;
             owner: boolean;
             role?: components["schemas"]["RoleRef"];
             school?: components["schemas"]["SchoolRef"];
@@ -2989,6 +3206,20 @@ export interface components {
             status: "PENDING" | "ACTIVE" | "INACTIVE";
             /** @enum {string} */
             type: "CLUB" | "CREW";
+        };
+        MyComment: {
+            body: string;
+            /** Format: uuid */
+            commentId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            postId: string;
+            postTitle: string;
+        };
+        MyComments: {
+            items: components["schemas"]["MyComment"][];
+            nextCursor?: string;
         };
         MyEvent: {
             /** Format: date-time */
@@ -3072,6 +3303,7 @@ export interface components {
             name: string;
             /** Format: uuid */
             ownerId?: string;
+            participantIds?: string[];
             /** Format: uuid */
             resourceId: string;
             skipDates?: string[];
@@ -3131,6 +3363,12 @@ export interface components {
             /** Format: uuid */
             upTo: string;
         };
+        OpenHoursRequest: {
+            /** Format: int32 */
+            closeHour: number;
+            /** Format: int32 */
+            openHour: number;
+        };
         OwnerRecovery: {
             candidates: components["schemas"]["RecoveryCandidate"][];
             /** Format: uuid */
@@ -3189,6 +3427,10 @@ export interface components {
             photoId: string;
             thumbnailUrl: string;
             url: string;
+        };
+        PlacesRequest: {
+            pickup?: string;
+            storage?: string;
         };
         Position: {
             danceMajor?: boolean;
@@ -3348,6 +3590,9 @@ export interface components {
         RealNameRequest: {
             realName: string;
         };
+        RecentPartners: {
+            userIds: string[];
+        };
         RecoveryCandidate: {
             nickname: string;
             roleName: string;
@@ -3371,6 +3616,7 @@ export interface components {
             name: string;
             /** Format: uuid */
             ownerId: string;
+            participantIds?: string[];
             skipDates?: string[];
             /** Format: int32 */
             startHour: number;
@@ -3387,6 +3633,7 @@ export interface components {
             endsOn: string;
             name: string;
             owner: components["schemas"]["ReservationOwner"];
+            participants: components["schemas"]["ReservationOwner"][];
             /** Format: uuid */
             recurrenceId: string;
             /** Format: uuid */
@@ -3483,6 +3730,7 @@ export interface components {
             suspension?: "DAYS_7" | "DAYS_30" | "PERMANENT";
         };
         ReservationDetail: {
+            overlaps: components["schemas"]["ReservationView"][];
             reservation: components["schemas"]["ReservationView"];
             resourceName: string;
             returnRecord?: components["schemas"]["ReturnRecord"];
@@ -3495,6 +3743,20 @@ export interface components {
             nickname?: string;
             /** Format: uuid */
             userId: string;
+        };
+        ReservationRecord: {
+            /** Format: date-time */
+            decidedAt?: string;
+            reservation: components["schemas"]["ReservationView"];
+            resourceDeleted: boolean;
+            resourceName: string;
+        };
+        ReservationRecords: {
+            items: components["schemas"]["ReservationRecord"][];
+        };
+        ReservationRejectRequest: {
+            reason?: string;
+            shareReason?: boolean;
         };
         ReservationRequest: {
             agreedNoticeHash?: string;
@@ -3517,6 +3779,7 @@ export interface components {
             endsAt: string;
             /** @enum {string} */
             kind: "RESERVATION" | "BLOCK";
+            maintenance: boolean;
             memo?: string;
             mine: boolean;
             openToShare: boolean;
@@ -3524,6 +3787,7 @@ export interface components {
             participants: components["schemas"]["ReservationOwner"][];
             /** Format: uuid */
             recurrenceId?: string;
+            rejectReason?: string;
             /** Format: uuid */
             reservationId: string;
             /** Format: uuid */
@@ -3548,6 +3812,7 @@ export interface components {
             name: string;
             notice?: string;
             noticeConsentRequired?: boolean;
+            openHours?: components["schemas"]["OpenHoursRequest"];
             returnRecordEnabled: boolean;
         };
         ResourceView: {
@@ -3558,11 +3823,16 @@ export interface components {
             /** Format: int32 */
             capacity?: number;
             /** Format: int32 */
+            closeHour: number;
+            maintenance?: components["schemas"]["Maintenance"];
+            /** Format: int32 */
             maxHours?: number;
             name: string;
             notice?: string;
             noticeConsentRequired: boolean;
             noticeHash?: string;
+            /** Format: int32 */
+            openHour: number;
             /** Format: uuid */
             resourceId: string;
             returnRecordEnabled: boolean;
@@ -3913,6 +4183,22 @@ export interface components {
         Timetable: {
             items: components["schemas"]["ReservationView"][];
         };
+        TodayReservation: {
+            /** Format: date-time */
+            endsAt: string;
+            ownerNickname?: string;
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            resourceId: string;
+            resourceName: string;
+            /** Format: date-time */
+            startsAt: string;
+            title?: string;
+        };
+        TodayReservations: {
+            items: components["schemas"]["TodayReservation"][];
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: date-time */
@@ -3940,6 +4226,7 @@ export interface components {
         };
         UpcomingReservations: {
             items: components["schemas"]["UpcomingReservation"][];
+            lastReserved?: components["schemas"]["LastReserved"];
             returnsToWrite: components["schemas"]["UpcomingReservation"][];
         };
         UpdateProfileRequest: {
@@ -5114,6 +5401,30 @@ export interface operations {
             };
         };
     };
+    boardSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardSeenRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     clubEvents: {
         parameters: {
             query?: {
@@ -5134,6 +5445,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedEvents"];
+                };
+            };
+        };
+    };
+    freeSlots: {
+        parameters: {
+            query: {
+                resourceId: string;
+                startsAt: string;
+                hours: number;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeSlots"];
                 };
             };
         };
@@ -5568,6 +5905,28 @@ export interface operations {
             };
         };
     };
+    recentPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentPartners"];
+                };
+            };
+        };
+    };
     assign: {
         parameters: {
             query?: never;
@@ -5662,6 +6021,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    myComments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyComments"];
+                };
             };
         };
     };
@@ -5817,6 +6200,7 @@ export interface operations {
                 kind?: "POST" | "NOTICE";
                 categoryId?: string;
                 uncategorized?: boolean;
+                q?: string;
                 cursor?: string;
             };
             header?: never;
@@ -6329,6 +6713,74 @@ export interface operations {
             };
         };
     };
+    myClubReservations: {
+        parameters: {
+            query: {
+                type: "UPCOMING" | "PAST" | "ENDED";
+            };
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationRecords"];
+                };
+            };
+        };
+    };
+    recentDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationRecords"];
+                };
+            };
+        };
+    };
+    todayReservations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayReservations"];
+                };
+            };
+        };
+    };
     reservation: {
         parameters: {
             query?: never;
@@ -6456,7 +6908,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReservationRejectRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -6466,6 +6922,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReservationView"];
                 };
+            };
+        };
+    };
+    deleteRejectReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6615,6 +7092,29 @@ export interface operations {
             };
         };
     };
+    listBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationList"];
+                };
+            };
+        };
+    };
     blockTime: {
         parameters: {
             query?: never;
@@ -6650,6 +7150,52 @@ export interface operations {
                 clubId: string;
                 resourceId: string;
                 reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                resourceId: string;
             };
             cookie?: never;
         };
@@ -7647,6 +8193,26 @@ export interface operations {
             };
         };
     };
+    myClubActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubActivities"];
+                };
+            };
+        };
+    };
     myClubs: {
         parameters: {
             query?: never;
@@ -7781,6 +8347,7 @@ export interface operations {
         parameters: {
             query: {
                 type: "WRITTEN" | "LIKED" | "COMMENTED";
+                clubId?: string;
                 cursor?: string;
             };
             header?: never;

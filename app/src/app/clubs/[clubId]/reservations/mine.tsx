@@ -1,43 +1,60 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
-import { useMyReservations } from '../../../../reservation/api';
-import { STATUSES } from '../../../../reservation/codes';
+import { useMyRecords, useMyReservations, type MineType, type Reservation } from '../../../../reservation/api';
+import { END_REASONS, STATUSES } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
 import { ListLoading } from '../../../../ui/blocks';
-import { Badge, Button, Empty, ErrorState, Header, Loading, Note, Row, Screen, Section, goBackOr } from '../../../../ui/kit';
+import { Badge, Button, Empty, ErrorState, Header, Loading, Note, Row, Screen, Section, Segmented, goBackOr } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
 
-/** S-35C 이 동아리의 내 예약 (다가오는 것 + 사용 후 기록을 남길 끝난 것) */
+const TABS = [
+  { value: 'UPCOMING', label: '다가오는' },
+  { value: 'PAST', label: '지난' },
+  { value: 'ENDED', label: '거절, 취소' },
+] as const;
+
+type Item = { reservation: Reservation; resourceName: string };
+
+/** S-35C 이 동아리의 내 예약 (내가 담당하거나 함께 쓰는 것). 지난 것과 거절 · 취소는 90일 */
 export default function MyReservations() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const me = useMe();
-  const mine = useMyReservations(!!me.data);
+  const [tab, setTab] = useState<MineType>('UPCOMING');
+  const all = useMyReservations(!!me.data);
+  const upcoming = useMyRecords(clubId, 'UPCOMING', !!me.data);
+  const past = useMyRecords(clubId, 'PAST', !!me.data && tab === 'PAST');
+  const ended = useMyRecords(clubId, 'ENDED', !!me.data && tab === 'ENDED');
   if (me.isPending) return <Loading />;
   if (!me.data) return <Redirect href="/login" />;
-  const items = (mine.data?.items ?? []).filter((u) => u.club.clubId === clubId);
-  const toWrite = (mine.data?.returnsToWrite ?? []).filter((u) => u.club.clubId === clubId);
+
+  // 앞 서버에는 동아리별 목록이 없다: 모든 동아리의 다가오는 예약에서 고른다
+  const fallback = upcoming.isError;
+  const list = tab === 'PAST' ? past : tab === 'ENDED' ? ended : fallback ? all : upcoming;
+  const here = (u: { club: { clubId: string } }) => u.club.clubId === clubId;
+  const items: Item[] = tab === 'UPCOMING' && fallback ? (all.data?.items ?? []).filter(here) : ((tab === 'PAST' ? past : tab === 'ENDED' ? ended : upcoming).data?.items ?? []);
+  const toWrite = tab === 'UPCOMING' ? (all.data?.returnsToWrite ?? []).filter(here) : [];
   const back = () => goBackOr(`/clubs/${clubId}/reservations`);
+  const refresh = () => {
+    void list.refetch();
+    void all.refetch();
+  };
+
   return (
     <Screen>
       <Header title="내 예약" onBack={back} />
-      {mine.isPending ? (
+      {fallback && all.data ? null : <Segmented options={TABS} value={tab} onChange={setTab} />}
+      {list.isPending ? (
         <ListLoading what="예약을" />
-      ) : !mine.data ? (
-        <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
+      ) : !list.data ? (
+        <ErrorState message={messageOf(list.error)} onRetry={() => void list.refetch()} />
       ) : (
         <FlatList
           data={items}
           keyExtractor={(u) => u.reservation.reservationId}
-          renderItem={({ item: { reservation: r, resourceName } }) => (
-            <Row
-              title={[resourceName, r.memo].filter(Boolean).join(', ')}
-              sub={rangeLabel(r.startsAt, r.endsAt)}
-              right={r.status === 'CONFIRMED' ? <Badge label="예약 확정" tone="strong" /> : <Badge label={STATUSES[r.status]} />}
-              onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
-            />
-          )}
+          renderItem={({ item }) => <MineRow clubId={clubId} item={item} />}
           ListHeaderComponent={
             toWrite.length ? (
               <View>
@@ -57,16 +74,33 @@ export default function MyReservations() {
             ) : undefined
           }
           ListEmptyComponent={
-            <Empty title="다가오는 예약이 없어요" action={<Button label="연습실 예약하기" onPress={back} />}>
-              시간표에서 빈 시간을 골라 보세요.
-            </Empty>
+            tab === 'UPCOMING' ? (
+              <Empty title="다가오는 예약이 없어요" action={<Button label="연습실 예약하기" onPress={back} />}>
+                시간표에서 빈 시간을 골라 보세요.
+              </Empty>
+            ) : (
+              <Empty title={tab === 'PAST' ? '지난 예약이 없어요' : '거절되거나 취소된 예약이 없어요'}>최근 90일의 예약이 여기에 보여요.</Empty>
+            )
           }
-          ListFooterComponent={items.length ? <Note>예약을 누르면 취소할 수 있어요.</Note> : undefined}
+          ListFooterComponent={items.length ? <Note>{tab === 'UPCOMING' ? '예약을 누르면 취소할 수 있어요.' : '최근 90일의 예약만 보여요.'}</Note> : undefined}
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={mine.isRefetching}
-          onRefresh={() => void mine.refetch()}
+          refreshing={list.isRefetching}
+          onRefresh={refresh}
         />
       )}
     </Screen>
+  );
+}
+
+function MineRow({ clubId, item: { reservation: r, resourceName } }: { clubId: string; item: Item }) {
+  const why = r.rejectReason ? `거절 사유: ${r.rejectReason}` : r.endReason && END_REASONS[r.endReason];
+  return (
+    <Row
+      title={[resourceName, r.memo].filter(Boolean).join(', ')}
+      subLines={4}
+      sub={[rangeLabel(r.startsAt, r.endsAt), why].filter(Boolean).join('\n')}
+      right={r.status === 'CONFIRMED' ? <Badge label="예약 확정" tone="strong" /> : <Badge label={STATUSES[r.status]} />}
+      onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
+    />
   );
 }

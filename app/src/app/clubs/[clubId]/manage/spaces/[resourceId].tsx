@@ -16,7 +16,7 @@ export default function EditSpace() {
   const current = list.data?.items?.find((r) => r.resourceId === resourceId);
 
   const doDelete = async () => {
-    if (await confirm('공간을 삭제할까요?', '시작 전 예약, 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '삭제하기')) {
+    if (await confirm('공간을 삭제할까요?', '시작 전 예약, 정기 예약이 모두 취소되고 담당자에게 알림이 가요.', '삭제하기', 'danger')) {
       remove.mutate(resourceId, { onSuccess: () => router.back() });
     }
   };
@@ -27,6 +27,7 @@ export default function EditSpace() {
       {list.data && !current ? <Empty title="볼 수 없는 공간이에요">지워진 공간일 수 있어요.</Empty> : null}
       {current ? (
         <ResourceForm
+          clubId={clubId}
           key={current.resourceId}
           current={current}
           busy={save.isPending}
@@ -36,7 +37,7 @@ export default function EditSpace() {
           }}
         >
           <View>
-            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="시간 차단 추가하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/block`)} /> : null}
+            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="점검, 차단 관리" badge={current.maintenance ? '점검 중' : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
             <InfoRow danger label="공간 삭제하기" onPress={() => !remove.isPending && void doDelete()} />
           </View>
           <ErrorText>{remove.error ? messageOf(remove.error) : undefined}</ErrorText>

@@ -48,7 +48,8 @@ class RecurringReservationController {
             @Valid @RequestBody NewRecurrenceRequest body) {
         RecurringReservationView created = recurring.create(clubId, user.userId(),
                 new RecurringReservationService.NewRecurrence(body.resourceId(), body.name(), body.schedule(),
-                        body.startsOn(), body.endsOn(), body.ownerId(), skip(body.skipDates())));
+                        body.startsOn(), body.endsOn(), body.ownerId(), skip(body.skipDates()),
+                        body.participantIds() == null ? Set.of() : body.participantIds()));
         return ResponseEntity.created(
                 URI.create("/clubs/" + clubId + "/recurring-reservations/" + created.recurrenceId())).body(created);
     }
@@ -59,7 +60,7 @@ class RecurringReservationController {
             @PathVariable UUID recurrenceId, @Valid @RequestBody RecurrenceUpdateRequest body) {
         return recurring.update(clubId, user.userId(), recurrenceId,
                 new RecurringReservationService.RecurrenceUpdate(body.name(), body.schedule(), body.endsOn(),
-                        body.ownerId(), skip(body.skipDates())));
+                        body.ownerId(), skip(body.skipDates()), body.participantIds()));
     }
 
     /** 남은 회차 취소 */
@@ -77,7 +78,8 @@ class RecurringReservationController {
     record NewRecurrenceRequest(@NotNull UUID resourceId, @NotNull @CleanText @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
             @NotNull @Min(1) @Max(7) Integer weekday, @NotNull @Min(0) @Max(23) Integer startHour,
             @NotNull @Min(1) @Max(24) Integer endHour, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn,
-            @Nullable UUID ownerId, @Nullable @Size(max = 30) Set<LocalDate> skipDates) {
+            @Nullable UUID ownerId, @Nullable @Size(max = 30) Set<LocalDate> skipDates,
+            @Nullable @Size(max = 20) Set<UUID> participantIds) {
 
         NewRecurrenceRequest {
             name = ProfileText.clean(name);
@@ -88,10 +90,12 @@ class RecurringReservationController {
         }
     }
 
+    /** {@code participantIds}를 안 보내면(이전 앱) 함께 쓰는 부원은 그대로, 빈 목록이면 모두 뺀다 */
     record RecurrenceUpdateRequest(@NotNull @CleanText @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") String name,
             @NotNull @Min(1) @Max(7) Integer weekday, @NotNull @Min(0) @Max(23) Integer startHour,
             @NotNull @Min(1) @Max(24) Integer endHour, @NotNull LocalDate endsOn, @NotNull UUID ownerId,
-            @Nullable @Size(max = 30) Set<LocalDate> skipDates) {
+            @Nullable @Size(max = 30) Set<LocalDate> skipDates,
+            @Nullable @Size(max = 20) Set<UUID> participantIds) {
 
         RecurrenceUpdateRequest {
             name = ProfileText.clean(name);

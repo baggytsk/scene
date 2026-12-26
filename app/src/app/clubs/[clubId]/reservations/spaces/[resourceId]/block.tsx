@@ -5,10 +5,10 @@ import { messageOf, overlapsOf } from '../../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../../club/manage';
 import { useBlock, useResources, type Reservation } from '../../../../../../reservation/api';
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
-import { STATUSES, personName } from '../../../../../../reservation/codes';
+import { Overlaps } from '../../../../../../reservation/Overlaps';
 import { addDays, hourNow, isDate, label, rangeLabel, toIso, todaySeoul } from '../../../../../../reservation/seoul';
-import { Button, ErrorText, Field, Note, Row, SheetRow, Sub, Text, Title, notify } from '../../../../../../ui/kit';
-import { space, type } from '../../../../../../ui/tokens';
+import { Button, ErrorText, Field, SheetRow, Sub, Title, notify } from '../../../../../../ui/kit';
+import { space } from '../../../../../../ui/tokens';
 
 /** 시작 칸: 주소 값이 틀리면 오늘(서울)의 다음 시각 */
 function startOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -72,18 +72,7 @@ export default function Block() {
         </View>
         <Field label="사유 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="정기 점검, 부원에게 보여요" />
         {overlaps.length ? (
-          <View style={{ gap: 6 }}>
-            <Text style={type.bodyStrong}>{`이 시간에 확정된 예약 ${overlaps.length}개`}</Text>
-            {overlaps.map((r) => (
-              <Row
-                key={r.reservationId}
-                title={`${r.owner ? personName(r.owner) : ''}, ${STATUSES[r.status]}${r.recurrenceId ? ', 정기' : ''}`}
-                sub={rangeLabel(r.startsAt, r.endsAt)}
-              />
-            ))}
-            <Note>차단하면 이 예약들은 취소되고 담당자에게 알림이 가요. 겹치는 승인 대기는 거절돼요</Note>
-            <Button label="이 예약들을 취소하고 차단하기" busy={block.isPending} onPress={() => submit(overlaps.map((r) => r.reservationId))} />
-          </View>
+          <Overlaps items={overlaps} what="차단하기" busy={block.isPending} onConfirm={submit} />
         ) : (
           <>
             <ErrorText>{block.error ? messageOf(block.error) : undefined}</ErrorText>

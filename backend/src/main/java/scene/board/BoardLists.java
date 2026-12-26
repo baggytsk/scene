@@ -1,5 +1,6 @@
 package scene.board;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,13 @@ public final class BoardLists {
     }
 
     public record MyPost(PostClub club, PostSummary post) {
+    }
+
+    /** 한 동아리에 단 내 댓글 한 페이지 (최신순) */
+    public record MyComments(List<MyComment> items, @Nullable String nextCursor) {
+    }
+
+    public record MyComment(UUID commentId, String body, Instant createdAt, UUID postId, String postTitle) {
     }
 
     public record PostClub(UUID clubId, String name) {

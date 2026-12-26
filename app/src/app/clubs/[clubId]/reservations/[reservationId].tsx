@@ -11,15 +11,17 @@ import {
   useChangeReservationOwner,
   useConfirmReturn,
   useDeleteBlock,
-  useLeaveReservation,
+  useDeleteRejectReason,
   useRejectReservation,
+  useLeaveReservation,
   useReservation,
   useResources,
 } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
-import { END_REASONS, STATUSES, personName } from '../../../../reservation/codes';
+import { END_REASONS, STATUSES, personName, takenBy } from '../../../../reservation/codes';
+import { RejectScreen } from '../../../../reservation/RejectScreen';
 import { deviceIsNotSeoul, hoursBetween, rangeLabel } from '../../../../reservation/seoul';
-import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sub, Text, Title, confirm } from '../../../../ui/kit';
+import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Row, Screen, Section, Sub, Text, Title, confirm } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
 
 /** 예약 상세. 알림을 눌러도 여기로 온다. 예약 승인 권한자는 승인 · 거절 · 담당자 바꾸기 · 차단 지우기 · 사용 후 기록 확인 */
@@ -32,12 +34,14 @@ export default function ReservationScreen() {
   const leave = useLeaveReservation(clubId);
   const approve = useApproveReservation(clubId);
   const reject = useRejectReservation(clubId);
+  const eraseReason = useDeleteRejectReason(clubId);
   const changeOwner = useChangeReservationOwner(clubId);
   const unblock = useDeleteBlock(clubId);
   const confirmReturn = useConfirmReturn(clubId);
   const resources = useResources(clubId);
   const failedPhotos = useRef(new Set<string>());
   const [pickingOwner, setPickingOwner] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
 
   if (detail.isPending || club.isPending || me.isPending) return <Loading />;
 
@@ -52,13 +56,17 @@ export default function ReservationScreen() {
     );
   }
 
-  const { reservation: r, resourceName, returnRecord: record, returnWritable } = detail.data;
+  if (rejecting) {
+    return <RejectScreen clubId={clubId} reservationId={reservationId} onClose={() => setRejecting(false)} onStale={() => void detail.refetch()} />;
+  }
+
+  const { reservation: r, resourceName, returnRecord: record, returnWritable, overlaps = [] } = detail.data;
   const block = r.kind === 'BLOCK';
   const open = (r.status === 'PENDING' || r.status === 'CONFIRMED') && Date.parse(r.startsAt) > Date.now();
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
   const myId = me.data?.publicId;
   const joined = !!myId && (r.participants ?? []).some((p) => p.userId === myId);
-  const error = cancel.error ?? leave.error ?? approve.error ?? reject.error ?? changeOwner.error ?? unblock.error ?? confirmReturn.error;
+  const error = cancel.error ?? leave.error ?? approve.error ?? reject.error ?? eraseReason.error ?? changeOwner.error ?? unblock.error ?? confirmReturn.error;
   const blockLive = block && r.status === 'CONFIRMED' && Date.parse(r.endsAt) > Date.now();
 
   /** 사진 주소는 길어야 12분 산다. 만료됐으면 예약을 다시 받아 새 주소로 연다 (같은 주소로는 한 번만) */
@@ -79,8 +87,13 @@ export default function ReservationScreen() {
     }
   };
   const doReject = async () => {
-    if (await confirm('예약을 거절할까요?', rangeLabel(r.startsAt, r.endsAt), '거절하기')) {
-      reject.mutate(r.reservationId);
+    // 앞 서버는 사유를 모른다 (응답에 칸이 없다): 묻지 않고 거절만 한다
+    if (r.rejectReason !== undefined) return setRejecting(true);
+    if (await confirm('예약을 거절할까요?', rangeLabel(r.startsAt, r.endsAt), '거절하기')) reject.mutate({ reservationId: r.reservationId });
+  };
+  const doErase = async () => {
+    if (await confirm('거절 사유를 지울까요?', '신청자와 운영진 모두에게 보이지 않아요. 되돌릴 수 없어요.', '지우기', 'danger')) {
+      eraseReason.mutate(r.reservationId);
     }
   };
   const doUnblock = async () => {
@@ -95,6 +108,8 @@ export default function ReservationScreen() {
   };
 
   const decide = approver && open && r.status === 'PENDING' && !block;
+  // 거절되거나 취소된 내 예약. 지운 공간이면 시간표가 없다
+  const again = !block && r.mine && !!r.endReason && !!resources.data?.items?.some((s) => s.resourceId === r.resourceId);
   const cancelable = !block && open && (r.mine || approver);
   return (
     <Screen
@@ -117,10 +132,12 @@ export default function ReservationScreen() {
             ) : null}
             {confirmable ? <Button label="기록 확인하기" onPress={() => confirmReturn.mutate(r.reservationId)} busy={confirmReturn.isPending} /> : null}
           </>
+        ) : again ? (
+          <Button variant="secondary" label="시간표에서 다시 신청하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${r.resourceId}`)} />
         ) : undefined
       }
     >
-      <Header title={block ? '차단된 시간' : decide ? '예약 신청 상세' : '예약'} />
+      <Header title={r.maintenance ? '점검' : block ? '차단된 시간' : decide ? '예약 신청 상세' : '예약'} />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
           <Title>{resourceName}</Title>
@@ -128,8 +145,9 @@ export default function ReservationScreen() {
           {deviceIsNotSeoul() ? <Note>시각은 모두 서울 기준이에요</Note> : null}
         </View>
         <View>
-          <InfoRow label="상태" value={`${block ? '차단' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
+          <InfoRow label="상태" value={`${r.maintenance ? '점검 중' : block ? '차단' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
           {r.endReason ? <InfoRow label="이유" value={END_REASONS[r.endReason]} /> : null}
+          {r.rejectReason ? <InfoRow label="거절 사유" value={r.rejectReason} /> : null}
           {!block ? <InfoRow label={decide ? '신청자' : '담당자'} value={r.mine ? '나' : (r.owner ? personName(r.owner) : '')} /> : null}
           {(r.participants ?? []).length ? (
             <InfoRow label="함께 쓰는 부원" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : personName(p))).join(', ')} />
@@ -137,7 +155,16 @@ export default function ReservationScreen() {
           {r.memo ? <InfoRow label={block ? '사유' : '제목'} value={r.memo} /> : null}
           {r.openToShare ? <InfoRow label="함께 쓰기" value="함께 써도 괜찮아요" /> : null}
         </View>
-        {decide ? <Note>승인하면 신청자에게 알림이 가요. 같은 시간의 다른 대기는 거절돼요.</Note> : null}
+        {decide ? <Note>승인하면 신청자에게 알림이 가요.{detail.data.overlaps ? '' : ' 같은 시간의 다른 대기는 거절돼요.'}</Note> : null}
+        {decide && overlaps.length ? (
+          <View>
+            <Section title={`같은 시간의 다른 신청 ${overlaps.length}건`} />
+            {overlaps.map((o) => (
+              <Row key={o.reservationId} title={takenBy(o)} sub={rangeLabel(o.startsAt, o.endsAt)} onPress={() => router.push(`/clubs/${clubId}/reservations/${o.reservationId}`)} />
+            ))}
+            <Note>승인하면 이 신청들은 거절돼요.</Note>
+          </View>
+        ) : null}
         {r.recurrenceId && open ? <Note>취소하면 이 회차만 취소돼요</Note> : null}
         {returnLater ? <Note>예약이 끝나면 24시간 안에 여기서 사용 후 기록을 남길 수 있어요.</Note> : null}
         {returnWritable && !record ? <Note>사용 후 기록은 끝난 뒤 24시간 안에 남길 수 있어요. 남기지 않아도 괜찮아요.</Note> : null}
@@ -157,7 +184,9 @@ export default function ReservationScreen() {
         <View>
           {approver && open && !block ? <InfoRow label="담당자 바꾸기" onPress={() => !changeOwner.isPending && setPickingOwner(true)} /> : null}
           {approver && r.recurrenceId ? <InfoRow label="정기 예약 전체 보기" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring/${r.recurrenceId}`)} /> : null}
-          {approver && blockLive ? <InfoRow label="차단 풀기" onPress={() => !unblock.isPending && void doUnblock()} /> : null}
+          {approver && r.rejectReason ? <InfoRow label="거절 사유 지우기" onPress={() => !eraseReason.isPending && void doErase()} /> : null}
+          {approver && blockLive && r.maintenance ? <InfoRow label="점검 관리" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${r.resourceId}/closures`)} /> : null}
+          {approver && blockLive && !r.maintenance ? <InfoRow label="차단 풀기" onPress={() => !unblock.isPending && void doUnblock()} /> : null}
           {decide && cancelable && r.mine ? <InfoRow label="예약 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
           {!block && open && joined ? <InfoRow label="함께 쓰는 부원에서 빠지기" onPress={() => !leave.isPending && void doLeave()} /> : null}
         </View>

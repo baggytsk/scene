@@ -3,8 +3,10 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { myPermissions, useClub } from '../club/api';
-import { useResources, useTimetable, type Reservation } from './api';
-import { STATUSES, personName } from './codes';
+import { useResources, useTimetable, useTodayReservations, type Reservation, type Resource } from './api';
+import { STATUSES, personName, takenBy } from './codes';
+import { FreeSlots } from './FreeSlots';
+import { openRun, openText } from './hours';
 import {
   addDays,
   dayLabel,
@@ -13,14 +15,19 @@ import {
   isDate,
   isPast,
   mondayOf,
+  monthDay,
   overlaps,
   rangeLabel,
+  seoulDate,
+  seoulHour,
   slotRange,
+  toIso,
   todaySeoul,
 } from './seoul';
 import { HoursPicker, longestFrom } from './HoursPicker';
 import { hoursLabel } from './recurrence';
 import { WeekGrid } from './WeekGrid';
+import { More } from '../ui/blocks';
 import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Sheet, Text, goBackOr } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
@@ -35,6 +42,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   const club = useClub(clubId);
   const resources = useResources(clubId);
   const table = useTimetable(clubId, resourceId, monday, addDays(monday, 6));
+  const todays = useTodayReservations(clubId).data?.items.length;
   const [hours, setHours] = useState(1);
   /** 예약하려고 고른 빈 칸 */
   const [picked, setPicked] = useState<Slot | null>(null);
@@ -56,7 +64,9 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   const perms = myPermissions(club.data);
   const approver = perms.has('RESERVATION_APPROVE');
   const lastDay = resource && !approver ? addDays(today, resource.bookingWindowDays) : undefined;
-  const dimmed = (d: string, h: number) => isPast(d, h) || (!!lastDay && d > lastDay);
+  // 승인하는 사람은 예약 가능 시간과 관계없이 잡는다
+  const closed = (h: number) => !!resource && !approver && !openRun(resource, h);
+  const dimmed = (d: string, h: number) => isPast(d, h) || (!!lastDay && d > lastDay) || closed(h);
   const items = table.data?.items ?? [];
 
   if (!resource) {
@@ -87,7 +97,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
     setDate(to);
   };
   // 고른 칸부터 이어서 쓸 수 있는 시간 (다음 예약 앞까지, 공간의 최대 예약 시간 안에서)
-  const limit = approver ? 24 : Math.min(resource.maxHours ?? 24, 24);
+  const limit = approver ? 24 : Math.min(resource.maxHours ?? 24, picked ? openRun(resource, picked.hour) : 24);
   const longest = picked ? longestFrom(items, picked.date, picked.hour, limit) : 0;
   const week = monday === mondayOf(today) ? '' : monday === addDays(mondayOf(today), 7) ? '다음 주, ' : '';
   const spaces = resources.data?.items ?? [];
@@ -130,12 +140,17 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
         <IconButton quiet icon="back" name="지난주" onPress={() => goWeek(addDays(monday, -7))} />
         <IconButton quiet icon="next" name="다음 주" onPress={() => goWeek(addDays(monday, 7))} />
       </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {todays === undefined ? <View /> : <More label={todays ? `오늘 전체 ${todays}건` : '오늘 전체 예약'} onPress={() => router.push(`/clubs/${clubId}/reservations/today`)} />}
+        {approver ? <More label="점검, 차단 관리" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
+      </View>
+      {resource.maintenance ? <Note>{maintenanceText(resource.maintenance)}</Note> : null}
       {resource.notice ? <Note>{resource.notice}</Note> : null}
       {deviceIsNotSeoul() ? <Note>시각은 모두 서울 기준이에요</Note> : null}
       <ErrorText>{table.error ? messageOf(table.error) : undefined}</ErrorText>
       <WeekGrid monday={monday} items={items} dimmed={dimmed} selected={picked && { ...picked, hours }} onPressSlot={press} />
       {picked ? (
-        <HoursPicker date={picked.date} hour={picked.hour} hours={hours} limit={limit} longest={longest} note={!approver && !!resource.maxHours} onChange={setHours} />
+        <HoursPicker date={picked.date} hour={picked.hour} hours={hours} limit={limit} longest={longest} note={!approver && limit < 24} onChange={setHours} />
       ) : (
         <Legend />
       )}
@@ -147,11 +162,15 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
         canCreate={canCreate}
         canBlock={approver && !!slot && !isPast(slot.date, slot.hour)}
         dimmed={slot ? dimmed(slot.date, slot.hour) : false}
+        openHours={slot && closed(slot.hour) ? openText(resource) : undefined}
         onClose={() => setSlot(null)}
       />
     </Screen>
   );
 }
+
+/** '점검 중, 바닥 공사, 12월 30일까지' */
+export const maintenanceText = (m: NonNullable<Resource['maintenance']>) => `점검 중, ${m.reason}, ${monthDay(m.endsOn)}까지`;
 
 function Chips({ children }: { children: ReactNode }) {
   return (
@@ -190,6 +209,7 @@ function SlotSheet({
   canCreate,
   canBlock,
   dimmed,
+  openHours,
   onClose,
 }: {
   slot: Slot | null;
@@ -199,6 +219,8 @@ function SlotSheet({
   canCreate: boolean;
   canBlock: boolean;
   dimmed: boolean;
+  /** 예약 가능 시간 밖이면 그 시간 */
+  openHours?: string;
   onClose: () => void;
 }) {
   if (!slot) return null;
@@ -224,7 +246,7 @@ function SlotSheet({
         {here.map((r) => (
           <Row
             key={r.reservationId}
-            title={r.kind === 'BLOCK' ? `차단된 시간${r.memo ? `, ${r.memo}` : ''}` : r.memo || (r.mine ? '내 예약' : `${r.owner ? personName(r.owner) : ''} 예약`)}
+            title={r.kind === 'BLOCK' ? takenBy(r) : r.memo || (r.mine ? '내 예약' : `${r.owner ? personName(r.owner) : ''} 예약`)}
             sub={[
               when(r),
               r.kind === 'BLOCK' ? undefined : r.mine ? '내 예약' : r.owner && personName(r.owner),
@@ -241,9 +263,19 @@ function SlotSheet({
       </ScrollView>
       {!canCreate ? (
         <Note>예약 권한이 없어요</Note>
+      ) : openHours ? (
+        <Note>{`${openHours}에 예약할 수 있는 공간이에요`}</Note>
       ) : dimmed ? (
         <Note>지난 시간이거나 아직 예약할 수 없는 날이에요</Note>
-      ) : taken ? null : (
+      ) : taken ? (
+        <FreeSlots
+          clubId={clubId}
+          resourceId={resourceId}
+          startsAt={toIso(slot.date, slot.hour)}
+          hours={1}
+          onPick={(s) => go(`/clubs/${clubId}/reservations/new?resourceId=${s.resourceId}&date=${seoulDate(s.startsAt)}&hour=${seoulHour(s.startsAt)}`)}
+        />
+      ) : (
         <Button label="예약 신청하기" onPress={() => go(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${slot.date}&hour=${slot.hour}`)} />
       )}
       {canBlock ? (

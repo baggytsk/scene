@@ -61,7 +61,7 @@ export default function ManageEvent() {
     }
   };
   const doDelete = async () => {
-    if (!(await confirm('행사를 삭제할까요?', e.source ? '행사와 포스터 파일을 바로 내리고, 다음 일괄 등록에서도 기본으로 빠져요.' : '행사와 댓글이 모두 사라지고 되돌릴 수 없어요.', '삭제하기'))) return;
+    if (!(await confirm('행사를 삭제할까요?', e.source ? '행사와 포스터 파일을 바로 내리고, 다음 일괄 등록에서도 기본으로 빠져요.' : '행사와 댓글이 모두 사라지고 되돌릴 수 없어요.', '삭제하기', 'danger'))) return;
     try {
       await remove.mutateAsync();
       goBackOr('/me/events');

@@ -1,0 +1,38 @@
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, FlatList } from 'react-native';
+import { messageOf } from '../../../../api/errors';
+import { useMe } from '../../../../auth/session';
+import { useMyComments } from '../../../../board/api';
+import { ago } from '../../../../reservation/seoul';
+import { ListLoading } from '../../../../ui/blocks';
+import { Empty, ErrorState, Header, Loading, Row, Screen, goBackOr } from '../../../../ui/kit';
+
+/** 이 동아리에 단 내 댓글. 누르면 그 글로 */
+export default function MyClubComments() {
+  const { clubId } = useLocalSearchParams<{ clubId: string }>();
+  const me = useMe();
+  const mine = useMyComments(clubId, !!me.data);
+  if (me.isPending) return <Loading />;
+  if (!me.data) return <Redirect href="/login" />;
+  return (
+    <Screen>
+      <Header title="내 댓글" onBack={() => goBackOr(`/clubs/${clubId}/activity`)} />
+      {mine.isPending ? (
+        <ListLoading what="댓글을" />
+      ) : !mine.data ? (
+        <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
+      ) : (
+        <FlatList
+          data={mine.data.pages.flatMap((p) => p.items)}
+          keyExtractor={(c) => c.commentId}
+          renderItem={({ item: c }) => <Row lines={2} title={c.body} sub={`${c.postTitle}, ${ago(c.createdAt)}`} onPress={() => router.push(`/clubs/${clubId}/board/${c.postId}`)} />}
+          onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
+          ListEmptyComponent={<Empty title="아직 단 댓글이 없어요">게시판에 단 댓글이 여기에 모여요.</Empty>}
+          ListFooterComponent={mine.isFetchingNextPage ? <ActivityIndicator /> : undefined}
+          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
+          onRefresh={() => void mine.refetch()}
+        />
+      )}
+    </Screen>
+  );
+}

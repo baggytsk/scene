@@ -53,7 +53,7 @@ export default function RoleEdit() {
     const message = role.memberCount
       ? `${roleName(role)} 역할의 부원 ${role.memberCount}명은 가입 기본 역할로 옮겨져요.`
       : `${roleName(role)} 역할이 사라져요.`;
-    if (!(await confirm('역할을 삭제할까요?', message, '삭제하기'))) return;
+    if (!(await confirm('역할을 삭제할까요?', message, '삭제하기', 'danger'))) return;
     setError({});
     try {
       await remove.mutateAsync(role.roleId);

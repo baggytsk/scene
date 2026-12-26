@@ -2,17 +2,18 @@ import { router } from 'expo-router';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { useMe } from '../auth/session';
 import { useClubSearch, useMyClubs } from '../club/api';
-import { roleOf } from '../club/members';
+import { newPostsText, roleOf } from '../club/members';
 import { useAppliedEvents, useEventWindow, useInvalidateEvents } from '../event/api';
 import { ExploreRow } from '../event/ExploreRow';
 import { NO_FILTER, withTab } from '../event/filter';
 import { Bell } from '../notification/Bell';
 import { useMyReservations } from '../reservation/api';
 import { seoulDate, todaySeoul } from '../reservation/seoul';
+import { useShortcut } from '../reservation/useShortcut';
 import { TodayCard } from '../reservation/TodayCard';
 import { UpcomingList } from '../reservation/UpcomingList';
 import { ListLoading, More } from '../ui/blocks';
-import { Avatar, Badge, Button, IconButton, Loading, Note, Row, Screen, SearchLink, Section, Sub, Text, Title, TopBar } from '../ui/kit';
+import { Avatar, Badge, Button, Chip, IconButton, Loading, Note, Row, Screen, SearchLink, Section, Sub, Text, Title, TopBar } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 const MAX_ROWS = 3;
@@ -37,6 +38,7 @@ function MemberHome() {
   const applied = useAppliedEvents(true).filter((e) => e.status === 'PUBLISHED');
   const invalidateEvents = useInvalidateEvents();
   const [next, ...rest] = upcoming.data?.items ?? [];
+  const shortcut = useShortcut(clubs);
   const today = !!next && seoulDate(next.reservation.startsAt) === todaySeoul();
   const refresh = () => {
     void upcoming.refetch();
@@ -63,7 +65,15 @@ function MemberHome() {
           </View>
           <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={52} />
         </View>
-        {upcoming.isSuccess ? <TodayCard next={next} showClub onReserve={clubs.length ? () => router.push(`/clubs/${clubs[0].clubId}/reservations`) : undefined} /> : null}
+        {upcoming.isSuccess ? <TodayCard next={next} showClub onReserve={shortcut ? () => router.push(shortcut.href) : undefined} /> : null}
+        {shortcut ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+              <Row title="동방 예약" sub={shortcut.label} right={null} onPress={() => router.push(shortcut.href)} />
+            </View>
+            <Chip label="바꾸기" name="동방 예약 바로가기 바꾸기" onPress={() => router.push('/me/shortcut')} />
+          </View>
+        ) : null}
         <View>
           <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
           {applied.slice(0, MAX_ROWS).map((e) => (
@@ -78,7 +88,7 @@ function MemberHome() {
               key={c.clubId}
               left={<Avatar uri={c.coverThumbUrl} name={c.name} />}
               title={c.name}
-              sub={c.school?.name}
+              sub={[c.school?.name, newPostsText(c)].filter(Boolean).join(', ') || undefined}
               right={<View style={{ maxWidth: 160 }}><Badge label={roleOf(c)} /></View>}
               onPress={() => router.navigate(`/club?clubId=${c.clubId}`)}
             />

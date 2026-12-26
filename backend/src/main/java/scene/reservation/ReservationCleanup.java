@@ -34,6 +34,7 @@ class ReservationCleanup {
 
     /**
      * 그 사람이 담당자인 시작 전 일반 예약은 취소, 시작 전 예약의 함께하는 사람에서는 빠진다.
+     * 정기 예약의 함께 쓰는 부원에서도 뺀다 (탈퇴 신청 때도: 취소해도 회차가 돌아오지 않아 명단만 남으면 어긋난다).
      * 정기 예약과 그 회차는 취소하지 않고 동아리 소유자에게 넘긴다 (규칙 행을 회차보다 먼저 쓴다)
      */
     @EventListener
@@ -97,6 +98,24 @@ class ReservationCleanup {
                 .param("user", event.userId())
                 .param("now", now)
                 .update();
+        // 넘겨받은 소유자가 함께 쓰는 사람이었으면 담당자로만 남긴다
+        jdbc.sql("""
+                        DELETE FROM recurring_reservation_members rm USING recurring_reservations rr
+                        WHERE rr.id = rm.recurrence_id AND rm.club_id = :club
+                          AND (rm.user_id = :user OR rm.user_id = rr.owner_user_id)
+                        """)
+                .param("club", event.clubId())
+                .param("user", event.userId())
+                .update();
+        if (!moved.isEmpty()) {
+            jdbc.sql("""
+                            DELETE FROM reservation_participants
+                            WHERE reservation_id IN (:moved) AND user_id = :newOwner
+                            """)
+                    .param("moved", moved.stream().map(Moved::id).toList())
+                    .param("newOwner", club.ownerUserId())
+                    .update();
+        }
         notifyUnreturned(club, event);
         if (canceled.isEmpty() && rules.isEmpty() && moved.isEmpty()) {
             return;

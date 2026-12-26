@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,6 +29,7 @@ import scene.club.ClubAccess;
 import scene.club.ClubPermission;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
+import scene.common.time.SceneTime;
 import scene.notification.NotificationTarget;
 import scene.notification.NotificationType;
 import scene.notification.NotificationWriter;
@@ -45,7 +48,8 @@ class ReservationStore {
             SELECT r.id, r.public_id, s.public_id AS resource_public_id, r.kind, r.status, r.starts_at, r.ends_at,
                    r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
                    COALESCE(m.nickname, u.nickname) AS owner_nickname, rr.public_id AS recurrence_public_id,
-                   s.kind AS resource_kind, r.open_to_share
+                   s.kind AS resource_kind, r.open_to_share, r.maintenance,
+                   r.reject_reason, r.reject_reason_shared, r.decided_at
             FROM reservations r
             JOIN resources s ON s.id = r.resource_id
             LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
@@ -68,16 +72,41 @@ class ReservationStore {
 
     record ResourceRow(long id, UUID publicId, long clubId, ResourceKind kind, String name, @Nullable String notice,
             @Nullable Integer capacity, ApprovalMode approvalMode, int bookingWindowDays, @Nullable Integer maxHours,
-            boolean returnRecordEnabled, boolean noticeConsentRequired) {
+            boolean returnRecordEnabled, boolean noticeConsentRequired, int openHour, int closeHour,
+            @Nullable String storagePlace, @Nullable String pickupPlace) {
 
         /** 예약 전에 동의를 받는 주의사항의 SHA-256. 동의를 받지 않는 공간이면 빈 값 */
         @Nullable String noticeHash() {
             return noticeConsentRequired && notice != null ? sha256(notice) : null;
         }
+
+        /** 예약의 한 시간 칸이 모두 예약 가능 시간(서울)에 드는가. 끝이 시작보다 이르면 다음 날까지 */
+        boolean openDuring(Instant startsAt, Instant endsAt) {
+            for (Instant t = startsAt; t.isBefore(endsAt); t = t.plus(Duration.ofHours(1))) {
+                int hour = t.atZone(SceneTime.ZONE).getHour();
+                boolean open = openHour < closeHour ? openHour <= hour && hour < closeHour
+                        : hour >= openHour || hour < closeHour;
+                if (!open) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
-    /** 예약 한 행 (뷰 + 내부 ID) */
-    record Row(long id, long ownerUserIdOrZero, ResourceKind resourceKind, ReservationView view) {
+    /** 거절 사유를 볼 수 있는 기간. 지나면 조회에서 바로 빠지고 새벽 작업이 비운다 */
+    static final Duration REJECT_REASON_KEPT = Duration.ofDays(90);
+
+    /** 예약 한 행 (뷰 + 내부 ID). 거절 사유는 뷰에 싣지 않고, 보일 곳에서 {@link #withRejectReason}으로 채운다 */
+    record Row(long id, long ownerUserIdOrZero, ResourceKind resourceKind, ReservationView view,
+            @Nullable String rejectReason, boolean rejectReasonShared, @Nullable Instant decidedAt) {
+
+        /** 예약 승인 권한자에게는 모두, 담당자 본인에게는 전달한 사유만 */
+        Row withRejectReason(boolean approver, Instant now) {
+            String shown = visibleRejectReason(rejectReason, rejectReasonShared, decidedAt, view.mine(), approver, now);
+            return new Row(id, ownerUserIdOrZero, resourceKind, view.withRejectReason(shown), rejectReason,
+                    rejectReasonShared, decidedAt);
+        }
 
         /** 아직 승인 · 거절할 수 있는 대기인가 (일괄 처리 전에도 마감이 지났으면 끝난 것으로 본다) */
         boolean openPending(Instant now) {
@@ -120,6 +149,14 @@ class ReservationStore {
      */
     void recheck(ClubRow club, long userId, ClubPermission permission) {
         access.recheck(club.id(), userId, permission);
+    }
+
+    /**
+     * 본인이거나 승인 권한자인 쓰기(취소 · 반납)와 승인 권한자에게 더 보이는 상세: 내 소속 행을 잡고 승인 권한자인지 본다.
+     * 예약 행보다 먼저 부른다 (나가기 · 강퇴와 같은 순서)
+     */
+    boolean lockApprover(ClubRow club, long userId) {
+        return access.lockMember(club.id(), userId, ClubPermission.RESERVATION_APPROVE);
     }
 
     /** 잠그지 않고 읽는다 (상세) */
@@ -288,6 +325,22 @@ class ReservationStore {
         }
     }
 
+    /** 이 중 지금 활동 부원 (활동 회원). 부르는 쪽이 멤버십을 잠갔다 */
+    Set<Long> activeAmong(ClubRow club, Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.sql("""
+                        SELECT m.user_id FROM club_memberships m
+                        JOIN users u ON u.id = m.user_id AND u.status = 'ACTIVE'
+                        WHERE m.club_id = :club AND m.user_id IN (:users) AND m.status = 'ACTIVE'
+                        """)
+                .param("club", club.id())
+                .param("users", userIds)
+                .query(Long.class)
+                .list());
+    }
+
     /** 예약의 공간 공개 ID와 지금 상태 (잠그지 않고 읽음, 잠글 순서를 정할 때) */
     record Peek(UUID resourceId, ReservationStatus status) {
     }
@@ -304,6 +357,14 @@ class ReservationStore {
                 .orElseThrow(() -> new SceneException(ErrorCode.RESERVATION_NOT_FOUND));
     }
 
+    /** 거절 사유를 볼 사람과 기간 (공간 · 물품 공통) */
+    static @Nullable String visibleRejectReason(@Nullable String reason, boolean shared, @Nullable Instant decidedAt,
+            boolean mine, boolean approver, Instant now) {
+        boolean allowed = approver || mine && shared;
+        return reason != null && allowed && decidedAt != null && decidedAt.plus(REJECT_REASON_KEPT).isAfter(now)
+                ? reason : null;
+    }
+
     // ── 겹침 ──
 
     /** 그 공간에서 시간이 겹치는 확정(예약 · 차단) */
@@ -317,6 +378,23 @@ class ReservationStore {
                 .param("resource", resourceId)
                 .param("startsAt", utc(startsAt))
                 .param("endsAt", utc(endsAt))
+                .query((rs, n) -> row(rs, viewerId))
+                .list();
+    }
+
+    /** 같은 공간에서 시간이 겹치는 다른 시작 전 대기 */
+    List<Row> otherPending(Row target, long viewerId, Instant now) {
+        return jdbc.sql(VIEW_SELECT + """
+                         WHERE s.public_id = :resource AND r.status = 'PENDING' AND r.id <> :id AND r.starts_at > :now
+                           AND tstzrange(r.starts_at, r.ends_at, '[)')
+                               && tstzrange(CAST(:startsAt AS timestamptz), CAST(:endsAt AS timestamptz), '[)')
+                         ORDER BY r.starts_at, r.id
+                        """)
+                .param("resource", target.view().resourceId())
+                .param("id", target.id())
+                .param("now", utc(now))
+                .param("startsAt", utc(target.view().startsAt()))
+                .param("endsAt", utc(target.view().endsAt()))
                 .query((rs, n) -> row(rs, viewerId))
                 .list();
     }
@@ -507,6 +585,21 @@ class ReservationStore {
                 .list();
     }
 
+    /**
+     * 차단 · 점검을 넣을 자리를 비운다. {@code overlaps}(겹치는 확정 예약)가 모두 {@code confirmed}(확인한 목록)에
+     * 있어야 하고, 아니면 409 {@code BLOCK_OVERLAPS} + 겹치는 예약 목록. 확정은 취소, 대기는 거절하고 알린다
+     */
+    void clearForBlock(ResourceRow resource, Instant startsAt, Instant endsAt, List<Row> overlaps,
+            Collection<UUID> confirmed, long userId, Instant now) {
+        if (!confirmed.containsAll(overlaps.stream().map(r -> r.view().reservationId()).toList())) {
+            throw new SceneException(ErrorCode.BLOCK_OVERLAPS, Map.of("reservations", views(overlaps)));
+        }
+        notifyOwners(cancelOverlappingConfirmed(resource.id(), startsAt, endsAt, EndReason.BLOCKED, userId, now),
+                NotificationType.RESERVATION_CANCELED, userId, now);
+        notifyOwners(rejectOverlappingPending(resource.id(), startsAt, endsAt, 0L, userId, now),
+                NotificationType.RESERVATION_REJECTED, userId, now);
+    }
+
     /** 그 공간 · 물품의 시작 전 대기 · 확정(차단 포함)을 모두 취소한다. 물품은 오늘 시작하는 대기도 */
     List<Changed> cancelFuture(ResourceRow resource, EndReason reason, long actorId, Instant now) {
         return jdbc.sql("""
@@ -662,8 +755,13 @@ class ReservationStore {
                 rs.getObject("recurrence_public_id", UUID.class),
                 List.of(),
                 owner != 0 && owner == viewerId,
-                rs.getBoolean("open_to_share"));
-        return new Row(rs.getLong("id"), owner, ResourceKind.valueOf(rs.getString("resource_kind")), view);
+                rs.getBoolean("open_to_share"),
+                rs.getBoolean("maintenance"),
+                null);
+        OffsetDateTime decided = rs.getObject("decided_at", OffsetDateTime.class);
+        return new Row(rs.getLong("id"), owner, ResourceKind.valueOf(rs.getString("resource_kind")), view,
+                rs.getString("reject_reason"), rs.getBoolean("reject_reason_shared"),
+                decided == null ? null : decided.toInstant());
     }
 
     static Changed changed(ResultSet rs) throws SQLException {
@@ -680,6 +778,8 @@ class ReservationStore {
         return new ResourceRow(rs.getLong("id"), rs.getObject("public_id", UUID.class), rs.getLong("club_id"),
                 ResourceKind.valueOf(rs.getString("kind")), rs.getString("name"), rs.getString("notice"), cap,
                 ApprovalMode.valueOf(rs.getString("approval_mode")), rs.getInt("booking_window_days"), max,
-                rs.getBoolean("return_record_enabled"), rs.getBoolean("notice_consent_required"));
+                rs.getBoolean("return_record_enabled"), rs.getBoolean("notice_consent_required"),
+                rs.getInt("open_hour"), rs.getInt("close_hour"), rs.getString("storage_place"),
+                rs.getString("pickup_place"));
     }
 }

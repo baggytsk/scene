@@ -55,7 +55,7 @@ function Detail({ report: r, onBack }: { report: ReportDetail; onBack: () => voi
     const plan = [remove && REMOVES[r.targetType], length && `${LENGTHS[length]} 이용 정지해요`].filter(Boolean).join('. ');
     const asked = dismiss
       ? await confirm('신고를 반려할까요?', '아무것도 바꾸지 않고 닫아요.', '반려하기', 'primary')
-      : await confirm('이대로 처리할까요?', `${plan}. 지운 내용은 되돌릴 수 없어요.`, '처리하기');
+      : await confirm('이대로 처리할까요?', `${plan}. 지운 내용은 되돌릴 수 없어요.`, '처리하기', remove ? 'danger' : 'primary');
     if (!asked) return;
     setError(undefined);
     try {
