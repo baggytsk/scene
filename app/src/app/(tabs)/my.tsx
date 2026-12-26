@@ -6,7 +6,7 @@ import { signOut } from '../../auth/signOut';
 import { isWeb } from '../../auth/tokens';
 import { CONTACT_EMAIL, contactUs } from '../../contact';
 import { roleOf, useMyClubs } from '../../club/api';
-import { useAppliedEvents, useHostedEvents, useScrapped } from '../../event/api';
+import { useHostedEvents, useMyApplications, useScrapped } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
 import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, MenuCard, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
@@ -24,7 +24,8 @@ export default function My() {
   const [leaving, setLeaving] = useState(false);
   const pushSetting = usePushSetting();
   const clubs = useMyClubs(!!me.data).data?.items;
-  const applied = useAppliedEvents(!!me.data).length;
+  // 직접 표시한 행사는 세지 않는다
+  const applied = useMyApplications('UPCOMING', !!me.data).data?.pages[0]?.items.filter((a) => a.status === 'APPLIED').length;
   const scrapped = useScrapped(!!me.data).size;
   const hosted = useHostedEvents('UPCOMING', !!me.data).data?.items.length;
 

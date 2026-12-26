@@ -191,6 +191,13 @@ a.list-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .mine-only span { width: 36px; height: 22px; border-radius: 999px; padding: 3px; background: var(--control); display: flex; }
 .mine-only span::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
 .mine-only[aria-checked="true"] span { background: var(--ink); justify-content: flex-end; }
+.switch-row { width: 100%; min-height: 44px; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; color: var(--ink); }
+.switch-row > span { display: grid; gap: 2px; }
+.switch-row b { font-size: 15px; font-weight: 600; }
+.switch-row small { font-size: 13px; color: var(--muted); }
+.switch-row i { flex: none; width: 36px; height: 22px; border-radius: 999px; padding: 3px; background: var(--control); display: flex; }
+.switch-row i::after { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
+.switch-row[aria-checked="true"] i { background: var(--ink); justify-content: flex-end; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-panel); overflow: hidden; }
 .cal-grid[aria-busy="true"] { opacity: .5; }
 .cal-dow { padding: 12px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; border-bottom: 1px solid var(--line); background: var(--card); }

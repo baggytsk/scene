@@ -61,6 +61,8 @@ dependencies {
 // 시각은 UTC로 다룬다. JDBC 드라이버가 JVM 시간대를 DB 세션 시간대로 보낸다
 tasks.named('test') {
 	useJUnitPlatform()
+	// 시험마다 다른 서버 설정이 한 프로세스에 쌓여 기본 512MB로는 모자란다
+	maxHeapSize = '1g'
 	systemProperty 'user.timezone', 'UTC'
 }
 

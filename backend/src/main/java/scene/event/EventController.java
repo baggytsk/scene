@@ -54,6 +54,7 @@ class EventController {
 
     /**
      * 목록 · 캘린더: 서울 날짜 {@code [from, to)}(최대 42일)와 겹치는 공개 · 취소 행사, 시작순.
+     * {@code from}이 오늘이면 끝난 행사를 빼고, 지난날이면(달력) 끝난 행사도 준다. 같은 날에는 신청 마감이 지난 행사가 뒤로 간다.
      * {@code kinds} · {@code genre} · {@code region}은 여러 번 줄 수 있다 (같은 칸끼리 '또는', 다른 칸은 '그리고').
      * 장르를 고르면 올장르 행사도 함께 준다. {@code kind}는 업데이트하지 않은 앱이 보내는 옛 형태
      */
@@ -125,6 +126,13 @@ class EventController {
     EventQueryService.EventSearch scraps(SceneAuthentication user,
             @RequestParam(defaultValue = "UPCOMING") EventQueryService.When when) {
         return queries.scraps(user.userId(), when);
+    }
+
+    /** 앱 밖에서 신청했다고 내가 표시한 행사. 앱 신청은 {@code /me/applications} */
+    @GetMapping("/me/applied-marks")
+    EventQueryService.EventSearch appliedMarks(SceneAuthentication user,
+            @RequestParam(defaultValue = "UPCOMING") EventQueryService.When when) {
+        return queries.appliedMarks(user.userId(), when);
     }
 
     /** 동아리 명의 행사 (동아리 관리 권한) */

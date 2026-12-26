@@ -33,7 +33,7 @@ function MemberHome() {
   const upcoming = useMyReservations(signedIn);
   const myClubs = useMyClubs(signedIn);
   const clubs = myClubs.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
-  const applied = useAppliedEvents(true).filter((a) => a.event.status === 'PUBLISHED');
+  const applied = useAppliedEvents(true).filter((e) => e.status === 'PUBLISHED');
   const invalidateEvents = useInvalidateEvents();
   const [next, ...rest] = upcoming.data?.items ?? [];
   const today = !!next && seoulDate(next.reservation.startsAt) === todaySeoul();
@@ -65,10 +65,10 @@ function MemberHome() {
         {upcoming.isSuccess ? <TodayCard next={next} showClub onReserve={clubs.length ? () => router.push(`/clubs/${clubs[0].clubId}/reservations`) : undefined} /> : null}
         <View>
           <Section title="다가오는 행사" right={<More onPress={() => router.navigate('/events')} />} />
-          {applied.slice(0, MAX_ROWS).map((a) => (
-            <ExploreRow key={a.applicationId} card event={a.event} applied />
+          {applied.slice(0, MAX_ROWS).map((e) => (
+            <ExploreRow key={e.eventId} card event={e} applied />
           ))}
-          {applied.length < MAX_ROWS ? <SoonEvents skip={applied.map((a) => a.event.eventId)} /> : null}
+          {applied.length < MAX_ROWS ? <SoonEvents skip={applied.map((e) => e.eventId)} /> : null}
         </View>
         <View>
           <Section title="내 동아리" right={clubs.length ? <More onPress={() => router.push('/me/clubs')} /> : undefined} />

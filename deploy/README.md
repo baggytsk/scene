@@ -43,6 +43,7 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_EVENT_SHEET_ID` · `SCENE_EVENT_POSTER_FOLDER_ID` | 아니오 | 행사 시트 파일 ID · 포스터 폴더 ID. 둘만 서비스 계정에 공유한다 |
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |
 | `SCENE_SHARE_APP_STORE_URL` · `SCENE_SHARE_PLAY_STORE_URL` | 아니오 | 비면 설치 안내 숨김 |
+| `SCENE_APP_IOS_MIN_BUILD` · `_LATEST_BUILD` · `_UPDATE_URL`, `SCENE_APP_ANDROID_…` 셋 | 아니오 | 강제 업데이트. 비면 막지 않는다 (아래 '강제 업데이트') |
 
 행사 시트 연결은 서버가 뜰 때 기록에 `행사 시트 연결: 켜짐` 또는 `꺼짐 (빠진 설정: …)` 한 줄로 남는다. 구글 키는 만료가 없다.
 
@@ -87,6 +88,16 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
 1. 받은 사람을 남긴다: `SELECT user_id, target_id, created_at FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
 2. `DELETE FROM notifications WHERE type = 'CLUB_OWNER_CHANGED';`
 3. `deploy/deploy.sh --tag <태그>`
+
+## 강제 업데이트
+
+최소 빌드보다 낮은 앱은 새로 켤 때 '업데이트가 필요해요' 화면에서 멈춘다. 빌드 8부터 확인하고, 웹은 확인하지 않는다. iOS와 Android의 빌드 번호는 따로 오른다.
+
+1. **새 빌드를 스토어(iOS는 TestFlight)에서 폰에 받아 본다.** 받아지기 전에 올리면 쓰던 사람이 갈 곳이 없다
+2. `prod.env`에 그 플랫폼의 세 값을 넣는다: `MIN_BUILD`(이보다 낮으면 막음) · `LATEST_BUILD`(방금 받은 번호) · `UPDATE_URL`(`https://`)
+3. `deploy/deploy.sh --env` → `curl https://api.thescene.co.kr/app/minimum-version`에 넣은 번호가 보이는지
+
+최소가 최근보다 크거나, 숫자가 아니거나, 최근 번호나 주소가 비면 막지 않고 서버 기록에 `강제 업데이트 … 설정이 이상해` 한 줄이 남는다. **잘못 막았을 때**는 `MIN_BUILD`를 비우고 `deploy/deploy.sh --env`. 막힌 사람은 '다시 확인'을 누르거나 앱으로 돌아오면 풀린다.
 
 ## 시험 계정 · 서비스 관리자
 

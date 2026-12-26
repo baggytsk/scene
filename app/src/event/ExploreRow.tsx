@@ -8,8 +8,8 @@ import { REGIONS } from '../club/codes';
 import { timeLabel } from '../reservation/seoul';
 import { Badge, Icon, Text, notify, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
-import { useScrapEvent, type EventCard, type MyApplication } from './api';
-import { areaOf, badgesOf } from './sections';
+import { useScrapEvent, type AppliedEvent, type EventCard } from './api';
+import { areaOf, badgesOf, closedAhead } from './sections';
 import { cardWhen } from './when';
 
 /** 세로 포스터 조각. 없거나 못 불러오면 그림 아이콘 */
@@ -25,12 +25,10 @@ function Poster({ uri, width, height, round }: { uri?: string | null; width: num
   );
 }
 
-/** 내 신청에서 온 행사는 지역과 출처가 없다 */
-type Line = EventCard | MyApplication['event'];
-const placeOf = (e: Line) => ('region' in e ? `${areaOf(e, REGIONS[e.region])} ${e.placeName}` : e.placeName);
+const placeOf = (e: AppliedEvent) => ('region' in e ? `${areaOf(e, REGIONS[e.region])} ${e.placeName}` : e.placeName);
 
 /** 탐색 목록의 한 줄: 포스터, 배지, 행사명, 일시, 장소, 스크랩. 가격은 상세에서 본다. card면 테두리가 있는 얇은 카드 (홈). onOpen은 열기 직전에 */
-export function ExploreRow({ event: e, applied, scrapped, card, last, onOpen }: { event: Line; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; card?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void }) {
+export function ExploreRow({ event: e, applied, scrapped, card, last, onOpen }: { event: AppliedEvent; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; card?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void }) {
   const badges = 'region' in e ? badgesOf(e, applied) : [{ label: e.status === 'CANCELED' ? '취소됨' : '신청완료', strong: e.status !== 'CANCELED' }];
   const open = () => {
     onOpen?.();
@@ -83,7 +81,7 @@ function ScrapButton({ event: e, on }: { event: EventCard; on: boolean }) {
 }
 
 /** 달력에서 고른 날의 한 줄: 작은 포스터, 행사명, 시각과 장소 한 줄 */
-export function DayRow({ event: e, applied }: { event: Line; applied?: boolean }) {
+export function DayRow({ event: e, applied }: { event: AppliedEvent; applied?: boolean }) {
   const source = 'source' in e ? e.source : undefined;
   const place = 'region' in e ? areaOf(e, REGIONS[e.region]) : e.placeName;
   return (
@@ -98,7 +96,7 @@ export function DayRow({ event: e, applied }: { event: Line; applied?: boolean }
           <Meta icon="place" text={place} shrink />
         </View>
       </View>
-      {e.status === 'CANCELED' ? <Badge small label="취소됨" /> : applied ? <Badge small label="신청완료" tone="strong" /> : null}
+      {e.status === 'CANCELED' ? <Badge small label="취소됨" /> : applied ? <Badge small label="신청완료" tone="strong" /> : closedAhead(e) ? <Badge small label="신청 마감" /> : null}
     </Pressable>
   );
 }

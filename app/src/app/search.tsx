@@ -43,7 +43,7 @@ export default function Search() {
   const clubs = useClubSearch({ q }, !onlyEvents && q !== '');
   const events = useEventSearch(q);
   const mine = new Set(useMyClubs(!!me.data).data?.items?.filter((c) => c.status === 'ACTIVE').map((c) => c.clubId));
-  const applied = new Set(useAppliedEvents(!!me.data).map((a) => a.event.eventId));
+  const applied = new Set(useAppliedEvents(!!me.data).map((e) => e.eventId));
   const scrapped = useScrapped(!!me.data);
 
   const remember = () => {

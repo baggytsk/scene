@@ -114,6 +114,50 @@ public class EventCommentService {
                 .update();
     }
 
+    /** '내가 신청했어요'. 외부 신청인 공개 행사만 (앱 신청 · '신청 없음' · 취소된 행사 · 끝난 행사 409). 신청 마감 뒤에는 된다. 멱등 */
+    @NoEventManager("로그인 회원 누구나")
+    @Transactional
+    public void markApplied(UUID eventId, long userId) {
+        long event = openEvent(eventId, true);
+        record Markable(boolean external, boolean ended) {
+        }
+        Markable e = jdbc.sql("""
+                        SELECT apply_method = 'EXTERNAL'
+                                   AND source_details -> 'applyVia' IS DISTINCT FROM '["신청 없음"]'::jsonb AS external,
+                               last_ends_at <= :now AS ended
+                        FROM events WHERE id = :event
+                        """)
+                .param("event", event)
+                .param("now", Timestamp.from(clock.instant()))
+                .query((rs, n) -> new Markable(rs.getBoolean("external"), rs.getBoolean("ended")))
+                .single();
+        if (!e.external()) {
+            throw new SceneException(ErrorCode.EVENT_NOT_EXTERNAL);
+        }
+        if (e.ended()) {
+            throw new SceneException(ErrorCode.EVENT_ENDED);
+        }
+        jdbc.sql("""
+                        INSERT INTO event_applied_marks (event_id, user_id, created_at) VALUES (:event, :user, :now)
+                        ON CONFLICT DO NOTHING
+                        """)
+                .param("event", event)
+                .param("user", userId)
+                .param("now", Timestamp.from(clock.instant()))
+                .update();
+    }
+
+    /** 취소된 행사에서도 된다. 멱등 */
+    @NoEventManager("로그인 회원 누구나")
+    @Transactional
+    public void unmarkApplied(UUID eventId, long userId) {
+        long event = openEvent(eventId, false);
+        jdbc.sql("DELETE FROM event_applied_marks WHERE event_id = :event AND user_id = :user")
+                .param("event", event)
+                .param("user", userId)
+                .update();
+    }
+
     // ── 댓글 ──
 
     /** 댓글 전체를 만든 순으로, 답글은 부모 밑에. 지운 댓글은 살아 있는 답글이 있을 때만 남고 본문 · 작성자를 비운다 */

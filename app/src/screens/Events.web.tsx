@@ -3,11 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { AREA_OPTIONS, EVENT_GENRE_OPTIONS } from '../club/codes';
-import { useAppliedEvents, useEventList, useEventWindow, useMyApplications, useScrapped, type EventCard as Event, type EventFilter, type MyApplication } from '../event/api';
+import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
 import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
 import { GRID_DAYS, gridStart } from '../event/MonthGrid';
-import { classGroups } from '../event/sections';
+import { classGroups, closedAhead, closedLast } from '../event/sections';
 import { daysOf } from '../event/when';
 import { addDays, dayLabel, isDate, monthOf, plusMonths, todaySeoul, weekdayName } from '../reservation/seoul';
 import type { IconName } from '../ui/kit';
@@ -41,7 +41,7 @@ export default function Events() {
   const [today, setToday] = useState(todaySeoul());
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
   const mine = useAppliedEvents(!!me.data);
-  const applied = useMemo(() => new Set(mine.map((a) => a.event.eventId)), [mine]);
+  const applied = useMemo(() => new Set(mine.map((e) => e.eventId)), [mine]);
   const scrapped = useScrapped(!!me.data);
   const total = useEventList(today, wanted, true);
   const count = total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
@@ -236,23 +236,23 @@ function List({ today, tab, filter, applied, scrapped, none }: Part & { tab: Eve
 }
 
 /** 달력. '내 일정만 보기'는 신청한 행사와 클래스만 (매주 하는 수업은 요일마다) */
-function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Part & { mine: MyApplication[]; loggedIn: boolean; day: string; mineOnly: boolean }) {
+function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Part & { mine: AppliedEvent[]; loggedIn: boolean; day: string; mineOnly: boolean }) {
   const month = monthOf(day);
   const from = gridStart(month);
   const events = useEventWindow(from, GRID_DAYS, filter);
-  const past = useMyApplications('PAST', mineOnly).data?.pages[0]?.items;
+  const past = useAppliedEvents(mineOnly, 'PAST');
   const grid = useRef<HTMLDivElement>(null);
   const keyboard = useRef(false);
   const next = plusMonths(month, 1);
   const days = Array.from({ length: GRID_DAYS }, (_, i) => addDays(from, i)).slice(0, addDays(from, GRID_DAYS - 7) < next ? GRID_DAYS : GRID_DAYS - 7);
 
   const byDay = useMemo(() => {
-    const map = new Map<string, (Event | MyApplication['event'])[]>();
-    const shown = mineOnly ? [...mine, ...(past ?? []).filter((a) => a.status === 'APPLIED')].map((a) => a.event) : (events.data?.items ?? []);
+    const map = new Map<string, AppliedEvent[]>();
+    const shown = mineOnly ? [...mine, ...past] : (events.data?.items ?? []);
     for (const event of shown) {
       for (const d of daysOf(event, from, addDays(from, GRID_DAYS))) map.set(d, [...(map.get(d) ?? []), event]);
     }
-    for (const list of map.values()) list.sort(byClock);
+    for (const list of map.values()) list.sort((a, b) => closedLast(a, b) || byClock(a, b));
     return map;
   }, [events.data, from, mine, mineOnly, past]);
 
@@ -353,7 +353,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
               </span>
               <div className="row-main">
                 <b>{e.title}</b>
-                <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? '신청완료' : undefined].filter(Boolean).join(', ')}</span>
+                <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? '신청완료' : closedAhead(e) ? '신청 마감' : undefined].filter(Boolean).join(', ')}</span>
               </div>
               <Go className="smallbtn" href={`/events/${e.eventId}`} aria-label={`${e.title} 자세히 보기`}>
                 자세히

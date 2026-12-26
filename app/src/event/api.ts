@@ -38,11 +38,12 @@ export const eventKeys = {
   form: (eventId: string) => ['events', 'form', eventId] as const,
   roster: (eventId: string) => ['events', 'roster', eventId] as const,
   scraps: (when: When) => ['events', 'scraps', when] as const,
+  marked: (when: When) => ['events', 'marked', when] as const,
   mine: (scope: When) => ['events', 'mine', scope] as const,
   reviews: (status: 'PENDING' | 'DONE') => ['events', 'reviews', status] as const,
 };
 
-/** [from, from + days) 서울 날짜. 서버 상한 42일 */
+/** [from, from + days) 서울 날짜. 서버 상한 42일. */
 function fetchWindow(from: string, days: number, filter: EventFilter) {
   return unwrap(
     api.GET('/events', {
@@ -283,10 +284,47 @@ export function useMyApplications(scope: When, enabled = true) {
   });
 }
 
-/** 지금 신청 중인 다가오는 행사 (첫 30개). 캘린더 표시 · 홈 */
-export function useAppliedEvents(enabled: boolean): MyApplication[] {
-  const mine = useMyApplications('UPCOMING', enabled);
-  return (enabled ? mine.data?.pages[0]?.items ?? [] : []).filter((a) => a.status === 'APPLIED');
+/** 앱에서 신청한 행사에는 지역 · 출처가 없다 */
+export type AppliedEvent = EventCard | MyApplication['event'];
+
+/** 신청완료로 보이는 행사: 앱에서 신청 중인 것(첫 30개)과 앱 밖에서 신청했다고 직접 표시한 것, 시작순 */
+export function useAppliedEvents(enabled: boolean, when: When = 'UPCOMING'): AppliedEvent[] {
+  const mine = useMyApplications(when, enabled).data?.pages[0]?.items;
+  const marked = useMarkedEvents(when, enabled).data?.items;
+  return useMemo(() => {
+    if (!enabled) return [];
+    const inApp = (mine ?? []).filter((a) => a.status === 'APPLIED').map((a) => a.event);
+    return [...inApp, ...(marked ?? [])].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  }, [enabled, mine, marked]);
+}
+
+// ── 내가 신청했어요 (앱 밖에서 신청하는 행사, 나만 본다) ──
+
+export function useMarkedEvents(when: When, enabled = true) {
+  return useQuery({
+    queryKey: eventKeys.marked(when),
+    queryFn: () => unwrap(api.GET('/me/applied-marks', { params: { query: { when } } })),
+    enabled,
+  });
+}
+
+/** 먼저 바꾸고 실패하면 되돌린다 */
+export function useMarkApplied(eventId: string) {
+  const client = useQueryClient();
+  const detail = eventKeys.detail(eventId);
+  const change = (on: boolean) => client.setQueryData<EventDetail>(detail, (e) => e && { ...e, appliedMark: on });
+  return useMutation({
+    mutationFn: (on: boolean) => {
+      const params = { params: { path: { eventId } } };
+      return unwrap<unknown>(on ? api.PUT('/events/{eventId}/applied-mark', params) : api.DELETE('/events/{eventId}/applied-mark', params));
+    },
+    onMutate: async (on) => {
+      await client.cancelQueries({ queryKey: detail });
+      change(on);
+    },
+    onError: (_error, on) => change(!on),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ['events', 'marked'] }), client.invalidateQueries({ queryKey: detail })]),
+  });
 }
 
 /** 실명 · 연락처가 들어 있어 화면을 나가면 캐시에서 지운다 */

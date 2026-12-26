@@ -107,6 +107,16 @@ scene:
     android-cert-sha256: ${SCENE_SHARE_ANDROID_CERT_SHA256:}
     app-store-url: ${SCENE_SHARE_APP_STORE_URL:}
     play-store-url: ${SCENE_SHARE_PLAY_STORE_URL:}
+  # 강제 업데이트: 최소 빌드보다 낮은 앱을 막는다. 비면 막지 않는다. 바꾸는 순서는 deploy/README.md
+  app-version:
+    ios:
+      min-build: ${SCENE_APP_IOS_MIN_BUILD:}
+      latest-build: ${SCENE_APP_IOS_LATEST_BUILD:}
+      update-url: ${SCENE_APP_IOS_UPDATE_URL:}
+    android:
+      min-build: ${SCENE_APP_ANDROID_MIN_BUILD:}
+      latest-build: ${SCENE_APP_ANDROID_LATEST_BUILD:}
+      update-url: ${SCENE_APP_ANDROID_UPDATE_URL:}
   # 푸시. 켜면 Expo Push 서비스로 보내고, 끄면 로그만 (local 기본). 접근 토큰은 환경 변수로만
   push:
     expo-enabled: ${SCENE_PUSH_EXPO_ENABLED:false}

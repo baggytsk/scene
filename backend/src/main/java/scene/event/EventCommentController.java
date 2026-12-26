@@ -55,6 +55,19 @@ class EventCommentController {
         return ResponseEntity.noContent().build();
     }
 
+    /** '내가 신청했어요': 외부 신청 행사에 나만 보는 표시 (외부 신청이 아니거나 취소됐거나 끝났으면 409). 멱등 */
+    @PutMapping("/events/{eventId}/applied-mark")
+    ResponseEntity<Void> markApplied(SceneAuthentication user, @PathVariable UUID eventId) {
+        comments.markApplied(eventId, user.userId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/events/{eventId}/applied-mark")
+    ResponseEntity<Void> unmarkApplied(SceneAuthentication user, @PathVariable UUID eventId) {
+        comments.unmarkApplied(eventId, user.userId());
+        return ResponseEntity.noContent().build();
+    }
+
     /** 공개: 댓글 전체, 만든 순, 답글은 부모 밑 */
     @GetMapping("/events/{eventId}/comments")
     ResponseEntity<EventCommentView.EventComments> list(@Nullable SceneAuthentication user, @PathVariable UUID eventId) {

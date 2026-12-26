@@ -5,9 +5,9 @@ import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { AREAS, GENRES } from '../club/codes';
-import { useAppliedEvents, useEventList, useEventWindow, useMyApplications, useScrapped, type EventCard as Event, type EventFilter, type MyApplication } from '../event/api';
+import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
 import { EVENT_KINDS, type EventTab } from '../event/codes';
-import { classGroups } from '../event/sections';
+import { byDate, classGroups, closedLast } from '../event/sections';
 import { DayRow, ExploreRow, RowsLoading } from '../event/ExploreRow';
 import { NO_FILTER, filterOf, filterQuery, tabOf, withTab, type FilterParams } from '../event/filter';
 import { GRID_DAYS, MonthGrid, gridStart } from '../event/MonthGrid';
@@ -37,7 +37,7 @@ export default function Events() {
   const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join(), areas: next.areas.join() });
   const [today, setToday] = useState(todaySeoul());
   const applied = useAppliedEvents(!!me.data);
-  const appliedIds = new Set(applied.map((a) => a.event.eventId));
+  const appliedIds = new Set(applied.map((e) => e.eventId));
   const scrapped = useScrapped(!!me.data);
   // 켜 둔 채 자정이 지나도 오늘이 맞게
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
@@ -106,21 +106,22 @@ export default function Events() {
 type Part = { today: string; tab: EventTab; filter: EventFilter; applied: Set<string>; scrapped: Set<string>; empty: ReactNode };
 
 /** 달력과 고른 날의 행사. '내 일정만 보기'는 신청한 행사와 클래스만 (매주 하는 수업은 요일마다) */
-function Calendar({ today, filter, applied, mine, mineOnly, onMineOnly }: Part & { mine: MyApplication[]; mineOnly: boolean; onMineOnly: (on: boolean) => void }) {
+function Calendar({ today, filter, applied, mine, mineOnly, onMineOnly }: Part & { mine: AppliedEvent[]; mineOnly: boolean; onMineOnly: (on: boolean) => void }) {
   const [month, setMonth] = useState(monthOf(today));
   const [selected, setSelected] = useState(today);
   const from = gridStart(month);
   const events = useEventWindow(from, GRID_DAYS, filter);
-  const past = useMyApplications('PAST', mineOnly).data?.pages[0]?.items;
+  const past = useAppliedEvents(mineOnly, 'PAST');
 
   const byDay = useMemo(() => {
-    const map = new Map<string, (Event | MyApplication['event'])[]>();
-    const shown = mineOnly ? [...mine, ...(past ?? []).filter((a) => a.status === 'APPLIED')].map((a) => a.event) : (events.data?.items ?? []);
+    const map = new Map<string, AppliedEvent[]>();
+    const shown = mineOnly ? [...mine, ...past] : (events.data?.items ?? []);
     for (const event of shown) {
       for (const day of daysOf(event, from, addDays(from, GRID_DAYS))) {
         map.set(day, [...(map.get(day) ?? []), event]);
       }
     }
+    for (const list of map.values()) list.sort(closedLast);
     return map;
   }, [events.data, from, mine, mineOnly, past]);
 
@@ -174,7 +175,7 @@ function useRows(today: string, filter: EventFilter, all?: boolean) {
   const list = useEventList(today, filter, true);
   const rows = useMemo(() => {
     const byId = new Map((list.data?.pages.flatMap((p) => p.items) ?? []).map((e) => [e.eventId, e]));
-    return [...byId.values()].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+    return [...byId.values()].sort(byDate);
   }, [list.data]);
   // 앞 창이 비었어도 뒤에 행사가 있으면 이어서 부른다 (빈 목록은 끝에 닿는 일이 없다). all이면 끝까지
   const { hasNextPage, isFetching, isError, fetchNextPage } = list;

@@ -3,10 +3,11 @@ import { loginThenReturn } from '../auth/returnTo';
 import { roleOf, useClubSearch, useMyClubs } from '../club/api';
 import { useAppliedEvents, useEventList, type EventCard as Event } from '../event/api';
 import { NO_FILTER, withTab } from '../event/filter';
+import { daysOf } from '../event/when';
 import { useMyReservations } from '../reservation/api';
 import { STATUSES } from '../reservation/codes';
-import { seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
-import { fullDay, isToday } from '../web/format';
+import { addDays, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
+import { clock, fullDay } from '../web/format';
 import { Go } from '../web/Go';
 import { Page } from '../web/Page';
 import { Avatar, CardsLoading, ClubCard, DateBlock, Empty, EventCard, EventGrid, Failed, Loading, SectionHead } from '../web/parts';
@@ -100,26 +101,30 @@ function SoonEvents({ applied }: { applied?: Set<string> }) {
   );
 }
 
-type Plan = { key: string; startsAt: string; title: string; when: string; place: string; state: string; href: string; event: boolean };
+type Plan = { key: string; date: string; time: string; title: string; when: string; place: string; state: string; href: string; event: boolean };
 
 /** 신청한 행사와 연습 예약을 시간 순서로 */
 function usePlans(signedIn: boolean) {
-  const applied = useAppliedEvents(signedIn).filter((a) => a.event.status === 'PUBLISHED');
+  const applied = useAppliedEvents(signedIn).filter((e) => e.status === 'PUBLISHED');
   const reservations = useMyReservations(signedIn);
+  const today = todaySeoul();
   const plans: Plan[] = [
-    ...applied.map((a) => ({
-      key: a.applicationId,
-      startsAt: a.event.startsAt,
-      title: a.event.title,
-      when: timeLabel(a.event.startsAt),
-      place: a.event.placeName,
+    ...applied.map((e) => ({
+      key: e.eventId,
+      // 매주 하는 수업은 다음 수업 날
+      date: (e.weekly && daysOf(e, today, addDays(today, 7))[0]) ?? seoulDate(e.startsAt),
+      time: clock(e) ?? '시간 미정',
+      title: e.title,
+      when: clock(e) ?? '시간 미정',
+      place: e.placeName,
       state: '신청완료',
-      href: `/events/${a.event.eventId}`,
+      href: `/events/${e.eventId}`,
       event: true,
     })),
     ...(reservations.data?.items ?? []).map(({ reservation: r, club, resourceName }) => ({
       key: r.reservationId,
-      startsAt: r.startsAt,
+      date: seoulDate(r.startsAt),
+      time: timeLabel(r.startsAt),
       title: r.memo || '연습실 예약',
       when: `${timeLabel(r.startsAt)}부터 ${timeLabel(r.endsAt)}까지`,
       place: `${club.name} ${resourceName}`,
@@ -127,7 +132,7 @@ function usePlans(signedIn: boolean) {
       href: `/clubs/${club.clubId}/reservations/${r.reservationId}`,
       event: false,
     })),
-  ].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   return { plans, applied, loading: reservations.isPending && signedIn };
 }
 
@@ -135,7 +140,7 @@ function MemberHome({ me }: { me: Me }) {
   const signedIn = me.status === 'ACTIVE';
   const { plans, applied, loading } = usePlans(signedIn);
   const clubs = useMyClubs(signedIn).data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
-  const today = plans.find((p) => isToday(p.startsAt));
+  const today = plans.find((p) => p.date === todaySeoul());
   return (
     <>
       <div className="sec-head">
@@ -181,10 +186,10 @@ function MemberHome({ me }: { me: Me }) {
           <h2>다가오는 일정</h2>
           {plans.slice(0, MAX_PLANS).map((p) => (
             <Go key={p.key} className="list-row" href={p.href}>
-              <DateBlock date={seoulDate(p.startsAt)} />
+              <DateBlock date={p.date} />
               <span className="row-main">
                 <b>{p.title}</b>
-                <span>{`${timeLabel(p.startsAt)}, ${p.place}, ${p.state}`}</span>
+                <span>{`${p.time}, ${p.place}, ${p.state}`}</span>
               </span>
             </Go>
           ))}
@@ -194,7 +199,7 @@ function MemberHome({ me }: { me: Me }) {
           </Go>
         </div>
       </div>
-      <SoonEvents applied={new Set(applied.map((a) => a.event.eventId))} />
+      <SoonEvents applied={new Set(applied.map((e) => e.eventId))} />
       <section className="section">
         <SectionHead title="내 동아리">
           <Go className="textbtn" href={clubs.length ? '/me/clubs' : '/clubs'}>

@@ -23,7 +23,7 @@ export default function MyScraps() {
 function Scraps() {
   const [when, setWhen] = useState<When>('UPCOMING');
   const scraps = useScraps(when);
-  const applied = new Set(useAppliedEvents(true).map((a) => a.event.eventId));
+  const applied = new Set(useAppliedEvents(true).map((e) => e.eventId));
   return (
     <Screen>
       <Header title="스크랩한 행사" />

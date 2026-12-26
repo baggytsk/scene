@@ -228,7 +228,7 @@ class EventSheetApiTest {
     }
 
     @Test
-    void 신청_마감이_지나면_관람할_수_있는_행사만_남고_오늘_끝난_행사도_빠진다() throws Exception {
+    void 신청_마감이_지난_행사는_관람과_상관없이_뒤에_보이고_오늘_끝난_행사는_빠진다() throws Exception {
         int row = add("등록 예정", "관람되는 행사", 3, "a");
         GOOGLE.put(row, EventSheet.DEADLINE, TODAY.minusDays(1).toString());
         for (String viewing : List.of("관람 불가", "문의 필요", "")) {
@@ -243,17 +243,18 @@ class EventSheetApiTest {
         GOOGLE.put(row, EventSheet.VIEWING, "관람 불가");
         syncAll();
         String list = "/events?from=" + TODAY + "&to=" + TODAY.plusDays(7);
-        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[*].title").value(contains("관람되는 행사", "아직 받는 행사")))
-                .andExpect(jsonPath("$.items[0].applyClosed").value(true)).andExpect(jsonPath("$.total").value(2));
-        mockMvc.perform(get("/events/search").param("q", "행사")).andExpect(jsonPath("$.items.length()").value(2));
+        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[*].title").value(contains("아직 받는 행사", "관람되는 행사", "마감 행사 관람 불가",
+                        "마감 행사 문의 필요", "마감 행사", "글로 마감한 행사")))
+                .andExpect(jsonPath("$.items[5].applyClosed").value(true)).andExpect(jsonPath("$.total").value(6));
+        mockMvc.perform(get("/events/search").param("q", "행사")).andExpect(jsonPath("$.items.length()").value(6));
 
         jdbc.update("UPDATE events SET starts_at = ?, ends_at = ? WHERE title = '아직 받는 행사'",
                 java.sql.Timestamp.from(clock.instant().minusSeconds(7200)), java.sql.Timestamp.from(clock.instant().minusSeconds(60)));
-        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[*].title").value(contains("관람되는 행사")))
-                .andExpect(jsonPath("$.total").value(1));
+        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[*].title").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("아직 받는 행사"))))
+                .andExpect(jsonPath("$.total").value(5));
         // 지난날부터 보는 달력에는 남는다
         mockMvc.perform(get("/events?from=" + TODAY.minusDays(2) + "&to=" + TODAY.plusDays(7)))
-                .andExpect(jsonPath("$.items.length()").value(2));
+                .andExpect(jsonPath("$.items.length()").value(6));
     }
 
     @Test
