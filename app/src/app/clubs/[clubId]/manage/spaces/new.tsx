@@ -9,6 +9,7 @@ export default function NewSpace() {
   return (
     <ManageScreen title="공간 만들기" club={club} need="RESOURCE_MANAGE">
       <ResourceForm
+        clubId={clubId}
         busy={save.isPending}
         onSubmit={async (body) => {
           await save.mutateAsync({ body });

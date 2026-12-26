@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import scene.block.UserBlocks;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.photo.PhotoKeys;
@@ -33,10 +34,17 @@ public class MembershipQueryService {
         this.clock = clock;
     }
 
-    /** 내 동아리 한 줄. 역할은 활동일 때만, 신청 시각은 대기일 때만 */
+    /** 이보다 많으면 앱이 '99+'로 보인다 */
+    static final int MAX_NEW_POSTS = 100;
+
+    /**
+     * 내 동아리 한 줄. 역할은 활동일 때만, 신청 시각은 대기일 때만.
+     *
+     * @param newPostCount 게시판에서 마지막으로 본 글보다 새 글 (내 글 · 차단한 사람의 자유 글 빼고, 100까지). 활동일 때만
+     */
     public record MyClub(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
             @Nullable String coverThumbUrl, MembershipStatus status, @Nullable RoleRef role, boolean owner,
-            @Nullable Instant appliedAt, boolean smallGroup) {
+            @Nullable Instant appliedAt, boolean smallGroup, @Nullable Integer newPostCount) {
     }
 
     /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
@@ -91,7 +99,15 @@ public class MembershipQueryService {
                         SELECT c.public_id, c.name, c.type, c.small_group, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
                                r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
-                               c.owner_user_id = m.user_id AS owner, m.applied_at
+                               c.owner_user_id = m.user_id AS owner, m.applied_at,
+                               (SELECT count(*) FROM (
+                                    SELECT 1 FROM posts po
+                                    WHERE m.status = 'ACTIVE' AND po.club_id = m.club_id AND po.deleted_at IS NULL
+                                      AND CASE WHEN m.board_seen_post_id IS NULL THEN po.created_at > m.joined_at
+                                               ELSE po.id > m.board_seen_post_id END
+                                      AND po.author_user_id <> m.user_id
+                                      AND (po.kind = 'NOTICE' OR NOT {blockedAuthor})
+                                    LIMIT :maxNew) fresh) AS new_posts
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
                         LEFT JOIN schools s ON s.id = c.school_id
@@ -101,8 +117,10 @@ public class MembershipQueryService {
                           AND (m.status = 'ACTIVE'
                                OR (m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff)))
                         ORDER BY m.status = 'ACTIVE' DESC, m.joined_at DESC NULLS LAST, m.applied_at DESC, c.id
-                        """)
+                        """.replace("{blockedAuthor}", UserBlocks.blockedByViewer("po.author_user_id")))
                 .param("user", userId)
+                .param("viewer", userId)
+                .param("maxNew", MAX_NEW_POSTS)
                 .param("cutoff", cutoff())
                 .query((rs, n) -> {
                     UUID school = rs.getObject("school_public_id", UUID.class);
@@ -117,7 +135,8 @@ public class MembershipQueryService {
                             role == null ? null : RoleRef.of(rs),
                             rs.getBoolean("owner"),
                             status == MembershipStatus.PENDING && applied != null ? applied.toInstant() : null,
-                            rs.getBoolean("small_group"));
+                            rs.getBoolean("small_group"),
+                            status == MembershipStatus.ACTIVE ? rs.getInt("new_posts") : null);
                 })
                 .list();
         return new Items<>(items);

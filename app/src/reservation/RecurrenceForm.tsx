@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf, occurrencesOf } from '../api/errors';
-import type { Member } from '../club/api';
-import { Button, ErrorText, Field, InfoRow, Note, PickRow, SheetRow, Sub, Text } from '../ui/kit';
+import { useMe } from '../auth/session';
+import { useKnowsNewFields } from '../club/api';
+import { Button, ErrorText, Field, InfoRow, Note, PickRow, Row, SheetRow, Text } from '../ui/kit';
 import { space, type } from '../ui/tokens';
 import type { Recurrence, Resource } from './api';
 import { DateHourPicker, NumberStepper } from './DateHourPicker';
-import { MemberPicker } from './MemberPicker';
+import { personName, takenBy } from './codes';
+import { MemberPicker, type Person } from './MemberPicker';
 import { endsOnOf, firstOccurrence, hoursLabel, lastEndsOn, maxWeeks } from './recurrence';
 import { addDays, monthDay, todaySeoul, weekdayName } from './seoul';
 
@@ -19,6 +21,7 @@ export type RecurrenceInput = {
   startsOn: string;
   endsOn: string;
   ownerId?: string;
+  participantIds?: string[];
   skipDates: string[];
 };
 
@@ -57,8 +60,13 @@ export function RecurrenceForm({
   const [weekOffset, setWeekOffset] = useState(0);
   const [weeks, setWeeks] = useState(12);
   const [endsOn, setEndsOn] = useState(current?.endsOn ?? '');
-  const [owner, setOwner] = useState<{ userId: string; nickname?: string } | null>(current?.owner ?? null);
-  const [picking, setPicking] = useState(false);
+  const [owner, setOwner] = useState<Person | null>(current?.owner ?? null);
+  const [people, setPeople] = useState<Person[]>(current?.participants ?? []);
+  const [picking, setPicking] = useState<'owner' | 'people' | null>(null);
+  const myId = useMe().data?.publicId ?? '';
+  // 앞 서버는 정기 예약의 부원을 모른다 (고치기에 명단이 오지 않는다)
+  const knowsNew = useKnowsNewFields(clubId);
+  const withPeople = current ? !!current.participants : knowsNew;
   const [overlaps, setOverlaps] = useState<Overlap[]>([]);
   const [error, setError] = useState<string>();
 
@@ -90,6 +98,7 @@ export function RecurrenceForm({
         startsOn,
         endsOn: finalEndsOn,
         ownerId: owner?.userId,
+        participantIds: withPeople ? people.map((p) => p.userId) : undefined,
         skipDates,
       });
     } catch (e) {
@@ -149,7 +158,8 @@ export function RecurrenceForm({
               </>
             )}
           </SheetRow>
-          <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking(true)} />
+          <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking('owner')} />
+          {withPeople ? <InfoRow label="함께 쓰는 부원" value={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} /> : null}
         </View>
         <Note>
           {editing
@@ -157,12 +167,15 @@ export function RecurrenceForm({
               ? '시작 전 회차를 모두 새로 만들어요. 한 회차만 취소한 날, 한 회차만 바꾼 담당자는 이어지지 않아요.'
               : '시작 전 회차만 바뀌어요.'
             : `매주 ${weekdayName(day)}요일 ${count}회, 만들면 바로 확정돼요. 겹치는 회차는 빼고 만들어요.`}
+          {withPeople && people.length ? ' 함께 쓰는 부원의 내 예약에도 회차마다 보여요.' : ''}
         </Note>
         {children}
         {overlaps.length ? (
           <View style={{ gap: space.sm }}>
-            <Text style={type.bodyStrong}>{`확정된 예약과 겹치는 날 ${overlaps.length}개`}</Text>
-            <Sub>{overlaps.map((o) => monthDay(o.date)).join(', ')}</Sub>
+            <Text style={type.bodyStrong}>{`쓸 수 없는 날 ${overlaps.length}개`}</Text>
+            {overlaps.map((o) => (
+              <Row key={o.date} title={monthDay(o.date)} subLines={2} sub={o.reservations.map(takenBy).join(' / ')} />
+            ))}
             {allOverlap ? <ErrorText>모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요</ErrorText> : null}
           </View>
         ) : (
@@ -176,16 +189,30 @@ export function RecurrenceForm({
       )}
       <MemberPicker
         clubId={clubId}
-        visible={picking}
+        visible={picking === 'owner'}
         title="담당자"
         multiple={false}
         exclude={[]}
         initial={[]}
-        onDone={([picked]: Member[]) => {
-          setPicking(false);
+        onDone={([picked]) => {
+          setPicking(null);
+          setPeople((now) => now.filter((p) => p.userId !== picked.userId));
           change(() => setOwner(picked));
         }}
-        onClose={() => setPicking(false)}
+        onClose={() => setPicking(null)}
+      />
+      <MemberPicker
+        clubId={clubId}
+        visible={picking === 'people'}
+        title="함께 쓰는 부원"
+        multiple
+        exclude={[owner?.userId ?? myId]}
+        initial={people}
+        onDone={(picked) => {
+          setPicking(null);
+          setPeople(picked);
+        }}
+        onClose={() => setPicking(null)}
       />
     </View>
   );

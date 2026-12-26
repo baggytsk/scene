@@ -5,6 +5,7 @@ import { useMe } from '../../auth/session';
 import { signOut } from '../../auth/signOut';
 import { isWeb } from '../../auth/tokens';
 import { CONTACT_EMAIL, contactUs } from '../../contact';
+import { useClubActivity } from '../../board/api';
 import { useMyClubs } from '../../club/api';
 import { roleOf } from '../../club/members';
 import { useManagedRows } from '../../event/creation';
@@ -30,6 +31,7 @@ export default function My() {
   const applied = useMyApplications('UPCOMING', !!me.data).data?.pages[0]?.items.filter((a) => a.status === 'APPLIED').length;
   const scrapped = useScrapped(!!me.data).size;
   const managed = useManagedRows(!!me.data);
+  const activity = useClubActivity(!!me.data).data?.items ?? [];
   const hosted = useHostedEvents('UPCOMING', !!me.data).data?.items.length;
 
   if (me.isPending) {
@@ -84,6 +86,16 @@ export default function My() {
             <InfoRow label="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />
           </MenuCard>
         </View>
+        {activity.length ? (
+          <View>
+            <Section title="동아리별 활동" />
+            <MenuCard>
+              {activity.map((a) => (
+                <InfoRow key={a.clubId} label={a.name} value={`예약 ${a.upcomingReservations}, 글 ${a.posts}, 댓글 ${a.comments}`} onPress={() => router.push(`/clubs/${a.clubId}/activity`)} />
+              ))}
+            </MenuCard>
+          </View>
+        ) : null}
         {me.data.serviceAdmin ? (
           <View>
             <Section title="서비스 관리" />

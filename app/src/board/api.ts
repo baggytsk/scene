@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { components } from '../api/schema';
-import { unwrap } from '../club/api';
+import { keys, unwrap } from '../club/api';
 
 export type PostSummary = components['schemas']['PostSummary'];
 export type PostDetail = components['schemas']['PostDetail'];
@@ -23,21 +23,23 @@ function filterQuery(filter: BoardFilter) {
 /** 동아리 키 아래에 둔다: 닉네임 · 역할 · 권한이 바뀌면 글쓴이 표시도 같이 다시 읽는다 */
 export const boardKeys = {
   all: (clubId: string) => ['club', clubId, 'board'] as const,
-  list: (clubId: string, filter: BoardFilter) => ['club', clubId, 'board', 'list', filter] as const,
+  list: (clubId: string, filter: BoardFilter, q = '') => ['club', clubId, 'board', 'list', filter, q] as const,
   categories: (clubId: string) => ['club', clubId, 'board', 'categories'] as const,
   detail: (clubId: string, postId: string) => ['club', clubId, 'board', 'detail', postId] as const,
   comments: (clubId: string, postId: string) => ['club', clubId, 'board', 'comments', postId] as const,
   schedule: (clubId: string) => ['club', clubId, 'board', 'schedule'] as const,
   mine: ['me', 'posts'] as const,
+  myComments: (clubId: string) => ['club', clubId, 'board', 'my-comments'] as const,
+  activity: ['me', 'club-activity'] as const,
 };
 
-/** 최신순 20개씩. 고정 공지(pinned)는 전체 · 공지의 첫 페이지에만 있다 */
-export function usePosts(clubId: string, filter: BoardFilter = 'ALL', enabled = true) {
+/** 최신순 20개씩. 고정 공지(pinned)는 전체 · 공지의 첫 페이지에만 있다. q는 제목 · 본문 찾기(두 글자부터) */
+export function usePosts(clubId: string, filter: BoardFilter = 'ALL', enabled = true, q?: string) {
   return useInfiniteQuery({
-    queryKey: boardKeys.list(clubId, filter),
+    queryKey: boardKeys.list(clubId, filter, q),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/clubs/{clubId}/posts', { params: { path: { clubId }, query: { ...filterQuery(filter), cursor: pageParam } } })),
+      unwrap(api.GET('/clubs/{clubId}/posts', { params: { path: { clubId }, query: { ...filterQuery(filter), q: q || undefined, cursor: pageParam } } })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,
   });
@@ -86,14 +88,47 @@ export function useClubSchedule(clubId: string) {
   });
 }
 
-/** 지금 부원인 동아리의 글 중 내가 쓴 · 좋아요한 · 댓글 단 글 */
-export function useMyPosts(type: MyPostType) {
+/** 지금 부원인 동아리의 글 중 내가 쓴 · 좋아요한 · 댓글 단 글. clubId가 있으면 그 동아리만 */
+export function useMyPosts(type: MyPostType, clubId?: string, enabled = true) {
   return useInfiniteQuery({
-    queryKey: [...boardKeys.mine, type],
+    enabled,
+    queryKey: [...boardKeys.mine, type, clubId ?? ''],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => unwrap(api.GET('/me/posts', { params: { query: { type, cursor: pageParam } } })),
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/posts', { params: { query: { type, clubId, cursor: pageParam } } })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+}
+
+/** 이 동아리에 단 내 댓글 */
+export function useMyComments(clubId: string, enabled: boolean) {
+  return useInfiniteQuery({
+    enabled,
+    queryKey: boardKeys.myComments(clubId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/clubs/{clubId}/my-comments', { params: { path: { clubId }, query: { cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/** 동아리마다 다가오는 예약 · 내 글 · 내 댓글 수. 앞 서버에는 없어 실패하면 화면이 숨긴다 */
+export function useClubActivity(enabled: boolean) {
+  return useQuery({
+    queryKey: boardKeys.activity,
+    queryFn: () => unwrap(api.GET('/me/club-activity')),
+    enabled,
+    retry: false,
+    // 예약과 글이 여러 화면에서 바뀐다: 열 때마다 다시 센다
+    refetchOnMount: 'always',
+  });
+}
+
+/** 게시판 전체 목록에서 본 가장 새 글을 남긴다. 실패해도 조용히 둔다 (다음에 열 때 다시 보낸다) */
+export function useMarkBoardSeen(clubId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => unwrap<unknown>(api.PUT('/clubs/{clubId}/board-seen', { params: { path: { clubId } }, body: { postId } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.myClubs }),
+  }).mutate;
 }
 
 /** 게시판 쓰기 뒤: 이 동아리 게시판과 내 글 활동. gone은 방금 지운 글 (다시 읽으면 404라 뺀다) */

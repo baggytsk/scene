@@ -281,6 +281,8 @@ class WithdrawalTest {
 
         assertNoTrace(mine.personal());
         assertThat(allText()).contains(mine.post(), mine.comment(), mine.eventComment());
+        assertThat(count("SELECT count(*) FROM club_memberships WHERE user_id = ? AND board_seen_post_id IS NOT NULL", me.id()))
+                .isZero();
         assertThat(count("SELECT count(*) FROM club_roles WHERE member_user_id = ?", me.id())).isZero();
         assertThat(count("SELECT count(*) FROM club_role_history WHERE member_user_id = ?", me.id())).isZero();
         assertThat(count("SELECT count(*) FROM club_role_history WHERE name_after = '담당'")).isEqualTo(1);
@@ -465,6 +467,11 @@ class WithdrawalTest {
                 "반납" + k);
         jdbc.update("INSERT INTO reservation_return_photos (club_id, reservation_id, photo_id, position) VALUES (?, ?, ?, 0)",
                 club, reservation, photo(id, club, "CLUB_ITEM"));
+        // 전달한 거절 사유, 앞으로의 정기 예약에 함께 쓰는 사람, 게시판에서 마지막으로 본 글
+        long rejected = fixtures.reservation(club, resource, id, now().minus(DAY.multipliedBy(3)));
+        jdbc.update("UPDATE reservations SET status = 'REJECTED', end_reason = 'REJECTED_BY_APPROVER', reject_reason = ?, "
+                + "reject_reason_shared = true WHERE id = ?", "예약거절" + k, rejected);
+        jdbc.update("UPDATE club_memberships SET board_seen_post_id = ? WHERE club_id = ? AND user_id = ?", post, club, id);
         // 지난 개인 행사 + 계좌, 그 행사에 낸 신청 · 댓글 · 좋아요
         long event = event(id, null, "PUBLISHED", now().minus(DAY.multipliedBy(2)));
         jdbc.update("UPDATE events SET title = ?, address = ?, description = ?, instagram_url = ? WHERE id = ?", "행사" + k,
@@ -489,7 +496,7 @@ class WithdrawalTest {
         jdbc.update("INSERT INTO notifications (user_id, type, target_type, target_id, dedupe_key) VALUES (?, 'CLUB_APPROVED', 'CLUB', ?, ?)",
                 id, club, "seed" + id);
         List<String> personal = new ArrayList<>(List.of(p.nickname()));
-        for (String word : List.of("실명", "소개", "동닉", "동소개", "거절이유", "복구이유", "지운글", "메모", "반납", "계좌", "예금주", "연락처",
+        for (String word : List.of("실명", "소개", "동닉", "동소개", "거절이유", "복구이유", "지운글", "메모", "반납", "예약거절", "계좌", "예금주", "연락처",
                 "소속", "입금자", "답")) {
             personal.add(word + k);
         }

@@ -370,7 +370,7 @@ function Missing({ items, disabled, onDone }: { items: SheetMissing[]; disabled:
   const [busy, setBusy] = useState(false);
   const act = async (item: SheetMissing, kind: 'cancel' | 'remove') => {
     const cancel = kind === 'cancel';
-    if (!(await confirm(cancel ? '취소된 행사로 표시할까요?' : '행사를 내릴까요?', cancel ? `${item.title}\n앱에 취소된 행사로 보여요. 되돌릴 수 없어요.` : `${item.title}\n앱에서 사라지고 포스터 파일도 지워져요.`, cancel ? '취소로 표시' : '내리기'))) return;
+    if (!(await confirm(cancel ? '취소된 행사로 표시할까요?' : '행사를 내릴까요?', cancel ? `${item.title}\n앱에 취소된 행사로 보여요. 되돌릴 수 없어요.` : `${item.title}\n앱에서 사라지고 포스터 파일도 지워져요.`, cancel ? '취소로 표시' : '내리기', cancel ? 'primary' : 'danger'))) return;
     setBusy(true);
     const params = { params: { path: { eventId: item.eventId } } };
     try {
@@ -454,7 +454,7 @@ function Batches() {
   });
   const ask = async (b: ImportBatch) => {
     const reacted = b.reacted ? `댓글이나 좋아요가 붙은 행사가 ${b.reacted}건 있어요. ` : '';
-    if (!(await confirm(`${b.left}건을 되돌릴까요?`, `${reacted}이때 새로 넣은 행사가 모두 내려가요. 바꾼 내용은 되돌아가지 않아요.`, '되돌리기'))) return;
+    if (!(await confirm(`${b.left}건을 되돌릴까요?`, `${reacted}이때 새로 넣은 행사가 모두 내려가요. 바꾼 내용은 되돌아가지 않아요.`, '되돌리기', 'danger'))) return;
     try {
       await undo.mutateAsync(b.importId);
       notify('되돌렸어요', '시트를 다시 불러오면 넣지 않는 행사에서 골라 다시 넣을 수 있어요.');

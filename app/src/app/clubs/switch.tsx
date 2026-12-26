@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyClubs } from '../../club/api';
-import { roleOf } from '../../club/members';
+import { newPostsText, roleOf } from '../../club/members';
 import { clubPlace } from '../../club/codes';
 import { ListLoading } from '../../ui/blocks';
 import { Badge, Button, ErrorState, Header, Loading, Row, Screen, Section } from '../../ui/kit';
@@ -37,7 +37,7 @@ export default function SwitchClub() {
                   <Row
                     key={c.clubId}
                     title={c.name}
-                    sub={`${place}, ${roleOf(c)}`}
+                    sub={[place, roleOf(c), newPostsText(c)].filter(Boolean).join(', ')}
                     right={c.clubId === clubId ? undefined : <Badge label="전환" />}
                     onPress={() => router.dismissTo(`/club?clubId=${c.clubId}`)}
                   />

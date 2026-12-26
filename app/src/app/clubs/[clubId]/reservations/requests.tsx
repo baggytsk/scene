@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { FlatList } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { usePendingReservations, useResources } from '../../../../reservation/api';
+import { usePendingReservations, useRecentDecisions, useResources } from '../../../../reservation/api';
 import { personName } from '../../../../reservation/codes';
-import { rangeLabel } from '../../../../reservation/seoul';
+import { monthDay, rangeLabel, seoulDate } from '../../../../reservation/seoul';
 import { ListLoading } from '../../../../ui/blocks';
 import { Badge, Empty, ErrorState, Note, Row, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
@@ -15,6 +15,7 @@ export default function ReservationRequests() {
   const approver = perms.has('RESERVATION_APPROVE');
   const list = usePendingReservations(clubId, approver);
   const resources = useResources(approver ? clubId : undefined);
+  const recent = useRecentDecisions(clubId, approver).data?.items ?? [];
   const nameOf = (id: string) => resources.data?.items?.find((r) => r.resourceId === id)?.name;
   const items = list.data?.items ?? [];
 
@@ -38,7 +39,30 @@ export default function ReservationRequests() {
           )}
           ListHeaderComponent={items.length ? <Section title={`승인 대기 ${items.length}건`} /> : undefined}
           ListEmptyComponent={<Empty title="기다리는 예약이 없어요">새 신청이 오면 알림으로 알려드려요.</Empty>}
-          ListFooterComponent={items.length ? <Note>시작할 때까지 승인하지 않으면 저절로 거절돼요.</Note> : undefined}
+          ListFooterComponent={
+            <View style={{ gap: space.lg }}>
+              {items.length ? <Note>시작할 때까지 승인하지 않으면 저절로 거절돼요.</Note> : null}
+              {recent.length ? (
+                <View>
+                  <Section title="최근 처리" />
+                  {recent.map(({ reservation: r, resourceName, decidedAt }) => {
+                    const ok = r.status === 'CONFIRMED';
+                    return (
+                      <Row
+                        key={r.reservationId}
+                        title={rangeLabel(r.startsAt, r.endsAt)}
+                        subLines={2}
+                        sub={[resourceName, r.owner && personName(r.owner), decidedAt && `${monthDay(seoulDate(decidedAt))} ${ok ? '승인' : '거절'}`, r.rejectReason].filter(Boolean).join(', ')}
+                        right={<Badge label={ok ? '승인됨' : '거절됨'} tone={ok ? 'strong' : 'default'} />}
+                        onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
+                      />
+                    );
+                  })}
+                  <Note>최근 7일에 처리한 신청이에요.</Note>
+                </View>
+              ) : null}
+            </View>
+          }
           contentContainerStyle={{ paddingBottom: space.xxl }}
           refreshing={list.isRefetching}
           onRefresh={() => void list.refetch()}

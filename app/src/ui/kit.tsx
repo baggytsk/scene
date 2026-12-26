@@ -513,7 +513,7 @@ export function Sheet({ title, message, onClose, children }: { title: string; me
 }
 
 /** 목록 한 줄 */
-export function Row({ title, sub, left, right, lines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, left, right, lines = 1, subLines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -527,7 +527,7 @@ export function Row({ title, sub, left, right, lines = 1, onPress }: { title: st
           {title}
         </Text>
         {sub ? (
-          <Text style={styles.rowSub} numberOfLines={1}>
+          <Text style={styles.rowSub} numberOfLines={subLines}>
             {sub}
           </Text>
         ) : null}
@@ -700,8 +700,8 @@ export function Picked({ on }: { on: boolean }) {
 type Question = { title: string; message: string; ok: string; tone: 'danger' | 'primary'; answer: (ok: boolean) => void };
 let ask: ((q: Question) => void) | undefined;
 
-/** 확인 창 (ST-04). 시트가 떠 있으면 그 위에 그릴 수 없어 시스템 창으로 묻는다 */
-export function confirm(title: string, message: string, ok = '확인', tone: Question['tone'] = 'danger'): Promise<boolean> {
+/** 확인 창 (ST-04). 빨강(danger)은 지우기와 탈퇴에만. 시트가 떠 있으면 그 위에 그릴 수 없어 시스템 창으로 묻는다 */
+export function confirm(title: string, message: string, ok = '확인', tone: Question['tone'] = 'primary'): Promise<boolean> {
   return new Promise((resolve) => {
     if (ask && openSheets === 0) {
       ask({ title, message, ok, tone, answer: resolve });

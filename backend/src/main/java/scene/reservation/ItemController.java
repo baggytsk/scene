@@ -96,7 +96,8 @@ class ItemController {
 
     /** 이름 규칙은 공간과 같다 */
     record ItemRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") @CleanText String name,
-            @Nullable @Size(max = 500) @CleanText String notice, @NotNull ApprovalMode approvalMode) {
+            @Nullable @Size(max = 500) @CleanText String notice, @NotNull ApprovalMode approvalMode,
+            @Nullable @Valid PlacesRequest places) {
 
         ItemRequest {
             name = ProfileText.clean(name);
@@ -104,7 +105,18 @@ class ItemController {
         }
 
         ItemService.Input input() {
-            return new ItemService.Input(name, notice, approvalMode);
+            return new ItemService.Input(name, notice, approvalMode,
+                    places == null ? null : new ItemService.Places(places.storage(), places.pickup()));
+        }
+    }
+
+    /** 부원 모두에게 보인다. 안 보내면(이전 앱) 고칠 때 지금 값, 보냈는데 비면 지운다 */
+    record PlacesRequest(@Nullable @Size(max = 50) @CleanText String storage,
+            @Nullable @Size(max = 50) @CleanText String pickup) {
+
+        PlacesRequest {
+            storage = ProfileText.clean(storage);
+            pickup = ProfileText.clean(pickup);
         }
     }
 

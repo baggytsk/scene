@@ -1,10 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../../api/errors';
 import { myPermissions, useClub } from '../../../../../club/api';
 import { useLoan, useReturnItem } from '../../../../../item/api';
 import { LOAN_END_REASONS, LOAN_STATES, periodOf } from '../../../../../item/codes';
-import { useApproveReservation, useCancelReservation, useRejectReservation } from '../../../../../reservation/api';
+import { useApproveReservation, useCancelReservation, useDeleteRejectReason, useRejectReservation } from '../../../../../reservation/api';
+import { RejectScreen } from '../../../../../reservation/RejectScreen';
 import { personName } from '../../../../../reservation/codes';
 import { label } from '../../../../../reservation/seoul';
 import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Sub, Title, confirm } from '../../../../../ui/kit';
@@ -17,6 +19,8 @@ export default function LoanScreen() {
   const detail = useLoan(clubId, reservationId);
   const approve = useApproveReservation(clubId);
   const reject = useRejectReservation(clubId);
+  const eraseReason = useDeleteRejectReason(clubId);
+  const [rejecting, setRejecting] = useState(false);
   const cancel = useCancelReservation(clubId);
   const giveBack = useReturnItem(clubId);
 
@@ -31,18 +35,27 @@ export default function LoanScreen() {
     );
   }
 
+  if (rejecting) {
+    return <RejectScreen clubId={clubId} reservationId={reservationId} onClose={() => setRejecting(false)} onStale={() => void detail.refetch()} />;
+  }
+
   const loan = detail.data;
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
   const decide = approver && loan.state === 'PENDING';
   const cancelable = (loan.state === 'PENDING' || loan.state === 'RESERVED') && (loan.mine || approver);
   const returnable = (loan.state === 'OUT' || loan.state === 'OVERDUE') && (loan.mine || approver);
-  const error = approve.error ?? reject.error ?? cancel.error ?? giveBack.error;
+  const error = approve.error ?? reject.error ?? eraseReason.error ?? cancel.error ?? giveBack.error;
   const what = `${loan.itemName}, ${periodOf(loan)}`;
   // 그사이 상태가 바뀌어 실패했으면 지금 상태를 다시 읽는다
   const again = { onError: () => void detail.refetch() };
 
   const doReject = async () => {
-    if (await confirm('대여 신청을 거절할까요?', what, '거절하기')) reject.mutate(reservationId, again);
+    // 앞 서버는 사유를 모른다 (응답에 칸이 없다): 묻지 않고 거절만 한다
+    if (loan.rejectReason !== undefined) return setRejecting(true);
+    if (await confirm('대여 신청을 거절할까요?', what, '거절하기')) reject.mutate({ reservationId }, again);
+  };
+  const doErase = async () => {
+    if (await confirm('거절 사유를 지울까요?', '신청자와 운영진 모두에게 보이지 않아요. 되돌릴 수 없어요.', '지우기', 'danger')) eraseReason.mutate(reservationId, again);
   };
   const doCancel = async () => {
     if (await confirm('대여 예약을 취소할까요?', loan.mine ? what : `${what}. 빌리는 사람에게 알림이 가요.`, '취소하기')) cancel.mutate(reservationId, again);
@@ -75,6 +88,7 @@ export default function LoanScreen() {
         <View>
           <InfoRow label="상태" value={LOAN_STATES[loan.state]} />
           {loan.endReason ? <InfoRow label="이유" value={LOAN_END_REASONS[loan.endReason]} /> : null}
+          {loan.rejectReason ? <InfoRow label="거절 사유" value={loan.rejectReason} /> : null}
           <InfoRow label={decide ? '신청자' : '빌리는 사람'} value={loan.mine ? '나' : loan.borrower ? personName(loan.borrower) : ''} />
           {loan.returnedAt ? <InfoRow label="반납한 때" value={label(loan.returnedAt)} /> : null}
           {loan.memo ? <InfoRow label="목적" value={loan.memo} /> : null}
@@ -82,6 +96,7 @@ export default function LoanScreen() {
         {decide ? <Note>승인하면 신청자에게 알림이 가요. 날짜가 겹치는 다른 신청은 거절돼요.</Note> : null}
         {returnable ? <Note>{loan.mine ? '물품을 돌려놓은 뒤 반납하기를 눌러 주세요. 안 가져갔어도 반납하기를 누르면 끝나요.' : '물품을 돌려받았으면 대신 반납 처리할 수 있어요.'}</Note> : null}
         <ErrorText>{error ? messageOf(error) : undefined}</ErrorText>
+        {approver && loan.rejectReason ? <InfoRow label="거절 사유 지우기" onPress={() => !eraseReason.isPending && void doErase()} /> : null}
         {decide && loan.mine ? <InfoRow label="예약 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
       </ScrollView>
     </Screen>

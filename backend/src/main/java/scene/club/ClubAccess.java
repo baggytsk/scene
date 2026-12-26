@@ -37,7 +37,14 @@ public class ClubAccess {
      * 나가기 · 강퇴는 동아리 행을 함께 잡으므로 내 소속 행도 {@code FOR SHARE}로 잡는다.
      */
     public void recheck(long clubId, long userId, ClubPermission permission) {
-        boolean allowed = jdbc.sql("""
+        if (!lockMember(clubId, userId, permission)) {
+            throw new SceneException(ErrorCode.FORBIDDEN);
+        }
+    }
+
+    /** {@link #recheck}와 같이 잡되 권한이 있는지만 돌려준다 (본인이면 권한 없이도 되는 쓰기). 부원이 아니면 403 */
+    public boolean lockMember(long clubId, long userId, ClubPermission permission) {
+        return jdbc.sql("""
                         SELECT c.owner_user_id = m.user_id
                                OR EXISTS (SELECT 1 FROM club_role_permissions p
                                           WHERE p.role_id = m.role_id AND p.permission = :permission)
@@ -52,10 +59,7 @@ public class ClubAccess {
                 .param("permission", permission.name())
                 .query(Boolean.class)
                 .optional()
-                .orElse(false);
-        if (!allowed) {
-            throw new SceneException(ErrorCode.FORBIDDEN);
-        }
+                .orElseThrow(() -> new SceneException(ErrorCode.FORBIDDEN));
     }
 
     private boolean check(@Nullable Authentication authentication, @Nullable UUID clubId,

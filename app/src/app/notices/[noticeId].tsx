@@ -38,7 +38,7 @@ export default function NoticeScreen() {
   }
 
   const takeDown = async () => {
-    if (!(await confirm('공지를 내릴까요?', '아무도 볼 수 없게 되고 다시 올릴 수 없어요. 약관이 바뀌는 공지는 시행일이 지날 때까지 두어야 해요.', '내리기'))) return;
+    if (!(await confirm('공지를 내릴까요?', '아무도 볼 수 없게 되고 다시 올릴 수 없어요. 약관이 바뀌는 공지는 시행일이 지날 때까지 두어야 해요.', '내리기', 'danger'))) return;
     try {
       await remove.mutateAsync(n.noticeId);
       back();

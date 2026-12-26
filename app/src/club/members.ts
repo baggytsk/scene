@@ -22,6 +22,8 @@ export function roleName(role: { name: string; staff: boolean; manager?: boolean
 }
 /** 내 역할 이름 */
 export const roleOf = (club: Pick<MyClub, 'owner' | 'role'>) => (club.owner ? '소유자' : club.role ? roleName(club.role) : '부원');
+/** '새 글 3개' · '새 글 99+개'. 없으면(앞 서버 포함) undefined */
+export const newPostsText = (club: Pick<MyClub, 'newPostCount'>) => (club.newPostCount ? `새 글 ${club.newPostCount > 99 ? '99+' : club.newPostCount}개` : undefined);
 export const cohortText = (cohort: number | undefined) => (cohort ? `${cohort}기` : undefined);
 /** '힙합, 락킹 외 2' */
 export const genresText = (m: Pick<Member, 'genres'>) => {

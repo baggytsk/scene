@@ -56,7 +56,7 @@ export function EventSocial({ event: e, myId, focus }: { event: EventDetail; myI
       : undefined,
     onLike: open ? (c: CommentItem) => (myId ? like.mutate({ commentId: c.commentId, on: !c.likedByMe }, { onError: fail }) : login()) : undefined,
     onDelete: async (c: CommentItem) => {
-      if (!(await ask('댓글을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', '삭제하기'))) return;
+      if (!(await ask('댓글을 삭제할까요?', '삭제하면 되돌릴 수 없어요.', '삭제하기', 'danger'))) return;
       if (replyTo?.commentId === c.commentId) setReplyTo(null);
       remove.mutate(c.commentId, { onError: fail });
     },

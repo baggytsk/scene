@@ -32,9 +32,11 @@ class BoardController {
     private final PostService posts;
     private final CommentService comments;
     private final PostCategoryService categories;
+    private final BoardSeenService seen;
 
     BoardController(BoardQueryService queries, PostService posts, CommentService comments,
-            PostCategoryService categories) {
+            PostCategoryService categories, BoardSeenService seen) {
+        this.seen = seen;
         this.queries = queries;
         this.posts = posts;
         this.comments = comments;
@@ -75,15 +77,23 @@ class BoardController {
 
     /**
      * 최신순 20개. {@code kind=NOTICE}면 공지만, {@code categoryId}는 그 카테고리만, {@code uncategorized=true}는 일반 글만.
-     * 커서 없는 첫 페이지에만 고정 공지 (카테고리 · 일반으로 거르면 없음)
+     * {@code q}는 제목 · 본문 찾기(두 글자부터). 커서 없는 첫 페이지에만 고정 공지 (카테고리 · 일반으로 거르거나 찾으면 없음)
      */
     @GetMapping("/clubs/{clubId}/posts")
     PostPage list(SceneAuthentication user, @PathVariable UUID clubId,
             @RequestParam(required = false) @Nullable PostKind kind,
             @RequestParam(required = false) @Nullable UUID categoryId,
             @RequestParam(defaultValue = "false") boolean uncategorized,
+            @RequestParam(required = false) @Nullable @Size(max = 50) String q,
             @RequestParam(required = false) @Nullable @Size(max = 64) String cursor) {
-        return queries.list(clubId, user.userId(), kind, categoryId, uncategorized, cursor);
+        return queries.list(clubId, user.userId(), kind, categoryId, uncategorized, q, cursor);
+    }
+
+    /** 게시판 전체 목록의 첫 쪽에서 본 가장 새 글. 새 글 수({@code GET /me/clubs}의 {@code newPostCount})의 기준 */
+    @PutMapping("/clubs/{clubId}/board-seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void boardSeen(SceneAuthentication user, @PathVariable UUID clubId, @Valid @RequestBody BoardSeenRequest body) {
+        seen.seen(clubId, user.userId(), body.postId());
     }
 
     @GetMapping("/clubs/{clubId}/posts/{postId}")
@@ -191,11 +201,19 @@ class BoardController {
 
     // ── 내 글 활동 ──
 
-    /** 지금 활동 부원인 동아리의 글, 글 최신순 20개 */
+    /** 이 동아리에 단 내 댓글, 최신순 20개 */
+    @GetMapping("/clubs/{clubId}/my-comments")
+    BoardLists.MyComments myComments(SceneAuthentication user, @PathVariable UUID clubId,
+            @RequestParam(required = false) @Nullable @Size(max = 64) String cursor) {
+        return queries.myComments(clubId, user.userId(), cursor);
+    }
+
+    /** 지금 활동 부원인 동아리의 글, 글 최신순 20개. {@code clubId}가 있으면 그 동아리만 */
     @GetMapping("/me/posts")
     BoardLists.MyPosts myPosts(SceneAuthentication user, @RequestParam BoardQueryService.MyPostType type,
+            @RequestParam(required = false) @Nullable UUID clubId,
             @RequestParam(required = false) @Nullable @Size(max = 64) String cursor) {
-        return queries.myPosts(user.userId(), type, cursor);
+        return queries.myPosts(user.userId(), type, clubId, cursor);
     }
 
     private static @Nullable PostSchedule schedule(@Nullable ScheduleRequest s) {
@@ -203,6 +221,9 @@ class BoardController {
     }
 
     // ── 요청 ──
+
+    record BoardSeenRequest(@NotNull UUID postId) {
+    }
 
     /** 글의 카테고리. {@code categoryId}를 비우면 일반 */
     record CategoryRequest(@Nullable UUID categoryId) {

@@ -15,7 +15,7 @@ export default function EditItem() {
   const current = list.data?.items.find((i) => i.itemId === itemId);
 
   const doDelete = async () => {
-    if (await confirm('물품을 삭제할까요?', '시작 전 예약이 모두 취소되고 신청한 부원에게 알림이 가요.', '삭제하기')) {
+    if (await confirm('물품을 삭제할까요?', '시작 전 예약이 모두 취소되고 신청한 부원에게 알림이 가요.', '삭제하기', 'danger')) {
       remove.mutate(itemId, { onSuccess: () => router.back() });
     }
   };
@@ -27,6 +27,7 @@ export default function EditItem() {
       {list.data && !current ? <Empty title="볼 수 없는 물품이에요">지워진 물품일 수 있어요.</Empty> : null}
       {current ? (
         <ItemForm
+          clubId={clubId}
           key={current.itemId}
           current={current}
           busy={save.isPending}

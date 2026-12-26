@@ -100,6 +100,14 @@ export function useMyClubs(enabled: boolean) {
   });
 }
 
+/**
+ * 이 서버가 거절 사유, 정기 예약의 부원, 예약 가능 시간, 물품 장소를 아는가. 새 글 수가 함께 생겨 그것으로 안다.
+ * 앞 서버로 되돌린 동안 만들기 화면의 새 칸을 숨긴다 (보이면 적은 것이 말없이 사라진다)
+ */
+export function useKnowsNewFields(clubId: string, enabled = true) {
+  return useMyClubs(enabled).data?.items?.find((c) => c.clubId === clubId)?.newPostCount !== undefined;
+}
+
 /** invitable: 예약에 함께하는 사람으로 넣을 수 있는 부원만 (나를 차단한 사람은 빠진다) */
 export function useMembers(clubId: string, invitable = false) {
   return useQuery({

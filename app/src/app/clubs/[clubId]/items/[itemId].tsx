@@ -97,6 +97,12 @@ export default function ItemScreen() {
             {item.notice}
           </Text>
         ) : null}
+        {item.storagePlace || item.pickupPlace ? (
+          <View>
+            {item.storagePlace ? <InfoRow label="보관 장소" value={item.storagePlace} /> : null}
+            {item.pickupPlace ? <InfoRow label="대여 장소" value={item.pickupPlace} /> : null}
+          </View>
+        ) : null}
         {taken.length ? (
           <View>
             <Section title="이미 예약된 날짜" />

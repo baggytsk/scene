@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
-import { myPermissions, useClub, useInvalidateClub, type Member } from '../../../../club/api';
+import { myPermissions, useClub, useInvalidateClub } from '../../../../club/api';
 import { askAfterAction } from '../../../../notification/push';
-import { useReserve, useResources, useTimetable } from '../../../../reservation/api';
+import { useReserve, useResources, useTimetable, type FreeSlot } from '../../../../reservation/api';
+import { personName } from '../../../../reservation/codes';
+import { FreeSlots } from '../../../../reservation/FreeSlots';
+import { openRun } from '../../../../reservation/hours';
 import { HoursPicker, longestFrom } from '../../../../reservation/HoursPicker';
-import { MemberPicker } from '../../../../reservation/MemberPicker';
-import { addDays, hourNow, isDate, mondayOf, rangeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
+import { MemberPicker, type Person } from '../../../../reservation/MemberPicker';
+import { addDays, hourNow, isDate, mondayOf, rangeLabel, seoulDate, seoulHour, toIso, todaySeoul } from '../../../../reservation/seoul';
 import { Finished } from '../../../../ui/blocks';
 import { Badge, Button, Check, Empty, ErrorText, Field, Header, InfoRow, Loading, Note, Row, Screen, Section, Sub, SwitchRow, Text, Title, goBackOr } from '../../../../ui/kit';
 import { useFormScroll } from '../../../../ui/keyboard';
@@ -49,8 +52,8 @@ export default function NewReservation() {
   const [share, setShare] = useState(false);
   /** 동의한 주의사항의 해시. 글이 바뀌면 달라져서 동의가 저절로 풀린다 */
   const [agreed, setAgreed] = useState<string>();
-  const [people, setPeople] = useState<Member[]>([]);
-  const [owner, setOwner] = useState<Member | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [owner, setOwner] = useState<Person | null>(null);
   const [picking, setPicking] = useState<'people' | 'owner' | null>(null);
 
   if (club.isPending || resources.isPending || me.isPending) return <Loading />;
@@ -59,7 +62,7 @@ export default function NewReservation() {
   // 승인하는 사람에게는 묻지 않는다
   const noticeHash = approver ? undefined : resource?.noticeHash;
   const consented = !noticeHash || agreed === noticeHash;
-  const maxHours = approver ? 24 : Math.min(resource?.maxHours ?? 24, 24);
+  const maxHours = approver ? 24 : Math.min(resource?.maxHours ?? 24, (resource && openRun(resource, start.hour)) || 24);
   // 시작 칸에 이미 대기 신청이 있으면 0이다. 그때는 다음 예약을 따지지 않고 서버가 정한다
   const longest = longestFrom(table.data?.items ?? [], start.date, start.hour, maxHours) || maxHours;
   const auto = approver || resource?.approvalMode === 'AUTO';
@@ -94,11 +97,25 @@ export default function NewReservation() {
     }
   };
 
+  // 제목과 함께 쓰는 사람은 그대로 두고 시간과 공간만 옮긴다. 주의사항은 그 공간 것에 새로 동의받는다
+  const moveTo = (slot: FreeSlot) => {
+    setAgreed(undefined);
+    reserve.reset();
+    router.setParams({ resourceId: slot.resourceId, date: seoulDate(slot.startsAt), hour: String(seoulHour(slot.startsAt)) });
+    setResult(undefined);
+  };
+
   if (result?.kind === 'taken') {
     return (
       <Screen footer={<Button label="시간표로 돌아가기" onPress={toTable} />}>
         <Header title="예약 신청" onBack={toTable} />
-        <Empty title="이 시간은 방금 예약됐어요">다른 부원의 신청이 먼저 확정됐어요. 시간표에서 다른 시간을 골라보세요.</Empty>
+        <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+          <View style={{ gap: space.sm, paddingTop: space.lg }}>
+            <Title>이 시간은 방금 예약됐어요</Title>
+            <Sub>다른 부원의 신청이 먼저 확정됐어요. 다른 시간을 골라보세요.</Sub>
+          </View>
+          <FreeSlots clubId={clubId} resourceId={resourceId} startsAt={startsAt} hours={hours} onPick={moveTo} />
+        </ScrollView>
       </Screen>
     );
   }
@@ -133,12 +150,12 @@ export default function NewReservation() {
             <Sub>{`${rangeLabel(startsAt, endsAt)}, ${hours}시간`}</Sub>
           </View>
           {nextDay ? <Row title="날짜가 바뀌는 예약이에요" sub={`${rangeLabel(startsAt, endsAt).split(' – ')[1]}에 끝나요`} right={<Badge label="자정 넘김" />} /> : null}
-          <HoursPicker date={start.date} hour={start.hour} hours={hours} limit={maxHours} longest={longest} note={!approver && !!resource.maxHours} onChange={setHours} />
+          <HoursPicker date={start.date} hour={start.hour} hours={hours} limit={maxHours} longest={longest} note={!approver && maxHours < 24} onChange={setHours} />
           <Field label="예약 제목 (선택)" value={memo} onChangeText={setMemo} maxLength={30} placeholder="루틴 연습" hint="시간표에 이 제목으로 보여요" onFocus={scroll.onFocus} />
           <View>
             <InfoRow label="승인 방식" value={auto ? '바로 예약' : '운영진 승인 필요'} />
-            <InfoRow label="함께 쓰는 부원" value={people.length ? people.map((p) => p.nickname).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} />
-            {approver ? <InfoRow label="담당자" value={owner ? owner.nickname : '나'} onPress={() => setPicking('owner')} /> : null}
+            <InfoRow label="함께 쓰는 부원" value={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} />
+            {approver ? <InfoRow label="담당자" value={owner ? personName(owner) : '나'} onPress={() => setPicking('owner')} /> : null}
             <SwitchRow label="함께 써도 괜찮아요" sub="시간표에 표시만 돼요. 이 시간에 다른 예약은 할 수 없어요" value={share} onChange={setShare} />
           </View>
           {noticeHash ? (

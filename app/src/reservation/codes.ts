@@ -28,3 +28,10 @@ export const END_REASONS: Record<EndReason, string> = {
 
 /** 탈퇴를 마친 회원은 서버가 이름을 주지 않는다 */
 export const personName = (person: { nickname?: string }) => person.nickname ?? '(탈퇴한 회원)';
+
+/** 시간을 차지한 것 한 줄: '점검 중, 바닥 공사' · '차단된 시간, 대관' · '민지, 정기 연습' */
+export const takenBy = (r: Pick<View, 'kind' | 'maintenance' | 'memo' | 'owner'>) =>
+  [r.kind === 'BLOCK' ? (r.maintenance ? '점검 중' : '차단된 시간') : r.owner && personName(r.owner), r.memo].filter(Boolean).join(', ');
+
+/** 부원 모두가 보는 짧은 글(물품 장소 · 점검 이유) 입력 칸 아래 */
+export const PUBLIC_HINT = '부원 모두에게 보여요. 집 주소나 전화번호는 적지 마세요';

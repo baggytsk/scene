@@ -1,6 +1,8 @@
 package scene.board;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -56,6 +59,185 @@ class BoardApiTest {
 
     @Autowired
     MutableClock clock;
+
+    // ── 찾기 · 새 글 · 내 활동 ──
+
+    @Test
+    void 게시판_찾기는_제목과_본문에서_글자_그대로_찾는다() throws Exception {
+        Club c = club();
+        String notice = write(c, c.owner, "NOTICE", "연습 안내", "본문");
+        authed(put(c.path("/posts/" + notice + "/pin")), c.owner).andExpect(status().isNoContent());
+        String body = write(c, c.member, "POST", "제목", "Funk 연습 100% 참석");
+        write(c, c.member, "POST", "다른 글", "1000명");
+        String gone = write(c, c.member, "POST", "연습 지움", "본문");
+        authed(delete(c.path("/posts/" + gone)), c.member).andExpect(status().isNoContent());
+
+        search(c, c.member, "연습").andExpect(jsonPath("$.items[*].postId", contains(body, notice)))
+                .andExpect(jsonPath("$.pinned", empty()));
+        search(c, c.member, " fUNK ").andExpect(jsonPath("$.items[*].postId", contains(body)));
+        search(c, c.member, "0%").andExpect(jsonPath("$.items[*].postId", contains(body)));
+        search(c, c.member, "__").andExpect(jsonPath("$.items", empty()));
+        authed(get(c.path("/posts")).param("q", "연습").param("kind", "NOTICE"), c.member)
+                .andExpect(jsonPath("$.items[*].postId", contains(notice)));
+        // 차단한 사람의 자유 글은 찾아도 안 나온다
+        TestTokens.Login blocker = c.join("멤버");
+        authed(put("/me/blocks/" + c.member.userPublicId()), blocker).andExpect(status().is2xxSuccessful());
+        search(c, blocker, "연습").andExpect(jsonPath("$.items[*].postId", contains(notice)));
+
+        expectProblem(search(c, c.member, " 연 "), 400, "VALIDATION_FAILED");
+        expectProblem(search(c, c.member, "가".repeat(51)), 400, "VALIDATION_FAILED");
+        expectProblem(search(c, login(), "연습"), 403, "FORBIDDEN");
+    }
+
+    @Test
+    void 새_글은_마지막으로_본_글보다_뒤의_남의_글만_센다() throws Exception {
+        Club c = club();
+        write(c, c.owner, "POST", "가입 전", "본문");
+        clock.advance(Duration.ofMinutes(1));
+        TestTokens.Login reader = c.join("멤버");
+        jdbc.update("UPDATE club_memberships SET joined_at = ? WHERE user_id = ?", Timestamp.from(clock.instant()),
+                userId(reader));
+        newPosts(reader, 0);
+
+        clock.advance(Duration.ofMinutes(1));
+        String first = write(c, c.member, "POST", "하나", "본문");
+        String second = write(c, c.owner, "NOTICE", "둘", "본문");
+        write(c, reader, "POST", "내 글", "본문");
+        newPosts(reader, 2);
+        seen(c, reader, first).andExpect(status().isNoContent());
+        newPosts(reader, 1);
+        seen(c, reader, second).andExpect(status().isNoContent());
+        newPosts(reader, 0);
+        // 뒤로 가지 않는다
+        seen(c, reader, first).andExpect(status().isNoContent());
+        newPosts(reader, 0);
+
+        // 지운 글과 차단한 사람의 자유 글은 세지 않고, 공지는 차단해도 센다
+        String gone = write(c, c.owner, "POST", "지울 글", "본문");
+        newPosts(reader, 1);
+        authed(delete(c.path("/posts/" + gone)), c.owner).andExpect(status().isNoContent());
+        newPosts(reader, 0);
+        seen(c, reader, gone).andExpect(status().isNoContent());
+        authed(put("/me/blocks/" + c.owner.userPublicId()), reader).andExpect(status().is2xxSuccessful());
+        write(c, c.owner, "POST", "차단한 사람의 글", "본문");
+        newPosts(reader, 0);
+        write(c, c.owner, "NOTICE", "차단한 사람의 공지", "본문");
+        newPosts(reader, 1);
+
+        // 없는 글 · 다른 동아리의 글 · 남
+        Club other = club();
+        String theirs = write(other, other.owner, "POST", "남의 글", "본문");
+        expectProblem(seen(c, reader, theirs), 404, "POST_NOT_FOUND");
+        expectProblem(seen(c, reader, UUID.randomUUID().toString()), 404, "POST_NOT_FOUND");
+        expectProblem(seen(c, login(), first), 403, "FORBIDDEN");
+
+        // 백 개까지만 센다
+        jdbc.update("INSERT INTO posts (club_id, kind, author_user_id, title, body) "
+                + "SELECT p.club_id, 'POST', ?, 'x', 'x' FROM posts p, generate_series(1, 120) WHERE p.public_id = ?::uuid",
+                userId(c.member), first);
+        newPosts(reader, 100);
+    }
+
+    @Test
+    void 나갔다_다시_들어오면_그때부터_센다() throws Exception {
+        Club c = club();
+        TestTokens.Login reader = c.join("멤버");
+        seen(c, reader, write(c, c.owner, "POST", "본 글", "본문")).andExpect(status().isNoContent());
+        authed(delete(c.path("/members/me")), reader).andExpect(status().isNoContent());
+        assertThat(count("SELECT count(*) FROM club_memberships WHERE board_seen_post_id IS NOT NULL")).isZero();
+
+        write(c, c.owner, "POST", "나간 사이", "본문");
+        clock.advance(Duration.ofMinutes(1));
+        jdbc.update("UPDATE club_memberships SET status = 'PENDING', role_id = NULL, end_reason = NULL, joined_at = NULL, "
+                + "applied_at = now() WHERE user_id = ?", userId(reader));
+        authed(get("/me/clubs"), reader).andExpect(jsonPath("$.items[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.items[0].newPostCount").doesNotExist());
+        authed(post(c.path("/applications/" + reader.userPublicId() + "/approve")), c.owner)
+                .andExpect(status().is2xxSuccessful());
+        newPosts(reader, 0);
+        clock.advance(Duration.ofMinutes(1));
+        write(c, c.owner, "POST", "다시 온 뒤", "본문");
+        newPosts(reader, 1);
+    }
+
+    @Test
+    void 내_활동의_숫자는_눌렀을_때_나오는_목록과_같다() throws Exception {
+        Club c = club();
+        Club second = club();
+        TestTokens.Login me = c.join("멤버");
+        jdbc.update("""
+                INSERT INTO club_memberships (club_id, user_id, status, role_id, joined_at)
+                SELECT c.id, ?, 'ACTIVE', r.id, now() + interval '1 hour' FROM clubs c
+                JOIN club_roles r ON r.club_id = c.id AND r.name = '멤버' WHERE c.public_id = ?::uuid
+                """, userId(me), second.id);
+        write(c, me, "POST", "내 글", "본문");
+        authed(delete(c.path("/posts/" + write(c, me, "POST", "지운 내 글", "본문"))), me);
+        String theirs = write(c, c.member, "POST", "남의 글", "본문");
+        String removed = write(c, c.owner, "POST", "사라질 글", "본문");
+        comment(c, me, theirs, "남을 댓글", null);
+        authed(delete(c.path("/posts/" + theirs + "/comments/" + id(comment(c, me, theirs, "지운 댓글", null),
+                "$.commentId"))), me).andExpect(status().isNoContent());
+        comment(c, me, removed, "지운 글의 댓글", null);
+        comment(c, c.owner, theirs, "남의 댓글", null);
+        authed(delete(c.path("/posts/" + removed)), c.owner).andExpect(status().isNoContent());
+        write(second, me, "POST", "다른 동아리 글", "본문");
+
+        activity(me).andExpect(jsonPath("$.items[*].clubId", contains(second.id, c.id)))
+                .andExpect(jsonPath("$.items[1].posts").value(1))
+                .andExpect(jsonPath("$.items[1].comments").value(1))
+                .andExpect(jsonPath("$.items[1].upcomingReservations").value(0))
+                .andExpect(jsonPath("$.items[0].posts").value(1))
+                .andExpect(jsonPath("$.items[0].comments").value(0));
+        authed(get("/me/posts?type=WRITTEN&clubId=" + c.id), me)
+                .andExpect(jsonPath("$.items[*].post.title", contains("내 글")));
+        authed(get("/me/posts?type=WRITTEN"), me).andExpect(jsonPath("$.items.length()").value(2));
+        authed(get(c.path("/my-comments")), me).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].body", contains("남을 댓글")))
+                .andExpect(jsonPath("$.items[0].postId").value(theirs))
+                .andExpect(jsonPath("$.items[0].postTitle").value("남의 글"));
+        expectProblem(authed(get(c.path("/my-comments")), login()), 403, "FORBIDDEN");
+
+        // 차단한 사람의 글에 단 댓글은 글을 열 수 없으므로 둘 다에서 빠진다
+        authed(put("/me/blocks/" + c.member.userPublicId()), me).andExpect(status().is2xxSuccessful());
+        activity(me).andExpect(jsonPath("$.items[1].comments").value(0));
+        authed(get(c.path("/my-comments")), me).andExpect(jsonPath("$.items", empty()));
+
+        authed(delete(c.path("/members/me")), me).andExpect(status().isNoContent());
+        activity(me).andExpect(jsonPath("$.items[*].clubId", contains(second.id)));
+    }
+
+    @Test
+    void 내_댓글은_20개씩_이어진다() throws Exception {
+        Club c = club();
+        String post = write(c, c.owner, "POST", "글", "본문");
+        for (int i = 0; i < 21; i++) {
+            comment(c, c.member, post, "댓글" + i, null).andExpect(status().isCreated());
+        }
+        String page = authed(get(c.path("/my-comments")), c.member).andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.items[0].body").value("댓글20")).andReturn().getResponse().getContentAsString();
+        authed(get(c.path("/my-comments?cursor=" + JsonPath.read(page, "$.nextCursor"))), c.member)
+                .andExpect(jsonPath("$.items[*].body", contains("댓글0")))
+                .andExpect(jsonPath("$.nextCursor").doesNotExist());
+        activity(c.member).andExpect(jsonPath("$.items[0].comments").value(21));
+    }
+
+    private ResultActions search(Club c, TestTokens.Login who, String q) throws Exception {
+        return authed(get(c.path("/posts")).param("q", q), who);
+    }
+
+    private ResultActions seen(Club c, TestTokens.Login who, String postId) throws Exception {
+        return authed(put(c.path("/board-seen")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"postId\":\"" + postId + "\"}"), who);
+    }
+
+    private void newPosts(TestTokens.Login who, int expected) throws Exception {
+        authed(get("/me/clubs"), who).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].newPostCount").value(expected));
+    }
+
+    private ResultActions activity(TestTokens.Login who) throws Exception {
+        return authed(get("/me/club-activity"), who).andExpect(status().isOk());
+    }
 
     // ── 권한 · 격리 ──
 

@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
+import { useKnowsNewFields } from '../club/api';
 import { Button, ErrorText, Field, Note, PickRow, SheetRow, SwitchRow } from '../ui/kit';
 import { space } from '../ui/tokens';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
+import { closeText, openText } from './hours';
 
 const MODES = [
   { value: 'APPROVAL', label: '승인 필요' },
@@ -23,13 +25,24 @@ function optionalNumber(text: string): number | undefined {
   return text.trim() && Number.isInteger(n) ? n : undefined;
 }
 
+/** 시작과 끝이 같으면 가던 쪽으로 한 칸 더. 더 갈 곳이 없으면 다른 쪽을 한 칸 옮긴다 */
+function apart(next: { openHour: number; closeHour: number }, moved: 'openHour' | 'closeHour', step: number) {
+  if (next.openHour !== next.closeHour) return next;
+  const [min, max] = moved === 'openHour' ? [0, 23] : [1, 24];
+  const further = next[moved] + step;
+  if (further >= min && further <= max) return { ...next, [moved]: further };
+  return moved === 'openHour' ? { ...next, closeHour: next.closeHour - step } : { ...next, openHour: next.openHour - step };
+}
+
 /** S-45 공간 만들기 · 고치기 */
 export function ResourceForm({
+  clubId,
   current,
   busy,
   onSubmit,
   children,
 }: {
+  clubId: string;
   current?: Resource;
   busy: boolean;
   onSubmit: (body: ResourceRequest) => Promise<void>;
@@ -40,11 +53,14 @@ export function ResourceForm({
   const [mode, setMode] = useState<ResourceRequest['approvalMode']>(current?.approvalMode ?? 'APPROVAL');
   const [windowDays, setWindowDays] = useState(current?.bookingWindowDays ?? 14);
   const [maxHours, setMaxHours] = useState(current ? (current.maxHours ?? 0) : FIRST_MAX_HOURS);
+  const [open, setOpen] = useState({ openHour: current?.openHour ?? 0, closeHour: current?.closeHour ?? 24 });
   const [capacity, setCapacity] = useState(current?.capacity ? String(current.capacity) : '');
   const [notice, setNotice] = useState(current?.notice ?? '');
   const [consent, setConsent] = useState(current?.noticeConsentRequired ?? false);
   const [returns, setReturns] = useState(current?.returnRecordEnabled ?? false);
   const [error, setError] = useState<unknown>();
+  const knowsNew = useKnowsNewFields(clubId);
+  const withOpenHours = current ? current.openHour !== undefined : knowsNew;
   const field = (f: string) => (error instanceof ApiError ? error.fieldError(f) : undefined);
 
   const submit = async () => {
@@ -55,6 +71,7 @@ export function ResourceForm({
         approvalMode: mode,
         bookingWindowDays: windowDays,
         maxHours: maxHours || undefined,
+        openHours: withOpenHours ? open : undefined,
         capacity: optionalNumber(capacity),
         notice: notice.trim() || undefined,
         returnRecordEnabled: returns,
@@ -75,6 +92,13 @@ export function ResourceForm({
             <NumberStepper label="며칠 뒤까지 예약" value={windowDays} min={1} max={90} format={(n) => `${n}일`} onChange={setWindowDays} />
           </SheetRow>
           <PickRow label="최대 예약 시간" options={HOURS} selected={[maxHours]} onPick={setMaxHours} error={field('maxHours')} />
+          {withOpenHours ? (
+            <SheetRow label="예약 가능 시간" value={openText(open) ?? '제한 없음'}>
+              <NumberStepper label="시작" value={open.openHour} min={0} max={23} format={(h) => `${String(h).padStart(2, '0')}:00`} onChange={(h) => setOpen(apart({ ...open, openHour: h }, 'openHour', h - open.openHour))} />
+              <NumberStepper label="끝" value={open.closeHour} min={1} max={24} format={(h) => closeText(open.openHour, h)} onChange={(h) => setOpen(apart({ ...open, closeHour: h }, 'closeHour', h - open.closeHour))} />
+              <Note>00:00부터 24:00이면 제한이 없어요. 끝이 시작보다 이르면 다음 날까지예요.</Note>
+            </SheetRow>
+          ) : null}
           <SwitchRow label="사용 후 기록 받기" sub="예약이 끝나면 담당자가 메시지와 사진을 남길 수 있어요" value={returns} onChange={setReturns} />
         </View>
         <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
@@ -83,7 +107,7 @@ export function ResourceForm({
           {notice.trim() ? <SwitchRow label="예약 전에 동의받기" sub="예약할 때마다 주의사항을 보여 주고 동의를 받아요" value={consent} onChange={setConsent} /> : null}
         </View>
         <Note>
-          {mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '운영진이 승인해야 확정돼요.'} 예약을 승인하는 사람은 최대 예약 시간, 기간과 관계없이 잡을 수 있어요.
+          {mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '운영진이 승인해야 확정돼요.'} 예약을 승인하는 사람은 {withOpenHours ? '최대 예약 시간, 가능 시간, 기간과' : '최대 예약 시간, 기간과'} 관계없이 잡을 수 있어요.
         </Note>
         {children}
         <ErrorText>{error && !(error instanceof ApiError && error.problem.errors?.length) ? messageOf(error) : undefined}</ErrorText>

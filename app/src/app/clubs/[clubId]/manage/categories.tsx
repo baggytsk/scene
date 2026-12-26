@@ -19,7 +19,7 @@ export default function ManageCategories() {
   const askRemove = (c: PostCategory) => {
     setEditing(null);
     afterSheet(async () => {
-      if (await confirm(`'${c.name}' 카테고리를 지울까요?`, '이 카테고리의 글은 지워지지 않고 일반으로 옮겨져요. 되돌릴 수 없어요.', '지우기')) {
+      if (await confirm(`'${c.name}' 카테고리를 지울까요?`, '이 카테고리의 글은 지워지지 않고 일반으로 옮겨져요. 되돌릴 수 없어요.', '지우기', 'danger')) {
         remove.mutate(c.categoryId);
       }
     });

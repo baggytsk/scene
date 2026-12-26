@@ -3,16 +3,16 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
-import { useClubSchedule, usePosts } from '../../board/api';
+import { useClubActivity, useClubSchedule, usePosts } from '../../board/api';
 import { ClubFinder } from '../../club/ClubFinder';
 import { LeaveRow } from '../../club/LeaveRow';
 import { canManage, myPermissions, useApplicants, useClub, useMyClubs, type MyClub } from '../../club/api';
-import { roleOf } from '../../club/members';
+import { newPostsText, roleOf } from '../../club/members';
 import { clubPlace } from '../../club/codes';
 import { UpcomingRow, upcomingOf } from '../../club/upcoming';
 import { useItems, useLoans } from '../../item/api';
 import { TodayCard } from '../../reservation/TodayCard';
-import { useMyReservations, usePendingReservations } from '../../reservation/api';
+import { useMyReservations, usePendingReservations, useTodayReservations } from '../../reservation/api';
 import { seoulDate, todaySeoul } from '../../reservation/seoul';
 import { Band, ClubHead, Finished, More, RoundMenu } from '../../ui/blocks';
 import { Badge, Button, ErrorState, InfoRow, Loading, Row, Screen, Section, Text, TopBar } from '../../ui/kit';
@@ -91,6 +91,9 @@ function ClubHome({ current }: { current: MyClub }) {
   const reservations = (useMyReservations(true).data?.items ?? []).filter((r) => r.club.clubId === id);
   const today = todaySeoul();
   const todays = reservations.filter((r) => seoulDate(r.reservation.startsAt) === today);
+  // 우리 동아리의 오늘 확정 예약 전부. 앞 서버에서는 내 것만 센다
+  const everyone = useTodayReservations(id).data?.items.length;
+  const activity = useClubActivity(true).data?.items.find((a) => a.clubId === id);
   const applicants = useApplicants(id, perms.has('MEMBER_MANAGE')).data?.items?.length ?? 0;
   const requests = usePendingReservations(id, perms.has('RESERVATION_APPROVE')).data?.items?.length ?? 0;
   const items = useItems(id).data;
@@ -133,9 +136,9 @@ function ClubHome({ current }: { current: MyClub }) {
         <TodayCard next={todays[0]} onReserve={perms.has('RESERVATION_CREATE') ? timetable : undefined} />
         <RoundMenu
           items={[
-            { icon: 'events', label: perms.has('RESERVATION_CREATE') ? '연습실 예약' : '일정 보기', sub: todays.length ? `오늘 ${todays.length}건` : '오늘 없음', onPress: timetable },
+            { icon: 'events', label: perms.has('RESERVATION_CREATE') ? '연습실 예약' : '일정 보기', sub: (everyone ?? todays.length) ? `오늘 ${everyone ?? todays.length}건` : '오늘 없음', onPress: timetable },
             { icon: 'schedule', label: '동아리 일정', sub: '다가오는 일정', onPress: () => router.push(`/clubs/${id}/upcoming`) },
-            { icon: 'megaphone', label: '공지, 게시판', sub: pinned.length ? `고정 ${pinned.length}개` : undefined, onPress: () => router.push(`/clubs/${id}/board`) },
+            { icon: 'megaphone', label: '공지, 게시판', sub: newPostsText(current) ?? (pinned.length ? `고정 ${pinned.length}개` : undefined), onPress: () => router.push(`/clubs/${id}/board`) },
             { icon: 'club', label: '부원', sub: club.data ? `${club.data.memberCount}명` : undefined, onPress: () => router.push(`/clubs/${id}/members`) },
             // 물품이 없는 동아리에는 보이지 않는다
             ...(items?.items.length ? [{ icon: 'item' as const, label: '물품', sub: borrowed ? `대여 중 ${borrowed}건` : `${items.items.length}개`, onPress: () => router.push(`/clubs/${id}/items`) }] : []),
@@ -159,6 +162,7 @@ function ClubHome({ current }: { current: MyClub }) {
         ) : null}
         <View>
           <Section title="내 정보" />
+          {activity ? <InfoRow label="내 활동" value={`예약 ${activity.upcomingReservations}, 글 ${activity.posts}, 댓글 ${activity.comments}`} onPress={() => router.push(`/clubs/${id}/activity`)} /> : null}
           <InfoRow label="동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
           <InfoRow label="동아리 소개" onPress={() => router.push(`/clubs/${id}`)} />
           {current.owner ? null : <LeaveRow clubId={id} />}
