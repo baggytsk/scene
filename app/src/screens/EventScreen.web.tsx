@@ -4,10 +4,10 @@ import { ApiError, messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
-import { useCancelApplication, useEvent, useLikeEvent, useScrapEvent, type EventDetail } from '../event/api';
+import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
 import { isInstagram, kindsLabel, manageStatus } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
-import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, fieldsOf } from '../event/detail';
+import { CLOSED_LABELS, MARK, applyStep, badgeOf, canMark, cancelQuestion, fieldsOf } from '../event/detail';
 import { applyLinks, applyNote, cancelNote, closingOf, originOf } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { monthDay } from '../reservation/seoul';
@@ -132,6 +132,7 @@ function Detail({ event: e, loggedIn, reviewing }: { event: EventDetail; loggedI
           {!isPublic && review?.status === 'REJECTED' && review.rejectReason ? <p className="notice">{`반려 사유: ${review.rejectReason}`}</p> : null}
           {reviewing || !isPublic ? null : <Actions event={e} loggedIn={loggedIn} />}
           <KeyBox event={e} />
+          {isPublic && !reviewing && canMark(e) ? <AppliedMark event={e} loggedIn={loggedIn} /> : null}
           <EventSections event={e} />
           {e.source ? (
             <p className="where">
@@ -181,7 +182,7 @@ function PosterViewer({ src, title, onClose }: { src: string; title: string; onC
 /** 평소와 다른 상태만 제목 아래에 적는다 */
 function Badge({ event: e }: { event: EventDetail }) {
   const text = e.status === 'PUBLISHED' ? (applyStep(e) === 'ENDED' ? badgeOf(e) : e.manage?.review?.kind === 'CHANGE' && e.manage.review.status !== 'APPROVED' ? manageStatus(e.status, e.manage.review) : undefined) : e.status === 'CANCELED' ? badgeOf(e) : manageStatus(e.status, e.manage?.review);
-  return text ? <p className="status">{text}</p> : null;
+  return text ? <p className="status">{e.appliedMark && !canMark(e) ? `${text}, 신청완료` : text}</p> : null;
 }
 
 /** 제목 아래 한 줄: 좋아요, 댓글, 공유, 스크랩. 신청은 아래에 늘 보이는 바에 */
@@ -236,6 +237,21 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** 앱 밖에서 신청한 행사에 직접 남기는 표시 */
+function AppliedMark({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
+  const mark = useMarkApplied(e.eventId);
+  const toggle = () => (loggedIn ? mark.mutate(!e.appliedMark, { onError: (error) => toast(messageOf(error)) }) : loginThenReturn(`/events/${e.eventId}`));
+  return (
+    <button className="switch-row" type="button" role="switch" aria-checked={e.appliedMark} aria-label={MARK.label} aria-describedby="applied-mark" onClick={toggle}>
+      <span>
+        <b>{MARK.label}</b>
+        <small id="applied-mark">{MARK.sub}</small>
+      </span>
+      <i aria-hidden />
+    </button>
   );
 }
 

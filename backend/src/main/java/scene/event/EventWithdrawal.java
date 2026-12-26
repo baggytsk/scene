@@ -108,6 +108,7 @@ class EventWithdrawal {
         Timestamp now = Timestamp.from(event.at());
         jdbc.sql("DELETE FROM event_likes WHERE user_id = :user").param("user", user).update();
         jdbc.sql("DELETE FROM event_scraps WHERE user_id = :user").param("user", user).update();
+        jdbc.sql("DELETE FROM event_applied_marks WHERE user_id = :user").param("user", user).update();
         jdbc.sql("DELETE FROM event_comment_likes WHERE user_id = :user").param("user", user).update();
         jdbc.sql("""
                         UPDATE event_applications

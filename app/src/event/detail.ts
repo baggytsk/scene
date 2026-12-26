@@ -28,6 +28,15 @@ export function applyStep(e: EventDetail): ApplyStep {
   return e.apply.mine ? 'MINE' : e.apply.state;
 }
 
+/** 구경만 하는 행사 (모은 행사에 '신청 없음'으로 적힌 것) */
+export const noApply = (e: Pick<EventDetail, 'source'>) => e.source?.details?.applyVia?.join() === '신청 없음';
+
+/** '내가 신청했어요'를 켜고 끌 수 있나: 앱 밖에서 신청하는, 안 끝난 행사. 취소됐거나 신청이 없어진 행사는 켜 둔 것을 끌 수만 있다 */
+export const canMark = (e: EventDetail) =>
+  e.applyMethod === 'EXTERNAL' && Date.parse(e.lastEndsAt) > Date.now() && (e.appliedMark || (e.status === 'PUBLISHED' && !noApply(e)));
+
+export const MARK = { label: '내가 신청했어요', sub: '앱 밖에서 신청했다면 켜 주세요. 나만 볼 수 있어요' } as const;
+
 /** 앱 안 신청을 받지 않는 까닭 */
 export const CLOSED_LABELS = { PREPARING: '신청 준비 중이에요', CLOSED: '신청 마감', FULL: '정원이 모두 찼어요' } as const;
 

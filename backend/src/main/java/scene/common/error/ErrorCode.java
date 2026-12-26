@@ -126,6 +126,7 @@ public enum ErrorCode {
     EVENT_SHEET_TOO_MANY(HttpStatus.CONFLICT, "한 번에 200건까지 읽을 수 있습니다. 지난 행사를 아카이브 탭으로 옮겨 주세요."),
     EVENT_POSTER_NOT_FOUND(HttpStatus.NOT_FOUND, "포스터 폴더에서 파일을 찾지 못했습니다. 시트를 다시 불러와 주세요."),
     EVENT_CANCELED(HttpStatus.CONFLICT, "취소된 행사입니다."),
+    EVENT_NOT_EXTERNAL(HttpStatus.CONFLICT, "앱 밖에서 신청하는 행사에만 표시할 수 있습니다."),
     EVENT_ENDED(HttpStatus.CONFLICT, "이미 끝난 행사입니다."),
     EVENT_NOT_PUBLISHED(HttpStatus.CONFLICT, "공개된 행사만 취소할 수 있습니다."),
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "검수 요청을 찾을 수 없습니다."),

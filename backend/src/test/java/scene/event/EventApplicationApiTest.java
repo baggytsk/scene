@@ -146,8 +146,8 @@ class EventApplicationApiTest {
                 .andExpect(jsonPath("$.items[0].closesAt").value(at(1, 12)))
                 .andExpect(jsonPath("$.items[0].applyClosed").value(false));
         clock.advance(java.time.Duration.between(clock.instant(), instant(1, 12)));
-        // 마감이 지나면 목록에서 빠지고 상세는 그대로 열린다
-        mockMvc.perform(get(list)).andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.total").value(0));
+        // 마감이 지나도 목록에 신청 마감으로 남는다
+        mockMvc.perform(get(list)).andExpect(jsonPath("$.items[0].applyClosed").value(true)).andExpect(jsonPath("$.total").value(1));
         mockMvc.perform(get("/events/" + eventId)).andExpect(status().isOk());
     }
 

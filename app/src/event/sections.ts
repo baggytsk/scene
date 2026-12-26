@@ -1,7 +1,7 @@
 import { monthDay, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
-import type { EventCard, EventDetail } from './api';
+import type { AppliedEvent, EventCard, EventDetail } from './api';
 import { isClass, isInstagram, priceLabel, seatsLabel } from './codes';
-import { externalClosed, feeOf } from './detail';
+import { externalClosed, feeOf, noApply } from './detail';
 
 /** 행사 카드와 상세를 어떻게 읽히게 나누나. 앱과 웹이 같이 쓴다. 시트와 회원이 쓴 글 모두 줄 글이라 여기서 모양을 읽는다 */
 
@@ -13,6 +13,13 @@ export type EventBadge = { label: string; /** 검은 바탕. 급하지 않으면
 
 /** 이만큼 남으면 급한 것으로 */
 const SOON_DAYS = 7;
+
+/** 신청 마감이 지났고 아직 끝나지 않은 행사 */
+export const closedAhead = (e: AppliedEvent) => 'applyClosed' in e && e.applyClosed && (!!e.weekly || Date.parse(e.endsAt) > Date.now());
+/** 같은 날에는 신청 마감이 지난 행사를 뒤로 */
+export const closedLast = (a: AppliedEvent, b: AppliedEvent) => Number(closedAhead(a)) - Number(closedAhead(b));
+/** 목록 순서: 날짜, 신청 마감이 지났나, 시각 (서버와 같다) */
+export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt).localeCompare(seoulDate(b.startsAt)) || closedLast(a, b) || Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
 /** 카드의 배지, 두 개까지. 앞의 것이 더 급하다 */
 export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod'>, applied = false): EventBadge[] {
@@ -44,7 +51,7 @@ export function classGroups(rows: EventCard[]): { title: string; data: EventCard
 }
 
 /** 마감 없이 신청을 받나 */
-const anytime = (e: Pick<EventDetail, 'applyMethod' | 'source'>) => e.applyMethod !== 'ONSITE' && !e.source?.details?.closesNote && e.source?.details?.applyVia?.join() !== '신청 없음';
+const anytime = (e: Pick<EventDetail, 'applyMethod' | 'source'>) => e.applyMethod !== 'ONSITE' && !e.source?.details?.closesNote && !noApply(e);
 
 /** 카드의 장소: 앞은 진하게 '서울 동대문구', 뒤는 흐리게 '블루라움 안암점' */
 export const areaOf = (e: Pick<EventCard, 'source'>, region: string) => e.source?.details?.area ?? region;
@@ -170,7 +177,7 @@ function accountOf(url: string | undefined): string | undefined {
 /** 신청하러 갈 곳들. 여럿이면 이름을 보고 고른다. 신청을 받지 않는 행사는 없다 */
 export function applyLinks(e: EventDetail): { label: string; url: string }[] {
   const d = e.source?.details;
-  if (e.applyMethod !== 'EXTERNAL' || externalClosed(e) || d?.applyVia?.join() === '신청 없음') return [];
+  if (e.applyMethod !== 'EXTERNAL' || externalClosed(e) || noApply(e)) return [];
   if (d?.links?.length) return d.links;
   return e.externalUrl ? [{ label: '신청 페이지', url: e.externalUrl }] : [];
 }

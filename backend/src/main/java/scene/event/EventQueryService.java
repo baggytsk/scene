@@ -99,7 +99,8 @@ public class EventQueryService {
                 commentCount(row.id(), user == null ? 0L : user.userId()), user != null && liked(row.id(), user.userId()),
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
                 shareLinks.event(row.publicId()), EventDetail.Source.of(row.source(), row.instagramUrl(), f.externalUrl()),
-                row.weekly(), row.lastEndsAt(), user != null && scrapped(row.id(), user.userId()));
+                row.weekly(), row.lastEndsAt(), user != null && scrapped(row.id(), user.userId()),
+                user != null && f.applyMethod() == ApplyMethod.EXTERNAL && appliedMark(row.id(), user.userId()));
     }
 
     private long likeCount(long eventId) {
@@ -129,6 +130,14 @@ public class EventQueryService {
 
     private boolean scrapped(long eventId, long userId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM event_scraps WHERE event_id = :event AND user_id = :user)")
+                .param("event", eventId)
+                .param("user", userId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    private boolean appliedMark(long eventId, long userId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM event_applied_marks WHERE event_id = :event AND user_id = :user)")
                 .param("event", eventId)
                 .param("user", userId)
                 .query(Boolean.class)
@@ -185,11 +194,12 @@ public class EventQueryService {
                         (SELECT f.closes_at FROM event_application_forms f WHERE f.event_id = e.id)) END
             END)""";
 
-    /** 신청 마감이 지난 행사는 관람할 수 있을 때만 (진 12/26). 상세 · 스크랩 · 내 신청에서는 그대로 보인다 */
-    private static final String STILL_OPEN = " AND (e.source_details ->> 'viewing' IS NOT DISTINCT FROM 'YES'"
-            + " OR NOT (COALESCE((e.source_details ->> 'closed')::boolean, false) OR COALESCE(" + CLOSES_AT + " <= :now, false)))";
+    /** 날짜순. 같은 날에는 신청 마감이 지난 행사가 뒤로 간다 (끝난 행사는 가르지 않음, 진 12/26) */
+    private static final String BY_DATE = " ORDER BY (e.starts_at AT TIME ZONE 'Asia/Seoul')::date, (e.last_ends_at > :now"
+            + " AND (COALESCE((e.source_details ->> 'closed')::boolean, false) OR COALESCE(" + CLOSES_AT + " <= :now, false))),"
+            + " e.starts_at, e.id";
 
-    private static final String PUBLIC_FILTER = PUBLIC + STILL_OPEN + """
+    private static final String PUBLIC_FILTER = PUBLIC + """
 
               AND (:anyKind OR e.kinds && string_to_array(:kinds, ','))
               AND (:anyRegion OR e.region IN (:regions))
@@ -217,7 +227,7 @@ public class EventQueryService {
             """;
 
     /**
-     * 서울 날짜 {@code [from, to)}와 겹치는 공개 · 취소 행사, 시작순. 매주 하는 수업은 첫 수업과 마지막 수업 사이면 나온다.
+     * 서울 날짜 {@code [from, to)}와 겹치는 공개 · 취소 행사, {@link #BY_DATE}. 매주 하는 수업은 첫 수업과 마지막 수업 사이면 나온다.
      * 그 밖에는 행사 길이가 7일까지라 {@code from − 7일} 전에 시작한 행사는 볼 필요가 없다 (V17 events_length_check)
      */
     @Transactional(readOnly = true)
@@ -232,9 +242,7 @@ public class EventQueryService {
         Instant ended = start.isBefore(now) && !from.isBefore(SceneTime.date(now)) ? now : start;
         List<EventCard> rows = cards(filtered(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC_FILTER + """
                           AND (e.starts_at >= :earliest OR e.weekly_days IS NOT NULL) AND e.starts_at < :to AND e.last_ends_at > :from
-                        ORDER BY e.starts_at, e.id
-                        LIMIT :limit
-                        """), filter)
+                        """ + BY_DATE + " LIMIT :limit"), filter)
                 .param("earliest", Timestamp.from(start.minus(EventService.MAX_LENGTH)))
                 .param("from", Timestamp.from(ended))
                 .param("to", Timestamp.from(end))
@@ -285,8 +293,8 @@ public class EventQueryService {
             params.put("kinds" + n, SearchWords.codes(word, EventKind.values(), EventKind::label));
             params.put("genres" + n, SearchWords.eventGenres(word));
         }
-        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + STILL_OPEN + " AND e.last_ends_at > :now\n"
-                        + matches + "ORDER BY e.starts_at, e.id LIMIT :limit")
+        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC + " AND e.last_ends_at > :now\n"
+                        + matches + BY_DATE + " LIMIT :limit")
                 .params(params)
                 .param("now", Timestamp.from(clock.instant()))
                 .param("limit", SEARCH_LIMIT + 1));
@@ -295,19 +303,30 @@ public class EventQueryService {
     }
 
     /** 정상이면 닿지 않는 안전 칸 */
-    static final int SCRAP_LIMIT = 300;
+    static final int SAVED_LIMIT = 300;
 
     /** 내가 스크랩한 공개 · 취소 행사. 나만 본다 */
     @Transactional(readOnly = true)
     public EventSearch scraps(long userId, When when) {
-        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + "JOIN event_scraps s ON s.event_id = e.id AND s.user_id = :user\nWHERE "
-                        + PUBLIC + (when == When.UPCOMING ? " AND e.last_ends_at > :now ORDER BY e.starts_at, e.id"
+        return saved("JOIN event_scraps s ON s.event_id = e.id AND s.user_id = :user\n", userId, when);
+    }
+
+    /** '내가 신청했어요'로 표시한 공개 · 취소 행사. 그 뒤 앱 신청으로 바뀐 행사는 실제 신청만 보므로 뺀다. 나만 본다 */
+    @Transactional(readOnly = true)
+    public EventSearch appliedMarks(long userId, When when) {
+        return saved("JOIN event_applied_marks s ON s.event_id = e.id AND s.user_id = :user AND e.apply_method = 'EXTERNAL'\n",
+                userId, when);
+    }
+
+    private EventSearch saved(String join, long userId, When when) {
+        List<EventCard> rows = cards(jdbc.sql(CARD_COLUMNS + join + "WHERE " + PUBLIC
+                        + (when == When.UPCOMING ? " AND e.last_ends_at > :now ORDER BY e.starts_at, e.id"
                                 : " AND e.last_ends_at <= :now ORDER BY e.starts_at DESC, e.id DESC") + " LIMIT :limit")
                 .param("user", userId)
                 .param("now", Timestamp.from(clock.instant()))
-                .param("limit", SCRAP_LIMIT + 1));
-        boolean truncated = rows.size() > SCRAP_LIMIT;
-        return new EventSearch(truncated ? rows.subList(0, SCRAP_LIMIT) : rows, truncated);
+                .param("limit", SAVED_LIMIT + 1));
+        boolean truncated = rows.size() > SAVED_LIMIT;
+        return new EventSearch(truncated ? rows.subList(0, SAVED_LIMIT) : rows, truncated);
     }
 
     private List<EventCard> cards(JdbcClient.StatementSpec spec) {

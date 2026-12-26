@@ -11,6 +11,7 @@ import { PushBridge } from '../notification/PushBridge';
 import { queryClient } from '../queryClient';
 import { ConfirmHost, iconFonts } from '../ui/kit';
 import { font } from '../ui/tokens';
+import { UpdateGate } from '../update/UpdateGate';
 import { Frame } from '../web/Frame';
 
 // 지난번에 내려받은 참가자 명단 파일을 앱을 켤 때 지운다
@@ -41,6 +42,7 @@ export default function RootLayout() {
         </Frame>
         <LoginHost />
         <ConfirmHost />
+        <UpdateGate />
       </SafeAreaProvider>
     </QueryClientProvider>
   );

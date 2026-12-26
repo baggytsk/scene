@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app/minimum-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["minimumVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/app/exchange": {
         parameters: {
             query?: never;
@@ -1428,6 +1444,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events/{eventId}/applied-mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markApplied"];
+        post?: never;
+        delete: operations["unmarkApplied"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events/{eventId}/cancel": {
         parameters: {
             query?: never;
@@ -1580,6 +1612,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/applied-marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["appliedMarks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2309,6 +2357,7 @@ export interface components {
         };
         EventDetail: {
             address: string;
+            appliedMark: boolean;
             apply?: components["schemas"]["EventApply"];
             /** @enum {string} */
             applyMethod: "IN_APP" | "EXTERNAL" | "ONSITE";
@@ -2649,6 +2698,15 @@ export interface components {
             reason?: string;
             toRole?: components["schemas"]["RoleName"];
             user: components["schemas"]["Person"];
+        };
+        MinimumBuild: {
+            /** Format: int32 */
+            minBuild: number;
+            updateUrl: string;
+        };
+        MinimumVersion: {
+            android?: components["schemas"]["MinimumBuild"];
+            ios?: components["schemas"]["MinimumBuild"];
         };
         MyApplication: {
             /** Format: uuid */
@@ -4233,6 +4291,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    minimumVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinimumVersion"];
+                };
             };
         };
     };
@@ -6577,6 +6655,46 @@ export interface operations {
             };
         };
     };
+    markApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unmarkApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     cancel: {
         parameters: {
             query?: never;
@@ -6871,6 +6989,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyApplications"];
+                };
+            };
+        };
+    };
+    appliedMarks: {
+        parameters: {
+            query?: {
+                when?: "UPCOMING" | "PAST";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSearch"];
                 };
             };
         };

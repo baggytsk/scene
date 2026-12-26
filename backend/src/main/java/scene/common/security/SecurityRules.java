@@ -62,6 +62,8 @@ public final class SecurityRules {
                 .requestMatchers(HEAD, SHARE_PATHS).permitAll()
                 // 약관 목록 (가입 화면)
                 .requestMatchers(GET, "/terms").permitAll()
+                // 강제 업데이트 확인 (앱을 켤 때, 로그인 전에도)
+                .requestMatchers(GET, "/app/minimum-version").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 내 정보 고치기: 활동 회원만
@@ -153,9 +155,11 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/events", "/events/search", "/events/{eventId:" + UUID_PATTERN + "}/comments").permitAll()
                 // 행사 좋아요 · 댓글 쓰기 · 지우기 · 댓글 좋아요: 활동 회원 (댓글 지우기는 서비스가 작성자 확인)
                 .requestMatchers(POST, "/events/{eventId}/comments").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/comments/{commentId}/like")
+                .requestMatchers(PUT, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/applied-mark",
+                        "/events/{eventId}/comments/{commentId}/like")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(DELETE, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/comments/{commentId}",
+                .requestMatchers(DELETE, "/events/{eventId}/like", "/events/{eventId}/scrap", "/events/{eventId}/applied-mark",
+                        "/events/{eventId}/comments/{commentId}",
                         "/events/{eventId}/comments/{commentId}/like").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 만들기 · 고치기: 활동 회원 + 메서드의 행사 관리자 확인
                 .requestMatchers(POST, "/events").hasAuthority(SceneAuthorities.ACTIVE)
@@ -163,7 +167,8 @@ public final class SecurityRules {
                 // 행사 취소 · 지우기 · 내가 연 행사 · 동아리 행사: 활동 회원 + 메서드의 행사 관리자 · 동아리 권한 확인
                 .requestMatchers(POST, "/events/{eventId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(GET, "/me/events/hosted", "/me/scraps", "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(GET, "/me/events/hosted", "/me/scraps", "/me/applied-marks",
+                        "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 신청 양식 · 신청 · 본인 취소 · 내가 신청한 행사: 활동 회원 (양식 저장은 메서드의 행사 관리자 확인)
                 .requestMatchers(GET, "/events/{eventId}/application-form", "/me/applications",
                         "/events/{eventId}/applications")

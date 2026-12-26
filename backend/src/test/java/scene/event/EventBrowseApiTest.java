@@ -165,6 +165,54 @@ class EventBrowseApiTest {
     }
 
     @Test
+    void 내가_신청했어요는_외부_신청_행사에만_남고_나만_본다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login me = login();
+        String outside = publish(admin, external("외부", at(2, 19), at(2, 22)));
+        String inApp = publish(admin, event("PARTY", "앱 신청", at(3, 19), at(3, 22)));
+        for (int i = 0; i < 2; i++) {
+            authed(put("/events/" + outside + "/applied-mark"), me).andExpect(status().isNoContent());
+        }
+        expectProblem(authed(put("/events/" + inApp + "/applied-mark"), me), 409, "EVENT_NOT_EXTERNAL");
+        mockMvc.perform(put("/events/" + outside + "/applied-mark")).andExpect(status().isUnauthorized());
+        // '신청 없음'으로 정리한 행사와 끝난 행사에는 켤 수 없다
+        String noApply = publish(admin, external("신청 없음", at(2, 19), at(2, 22)));
+        jdbc.update("UPDATE events SET host_name = '주최', source_checked_on = CURRENT_DATE, "
+                + "source_details = '{\"applyVia\": [\"신청 없음\"], \"closed\": false}' WHERE public_id = ?", UUID.fromString(noApply));
+        expectProblem(authed(put("/events/" + noApply + "/applied-mark"), me), 409, "EVENT_NOT_EXTERNAL");
+        String ended = publish(admin, external("끝남", at(2, 19), at(2, 22)));
+        jdbc.update("UPDATE events SET starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days' WHERE public_id = ?",
+                UUID.fromString(ended));
+        expectProblem(authed(put("/events/" + ended + "/applied-mark"), me), 409, "EVENT_ENDED");
+        mockMvc.perform(get("/me/applied-marks")).andExpect(status().isUnauthorized());
+
+        authed(get("/me/applied-marks"), me).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(outside)));
+        authed(get("/me/applied-marks?when=PAST"), me).andExpect(jsonPath("$.items").isEmpty());
+        authed(get("/events/" + outside), me).andExpect(jsonPath("$.appliedMark").value(true));
+        mockMvc.perform(get("/events/" + outside)).andExpect(jsonPath("$.appliedMark").value(false));
+        // 주최자에게도, 실제 신청에도 보이지 않는다
+        authed(get("/me/applied-marks"), admin).andExpect(jsonPath("$.items").isEmpty());
+        authed(get("/events/" + outside), admin).andExpect(jsonPath("$.appliedMark").value(false));
+        authed(get("/me/applications"), me).andExpect(jsonPath("$.items").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM event_applications", Long.class)).isZero();
+
+        // 앱 신청으로 바뀌면 숨고, 돌아오면 다시 보인다
+        jdbc.update("UPDATE events SET apply_method = 'IN_APP', external_url = NULL WHERE public_id = ?", UUID.fromString(outside));
+        authed(get("/me/applied-marks"), me).andExpect(jsonPath("$.items").isEmpty());
+        authed(get("/events/" + outside), me).andExpect(jsonPath("$.appliedMark").value(false));
+        jdbc.update("UPDATE events SET apply_method = 'EXTERNAL', external_url = 'https://forms.example.com/a' WHERE public_id = ?",
+                UUID.fromString(outside));
+
+        // 취소된 행사는 남아 있고 끄기만 된다
+        authed(post("/events/" + outside + "/cancel"), admin).andExpect(status().isNoContent());
+        expectProblem(authed(put("/events/" + outside + "/applied-mark"), admin), 409, "EVENT_CANCELED");
+        authed(get("/me/applied-marks"), me).andExpect(jsonPath("$.items[0].status").value("CANCELED"));
+        authed(delete("/events/" + outside + "/applied-mark"), me).andExpect(status().isNoContent());
+        authed(delete("/events/" + outside + "/applied-mark"), me).andExpect(status().isNoContent());
+        authed(get("/me/applied-marks"), me).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
     void 외부_신청_카드는_적힌_마감을_싣고_가격은_비운다() throws Exception {
         TestTokens.Login admin = admin();
         Map<String, Object> body = with(event("BATTLE", "외부", at(1, 19), at(1, 22)), "applyMethod", "EXTERNAL");
@@ -236,8 +284,8 @@ class EventBrowseApiTest {
                 + "WHERE public_id = ?", java.sql.Timestamp.from(MutableClock.BASE.minusSeconds(60)), UUID.fromString(closed));
         create(login(), event("BATTLE", "검수 대기", at(2, 19), at(2, 20), "LOCKING")).andExpect(status().isCreated());
 
-        search("락킹").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open)));
-        search("locking").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open)));
+        search("락킹").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open, closed)));
+        search("locking").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking, open, closed)));
         search("워크샵").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open)));
         search("부산 락킹").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open)));
         search("락킹 후즈").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(locking)));
@@ -253,6 +301,31 @@ class EventBrowseApiTest {
     private static Map<String, Object> with(Map<String, Object> event, String key, Object value) {
         event.put(key, value);
         return event;
+    }
+
+    @Test
+    void 신청_마감이_지난_행사는_같은_날의_뒤에_보이고_끝난_행사는_지난날부터_볼_때만_나온다() throws Exception {
+        TestTokens.Login admin = admin();
+        String ended = publish(admin, external("지난 배틀", at(1, 19), at(1, 22)));
+        String closed = publish(admin, external("마감된 배틀", at(2, 13), at(2, 16)));
+        String open = publish(admin, external("같은 날 배틀", at(2, 19), at(2, 22)));
+        String later = publish(admin, external("다음 날 배틀", at(3, 10), at(3, 12)));
+        jdbc.update("UPDATE events SET external_closes_at = NULL");
+        jdbc.update("UPDATE events SET external_closes_at = ? WHERE public_id IN (?, ?)",
+                java.sql.Timestamp.from(MutableClock.BASE.minusSeconds(60)), UUID.fromString(ended), UUID.fromString(closed));
+        jdbc.update("UPDATE events SET starts_at = starts_at - interval '6 days', ends_at = ends_at - interval '6 days' WHERE public_id = ?",
+                UUID.fromString(ended));
+        LocalDate today = SceneTime.date(MutableClock.BASE);
+
+        window(today).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open, closed, later)))
+                .andExpect(jsonPath("$.items[1].applyClosed").value(true)).andExpect(jsonPath("$.total").value(3));
+        search("배틀").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open, closed, later)));
+        window(today.minusDays(14)).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(ended, open, closed, later)));
+    }
+
+    private ResultActions window(LocalDate from) throws Exception {
+        return mockMvc.perform(get("/events").param("from", from.toString()).param("to", from.plusDays(42).toString()))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -426,6 +499,12 @@ class EventBrowseApiTest {
     }
 
     // ── 도우미 ──
+
+    private static Map<String, Object> external(String title, String startsAt, String endsAt) {
+        Map<String, Object> body = with(event("BATTLE", title, startsAt, endsAt), "applyMethod", "EXTERNAL");
+        body.put("externalUrl", "https://forms.example.com/a");
+        return body;
+    }
 
     private static String day(int days) {
         return TODAY.plusDays(days).toString();

@@ -6,18 +6,19 @@ import { loginThenReturn } from '../auth/returnTo';
 import { contactUs } from '../contact';
 import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
-import { useCancelApplication, useEvent, useLikeEvent, useScrapEvent, type EventDetail } from '../event/api';
+import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
 import { isInstagram, kindsLabel, manageStatus, openLink, peopleLabel } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
-import { CLOSED_LABELS, applyStep, badgeOf, cancelQuestion, detailTitle, fieldsOf, noteLines } from '../event/detail';
+import { CLOSED_LABELS, MARK, applyStep, badgeOf, canMark, cancelQuestion, detailTitle, fieldsOf, noteLines } from '../event/detail';
 import { PhotoViewer } from '../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { CancelNote, EventSections, KeyBox } from '../event/EventSections';
 import { applyLinks, applyNote, closingOf, originOf } from '../event/sections';
+import { useAskOnReturn } from '../event/returned';
 import { ReportSheet } from '../report/ReportMenu';
 import { shareLink } from '../share/shareLink';
 import { CountAction, EventPoster } from '../ui/blocks';
-import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, Note, Row, Screen, Sheet, Text, afterSheet, confirm, goBackOr, notify } from '../ui/kit';
+import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, MenuCard, Note, Row, Screen, Sheet, SwitchRow, Text, afterSheet, confirm, goBackOr, notify } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 /** S-23 행사 상세. 공유 링크(/e/…) · 알림이 여기로 온다. 비로그인도 본다 */
@@ -94,8 +95,9 @@ export default function EventScreen() {
         />
         <View style={{ gap: space.xs }}>
           {badge ? (
-            <View style={{ flexDirection: 'row', paddingBottom: space.xs }}>
+            <View style={{ flexDirection: 'row', gap: space.xs, paddingBottom: space.xs }}>
               <Badge label={badge} />
+              {e.appliedMark && !canMark(e) ? <Badge label="신청완료" tone="strong" /> : null}
             </View>
           ) : null}
           <Text accessibilityRole="header" style={type.eventTitle}>
@@ -117,6 +119,7 @@ export default function EventScreen() {
           </View>
         ) : null}
         <KeyBox event={e} />
+        {isPublic && !reviewing && canMark(e) ? <AppliedMark event={e} loggedIn={!!me.data} /> : null}
         {reviewing && e.paid && e.manage?.form.applyMethod === 'IN_APP' ? <AccountCheck eventId={eventId} /> : null}
         <EventSections event={e} />
         <Notes event={e} />
@@ -125,6 +128,17 @@ export default function EventScreen() {
       {reporting ? <ReportSheet title="행사" target={{ type: 'EVENT', id: eventId }} onClose={() => setReporting(false)} /> : null}
       {viewing ? <PhotoViewer photos={e.posters} label={`${e.title} 포스터`} onClose={() => setViewing(false)} /> : null}
     </Screen>
+  );
+}
+
+/** 앱 밖에서 신청한 행사에 직접 남기는 표시 */
+function AppliedMark({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
+  const mark = useMarkApplied(e.eventId);
+  const toggle = (on: boolean) => (loggedIn ? mark.mutate(on, { onError: (error) => notify('다시 해 주세요', messageOf(error)) }) : loginThenReturn(`/events/${e.eventId}`));
+  return (
+    <MenuCard>
+      <SwitchRow label={MARK.label} sub={MARK.sub} value={e.appliedMark} onChange={toggle} />
+    </MenuCard>
   );
 }
 
@@ -174,20 +188,24 @@ function ApplyBar({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolea
       // 원본은 포스터 위와 본문 끝에서 볼 수 있다
       return <Button label="신청 마감" onPress={() => undefined} disabled />;
     case 'EXTERNAL':
-      return <OutsideApply event={e} />;
+      return <OutsideApply event={e} loggedIn={loggedIn} />;
     default:
       return <InAppApply event={e} loggedIn={loggedIn} />;
   }
 }
 
 /** S-23G 앱 밖에서 신청하는 행사. 신청할 곳이 여럿이면(종목마다 폼이 다름) 고르게 한다 */
-function OutsideApply({ event: e }: { event: EventDetail }) {
+function OutsideApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState<string>();
+  const [asking, setAsking] = useState(false);
+  const mark = useMarkApplied(e.eventId);
+  const askLater = useAskOnReturn(e.eventId, () => setAsking(true));
   const links = applyLinks(e);
   // 인스타 게시물은 신청 화면이 아니라 원본 공지라, 나가기 전에 알린다
   const leave = (url: string) => {
     countLinkOpen(e.eventId);
+    if (loggedIn && !e.appliedMark) askLater();
     openLink(url);
   };
   const go = (url: string) => (isInstagram(url) ? setLeaving(url) : leave(url));
@@ -225,6 +243,18 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
             }}
           />
           <Button variant="secondary" label="돌아가기" onPress={() => setLeaving(undefined)} />
+        </Sheet>
+      ) : null}
+      {asking ? (
+        <Sheet title="신청하셨나요?" message="표시해 두면 내 일정에서 볼 수 있어요. 나만 볼 수 있어요." onClose={() => setAsking(false)}>
+          <Button
+            label="신청했어요"
+            onPress={() => {
+              setAsking(false);
+              mark.mutate(true, { onError: (error) => afterSheet(() => notify('다시 해 주세요', messageOf(error))) });
+            }}
+          />
+          <Button variant="secondary" label="아직이에요" onPress={() => setAsking(false)} />
         </Sheet>
       ) : null}
     </>
