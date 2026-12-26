@@ -38,21 +38,27 @@ public class BoardQueryService {
         WRITTEN, LIKED, COMMENTED
     }
 
-    /** 최신순 20개. 첫 페이지에만 고정 공지 */
+    /**
+     * 최신순 20개. 첫 페이지에만 고정 공지. {@code categoryId}는 그 카테고리 글만, {@code uncategorized}는 일반 글만
+     * (이때는 고정 공지도 없다)
+     */
     @RequiresClubMember
     @Transactional(readOnly = true)
-    public PostPage list(UUID clubId, long userId, @Nullable PostKind kind, @Nullable String cursor) {
+    public PostPage list(UUID clubId, long userId, @Nullable PostKind kind, @Nullable UUID categoryId,
+            boolean uncategorized, @Nullable String cursor) {
         long club = store.clubId(clubId);
         long before = cursor == null ? Long.MAX_VALUE : IdCursor.decode(cursor);
         List<PostSummary> items = store.summaries("""
                          WHERE p.club_id = :club AND p.deleted_at IS NULL AND p.id < :before
                            AND (CAST(:kind AS varchar) IS NULL OR p.kind = :kind)
+                           AND (CAST(:category AS uuid) IS NULL OR cat.public_id = CAST(:category AS uuid))
+                           AND (NOT :uncategorized OR (p.kind = 'POST' AND p.category_id IS NULL))
                            AND\s""" + BoardStore.VISIBLE + """
 
                          ORDER BY p.id DESC LIMIT :limit
                         """, userId, "club", club, "before", before, "kind", kind == null ? null : kind.name(),
-                "limit", PAGE_SIZE + 1);
-        List<PostSummary> pinned = cursor != null ? List.of() : store.summaries("""
+                "category", categoryId, "uncategorized", uncategorized, "limit", PAGE_SIZE + 1);
+        List<PostSummary> pinned = cursor != null || categoryId != null || uncategorized ? List.of() : store.summaries("""
                          WHERE p.club_id = :club AND p.pinned_at IS NOT NULL ORDER BY p.pinned_at DESC
                         """, userId, "club", club);
         return new PostPage(pinned, page(items), nextCursor(items, club));

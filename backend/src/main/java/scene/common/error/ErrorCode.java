@@ -89,6 +89,8 @@ public enum ErrorCode {
     RESERVATION_IN_PAST(HttpStatus.BAD_REQUEST, "지난 시간은 예약할 수 없습니다."),
     RESERVATION_TOO_LONG(HttpStatus.BAD_REQUEST, "한 번에 예약할 수 있는 시간을 넘었습니다."),
     OUTSIDE_BOOKING_WINDOW(HttpStatus.BAD_REQUEST, "아직 예약할 수 없는 날짜입니다."),
+    RESERVATION_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "주의사항 동의가 필요한 공간입니다. 앱을 업데이트한 뒤 다시 예약해 주세요."),
+    RESERVATION_NOTICE_CHANGED(HttpStatus.CONFLICT, "주의사항이 바뀌었습니다. 다시 확인하고 동의해 주세요."),
     BLOCK_OVERLAPS(HttpStatus.CONFLICT, "차단할 시간에 확정된 예약이 있습니다. 목록을 확인하고 다시 보내면 그 예약을 취소하고 차단합니다."),
     RECURRENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "정기 예약을 찾을 수 없습니다."),
     RECURRENCE_OVERLAPS(HttpStatus.CONFLICT, "이미 확정된 예약과 겹치는 회차가 있습니다. 목록을 확인하고 다시 보내면 그 회차를 건너뜁니다."),
@@ -99,6 +101,9 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     POST_NOT_NOTICE(HttpStatus.CONFLICT, "공지만 고정할 수 있습니다."),
     PIN_LIMIT(HttpStatus.CONFLICT, "고정 공지는 3개까지입니다. 하나를 풀고 다시 고정해 주세요."),
+    POST_CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 다시 골라 주세요."),
+    POST_CATEGORY_NAME_TAKEN(HttpStatus.CONFLICT, "이미 있는 카테고리 이름입니다."),
+    POST_CATEGORY_LIMIT(HttpStatus.CONFLICT, "카테고리는 5개까지 만들 수 있습니다."),
     REPLY_DEPTH(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없습니다."),
 
     // 알림

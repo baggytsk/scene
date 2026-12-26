@@ -130,6 +130,80 @@ class BoardApiTest {
     }
 
     @Test
+    void 카테고리는_동아리_관리_권한으로_다섯_개까지_만든다() throws Exception {
+        Club c = club();
+        expectProblem(createCategory(c, c.member, "연습"), 403, "FORBIDDEN");
+        String first = id(createCategory(c, c.owner, " 연습 ").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("연습")), "$.categoryId");
+        createCategory(c, c.joinWithRole("관리", "CLUB_MANAGE"), "Crew").andExpect(status().isCreated());
+        expectProblem(createCategory(c, c.owner, "crew"), 409, "POST_CATEGORY_NAME_TAKEN");
+        expectProblem(createCategory(c, c.owner, "공지"), 409, "POST_CATEGORY_NAME_TAKEN");
+        expectProblem(createCategory(c, c.owner, "가".repeat(11)), 400, "VALIDATION_FAILED");
+        expectProblem(createCategory(c, c.owner, "시바새끼"), 400, "VALIDATION_FAILED");
+        for (String name : List.of("셋", "넷", "다섯")) {
+            createCategory(c, c.owner, name).andExpect(status().isCreated());
+        }
+        expectProblem(createCategory(c, c.owner, "여섯"), 409, "POST_CATEGORY_LIMIT");
+
+        String path = c.path("/post-categories/" + first);
+        expectProblem(authed(put(path).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"새 이름\"}"),
+                c.member), 403, "FORBIDDEN");
+        authed(put(path).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"새 이름\"}"), c.owner)
+                .andExpect(status().isOk());
+        expectProblem(authed(put(path).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"CREW\"}"),
+                c.owner), 409, "POST_CATEGORY_NAME_TAKEN");
+        authed(get(c.path("/post-categories")), c.member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.items[0].name").value("새 이름"));
+        expectProblem(authed(get(c.path("/post-categories")), login()), 403, "FORBIDDEN");
+
+        // 다른 동아리의 카테고리는 없는 것과 같다
+        Club other = club();
+        expectProblem(authed(delete(other.path("/post-categories/" + first)), other.owner), 404,
+                "POST_CATEGORY_NOT_FOUND");
+        expectProblem(createPost(other, other.member, categoryPost("POST", first)), 404, "POST_CATEGORY_NOT_FOUND");
+    }
+
+    @Test
+    void 글을_카테고리로_거르고_카테고리를_지우면_일반이_된다() throws Exception {
+        Club c = club();
+        String category = id(createCategory(c, c.owner, "연습"), "$.categoryId");
+        String notice = write(c, c.owner, "NOTICE", "공지", "모임 안내");
+        authed(put(c.path("/posts/" + notice + "/pin")), c.owner).andExpect(status().isNoContent());
+        String general = write(c, c.member, "POST", "일반 글", "본문");
+        String practice = id(createPost(c, c.member, categoryPost("POST", category)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category.name").value("연습")), "$.postId");
+        expectProblem(createPost(c, c.owner, categoryPost("NOTICE", category)), 400, "VALIDATION_FAILED");
+
+        authed(get(c.path("/posts?categoryId=" + category)), c.member)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].postId").value(practice))
+                .andExpect(jsonPath("$.items[0].category.categoryId").value(category))
+                .andExpect(jsonPath("$.pinned.length()").value(0));
+        authed(get(c.path("/posts?uncategorized=true")), c.member)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].postId").value(general))
+                .andExpect(jsonPath("$.items[0].category").doesNotExist())
+                .andExpect(jsonPath("$.pinned.length()").value(0));
+        authed(get(c.path("/posts")), c.member)
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.pinned.length()").value(1));
+
+        // 카테고리를 안 보내는 이전 앱이 고치면 그대로, 빈 값을 보내면 일반
+        editPractice(c, practice, "").andExpect(status().isOk()).andExpect(jsonPath("$.category.name").value("연습"));
+        editPractice(c, practice, ",\"category\":{\"categoryId\":null}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").doesNotExist());
+        editPractice(c, practice, ",\"category\":{\"categoryId\":\"" + category + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.category.name").value("연습"));
+
+        authed(delete(c.path("/post-categories/" + category)), c.owner).andExpect(status().isNoContent());
+        authed(get(c.path("/posts/" + practice)), c.member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").doesNotExist());
+        authed(get(c.path("/posts?uncategorized=true")), c.member)
+                .andExpect(jsonPath("$.items.length()").value(2));
+    }
+
+    @Test
     void 작성자만_고치고_권한자는_남의_글을_지우며_작성자에게_알린다() throws Exception {
         Club c = club();
         String postId = write(c, c.member, "POST", "제목", "본문");
@@ -473,6 +547,21 @@ class BoardApiTest {
         return authed(post(c.path("/posts/" + postId + "/comments")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"body\":\"" + body + "\"" + (parentId == null ? "" : ",\"parentId\":\"" + parentId + "\"")
                         + "}"), login);
+    }
+
+    private ResultActions createCategory(Club c, TestTokens.Login login, String name) throws Exception {
+        return authed(post(c.path("/post-categories")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + name + "\"}"), login);
+    }
+
+    private static String categoryPost(String kind, String categoryId) {
+        return "{\"kind\":\"" + kind + "\",\"title\":\"연습 글\",\"body\":\"본문\",\"category\":{\"categoryId\":\""
+                + categoryId + "\"}}";
+    }
+
+    private ResultActions editPractice(Club c, String postId, String extra) throws Exception {
+        return authed(put(c.path("/posts/" + postId)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"연습 글\",\"body\":\"본문\"" + extra + "}"), c.member);
     }
 
     private static String postJson(String kind, String title, String body, Boolean pinned, String schedule) {

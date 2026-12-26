@@ -132,14 +132,18 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 // 게시판 · 공지 · 일정 · 내 글 활동: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}",
-                        "/clubs/{clubId}/posts/{postId}/comments", "/clubs/{clubId}/schedule", "/me/posts")
+                        "/clubs/{clubId}/posts/{postId}/comments", "/clubs/{clubId}/schedule", "/me/posts",
+                        "/clubs/{clubId}/post-categories")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(POST, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}/comments")
+                .requestMatchers(POST, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}/comments",
+                        "/clubs/{clubId}/post-categories")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/posts/{postId}/pin",
-                        "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like")
+                        "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like",
+                        "/clubs/{clubId}/post-categories/{categoryId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(DELETE, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/posts/{postId}/pin",
+                .requestMatchers(DELETE, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/post-categories/{categoryId}",
+                        "/clubs/{clubId}/posts/{postId}/pin",
                         "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}",
                         "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like")
                         .hasAuthority(SceneAuthorities.ACTIVE)

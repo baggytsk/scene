@@ -1,5 +1,8 @@
 package scene.reservation;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -8,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +43,7 @@ class ReservationStore {
             SELECT r.id, r.public_id, s.public_id AS resource_public_id, r.kind, r.status, r.starts_at, r.ends_at,
                    r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
                    COALESCE(m.nickname, u.nickname) AS owner_nickname, rr.public_id AS recurrence_public_id,
-                   s.kind AS resource_kind
+                   s.kind AS resource_kind, r.open_to_share
             FROM reservations r
             JOIN resources s ON s.id = r.resource_id
             LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
@@ -60,7 +64,12 @@ class ReservationStore {
 
     record ResourceRow(long id, UUID publicId, long clubId, ResourceKind kind, String name, @Nullable String notice,
             @Nullable Integer capacity, ApprovalMode approvalMode, int bookingWindowDays, @Nullable Integer maxHours,
-            boolean returnRecordEnabled) {
+            boolean returnRecordEnabled, boolean noticeConsentRequired) {
+
+        /** 예약 전에 동의를 받는 주의사항의 SHA-256. 동의를 받지 않는 공간이면 빈 값 */
+        @Nullable String noticeHash() {
+            return noticeConsentRequired && notice != null ? sha256(notice) : null;
+        }
     }
 
     /** 예약 한 행 (뷰 + 내부 ID) */
@@ -401,6 +410,20 @@ class ReservationStore {
                 .single();
     }
 
+    /** 방금 넣은 공간 예약에 동의한 주의사항과 함께 쓰기 표시를 남긴다 */
+    void mark(long reservationId, @Nullable String agreedNoticeHash, boolean openToShare, Instant now) {
+        jdbc.sql("""
+                        UPDATE reservations
+                        SET notice_agreed_at = :agreedAt, notice_agreed_hash = :hash, open_to_share = :share
+                        WHERE id = :id
+                        """)
+                .param("agreedAt", agreedNoticeHash == null ? null : utc(now))
+                .param("hash", agreedNoticeHash)
+                .param("share", openToShare)
+                .param("id", reservationId)
+                .update();
+    }
+
     /** 한 행의 상태를 바꾼다. 부르는 쪽이 그 행을 잠그고 지금 상태를 확인했다 */
     void decide(long reservationId, ReservationStatus status, @Nullable EndReason reason, long actorId,
             Instant now) {
@@ -585,6 +608,15 @@ class ReservationStore {
 
     // ── 매핑 ──
 
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static OffsetDateTime utc(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
     }
@@ -610,7 +642,8 @@ class ReservationStore {
                 reason == null ? null : EndReason.valueOf(reason),
                 rs.getObject("recurrence_public_id", UUID.class),
                 List.of(),
-                owner != 0 && owner == viewerId);
+                owner != 0 && owner == viewerId,
+                rs.getBoolean("open_to_share"));
         return new Row(rs.getLong("id"), owner, ResourceKind.valueOf(rs.getString("resource_kind")), view);
     }
 
@@ -628,6 +661,6 @@ class ReservationStore {
         return new ResourceRow(rs.getLong("id"), rs.getObject("public_id", UUID.class), rs.getLong("club_id"),
                 ResourceKind.valueOf(rs.getString("kind")), rs.getString("name"), rs.getString("notice"), cap,
                 ApprovalMode.valueOf(rs.getString("approval_mode")), rs.getInt("booking_window_days"), max,
-                rs.getBoolean("return_record_enabled"));
+                rs.getBoolean("return_record_enabled"), rs.getBoolean("notice_consent_required"));
     }
 }

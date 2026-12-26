@@ -11,7 +11,7 @@ const MAX_PINNED = 3;
 export default function NewPost() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('글쓰기');
   const create = useCreatePost(clubId);
-  const posts = usePosts(clubId, false, active);
+  const posts = usePosts(clubId, 'ALL', active);
   if (blocked) return blocked;
   if (!canWrite && !canNotice) {
     return (

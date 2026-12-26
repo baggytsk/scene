@@ -8,28 +8,67 @@ export type PostDetail = components['schemas']['PostDetail'];
 export type PostSchedule = components['schemas']['PostSchedule'];
 export type NewPost = components['schemas']['NewPostRequest'];
 export type PostEdit = components['schemas']['PostEditRequest'];
+export type PostCategory = components['schemas']['PostCategory'];
 export type MyPostType = 'WRITTEN' | 'LIKED' | 'COMMENTED';
+
+/** 목록 거르기: 전체 · 공지 · 일반 · 동아리가 정한 카테고리의 ID */
+export type BoardFilter = 'ALL' | 'NOTICE' | 'GENERAL' | (string & {});
+
+function filterQuery(filter: BoardFilter) {
+  if (filter === 'ALL') return {};
+  if (filter === 'NOTICE') return { kind: 'NOTICE' as const };
+  return filter === 'GENERAL' ? { uncategorized: true } : { categoryId: filter };
+}
 
 /** 동아리 키 아래에 둔다: 닉네임 · 역할 · 권한이 바뀌면 글쓴이 표시도 같이 다시 읽는다 */
 export const boardKeys = {
   all: (clubId: string) => ['club', clubId, 'board'] as const,
-  list: (clubId: string, noticeOnly: boolean) => ['club', clubId, 'board', 'list', noticeOnly] as const,
+  list: (clubId: string, filter: BoardFilter) => ['club', clubId, 'board', 'list', filter] as const,
+  categories: (clubId: string) => ['club', clubId, 'board', 'categories'] as const,
   detail: (clubId: string, postId: string) => ['club', clubId, 'board', 'detail', postId] as const,
   comments: (clubId: string, postId: string) => ['club', clubId, 'board', 'comments', postId] as const,
   schedule: (clubId: string) => ['club', clubId, 'board', 'schedule'] as const,
   mine: ['me', 'posts'] as const,
 };
 
-/** 최신순 20개씩. 고정 공지(pinned)는 첫 페이지에만 있다 */
-export function usePosts(clubId: string, noticeOnly = false, enabled = true) {
+/** 최신순 20개씩. 고정 공지(pinned)는 전체 · 공지의 첫 페이지에만 있다 */
+export function usePosts(clubId: string, filter: BoardFilter = 'ALL', enabled = true) {
   return useInfiniteQuery({
-    queryKey: boardKeys.list(clubId, noticeOnly),
+    queryKey: boardKeys.list(clubId, filter),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/clubs/{clubId}/posts', { params: { path: { clubId }, query: { kind: noticeOnly ? 'NOTICE' : undefined, cursor: pageParam } } })),
+      unwrap(api.GET('/clubs/{clubId}/posts', { params: { path: { clubId }, query: { ...filterQuery(filter), cursor: pageParam } } })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,
   });
+}
+
+/** 동아리가 정한 카테고리 (만든 순서). 공지와 일반은 늘 있어 오지 않는다 */
+export function usePostCategories(clubId: string, enabled = true) {
+  return useQuery({
+    queryKey: boardKeys.categories(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/post-categories', { params: { path: { clubId } } })),
+    enabled,
+  });
+}
+
+/** 카테고리 만들기 · 이름 바꾸기 · 지우기 (동아리 관리 권한). 글에도 이름이 붙어 있어 게시판을 모두 다시 읽는다 */
+export function usePostCategoryActions(clubId: string) {
+  const invalidate = useInvalidateBoard(clubId);
+  const save = useMutation({
+    mutationFn: ({ categoryId, name }: { categoryId?: string; name: string }) =>
+      unwrap(
+        categoryId
+          ? api.PUT('/clubs/{clubId}/post-categories/{categoryId}', { params: { path: { clubId, categoryId } }, body: { name } })
+          : api.POST('/clubs/{clubId}/post-categories', { params: { path: { clubId } }, body: { name } }),
+      ),
+    onSettled: () => invalidate(),
+  });
+  const remove = useMutation({
+    mutationFn: (categoryId: string) => unwrap<unknown>(api.DELETE('/clubs/{clubId}/post-categories/{categoryId}', { params: { path: { clubId, categoryId } } })),
+    onSettled: () => invalidate(),
+  });
+  return { save, remove };
 }
 
 export function usePost(clubId: string, postId: string) {

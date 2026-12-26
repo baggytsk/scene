@@ -134,7 +134,8 @@ export default function ReservationScreen() {
           {(r.participants ?? []).length ? (
             <InfoRow label="함께 쓰는 부원" value={(r.participants ?? []).map((p) => (p.userId === myId ? '나' : personName(p))).join(', ')} />
           ) : null}
-          {r.memo ? <InfoRow label={block ? '사유' : '목적'} value={r.memo} /> : null}
+          {r.memo ? <InfoRow label={block ? '사유' : '제목'} value={r.memo} /> : null}
+          {r.openToShare ? <InfoRow label="함께 쓰기" value="함께 써도 괜찮아요" /> : null}
         </View>
         {decide ? <Note>승인하면 신청자에게 알림이 가요. 같은 시간의 다른 대기는 거절돼요.</Note> : null}
         {r.recurrenceId && open ? <Note>취소하면 이 회차만 취소돼요</Note> : null}

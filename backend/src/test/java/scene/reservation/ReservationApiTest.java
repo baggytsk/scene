@@ -94,6 +94,80 @@ class ReservationApiTest {
         expectProblem(authed(get("/clubs/" + UUID.randomUUID() + "/resources"), stranger), 404, "CLUB_NOT_FOUND");
     }
 
+    // ── 주의사항 동의 · 예약 제목 · 함께 쓰기 ──
+
+    @Test
+    void 동의가_필요한_공간은_지금_주의사항에_동의해야_예약되고_동의한_글을_남긴다() throws Exception {
+        Club c = club();
+        String room = noticeRoom(c, "신발을 벗어 주세요", "true");
+        String hash = noticeHash(c);
+
+        expectProblem(reserve(c, c.member, room, at(1, 19), at(1, 20)), 400, "RESERVATION_NOTICE_REQUIRED");
+        expectProblem(reserveExtra(c, c.member, room, at(1, 19), at(1, 20), "\"agreedNoticeHash\":\"" + "0".repeat(64)
+                + "\""), 409, "RESERVATION_NOTICE_CHANGED");
+        reserveExtra(c, c.member, room, at(1, 19), at(1, 20), "\"agreedNoticeHash\":\"" + hash + "\"")
+                .andExpect(status().isCreated());
+        assertThat(count("SELECT count(*) FROM reservations WHERE notice_agreed_at IS NOT NULL AND notice_agreed_hash = "
+                + "encode(sha256(convert_to('신발을 벗어 주세요', 'UTF8')), 'hex')")).isEqualTo(1);
+
+        // 승인 권한자에게는 묻지 않고 기록도 없다
+        reserve(c, c.owner, room, at(1, 21), at(1, 22)).andExpect(status().isCreated());
+        assertThat(count("SELECT count(*) FROM reservations WHERE notice_agreed_at IS NOT NULL")).isEqualTo(1);
+
+        // 글이 바뀌면 앞서 본 글로는 예약할 수 없다
+        putRoom(c, room, "\"notice\":\"음식 금지\",\"noticeConsentRequired\":true").andExpect(status().isOk());
+        expectProblem(reserveExtra(c, c.member, room, at(2, 19), at(2, 20), "\"agreedNoticeHash\":\"" + hash + "\""),
+                409, "RESERVATION_NOTICE_CHANGED");
+    }
+
+    @Test
+    void 이전_앱이_공간을_고치면_동의_설정을_지키고_주의사항을_지우면_꺼진다() throws Exception {
+        Club c = club();
+        String room = noticeRoom(c, "신발을 벗어 주세요", "true");
+
+        putRoom(c, room, "\"notice\":\"신발을 벗어 주세요\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.noticeConsentRequired").value(true))
+                .andExpect(jsonPath("$.noticeHash").isNotEmpty());
+        putRoom(c, room, "\"notice\":\" \",\"noticeConsentRequired\":true").andExpect(status().isOk())
+                .andExpect(jsonPath("$.noticeConsentRequired").value(false))
+                .andExpect(jsonPath("$.noticeHash").doesNotExist());
+        // 지운 뒤 글만 다시 써도 저절로 켜지지 않는다
+        putRoom(c, room, "\"notice\":\"새 글\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.noticeConsentRequired").value(false));
+        reserve(c, c.member, room, at(1, 19), at(1, 20)).andExpect(status().isCreated());
+        assertThat(count("SELECT count(*) FROM reservations WHERE notice_agreed_at IS NOT NULL")).isZero();
+    }
+
+    @Test
+    void 함께_써도_된다는_예약은_표시만_되고_겹치는_예약은_그대로_막는다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", null);
+        String created = id(reserveExtra(c, c.member, room, at(1, 19), at(1, 21), "\"openToShare\":true")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.openToShare").value(true)));
+        reserve(c, c.member, room, at(1, 21), at(1, 22)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.openToShare").value(false));
+
+        expectProblem(reserveExtra(c, c.join("멤버"), room, at(1, 20), at(1, 22), "\"openToShare\":true"), 409,
+                "RESERVATION_CONFLICT");
+        authed(get(c.path("/resources/" + room + "/timetable?from=" + TODAY.plusDays(1) + "&to=" + TODAY.plusDays(1))),
+                c.member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].openToShare").value(true))
+                .andExpect(jsonPath("$.items[1].openToShare").value(false));
+        authed(get(c.path("/reservations/" + created)), c.member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservation.openToShare").value(true));
+        authed(get("/me/reservations"), c.member).andExpect(status().isOk());
+    }
+
+    @Test
+    void 예약_제목은_금칙어를_막는다() throws Exception {
+        Club c = club();
+        String room = resource(c, "연습실", "AUTO", null);
+        expectProblem(reserveExtra(c, c.member, room, at(1, 19), at(1, 20), "\"memo\":\"시바새끼\""), 400,
+                "VALIDATION_FAILED");
+        reserveExtra(c, c.member, room, at(1, 19), at(1, 20), "\"memo\":\" 정기공연 연습 \"")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.memo").value("정기공연 연습"));
+    }
+
     // ── 승인 필요 공간 ──
 
     @Test
@@ -528,6 +602,36 @@ class ReservationApiTest {
     private static String resourceJson(String name, String mode, Integer maxHours) {
         return "{\"name\":\"" + name + "\",\"approvalMode\":\"" + mode + "\",\"bookingWindowDays\":14"
                 + (maxHours == null ? "" : ",\"maxHours\":" + maxHours) + ",\"returnRecordEnabled\":false}";
+    }
+
+    /** 바로 예약되는 공간. {@code consent}는 noticeConsentRequired 값 */
+    private String noticeRoom(Club c, String notice, String consent) throws Exception {
+        return JsonPath.read(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)
+                .content(roomJson("\"notice\":\"" + notice + "\",\"noticeConsentRequired\":" + consent)), c.owner)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.resourceId");
+    }
+
+    private ResultActions putRoom(Club c, String room, String extra) throws Exception {
+        return authed(put(c.path("/resources/" + room)).contentType(MediaType.APPLICATION_JSON)
+                .content(roomJson(extra)), c.owner);
+    }
+
+    private static String roomJson(String extra) {
+        return "{\"name\":\"연습실\",\"approvalMode\":\"AUTO\",\"bookingWindowDays\":14,\"returnRecordEnabled\":false,"
+                + extra + "}";
+    }
+
+    private String noticeHash(Club c) throws Exception {
+        return JsonPath.read(authed(get(c.path("/resources")), c.member).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.items[0].noticeHash");
+    }
+
+    private ResultActions reserveExtra(Club c, TestTokens.Login login, String resource, Instant startsAt,
+            Instant endsAt, String extra) throws Exception {
+        return authed(post(c.path("/reservations")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resourceId\":\"" + resource + "\",\"startsAt\":\"" + startsAt + "\",\"endsAt\":\""
+                        + endsAt + "\"," + extra + "}"), login);
     }
 
     private ResultActions reserve(Club c, TestTokens.Login login, String resource, Instant startsAt, Instant endsAt)

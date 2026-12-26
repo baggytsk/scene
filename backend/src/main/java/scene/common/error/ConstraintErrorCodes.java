@@ -20,19 +20,20 @@ import org.postgresql.util.ServerErrorMessage;
 public final class ConstraintErrorCodes {
 
     /** 동시 요청으로 터질 수 있는 제약 → 앱에 알릴 code */
-    static final Map<String, ErrorCode> MAPPED = Map.of(
-            "users_nickname_lower_key", ErrorCode.NICKNAME_TAKEN,
-            "login_methods_provider_user_key", ErrorCode.ALREADY_SIGNED_UP,
-            "clubs_school_name_key", ErrorCode.CLUB_NAME_TAKEN,
-            "club_roles_club_name_key", ErrorCode.ROLE_NAME_TAKEN,
-            "club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS,
-            "resources_club_name_key", ErrorCode.RESOURCE_NAME_TAKEN,
-            "reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT,
+    static final Map<String, ErrorCode> MAPPED = Map.ofEntries(
+            Map.entry("users_nickname_lower_key", ErrorCode.NICKNAME_TAKEN),
+            Map.entry("login_methods_provider_user_key", ErrorCode.ALREADY_SIGNED_UP),
+            Map.entry("clubs_school_name_key", ErrorCode.CLUB_NAME_TAKEN),
+            Map.entry("club_roles_club_name_key", ErrorCode.ROLE_NAME_TAKEN),
+            Map.entry("club_memberships_club_user_key", ErrorCode.MEMBERSHIP_EXISTS),
+            Map.entry("resources_club_name_key", ErrorCode.RESOURCE_NAME_TAKEN),
+            Map.entry("reservations_no_overlap", ErrorCode.RESERVATION_CONFLICT),
             // 다른 행사의 포스터: 서비스가 이 행사의 사진만 다시 쓰게 막지만, 혹시 터지면 쓸 수 없는 사진으로
-            "event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE,
-            "post_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE,
+            Map.entry("event_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE),
+            Map.entry("post_photos_photo_id_key", ErrorCode.PHOTO_NOT_USABLE),
+            Map.entry("post_categories_club_name_key", ErrorCode.POST_CATEGORY_NAME_TAKEN),
             // 같은 사람이 동시에 두 번 신청
-            "event_applications_one_applied_idx", ErrorCode.APPLICATION_EXISTS);
+            Map.entry("event_applications_one_applied_idx", ErrorCode.APPLICATION_EXISTS));
 
     /** 사용자 입력으로는 터지지 않는 제약 (서버가 만드는 값이거나 서비스가 먼저 막는다). 터지면 500 */
     static final Set<String> NOT_FROM_USER_INPUT = Set.of(
@@ -113,7 +114,7 @@ public final class ConstraintErrorCodes {
             "reservations_created_by_fkey", "reservations_decided_by_fkey", "reservations_kind_check",
             "reservations_status_check", "reservations_returned_by_fkey", "reservations_returned_check",
             "reservations_owner_by_kind_check", "reservations_block_status_check",
-            "reservations_period_check", "reservations_memo_length_check", "reservations_end_reason_check",
+            "reservations_period_check", "reservations_memo_length_check", "reservations_notice_agreed_check", "reservations_end_reason_check",
             "reservation_participants_pkey", "reservation_participants_reservation_fkey",
             "reservation_participants_membership_fkey",
             "reservations_recurrence_fkey", "reservations_recurrence_kind_check",
@@ -134,7 +135,10 @@ public final class ConstraintErrorCodes {
             "posts_author_membership_fkey", "posts_deleted_by_fkey", "posts_kind_check",
             "posts_title_length_check", "posts_title_nfc_check", "posts_body_length_check", "posts_body_nfc_check",
             "posts_place_length_check", "posts_notice_only_check", "posts_schedule_check",
-            "posts_deleted_unpinned_check", "posts_deleted_by_check",
+            "posts_deleted_unpinned_check", "posts_deleted_by_check", "posts_category_fkey",
+            "posts_category_post_only_check", "post_categories_pkey", "post_categories_public_id_key",
+            "post_categories_public_id_v7_check", "post_categories_club_id_id_key", "post_categories_club_id_fkey",
+            "post_categories_name_length_check", "post_categories_name_nfc_check",
             "post_comments_pkey", "post_comments_public_id_key", "post_comments_public_id_v7_check",
             "post_comments_post_id_id_key", "post_comments_club_id_id_key", "post_comments_post_fkey",
             "post_comments_parent_fkey", "post_comments_author_membership_fkey", "post_comments_deleted_by_fkey",

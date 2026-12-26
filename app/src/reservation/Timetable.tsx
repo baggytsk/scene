@@ -207,6 +207,12 @@ function SlotSheet({
     .filter((r) => overlaps(r.startsAt, r.endsAt, from, to))
     .sort((a, b) => Number(b.mine) - Number(a.mine) || (a.status === 'CONFIRMED' ? -1 : 1));
   const taken = here.some((r) => r.status === 'CONFIRMED');
+  // 날짜는 시트 제목에 있으니 빼서, 한 줄에 상태까지 다 보이게 한다. 전날 시작한 예약만 날짜를 남긴다
+  const day = `${dayLabel(slot.date)} `;
+  const when = (r: Reservation) => {
+    const range = rangeLabel(r.startsAt, r.endsAt);
+    return range.startsWith(day) ? range.slice(day.length) : range;
+  };
   const go = (path: string) => {
     onClose();
     router.push(path as never);
@@ -220,10 +226,11 @@ function SlotSheet({
             key={r.reservationId}
             title={r.kind === 'BLOCK' ? `차단된 시간${r.memo ? `, ${r.memo}` : ''}` : r.memo || (r.mine ? '내 예약' : `${r.owner ? personName(r.owner) : ''} 예약`)}
             sub={[
-              rangeLabel(r.startsAt, r.endsAt),
+              when(r),
               r.kind === 'BLOCK' ? undefined : r.mine ? '내 예약' : r.owner && personName(r.owner),
               r.kind === 'BLOCK' ? undefined : STATUSES[r.status],
               r.recurrenceId ? '정기' : undefined,
+              r.openToShare ? '함께 써도 괜찮아요' : undefined,
             ]
               .filter(Boolean)
               .join(', ')}

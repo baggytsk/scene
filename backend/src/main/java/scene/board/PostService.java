@@ -46,12 +46,16 @@ public class PostService {
 
     /** 새 글. 입력 글자는 컨트롤러 요청에서 정규화 · 길이 검사를 마쳤다 */
     public record NewPost(PostKind kind, String title, String body, boolean pinned, @Nullable PostSchedule schedule,
-            List<UUID> photoIds) {
+            List<UUID> photoIds, @Nullable UUID categoryId) {
     }
 
-    /** 고친 글 (통째로). 종류 · 고정은 못 바꾼다. {@code photoIds}가 없으면 사진은 그대로 */
+    /** 고친 글 (통째로). 종류 · 고정은 못 바꾼다. {@code photoIds} · {@code category}가 없으면 그대로 */
     public record PostEdit(String title, String body, @Nullable PostSchedule schedule,
-            @Nullable List<UUID> photoIds) {
+            @Nullable List<UUID> photoIds, @Nullable CategoryChoice category) {
+    }
+
+    /** 고른 카테고리. {@code categoryId}가 비면 일반 */
+    public record CategoryChoice(@Nullable UUID categoryId) {
     }
 
     /** 글은 글쓰기, 공지는 공지 작성 권한 하나. 고정으로 쓰다 3개가 넘으면 409로 전체를 되돌린다 */
@@ -59,12 +63,14 @@ public class PostService {
     @Transactional
     public PostDetail create(UUID clubId, long userId, NewPost input) {
         checkNoticeFields(input.kind(), input.pinned(), input.schedule());
+        checkCategory(input.kind(), input.categoryId());
         long club = store.lockClub(clubId, input.pinned());
         BoardStore.Writer writer = store.writer(club, userId);
         writer.require(permissionFor(input.kind()));
         if (input.pinned() && store.pinnedCount(club) >= PIN_LIMIT) {
             throw new SceneException(ErrorCode.PIN_LIMIT);
         }
+        Long category = input.categoryId() == null ? null : store.categoryId(club, input.categoryId());
         Instant now = clock.instant();
         PostSchedule s = input.schedule();
         record Created(long id, UUID publicId) {
@@ -72,9 +78,9 @@ public class PostService {
         Created created = jdbc.sql("""
                         INSERT INTO posts (club_id, author_user_id, kind, title, body, pinned_at,
                                            schedule_starts_at, schedule_ends_at, schedule_all_day, schedule_place,
-                                           created_at, updated_at)
+                                           category_id, created_at, updated_at)
                         VALUES (:club, :author, :kind, :title, :body, :pinnedAt,
-                                :startsAt, :endsAt, :allDay, :place, :now, :now)
+                                :startsAt, :endsAt, :allDay, :place, :category, :now, :now)
                         RETURNING id, public_id
                         """)
                 .param("club", club)
@@ -87,6 +93,7 @@ public class PostService {
                 .param("endsAt", s == null || s.endsAt() == null ? null : Timestamp.from(s.endsAt()))
                 .param("allDay", s != null && s.allDay())
                 .param("place", s == null ? null : s.place())
+                .param("category", category)
                 .param("now", Timestamp.from(now))
                 .query((rs, n) -> new Created(rs.getLong("id"), rs.getObject("public_id", UUID.class)))
                 .single();
@@ -130,6 +137,14 @@ public class PostService {
         if (s != null && timeChanged(post.schedule(), s)) {
             notifications.write(store.activeMembersExcept(club, userId), NotificationType.NOTICE_SCHEDULE_CHANGED,
                     NotificationTarget.post(post.id()), null, userId, now);
+        }
+        if (input.category() != null) {
+            UUID chosen = input.category().categoryId();
+            checkCategory(post.kind(), chosen);
+            jdbc.sql("UPDATE posts SET category_id = :category WHERE id = :id")
+                    .param("category", chosen == null ? null : store.categoryId(club, chosen))
+                    .param("id", post.id())
+                    .update();
         }
         if (input.photoIds() != null) {
             store.replacePhotos(club, post.id(), userId, input.photoIds());
@@ -236,6 +251,13 @@ public class PostService {
 
     private static ClubPermission permissionFor(PostKind kind) {
         return kind == PostKind.NOTICE ? ClubPermission.NOTICE_MANAGE : ClubPermission.POST_WRITE;
+    }
+
+    /** 카테고리는 글에만 */
+    private static void checkCategory(PostKind kind, @Nullable UUID categoryId) {
+        if (kind == PostKind.NOTICE && categoryId != null) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
     }
 
     /** 고정 · 일정은 공지만. 일정은 끝이 시작보다 뒤 · 31일 이하 · 종일이면 둘 다 서울 0시이고 끝이 있다 */
