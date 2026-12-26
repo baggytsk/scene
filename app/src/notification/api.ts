@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { apiError } from '../api/errors';
 import type { components } from '../api/schema';
@@ -41,16 +41,42 @@ export function useUnreadCount() {
   });
 }
 
-/** 알림함을 열 때 맨 위 알림까지 읽음 */
+/** 모두 읽음: 보고 있던 맨 위 알림까지 */
 export function useReadUpTo() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (upTo: string) => unwrap(api.POST('/me/notifications/read', { body: { upTo } })),
-    onSuccess: () => client.setQueryData(notificationKeys.unread, 0),
+    onSuccess: () => client.invalidateQueries({ queryKey: notificationKeys.list }),
   });
 }
 
-/** 알림 설정 (앱만) */
+/** 누르거나 푸시로 연 알림 하나만 읽음. 실패해도 여는 것은 막지 않는다 */
+export async function readOne(client: QueryClient, id: string) {
+  const { response } = await api.POST('/me/notifications/{notificationId}/read', { params: { path: { notificationId: id } } }).catch(() => ({ response: undefined }));
+  if (response?.ok) {
+    void client.invalidateQueries({ queryKey: notificationKeys.list });
+  }
+}
+
+export type NotificationCategory = components['schemas']['NotificationChoice']['category'];
+
+const SETTINGS_KEY = ['me', 'notification-settings'] as const;
+
+/** 종류별로 켠 것. 이 주소가 없는 앞 버전 서버면 오류로 남고, 부르는 화면이 그 자리만 숨긴다 */
+export function useNotificationSettings() {
+  return useQuery({ queryKey: SETTINGS_KEY, retry: false, queryFn: () => unwrap(api.GET('/me/notification-settings')) });
+}
+
+export function useChooseNotification() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, enabled }: { category: NotificationCategory; enabled: boolean }) =>
+      unwrap(api.PUT('/me/notification-settings/{category}', { params: { path: { category } }, body: { enabled } })),
+    onSuccess: (settings) => client.setQueryData(SETTINGS_KEY, settings),
+  });
+}
+
+/** 알림 받기 (앱만). 모두 끄는 스위치 */
 export function usePushSetting() {
   const client = useQueryClient();
   return useMutation({

@@ -40,8 +40,8 @@ final class ShareLabels {
         return String.join(" · ", kinds.stream().map(EventKind::label).toList());
     }
 
-    static String type(ClubType type, boolean smallGroup) {
-        return smallGroup ? "소모임" : type == ClubType.CLUB ? "동아리" : "크루";
+    static String type(ClubType type) {
+        return type == ClubType.CLUB ? "동아리" : "크루";
     }
 
     /** {@code 12.19 토 오후 2시} · {@code 12.19 토 오후 2시 30분} (서울 기준) */

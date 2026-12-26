@@ -3,6 +3,7 @@ package scene.withdrawal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -46,17 +47,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 import scene.TestcontainersConfiguration;
 import scene.auth.ClientType;
 import scene.auth.SocialLoginService;
+import scene.auth.apple.AppleLoginException;
 import scene.auth.apple.AppleRevocation;
 import scene.auth.kakao.KakaoClient;
 import scene.auth.kakao.KakaoLoginException;
 import scene.common.security.AuthCookies;
 import scene.notification.Fixtures;
+import scene.support.KakaoProofs;
 import scene.support.MutableClock;
 import scene.support.TestClockConfiguration;
 import scene.support.TestTokens;
 import scene.support.TruncateTables;
 import scene.user.LoginProvider;
 import scene.user.UserStatus;
+import scene.user.WithdrawalPeriod;
 
 /** 회원 탈퇴: 신청 · 다시 로그인해 취소 · 30일 뒤 완료 */
 @SpringBootTest
@@ -165,10 +169,17 @@ class WithdrawalTest {
         fixtures.club("내크루", me.id());
 
         authed(get("/me/withdrawal"), me).andExpect(jsonPath("$.ownedClubs[0].name").value("내크루"));
-        request(me, false, "code").andExpect(status().isConflict())
+        String proof = KakaoProofs.of(jdbc, me.id(), now());
+        request(me, false, "kakao", proof).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("OWNER_MUST_TRANSFER"));
         assertThat(stateOf(me)).isEqualTo("ACTIVE");
-        assertThat(apple.codes).isEmpty();
+        // 거절돼도 쓴 코드는 되살아나지 않는다
+        request(me, false, "kakao", proof).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        // 애플 연결은 신청이 저장된 뒤에만 끊는다
+        connect(me, "APPLE", "apple-owner");
+        request(me, false, "apple-owner").andExpect(status().isConflict());
+        assertThat(apple.disconnected).isEmpty();
         authed(get("/me"), me).andExpect(status().isOk());
     }
 
@@ -191,15 +202,67 @@ class WithdrawalTest {
         Person me = person("사과");
         connect(me, "APPLE", "apple-1");
         authed(get("/me/withdrawal"), me).andExpect(jsonPath("$.apple").value(true));
-        request(me, false, "the-code").andExpect(jsonPath("$.appleDisconnected").value(true));
-        assertThat(apple.codes).containsExactly("the-code:[apple-1]");
+        request(me, false, "apple-1").andExpect(jsonPath("$.appleDisconnected").value(true));
+        // 코드는 한 번만 바꾸고, 그때 받은 토큰으로 끊는다
+        assertThat(apple.confirmed).containsExactly("apple-1");
+        assertThat(apple.disconnected).containsExactly("refresh-apple-1");
 
         // 실패해도 신청은 된다
         Person failing = person("사과둘");
         connect(failing, "APPLE", "apple-2");
         apple.works = false;
-        request(failing, false, "code").andExpect(status().isOk()).andExpect(jsonPath("$.appleDisconnected").value(false));
+        request(failing, false, "apple-2").andExpect(status().isOk()).andExpect(jsonPath("$.appleDisconnected").value(false));
         assertThat(stateOf(failing)).isEqualTo("WITHDRAWAL_PENDING");
+    }
+
+    // ── 본인 확인 ──
+
+    @Test
+    void 방금_확인한_증거가_없거나_다른_계정이면_신청되지_않는다() throws Exception {
+        Person me = person("나나");
+        Person other = person("남남");
+        connect(me, "KAKAO", "k-me");
+        connect(me, "APPLE", "a-me");
+        connect(other, "KAKAO", "k-other");
+
+        // 빌드 7의 카카오 회원: 증거 없이 온다
+        refused(authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":true}"), me),
+                me, 403, "REAUTH_REQUIRED");
+        refused(request(me, true, "kakao", KakaoProofs.of(jdbc, other.id(), now())), me, 403, "REAUTH_MISMATCH");
+        // 같은 번호라도 제공자가 다르면 다른 계정이다
+        refused(request(me, true, "kakao", KakaoProofs.code(jdbc, "WITHDRAWAL", "a-me", now())), me, 403, "REAUTH_MISMATCH");
+        refused(request(me, true, "a-other"), me, 403, "REAUTH_MISMATCH");
+        // 앱이 보낸 ID 토큰은 보지 않는다
+        refused(authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deletePosts\":true,\"identityToken\":\"a-me\"}"), me), me, 403, "REAUTH_REQUIRED");
+        refused(request(me, true, "bad"), me, 403, "REAUTH_REQUIRED");
+        refused(request(me, true, "down"), me, 503, "SERVICE_UNAVAILABLE");
+        assertThat(apple.disconnected).isEmpty();
+    }
+
+    @Test
+    void 로그인_코드로는_탈퇴할_수_없고_한_번_내민_코드와_늦은_코드는_못_쓴다() throws Exception {
+        Person me = person("나나");
+        connect(me, "KAKAO", "k-me");
+        String loginCode = KakaoProofs.code(jdbc, "LOGIN", "k-me", now());
+        refused(request(me, true, "kakao", loginCode), me, 403, "REAUTH_REQUIRED");
+        // 용도가 틀려도 코드는 지워졌다
+        mockMvc.perform(post("/auth/app/exchange").contentType(MediaType.APPLICATION_JSON).content(loginCode))
+                .andExpect(status().isUnauthorized());
+
+        String wrongVerifier = KakaoProofs.of(jdbc, me.id(), now());
+        refused(request(me, true, "kakao", wrongVerifier.replace("vvv", "www")), me, 403, "REAUTH_REQUIRED");
+        refused(request(me, true, "kakao", wrongVerifier), me, 403, "REAUTH_REQUIRED");
+
+        String late = KakaoProofs.of(jdbc, me.id(), now());
+        clock.advance(Duration.ofMinutes(1));
+        refused(request(me, true, "kakao", late), me, 403, "REAUTH_REQUIRED");
+        request(me, true, null).andExpect(status().isOk());
+    }
+
+    private void refused(ResultActions result, Person p, int status, String code) throws Exception {
+        result.andExpect(status().is(status)).andExpect(jsonPath("$.code").value(code));
+        assertThat(stateOf(p)).isEqualTo("ACTIVE");
     }
 
     @Test
@@ -208,9 +271,10 @@ class WithdrawalTest {
         TestTokens.Login web = testTokens.again(me.login(), ClientType.WEB);
         List<String> cookies = mockMvc.perform(post("/me/withdrawal").cookie(new Cookie(AuthCookies.ACCESS, web.accessToken()))
                         .header(HttpHeaders.ORIGIN, "https://app.scene.test")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":false}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":false,\"kakao\":"
+                                + KakaoProofs.of(jdbc, me.id(), now()) + "}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getHeaders(HttpHeaders.SET_COOKIE);
-        assertThat(cookies).hasSize(2).allMatch(c -> c.contains("Max-Age=0"));
+        assertThat(cookies).hasSize(3).allMatch(c -> c.contains("Max-Age=0"));
     }
 
     @Test
@@ -225,7 +289,7 @@ class WithdrawalTest {
     // ── 취소 ──
 
     @Test
-    void 다시_로그인하면_취소되고_새_신청은_30일을_새로_센다() throws Exception {
+    void 고르는_화면이_없는_옛_앱은_다시_로그인하면_취소되고_새_신청은_30일을_새로_센다() throws Exception {
         Person me = person("돌아온이");
         connect(me, "KAKAO", "77");
         request(me, true, null).andExpect(status().isOk());
@@ -243,6 +307,78 @@ class WithdrawalTest {
         clock.advance(DAY.multipliedBy(5));
         assertThat(job.completeAll()).isZero();
         assertThat(kakao.unlinked).isEmpty();
+    }
+
+    @Test
+    void 새_앱은_로그인해도_대기이고_직접_취소해야_돌아온다() throws Exception {
+        Person me = person("돌아온이");
+        connect(me, "KAKAO", "78");
+        request(me, true, null).andExpect(status().isOk());
+        clock.advance(DAY.multipliedBy(29));
+
+        TestTokens.Login again = pendingLogin(me, "78");
+        authed(get("/me"), again).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWAL_PENDING"))
+                .andExpect(jsonPath("$.withdrawalCompletesAt").value("2026-12-31T19:50:00Z"));
+        // 대기 세션에는 내 정보 보기와 취소 말고 열지 않는다
+        for (String path : List.of("/me/withdrawal", "/me/clubs", "/me/notifications", "/me/scraps", "/me/applications",
+                "/me/notification-settings", "/me/blocks")) {
+            authed(get(path), again).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("WITHDRAWAL_PENDING"));
+        }
+
+        authed(delete("/me/withdrawal"), again).andExpect(status().isNoContent());
+        authed(get("/me"), again).andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.withdrawalCompletesAt").doesNotExist());
+        // 두 번 눌러도 된다
+        authed(delete("/me/withdrawal"), again).andExpect(status().isNoContent());
+        assertThat(count("SELECT count(*) FROM users WHERE withdrawal_requested_at IS NULL AND NOT delete_posts_on_withdrawal AND id = ?",
+                me.id())).isEqualTo(1);
+        clock.advance(DAY.multipliedBy(5));
+        assertThat(job.completeAll()).isZero();
+    }
+
+    @Test
+    void 정지_중에_탈퇴한_회원은_취소하면_정지로_돌아온다() throws Exception {
+        Person me = person("정지된이");
+        connect(me, "KAKAO", "79");
+        request(me, false, null).andExpect(status().isOk());
+        jdbc.update("INSERT INTO user_suspensions (user_id, reason, starts_at, suspended_by_user_id) VALUES (?, 'ABUSE', now(), ?)",
+                me.id(), me.id());
+
+        TestTokens.Login again = pendingLogin(me, "79");
+        authed(delete("/me/withdrawal"), again).andExpect(status().isNoContent());
+        authed(get("/me"), again).andExpect(jsonPath("$.status").value("SUSPENDED"));
+        authed(delete("/me/withdrawal"), again).andExpect(status().isNoContent());
+        assertThat(stateOf(me)).isEqualTo("SUSPENDED");
+        authed(get("/me/clubs"), again).andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+    }
+
+    @Test
+    void 삼십일이_지났어도_지우기_전이면_취소되고_지운_뒤면_401() throws Exception {
+        Person late = person("늦은이");
+        connect(late, "KAKAO", "80");
+        request(late, false, null).andExpect(status().isOk());
+        clock.advance(DAY.multipliedBy(30));
+        TestTokens.Login again = pendingLogin(late, "80");
+        authed(delete("/me/withdrawal"), again).andExpect(status().isNoContent());
+        assertThat(job.completeAll()).isZero();
+
+        Person gone = person("지워진이");
+        connect(gone, "KAKAO", "81");
+        request(gone, false, null).andExpect(status().isOk());
+        clock.advance(DAY.multipliedBy(30));
+        TestTokens.Login pending = pendingLogin(gone, "81");
+        assertThat(job.completeAll()).isEqualTo(1);
+        authed(delete("/me/withdrawal"), pending).andExpect(status().isUnauthorized());
+        assertThat(stateOf(gone)).isEqualTo("WITHDRAWN");
+    }
+
+    /** 새 앱의 로그인: 취소되지 않고 대기 세션이 생긴다 */
+    private TestTokens.Login pendingLogin(Person p, String kakaoUserId) {
+        assertThat(socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.APP, true))
+                .isInstanceOfSatisfying(SocialLoginService.Outcome.LoggedIn.class,
+                        in -> assertThat(in.withdrawalCanceled()).isFalse());
+        assertThat(stateOf(p)).isEqualTo("WITHDRAWAL_PENDING");
+        return testTokens.again(p.login(), ClientType.APP);
     }
 
     // ── 완료 ──
@@ -589,12 +725,17 @@ class WithdrawalTest {
     }
 
     private SocialLoginService.Outcome login(String kakaoUserId) {
-        return socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.APP);
+        return socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.APP, false);
     }
 
     private ResultActions request(Person p, boolean deletePosts, String code) throws Exception {
-        return authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":" + deletePosts
-                + (code == null ? "" : ",\"appleAuthorizationCode\":\"" + code + "\"") + "}"), p);
+        return code == null ? request(p, deletePosts, "kakao", KakaoProofs.of(jdbc, p.id(), now()))
+                : request(p, deletePosts, "appleAuthorizationCode", "\"" + code + "\"");
+    }
+
+    private ResultActions request(Person p, boolean deletePosts, String proof, String value) throws Exception {
+        return authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deletePosts\":" + deletePosts + ",\"" + proof + "\":" + value + "}"), p);
     }
 
     private ResultActions authed(MockHttpServletRequestBuilder request, Person p)
@@ -648,7 +789,7 @@ class WithdrawalTest {
         }
 
         @Override
-        public String authorizeUrl(String state, String codeChallenge) {
+        public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {
             throw new UnsupportedOperationException();
         }
 
@@ -674,19 +815,34 @@ class WithdrawalTest {
         }
     }
 
+    /** 인가 코드 = 확인한 애플 사용자 ID. "bad"는 이미 쓴 코드, "down"은 애플 장애 */
     static class FakeApple implements AppleRevocation {
 
-        final List<String> codes = new ArrayList<>();
+        final List<String> confirmed = new ArrayList<>();
+        final List<String> disconnected = new ArrayList<>();
         volatile boolean works;
 
         void reset() {
-            codes.clear();
+            confirmed.clear();
+            disconnected.clear();
             works = true;
         }
 
         @Override
-        public boolean revoke(String authorizationCode, List<String> appleUserIds) {
-            codes.add(authorizationCode + ":" + appleUserIds);
+        public Confirmed confirm(String authorizationCode) {
+            confirmed.add(authorizationCode);
+            switch (authorizationCode) {
+                case "bad" -> throw AppleLoginException.rejected("쓴 코드", null);
+                case "down" -> throw AppleLoginException.unavailable("장애", null);
+                default -> {
+                    return new Confirmed(authorizationCode, "refresh-" + authorizationCode);
+                }
+            }
+        }
+
+        @Override
+        public boolean disconnect(Confirmed confirmed) {
+            disconnected.add(confirmed.refreshToken());
             return works;
         }
     }

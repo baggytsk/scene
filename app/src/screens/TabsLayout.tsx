@@ -16,6 +16,10 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const me = useMe();
+  if (me.data?.status === 'WITHDRAWAL_PENDING') {
+    // 루트의 탈퇴 대기 화면이 덮는다. 뒤에서 막힌 조회를 하지 않게 그리지 않는다
+    return null;
+  }
   if (me.data?.status === 'SUSPENDED') {
     return <Suspended suspension={me.data.suspension} />;
   }

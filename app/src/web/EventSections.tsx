@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { REGIONS } from '../club/codes';
 import type { EventDetail } from '../event/api';
 import { isClass } from '../event/codes';
-import { areaOf, blocksOf, closingOf, contactOf, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from '../event/sections';
+import { areaOf, blocksOf, closingOf, contactOf, feeNote, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from '../event/sections';
 import { detailWhen } from '../event/when';
 import { toast } from './dialog';
 import { Go, Out } from './Go';
@@ -13,7 +13,7 @@ import type { IconName } from '../ui/kit';
 export function EventSections({ event: e }: { event: EventDetail }) {
   const prices = pricesOf(e);
   const lineup = lineupOf(e.lineup);
-  const viewing = viewingNote(e);
+  const viewing = [feeNote(e), viewingNote(e)].filter(Boolean).join(' ');
   const contact = contactOf(e);
   // 포스터가 있으면 그 위의 '원본 공지'로 간다
   const origin = e.source?.url && e.posters.length ? undefined : originOf(e);

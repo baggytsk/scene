@@ -6,19 +6,27 @@ export type Agreement = { type: string; version: string };
 
 let signupToken: string | null = null;
 let agreements: Agreement[] = [];
+let deadlineAlert = false;
 
 export const signupDraft = {
   start(token: string | null) {
     signupToken = token;
     agreements = [];
+    deadlineAlert = false;
   },
   token: () => signupToken,
   setAgreements(value: Agreement[]) {
     agreements = value;
   },
   agreements: () => agreements,
+  /** 약관이 아니라 알림 설정이라 동의 목록에 섞지 않는다 */
+  setDeadlineAlert(on: boolean) {
+    deadlineAlert = on;
+  },
+  deadlineAlert: () => deadlineAlert,
   clear() {
     signupToken = null;
     agreements = [];
+    deadlineAlert = false;
   },
 };

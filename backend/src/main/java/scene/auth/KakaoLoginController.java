@@ -39,6 +39,8 @@ import scene.user.LoginProvider;
  *       {@code POST /auth/app/exchange}로 바꿔 간다 (다른 앱이 같은 주소를 가로채도 verifier가 없다, RFC 8252).</li>
  *   <li>콜백 실패는 JSON이 아니라 웹 · 앱 주소에 {@code error=LOGIN_FAILED}로 보낸다 (사람이 보는 브라우저 화면이다).
  *       이유는 로그에만.</li>
+ *   <li>{@code purpose=withdrawal}: 탈퇴 직전 본인 확인. 카카오에서 다시 로그인하게 하고 증거만 준다
+ *       ({@link WithdrawalProofs}).</li>
  * </ul>
  */
 @RestController
@@ -56,20 +58,23 @@ class KakaoLoginController {
     private static final String CLIENT = "cl";
     private static final String APP_CHALLENGE = "ch";
     private static final String REDIRECT = "rd";
+    private static final String WITHDRAWAL = "wd";
 
     private final KakaoProperties properties;
     private final KakaoClient kakao;
     private final SignedTokens signed;
     private final SocialLoginService socialLogin;
+    private final WithdrawalProofs proofs;
     private final LoginRedirects redirects;
     private final Clock clock;
 
     KakaoLoginController(KakaoProperties properties, KakaoClient kakao, SignedTokens signed,
-            SocialLoginService socialLogin, LoginRedirects redirects, Clock clock) {
+            SocialLoginService socialLogin, WithdrawalProofs proofs, LoginRedirects redirects, Clock clock) {
         this.properties = properties;
         this.kakao = kakao;
         this.signed = signed;
         this.socialLogin = socialLogin;
+        this.proofs = proofs;
         this.redirects = redirects;
         this.clock = clock;
     }
@@ -78,11 +83,13 @@ class KakaoLoginController {
     ResponseEntity<Void> authorize(@RequestParam String client,
             @RequestParam(name = "code_challenge", required = false) @Nullable String codeChallenge,
             @RequestParam(name = "code_challenge_method", required = false) @Nullable String codeChallengeMethod,
-            @RequestParam(required = false) @Nullable String redirect) {
+            @RequestParam(required = false) @Nullable String redirect,
+            @RequestParam(required = false) @Nullable String purpose) {
         if (!properties.configured()) {
             throw new SceneException(ErrorCode.SERVICE_UNAVAILABLE);
         }
         ClientType clientType = clientType(client);
+        boolean withdrawal = withdrawal(purpose);
         Map<String, Object> claims = new HashMap<>();
         if (clientType == ClientType.APP) {
             boolean s256 = codeChallengeMethod == null || codeChallengeMethod.equals("S256");
@@ -104,9 +111,10 @@ class KakaoLoginController {
         claims.put(STATE, state);
         claims.put(VERIFIER, verifier);
         claims.put(CLIENT, clientType.name());
+        claims.put(WITHDRAWAL, withdrawal);
         String cookie = signed.sign(STATE_TYPE, STATE_LIFETIME, claims).token();
 
-        return found(URI.create(kakao.authorizeUrl(state, Pkce.challenge(verifier))))
+        return found(URI.create(kakao.authorizeUrl(state, Pkce.challenge(verifier), withdrawal)))
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.oauth(cookie, CALLBACK_PATH, STATE_LIFETIME).toString())
                 .build();
     }
@@ -120,17 +128,18 @@ class KakaoLoginController {
         if (saved.isEmpty()) {
             // 어느 쪽에서 시작했는지 모른다. 앱도 시스템 브라우저라 웹 실패 화면이 보인다
             log.info("카카오 콜백: 상태 쿠키 없음 또는 만료");
-            return failed(ClientType.WEB);
+            return failed(ClientType.WEB, false);
         }
         Map<String, Object> claims = saved.get();
         ClientType client = ClientType.valueOf((String) claims.get(CLIENT));
+        boolean withdrawal = Boolean.TRUE.equals(claims.get(WITHDRAWAL));
         if (error != null) {
             log.info("카카오 콜백: 사용자 거절 또는 카카오 오류 ({})", error.length() > 40 ? "긴 값" : error);
-            return failed(client);
+            return failed(client, withdrawal);
         }
         if (code == null || state == null || !same(state, (String) claims.get(STATE)) || !properties.configured()) {
             log.warn("카카오 콜백: state 불일치 또는 코드 없음");
-            return failed(client);
+            return failed(client, withdrawal);
         }
 
         String kakaoUserId;
@@ -138,18 +147,27 @@ class KakaoLoginController {
             kakaoUserId = kakao.fetchUserId(code, (String) claims.get(VERIFIER));
         } catch (KakaoLoginException e) {
             log.warn("카카오 콜백: {}", e.getMessage());
-            return failed(client);
+            return failed(client, withdrawal);
         }
 
+        if (withdrawal) {
+            // 본인 확인만: 세션도 가입 토큰도 만들지 않는다
+            return client == ClientType.APP
+                    ? redirect(redirects.appWithdrawal(proofs.appCode((String) claims.get(APP_CHALLENGE), kakaoUserId))).build()
+                    : redirect(redirects.webWithdrawal())
+                            .header(HttpHeaders.SET_COOKIE, AuthCookies.withdrawal(proofs.webCookie(kakaoUserId),
+                                    WithdrawalProofs.COOKIE_LIFETIME).toString())
+                            .build();
+        }
         if (client == ClientType.APP) {
             String appCode = socialLogin.appCode((String) claims.get(APP_CHALLENGE), LoginProvider.KAKAO, kakaoUserId);
             return redirect(redirects.app(appCode)).build();
         }
-        return switch (socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.WEB)) {
+        return switch (socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.WEB, true)) {
             case SocialLoginService.Outcome.LoggedIn loggedIn -> {
                 LoginSessionService.Tokens tokens = loggedIn.tokens();
                 Duration cookieAge = Duration.between(clock.instant(), tokens.refreshTokenExpiresAt());
-                yield redirect(redirects.web((String) claims.get(REDIRECT), loggedIn.withdrawalCanceled()))
+                yield redirect(redirects.web((String) claims.get(REDIRECT)))
                         .header(HttpHeaders.SET_COOKIE, AuthCookies.access(tokens.accessToken(), cookieAge).toString())
                         .header(HttpHeaders.SET_COOKIE, AuthCookies.refresh(tokens.refreshToken(), cookieAge).toString())
                         .build();
@@ -158,12 +176,14 @@ class KakaoLoginController {
                     .header(HttpHeaders.SET_COOKIE, AuthCookies.signup(signup.signupToken().token(),
                             SignupTokens.LIFETIME).toString())
                     .build();
-            case SocialLoginService.Outcome.Rejected rejected -> failed(ClientType.WEB);
+            case SocialLoginService.Outcome.Rejected rejected -> failed(ClientType.WEB, false);
         };
     }
 
-    private ResponseEntity<Void> failed(ClientType client) {
-        URI to = client == ClientType.APP ? redirects.appFailed() : redirects.webFailed();
+    private ResponseEntity<Void> failed(ClientType client, boolean withdrawal) {
+        URI to = client == ClientType.APP
+                ? withdrawal ? redirects.appWithdrawalFailed() : redirects.appFailed()
+                : withdrawal ? redirects.webWithdrawalFailed() : redirects.webFailed();
         return redirect(to).build();
     }
 
@@ -182,6 +202,17 @@ class KakaoLoginController {
             case "app" -> ClientType.APP;
             default -> throw new SceneException(ErrorCode.MALFORMED_REQUEST);
         };
+    }
+
+    /** 없으면 로그인. 용도는 서명한 상태 쿠키에 넣고, 콜백 주소에 붙어 온 값은 보지 않는다 */
+    private static boolean withdrawal(@Nullable String purpose) {
+        if (purpose == null || purpose.equals("login")) {
+            return false;
+        }
+        if (purpose.equals("withdrawal")) {
+            return true;
+        }
+        throw new SceneException(ErrorCode.MALFORMED_REQUEST);
     }
 
     private static boolean same(String a, @Nullable String b) {

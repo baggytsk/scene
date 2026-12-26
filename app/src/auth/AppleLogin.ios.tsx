@@ -5,10 +5,11 @@ import { useEffect } from 'react';
 import { AppState, View } from 'react-native';
 import { api } from '../api/client';
 import { messageOf, apiError } from '../api/errors';
-import { queryClient } from '../queryClient';
+import { forgetMember } from '../queryClient';
 import { Text, notify } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import { finishLogin } from './finishLogin';
+import { forgetReturn } from './returnTo';
 import { randomValue, sha256 } from './pkce';
 import { APPLE_USER_KEY, hasStoredRefresh, logout } from './tokens';
 
@@ -49,7 +50,7 @@ export async function startAppleLogin(): Promise<string | undefined> {
   }
   try {
     const { data, error, response } = await api.POST('/auth/apple/token', {
-      body: { identityToken: credential.identityToken, nonce },
+      body: { identityToken: credential.identityToken, nonce, choosesWithdrawal: true },
     });
     if (!data) {
       return response.status === 401 ? FAILED : messageOf(apiError(error, response));
@@ -62,8 +63,8 @@ export async function startAppleLogin(): Promise<string | undefined> {
 }
 
 /**
- * 탈퇴할 때 애플 연결을 끊을 일회용 코드 (5분). 애플 확인 창을 다시 띄워 받는다.
- * 창을 닫으면 'CANCELED'(탈퇴하지 않는다), 받지 못하면 없음(탈퇴는 하고 직접 끊도록 안내한다)
+ * 탈퇴할 때 본인인지 확인하고 애플 연결을 끊을 일회용 코드 (5분). 애플 확인 창을 다시 띄워 받는다.
+ * 창을 닫으면 'CANCELED', 받지 못하면 없음. 둘 다 탈퇴하지 않는다
  */
 export async function appleWithdrawalCode(): Promise<string | 'CANCELED' | undefined> {
   try {
@@ -110,9 +111,10 @@ async function check() {
     if (state !== AppleAuthentication.AppleAuthenticationCredentialState.REVOKED) {
       return;
     }
+    forgetReturn();
     await logout();
     router.replace('/login');
-    queryClient.clear();
+    forgetMember();
     notify('로그아웃했어요', 'iPhone 설정에서 Apple 연결이 끊겼어요. 다시 로그인하면 쓰던 계정으로 이어져요.');
   } catch {
     // 네트워크가 없거나 시뮬레이터

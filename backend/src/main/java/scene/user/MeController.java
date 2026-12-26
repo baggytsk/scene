@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import scene.common.code.Genre;
 import scene.common.moderation.CleanText;
@@ -24,9 +25,11 @@ import scene.common.security.SceneAuthentication;
 class MeController {
 
     private final MeService me;
+    private final NicknameChecks nicknames;
 
-    MeController(MeService me) {
+    MeController(MeService me, NicknameChecks nicknames) {
         this.me = me;
+        this.nicknames = nicknames;
     }
 
     @GetMapping("/me")
@@ -37,6 +40,12 @@ class MeController {
     @PutMapping("/me/profile")
     MeService.Me updateProfile(SceneAuthentication user, @Valid @RequestBody ProfileRequest body) {
         return me.updateProfile(user, body.nickname(), body.bio(), body.photoId());
+    }
+
+    /** 적는 동안 미리 보기. 규칙에 안 맞으면 400 */
+    @GetMapping("/me/nickname-check")
+    NicknameChecks.NicknameCheck checkNickname(SceneAuthentication user, @RequestParam @Nickname @CleanText String nickname) {
+        return nicknames.check("user:" + user.userId(), user.userId(), nickname);
     }
 
     @PutMapping("/me/real-name")

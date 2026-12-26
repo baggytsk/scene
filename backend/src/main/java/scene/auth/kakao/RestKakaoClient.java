@@ -57,16 +57,18 @@ public class RestKakaoClient implements KakaoClient {
     }
 
     @Override
-    public String authorizeUrl(String state, String codeChallenge) {
-        return UriComponentsBuilder.fromUriString(AUTHORIZE_URL)
+    public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {
+        UriComponentsBuilder url = UriComponentsBuilder.fromUriString(AUTHORIZE_URL)
                 .queryParam("response_type", "code")
                 .queryParam("client_id", properties.clientId())
                 .queryParam("redirect_uri", properties.redirectUri())
                 .queryParam("state", state)
                 .queryParam("code_challenge", codeChallenge)
-                .queryParam("code_challenge_method", "S256")
-                .encode()
-                .toUriString();
+                .queryParam("code_challenge_method", "S256");
+        if (reauthenticate) {
+            url.queryParam("prompt", "login");
+        }
+        return url.encode().toUriString();
     }
 
     @Override

@@ -42,9 +42,9 @@ public class ClubProfileService {
         this.access = access;
     }
 
-    /** 바꿀 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다. 소모임 표시와 정기 연습은 없으면(옛 앱) 그대로 둔다 */
+    /** 바꿀 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다. 정기 연습은 없으면(옛 앱) 그대로 둔다 */
     public record Profile(Region region, Set<Genre> genres, @Nullable String intro, boolean recruiting,
-            @Nullable UUID coverPhotoId, @Nullable Boolean smallGroup, @Nullable List<PracticeTime> practiceTimes) {
+            @Nullable UUID coverPhotoId, @Nullable List<PracticeTime> practiceTimes) {
     }
 
     @RequiresClubPermission(ClubPermission.CLUB_MANAGE)
@@ -59,9 +59,6 @@ public class ClubProfileService {
         jdbc.sql("DELETE FROM club_genres WHERE club_id = :club").param("club", club.getId()).update();
         genres.saveAll(input.genres().stream().map(g -> new ClubGenre(club.getId(), g)).toList());
 
-        if (input.smallGroup() != null) {
-            club.changeSmallGroup(input.smallGroup());
-        }
         if (input.practiceTimes() != null) {
             savePracticeTimes(club.getId(), input.practiceTimes());
         }

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { api } from '../../api/client';
 import { ApiError, messageOf } from '../../api/errors';
+import { useNicknameCheck } from '../../auth/nicknameCheck';
 import { ME_KEY, useMe, type Me } from '../../auth/session';
 import { unwrap, useMyClubs } from '../../club/api';
 import { GENRE_OPTIONS, type Genre } from '../../club/codes';
@@ -48,6 +49,7 @@ function Form({ me }: { me: Me }) {
   const [year, setYear] = useState(me.position.joinedYear);
   const [genres, setGenres] = useState<Genre[]>(me.position.genres);
   const [errors, setErrors] = useState<Errors>({});
+  const check = useNicknameCheck(nickname, me.nickname);
   const scroll = useFormScroll();
 
   const nameChanged = realName.trim() !== (me.realName ?? '');
@@ -127,9 +129,12 @@ function Form({ me }: { me: Me }) {
         <Field
           label="닉네임"
           value={nickname}
-          onChangeText={setNickname}
-          error={errors.nickname}
-          hint={lockedUntil ? `${monthDay(seoulDate(lockedUntil))}부터 바꿀 수 있어요` : undefined}
+          onChangeText={(v) => {
+            setNickname(v);
+            setErrors((e) => ({ ...e, nickname: undefined }));
+          }}
+          error={errors.nickname ?? check.error}
+          hint={lockedUntil ? `${monthDay(seoulDate(lockedUntil))}부터 바꿀 수 있어요` : check.hint}
           editable={!lockedUntil}
           maxLength={12}
           autoCapitalize="none"

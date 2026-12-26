@@ -109,7 +109,7 @@ function ClubRow({ club }: { club: ClubSummary }) {
   return (
     <Row
       title={club.name}
-      sub={`${club.school?.name ?? REGIONS[club.region]}${club.smallGroup ? ', 소모임' : ''}, 부원 ${club.memberCount}명`}
+      sub={`${club.school?.name ?? REGIONS[club.region]}, 부원 ${club.memberCount}명`}
       left={<Avatar uri={club.coverPhoto?.thumbUrl} name={club.name} />}
       right={club.recruiting ? undefined : <Badge label="모집 마감" />}
       onPress={() => router.push(`/clubs/${club.clubId}`)}

@@ -299,6 +299,7 @@ public class NotificationContents {
             case EVENT_COMMENT_REPLIED -> actor + "님이 내 댓글에 답글을 달았어요";
             case EVENT_CANCELED -> "'" + shortTitle(e.title()) + "' 행사가 취소됐어요";
             case EVENT_CHANGED -> "'" + shortTitle(e.title()) + "' 일시 · 장소가 바뀌었어요";
+            case EVENT_DEADLINE -> "스크랩한 '" + shortTitle(e.title()) + "' 신청 마감이 다가왔어요";
             case EVENT_APPLICATION_CANCELED -> actor + "님이 '" + shortTitle(e.title()) + "' 유료 신청을 취소했어요 (환불 대상)";
             default -> throw unexpected(source);
         };

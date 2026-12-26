@@ -19,6 +19,7 @@ import scene.common.batch.BatchRuns;
 import scene.user.LoginProvider;
 import scene.user.UserStatus;
 import scene.user.WithdrawalCompleted;
+import scene.user.WithdrawalPeriod;
 import scene.user.WithdrawalRequested;
 
 /**

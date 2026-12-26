@@ -18,5 +18,6 @@ class NotificationWithdrawal {
     @EventListener
     void completed(WithdrawalCompleted event) {
         jdbc.sql("DELETE FROM notifications WHERE user_id = :user").param("user", event.userId()).update();
+        jdbc.sql("DELETE FROM notification_choices WHERE user_id = :user").param("user", event.userId()).update();
     }
 }

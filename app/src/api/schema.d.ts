@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/pending-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pendingCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports": {
         parameters: {
             query?: never;
@@ -510,6 +526,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/signup/nickname-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkSignupNickname"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2004,6 +2036,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/nickname-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkNickname"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notification-settings/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["choose"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -2030,6 +2110,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readOne"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2174,7 +2270,7 @@ export interface paths {
         get: operations["previewWithdrawal"];
         put?: never;
         post: operations["requestWithdrawal"];
-        delete?: never;
+        delete: operations["cancelWithdrawal"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2292,6 +2388,7 @@ export interface components {
             eventCreation: boolean;
         };
         AppleTokenRequest: {
+            choosesWithdrawal?: boolean;
             identityToken?: string;
             nonce?: string;
         };
@@ -2339,6 +2436,7 @@ export interface components {
             appliedCount?: number;
             /** Format: int32 */
             capacity?: number;
+            full: boolean;
             name: string;
             /** Format: int32 */
             price: number;
@@ -2461,7 +2559,6 @@ export interface components {
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
             shareUrl?: string;
-            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2485,7 +2582,6 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
-            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2504,7 +2600,6 @@ export interface components {
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             school?: components["schemas"]["SchoolRef"];
-            smallGroup: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2582,7 +2677,6 @@ export interface components {
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
             /** Format: uuid */
             schoolId?: string;
-            smallGroup?: boolean;
             /** @enum {string} */
             type: "CLUB" | "CREW";
         };
@@ -2813,6 +2907,7 @@ export interface components {
             truncated: boolean;
         };
         ExchangeRequest: {
+            choosesWithdrawal?: boolean;
             code?: string;
             codeVerifier?: string;
         };
@@ -3040,6 +3135,10 @@ export interface components {
             /** @enum {string} */
             joinPolicy: "APPROVAL" | "AUTO";
         };
+        KakaoProof: {
+            code: string;
+            codeVerifier: string;
+        };
         LastReserved: {
             /** Format: uuid */
             clubId: string;
@@ -3118,6 +3217,8 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "WITHDRAWAL_PENDING" | "WITHDRAWN" | "SUSPENDED";
             suspension?: components["schemas"]["Suspension"];
+            /** Format: date-time */
+            withdrawalCompletesAt?: string;
         };
         MeSettingsRequest: {
             pushEnabled: boolean;
@@ -3201,7 +3302,6 @@ export interface components {
             owner: boolean;
             role?: components["schemas"]["RoleRef"];
             school?: components["schemas"]["SchoolRef"];
-            smallGroup: boolean;
             /** @enum {string} */
             status: "PENDING" | "ACTIVE" | "INACTIVE";
             /** @enum {string} */
@@ -3319,6 +3419,21 @@ export interface components {
             important: boolean;
             title: string;
         };
+        NicknameCheck: {
+            available: boolean;
+        };
+        NicknameCheckRequest: {
+            nickname: string;
+            signupToken?: string;
+        };
+        NotificationChoice: {
+            /** @enum {string} */
+            category: "EVENT_NEWS" | "CLUB_NOTICE" | "RESERVATION" | "COMMENT" | "SCRAP_DEADLINE";
+            enabled: boolean;
+        };
+        NotificationChoiceRequest: {
+            enabled: boolean;
+        };
         NotificationClub: {
             /** Format: uuid */
             id: string;
@@ -3335,7 +3450,7 @@ export interface components {
             target?: components["schemas"]["NotificationLink"];
             title: string;
             /** @enum {string} */
-            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_CHANGED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "CLUB_COHORT_CHANGED" | "CLUB_RENAMED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE";
+            type: "CLUB_OWNER_ASSIGNED" | "CLUB_OWNER_CHANGED" | "CLUB_OWNER_WITHDRAWING" | "CLUB_APPLIED" | "CLUB_APPROVED" | "CLUB_REJECTED" | "CLUB_EXPIRED" | "CLUB_COHORT_CHANGED" | "CLUB_RENAMED" | "RESERVATION_REQUESTED" | "RESERVATION_AUTO_CONFIRMED" | "RESERVATION_CONFIRMED" | "RESERVATION_REJECTED" | "RESERVATION_CANCELED" | "RESERVATION_ASSIGNED" | "RESERVATION_STARTING" | "RESERVATION_ENDING" | "ITEM_OVERDUE" | "RECURRING_RESERVATION_ASSIGNED" | "RECURRING_RESERVATION_CHANGED" | "RECURRING_RESERVATION_CANCELED" | "RECURRING_RESERVATION_OWNER_CHANGED" | "NOTICE_POSTED" | "NOTICE_SCHEDULE_CHANGED" | "POST_COMMENTED" | "COMMENT_REPLIED" | "POST_REMOVED" | "EVENT_REVIEW_REQUESTED" | "EVENT_APPROVED" | "EVENT_REJECTED" | "EVENT_COMMENTED" | "EVENT_COMMENT_REPLIED" | "EVENT_APPLICATION_CANCELED" | "EVENT_CANCELED" | "EVENT_CHANGED" | "REPORT_RECEIVED" | "CONTENT_REMOVED" | "SERVICE_NOTICE" | "EVENT_DEADLINE";
         };
         NotificationLink: {
             /** Format: uuid */
@@ -3362,6 +3477,9 @@ export interface components {
         NotificationReadRequest: {
             /** Format: uuid */
             upTo: string;
+        };
+        NotificationSettings: {
+            items: components["schemas"]["NotificationChoice"][];
         };
         OpenHoursRequest: {
             /** Format: int32 */
@@ -3416,6 +3534,12 @@ export interface components {
             startsAt: string;
             /** Format: uuid */
             suspensionId: string;
+        };
+        PendingCounts: {
+            /** Format: int32 */
+            reports: number;
+            /** Format: int32 */
+            reviews: number;
         };
         Person: {
             nickname?: string;
@@ -4123,6 +4247,7 @@ export interface components {
         SignupRequest: {
             agreements: components["schemas"]["Agreement"][];
             bio?: string;
+            deadlineAlert?: boolean;
             nickname: string;
             realName?: string;
             signupToken?: string;
@@ -4238,7 +4363,6 @@ export interface components {
             recruiting: boolean;
             /** @enum {string} */
             region: "SEOUL" | "BUSAN" | "DAEGU" | "INCHEON" | "GWANGJU" | "DAEJEON" | "ULSAN" | "SEJONG" | "GYEONGGI" | "GANGWON" | "CHUNGBUK" | "CHUNGNAM" | "JEONBUK" | "JEONNAM" | "GYEONGBUK" | "GYEONGNAM" | "JEJU";
-            smallGroup?: boolean;
         };
         UploadResponse: {
             /** Format: uuid */
@@ -4324,6 +4448,7 @@ export interface components {
         WithdrawalRequest: {
             appleAuthorizationCode?: string;
             deletePosts: boolean;
+            kakao?: components["schemas"]["KakaoProof"];
         };
     };
     responses: never;
@@ -4758,6 +4883,26 @@ export interface operations {
             };
         };
     };
+    pendingCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingCounts"];
+                };
+            };
+        };
+    };
     listReports: {
         parameters: {
             query: {
@@ -5033,6 +5178,7 @@ export interface operations {
                 code_challenge?: string;
                 code_challenge_method?: string;
                 redirect?: string;
+                purpose?: string;
             };
             header?: never;
             path?: never;
@@ -5145,6 +5291,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    checkSignupNickname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                scene_signup?: string;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicknameCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicknameCheck"];
                 };
             };
         };
@@ -8275,6 +8447,74 @@ export interface operations {
             };
         };
     };
+    checkNickname: {
+        parameters: {
+            query: {
+                nickname: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicknameCheck"];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+        };
+    };
+    choose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: "EVENT_NEWS" | "CLUB_NOTICE" | "RESERVATION" | "COMMENT" | "SCRAP_DEADLINE";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+        };
+    };
     list_5: {
         parameters: {
             query?: {
@@ -8309,6 +8549,26 @@ export interface operations {
                 "application/json": components["schemas"]["NotificationReadRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -8546,7 +8806,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                scene_withdrawal?: string;
+            };
         };
         requestBody: {
             content: {
@@ -8562,6 +8824,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WithdrawalReceipt"];
                 };
+            };
+        };
+    };
+    cancelWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

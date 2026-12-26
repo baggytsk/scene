@@ -37,9 +37,9 @@ export default function Events() {
   const filter = filterOf(params);
   const setFilter = (next: EventFilter) => router.setParams({ kinds: next.kinds.join(), genres: next.genres.join(), areas: next.areas.join() });
   const [today, setToday] = useState(todaySeoul());
-  const applied = useAppliedEvents(!!me.data);
+  const applied = useAppliedEvents(me.data?.status === 'ACTIVE');
   const appliedIds = new Set(applied.map((e) => e.eventId));
-  const scrapped = useScrapped(!!me.data);
+  const scrapped = useScrapped(me.data?.status === 'ACTIVE');
   // 켜 둔 채 자정이 지나도 오늘이 맞게
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
 

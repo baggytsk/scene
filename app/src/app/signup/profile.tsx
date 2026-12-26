@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { api } from '../../api/client';
 import { ApiError, apiError, messageOf } from '../../api/errors';
+import { useNicknameCheck } from '../../auth/nicknameCheck';
 import { signupDraft } from '../../auth/signupDraft';
 import { queryClient } from '../../queryClient';
 import { takeReturn } from '../../auth/returnTo';
@@ -25,6 +26,7 @@ export default function Profile() {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
+  const check = useNicknameCheck(nickname);
   const scroll = useFormScroll();
 
   const choosePhoto = async () => {
@@ -47,6 +49,7 @@ export default function Profile() {
           nickname,
           realName: realName || undefined,
           bio: bio || undefined,
+          deadlineAlert: signupDraft.deadlineAlert(),
         },
       });
       if (!data) {
@@ -60,7 +63,7 @@ export default function Profile() {
       }
       void queryClient.resetQueries();
       // 누르던 동작이 있으면 그리로, 없으면 동아리 연결(S-05)
-      router.replace((takeReturn() ?? '/signup/club') as '/home');
+      router.replace((takeReturn(null) ?? '/signup/club') as '/home');
     } catch (e) {
       setErrors({ form: messageOf(e) });
     } finally {
@@ -101,8 +104,12 @@ export default function Profile() {
         <Field
           label="닉네임"
           value={nickname}
-          onChangeText={setNickname}
-          error={errors.nickname}
+          onChangeText={(v) => {
+            setNickname(v);
+            setErrors((e) => ({ ...e, nickname: undefined }));
+          }}
+          error={errors.nickname ?? check.error}
+          hint={check.hint}
           placeholder="2~12자"
           maxLength={12}
           autoCapitalize="none"

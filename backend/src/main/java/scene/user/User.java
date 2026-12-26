@@ -131,6 +131,10 @@ public class User {
         return status;
     }
 
+    public Instant getWithdrawalRequestedAt() {
+        return withdrawalRequestedAt;
+    }
+
     public String getNickname() {
         return nickname;
     }

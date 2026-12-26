@@ -2,6 +2,7 @@ package scene.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -38,6 +39,9 @@ class PushSendJobTest {
 
     @Autowired
     NotificationWriter writer;
+
+    @Autowired
+    NotificationChoices choices;
 
     @Autowired
     TestTokens testTokens;
@@ -94,6 +98,58 @@ class PushSendJobTest {
         assertThat(pushStatus()).containsOnly("SKIPPED").hasSize(3);
         assertThat(sender.calls).isEmpty();
         assertThat(count("notifications")).isEqualTo(3);
+    }
+
+    @Test
+    void 환불할_신청_취소는_행사_소식을_꺼도_푸시한다() {
+        Member me = member("ExponentPushToken[me]");
+        choices.choose(me.id(), NotificationCategory.EVENT_NEWS, false);
+        Instant starts = clock.instant().plus(Duration.ofDays(3));
+        long event = jdbc.queryForObject("""
+                INSERT INTO events (created_by_user_id, status, kind, title, starts_at, ends_at, region, place_name, address,
+                                    paid, apply_method, published_at)
+                VALUES (?, 'PUBLISHED', 'BATTLE', '배틀', ?, ?, 'SEOUL', '홀', '서울', true, 'IN_APP', now()) RETURNING id""",
+                Long.class, me.id(), Timestamp.from(starts), Timestamp.from(starts.plus(Duration.ofHours(2))));
+        for (NotificationType type : List.of(NotificationType.EVENT_CANCELED, NotificationType.EVENT_APPLICATION_CANCELED)) {
+            tx.executeWithoutResult(s -> writer.write(List.of(me.id()), type, NotificationTarget.event(event), null, null,
+                    clock.instant()));
+        }
+
+        job.sendOnce();
+
+        assertThat(pushStatus()).containsExactly("SKIPPED", "SENT");
+        assertThat(sender.calls).singleElement().satisfies(call -> assertThat(call).singleElement()
+                .satisfies(m -> assertThat(m.body()).endsWith("유료 신청을 취소했어요 (환불 대상)")));
+    }
+
+    @Test
+    void 끈_종류만_푸시하지_않고_알림함에는_남긴다() {
+        Member me = member("ExponentPushToken[me]");
+        Member other = member("ExponentPushToken[other]");
+        Fixtures f = new Fixtures(jdbc, tx);
+        long club = f.club("크루", me.id());
+        long reservation = f.reservation(club, f.resource(club, "큰방"), me.id(), clock.instant().plus(Duration.ofDays(1)));
+        choices.choose(me.id(), NotificationCategory.RESERVATION, false);
+        // 행사 소식을 끈 것은 예약 알림과 상관없다
+        choices.choose(other.id(), NotificationCategory.EVENT_NEWS, false);
+        tx.executeWithoutResult(s -> writer.write(List.of(me.id(), other.id()), NotificationType.RESERVATION_CONFIRMED,
+                NotificationTarget.reservation(reservation), null, null, clock.instant()));
+        notify(me.id(), club);
+
+        job.sendOnce();
+
+        assertThat(sender.calls).singleElement().satisfies(call -> assertThat(call)
+                .extracting(m -> m.token() + " " + m.body().contains("승인"))
+                .containsExactlyInAnyOrder("ExponentPushToken[other] false", "ExponentPushToken[me] true"));
+        assertThat(count("notifications WHERE user_id = " + me.id())).isEqualTo(2);
+        assertThat(count("notifications WHERE push_status = 'SKIPPED'")).isEqualTo(1);
+
+        // 서버를 앞 버전으로 되돌려 모르는 종류가 남아도 멈추지 않는다
+        jdbc.update("UPDATE notification_choices SET category = 'FROM_NEWER_SERVER' WHERE user_id = ?", me.id());
+        tx.executeWithoutResult(s -> writer.write(List.of(me.id()), NotificationType.RESERVATION_CANCELED,
+                NotificationTarget.reservation(reservation), null, null, clock.instant()));
+        assertThat(job.sendOnce()).isEqualTo(1);
+        assertThat(sender.calls).hasSize(2);
     }
 
     @Test

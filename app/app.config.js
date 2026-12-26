@@ -11,6 +11,9 @@
 //   (조용히 빠지면 정식 앱 Android 푸시만 안 온다)
 // iOS 서명 팀: APPLE_TEAM_ID (prebuild가 ios/를 다시 만들어도 남게)
 //
+// 카카오톡 공유의 네이티브 앱 키: KAKAO_NATIVE_APP_KEY, 없으면 ~/.config/scene/kakao-native-app-key (글자만)
+//   EAS 정식 빌드는 EAS 환경 변수(production) — 없으면 빌드를 멈춘다. 없는 개발 앱은 공유 버튼만 빠진다
+//
 // 공유 링크(link.thescene.co.kr/e · /c)를 앱이 바로 연다: 정식 앱에만 (서버 /.well-known 두 파일과 짝).
 //   개발 앱은 확인할 도메인이 없어 공유 페이지의 '앱에서 열기'(scene-dev://)로 시험한다.
 const fs = require('node:fs');
@@ -28,6 +31,12 @@ const VARIANTS = {
   },
   production: { googleServices: 'google-services.prod.json' },
 };
+
+function kakaoNativeAppKey() {
+  if (process.env.KAKAO_NATIVE_APP_KEY) return process.env.KAKAO_NATIVE_APP_KEY;
+  const file = path.join(os.homedir(), '.config', 'scene', 'kakao-native-app-key');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : undefined;
+}
 
 module.exports = ({ config }) => {
   const variantName = process.env.APP_VARIANT ?? 'development';
@@ -63,6 +72,24 @@ module.exports = ({ config }) => {
   }
   if (process.env.APPLE_TEAM_ID) {
     config = { ...config, ios: { ...config.ios, appleTeamId: process.env.APPLE_TEAM_ID } };
+  }
+  const kakaoKey = kakaoNativeAppKey();
+  if (kakaoKey) {
+    config = {
+      ...config,
+      plugins: [
+        ...config.plugins,
+        './withKakaoMaven.js',
+        [
+          '@react-native-kakao/core',
+          // 카카오톡에서 앱을 여는 길은 쓰지 않는다 (공유 링크는 우리 페이지로 연다)
+          { nativeAppKey: kakaoKey, android: { forwardKakaoLinkIntentFilterToMainActivity: false }, ios: { handleKakaoOpenUrl: false } },
+        ],
+      ],
+      extra: { ...config.extra, kakaoNativeAppKey: kakaoKey },
+    };
+  } else if (variantName === 'production' && process.env.EAS_BUILD_PLATFORM) {
+    throw new Error('정식 빌드에 카카오 네이티브 앱 키가 없습니다: EAS 환경 변수 KAKAO_NATIVE_APP_KEY(production)');
   }
   const file =
     process.env.GOOGLE_SERVICES_JSON ?? path.join(os.homedir(), '.config', 'scene', variant.googleServices);

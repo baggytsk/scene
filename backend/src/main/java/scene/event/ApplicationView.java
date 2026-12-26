@@ -12,13 +12,15 @@ public final class ApplicationView {
     }
 
     /**
-     * 신청 종류.
+     * 신청 종류. 정원 · 남은 자리 · 신청 중 수는 행사를 관리하는 사람에게만 준다. 다른 사람은 찼는지만 안다.
      *
-     * @param remaining    남은 자리 (정원이 없으면 비움)
+     * @param capacity     정원 (행사 관리자에게만. 정원이 없으면 비움)
+     * @param remaining    남은 자리 (행사 관리자에게만. 정원이 없으면 비움)
      * @param appliedCount 신청 중 수 (행사 관리자에게만)
+     * @param full         정원이 찼음
      */
     public record ApplicationTicket(UUID ticketId, String name, int price, @Nullable Integer capacity,
-            @Nullable Integer remaining, @Nullable Integer appliedCount) {
+            @Nullable Integer remaining, @Nullable Integer appliedCount, boolean full) {
     }
 
     /**

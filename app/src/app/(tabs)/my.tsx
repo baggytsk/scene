@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { usePendingCounts } from '../../admin/pendingCounts';
 import { useMe } from '../../auth/session';
 import { signOut } from '../../auth/signOut';
 import { isWeb } from '../../auth/tokens';
@@ -10,29 +11,23 @@ import { useMyClubs } from '../../club/api';
 import { roleOf } from '../../club/members';
 import { useManagedRows } from '../../event/creation';
 import { useHostedEvents, useMyApplications, useScrapped } from '../../event/api';
-import { usePushSetting } from '../../notification/api';
-import { enableOnDevice } from '../../notification/push';
-import { Avatar, Badge, Button, Empty, ErrorText, InfoRow, Loading, MenuCard, Screen, Section, Sheet, SwitchRow, Text, TopBar, afterSheet } from '../../ui/kit';
+import { Avatar, Badge, Button, Empty, InfoRow, Loading, MenuCard, Screen, Section, Sheet, Text, TopBar, afterSheet } from '../../ui/kit';
 import { color, space, type } from '../../ui/tokens';
-import { messageOf } from '../../api/errors';
-
-const STATUS: Record<string, string> = {
-  WITHDRAWAL_PENDING: '탈퇴 대기 중인 계정이에요',
-};
 
 /** S-50 프로필. 행사 검수 · 신고 처리는 서비스 관리자만 */
 export default function My() {
   const me = useMe();
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const pushSetting = usePushSetting();
-  const clubs = useMyClubs(!!me.data).data?.items;
+  const signedIn = me.data?.status === 'ACTIVE';
+  const clubs = useMyClubs(signedIn).data?.items;
   // 직접 표시한 행사는 세지 않는다
-  const applied = useMyApplications('UPCOMING', !!me.data).data?.pages[0]?.items.filter((a) => a.status === 'APPLIED').length;
-  const scrapped = useScrapped(!!me.data).size;
-  const managed = useManagedRows(!!me.data);
-  const activity = useClubActivity(!!me.data).data?.items ?? [];
-  const hosted = useHostedEvents('UPCOMING', !!me.data).data?.items.length;
+  const applied = useMyApplications('UPCOMING', signedIn).data?.pages[0]?.items.filter((a) => a.status === 'APPLIED').length;
+  const scrapped = useScrapped(signedIn).size;
+  const managed = useManagedRows(signedIn);
+  const activity = useClubActivity(signedIn).data?.items ?? [];
+  const waiting = usePendingCounts(signedIn && !!me.data?.serviceAdmin).data;
+  const hosted = useHostedEvents('UPCOMING', signedIn).data?.items.length;
 
   if (me.isPending) {
     return <Loading />;
@@ -48,14 +43,6 @@ export default function My() {
     );
   }
 
-  // 켤 때는 폰 권한부터 받는다 (거절하면 설정으로 안내하고 서버 값은 그대로)
-  const togglePush = async (on: boolean) => {
-    if (on && !(await enableOnDevice())) {
-      return;
-    }
-    pushSetting.mutate(on);
-  };
-
   const active = clubs?.filter((c) => c.status === 'ACTIVE') ?? [];
   const pending = clubs?.filter((c) => c.status === 'PENDING').length ?? 0;
   return (
@@ -69,7 +56,7 @@ export default function My() {
               {me.data.nickname}
             </Text>
             <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={2}>
-              {STATUS[me.data.status] ?? ((active[0] ? `${active[0].name} ${roleOf(active[0])}` : me.data.bio) || '프로필을 채워 보세요')}
+              {(active[0] ? `${active[0].name} ${roleOf(active[0])}` : me.data.bio) || '프로필을 채워 보세요'}
             </Text>
           </View>
           <View>
@@ -100,8 +87,8 @@ export default function My() {
           <View>
             <Section title="서비스 관리" />
             <MenuCard>
-              <InfoRow label="행사 검수" onPress={() => router.push('/admin/reviews')} />
-              <InfoRow label="신고 처리" onPress={() => router.push('/admin/reports')} />
+              <InfoRow label="행사 검수" value={count(waiting?.reviews)} onPress={() => router.push('/admin/reviews')} />
+              <InfoRow label="신고 처리" value={count(waiting?.reports)} onPress={() => router.push('/admin/reports')} />
               <InfoRow label="서비스 공지 쓰기" onPress={() => router.push('/admin/notices/new')} />
               <InfoRow label="동아리 소유자 바꾸기" onPress={() => router.push('/admin/owner-recovery')} />
               <InfoRow label="서비스 관리자" onPress={() => router.push('/admin/admins')} />
@@ -113,8 +100,7 @@ export default function My() {
         <View>
           <Section title="설정" />
           <MenuCard>
-            {isWeb ? null : <SwitchRow label="알림 받기" value={pushSetting.isPending ? pushSetting.variables : me.data.pushEnabled} onChange={togglePush} />}
-            <ErrorText>{pushSetting.isError ? messageOf(pushSetting.error) : undefined}</ErrorText>
+            <InfoRow label="알림 설정" value={isWeb || me.data.pushEnabled ? undefined : '꺼짐'} onPress={() => router.push('/me/notifications')} />
             <InfoRow label="차단 목록" onPress={() => router.push('/me/blocks')} />
             <InfoRow label="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
             <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />

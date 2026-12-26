@@ -40,6 +40,7 @@ import scene.TestcontainersConfiguration;
 import scene.auth.ClientType;
 import scene.auth.SocialLoginService;
 import scene.notification.Fixtures;
+import scene.support.KakaoProofs;
 import scene.support.MutableClock;
 import scene.support.TestClockConfiguration;
 import scene.support.TestTokens;
@@ -200,6 +201,8 @@ class ReportApiTest {
         authed(delete("/clubs/" + publicId("clubs", club) + "/posts/" + publicId("posts", post)), author)
                 .andExpect(status().isNoContent());
 
+        // 같은 대상의 신고는 하나로 센다
+        authed(get("/admin/pending-counts"), admin).andExpect(jsonPath("$.reports").value(1));
         authed(get("/admin/reports?status=PENDING"), admin).andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].count").value(2));
         authed(get("/admin/reports/" + report), admin)
@@ -210,6 +213,7 @@ class ReportApiTest {
         authed(post("/admin/reports/" + report + "/dismiss"), admin).andExpect(status().isNoContent());
 
         authed(get("/admin/reports?status=PENDING"), admin).andExpect(jsonPath("$.items", hasSize(0)));
+        authed(get("/admin/pending-counts"), admin).andExpect(jsonPath("$.reports").value(0));
         authed(get("/admin/reports?status=DONE"), admin).andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].status").value("DISMISSED"))
                 .andExpect(jsonPath("$.items[0].count").value(2));
@@ -386,7 +390,8 @@ class ReportApiTest {
     void 신고가_열린_채_탈퇴해도_사본으로_처리하고_구십일_뒤_사라진다() throws Exception {
         long post = writePost(author, "제목", "나쁜 본문");
         report(reader, "POST", publicId("posts", post), null).andExpect(status().isCreated());
-        authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":true}"), author)
+        authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"deletePosts\":true,\"kakao\":" + KakaoProofs.of(jdbc, author.id(), clock.instant()) + "}"), author)
                 .andExpect(status().isOk());
         clock.advance(DAY.multipliedBy(30));
         completeWithdrawals();
@@ -454,7 +459,8 @@ class ReportApiTest {
     }
 
     private void withdraw(Person p) throws Exception {
-        authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":false}"), p)
+        authed(post("/me/withdrawal").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"deletePosts\":false,\"kakao\":" + KakaoProofs.of(jdbc, p.id(), clock.instant()) + "}"), p)
                 .andExpect(status().isOk());
     }
 
@@ -463,7 +469,7 @@ class ReportApiTest {
     }
 
     private void login(String kakaoUserId) {
-        assertThat(socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.APP))
+        assertThat(socialLogin.login(LoginProvider.KAKAO, kakaoUserId, ClientType.APP, false))
                 .isInstanceOf(SocialLoginService.Outcome.LoggedIn.class);
     }
 

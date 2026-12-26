@@ -29,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
 /** 애플로 나가는 요청 모양 (Sign in with Apple REST API 문서 기준) */
@@ -57,9 +58,14 @@ class RestAppleRevocationTest {
         exchangeGives(MINE);
         server.expect(requestTo(RestAppleRevocation.REVOKE_URL)).andExpect(this::record).andRespond(withSuccess());
 
-        assertThat(apple.revoke("the-code", List.of(MINE))).isTrue();
+        AppleRevocation.Confirmed confirmed = apple.confirm("the-code");
+        assertThat(confirmed.appleUserId()).isEqualTo(MINE);
+        assertThat(confirmed.toString()).doesNotContain("refresh-1");
+        assertThat(apple.disconnect(confirmed)).isTrue();
 
+        // 코드 교환은 한 번뿐이고, 그때 받은 토큰으로 끊는다
         server.verify();
+        assertThat(sent).hasSize(2);
         assertThat(sent.get(0)).containsEntry("grant_type", "authorization_code").containsEntry("code", "the-code")
                 .containsEntry("client_id", APP).doesNotContainKey("redirect_uri");
         assertThat(sent.get(1)).containsEntry("token", "refresh-1").containsEntry("token_type_hint", "refresh_token")
@@ -73,27 +79,30 @@ class RestAppleRevocationTest {
     }
 
     @Test
-    void 다른_애플_계정으로_확인했으면_회수하지_않는다() {
-        exchangeGives("009999.other.0202");
+    void 쓴_코드는_거절이고_우리_키_탓이나_장애는_잠시_뒤로_가른다() {
+        tokenAnswers(withStatus(HttpStatus.BAD_REQUEST).body("{\"error\":\"invalid_grant\"}"), false);
+        tokenAnswers(withStatus(HttpStatus.BAD_REQUEST).body("{\"error\":\"invalid_client\"}"), true);
+        tokenAnswers(withServerError(), true);
+        tokenAnswers(withSuccess("{}", MediaType.APPLICATION_JSON), true);
+    }
 
-        assertThat(apple.revoke("the-code", List.of(MINE))).isFalse();
-        server.verify();
+    private void tokenAnswers(ResponseCreator answer, boolean unavailable) {
+        server.reset();
+        server.expect(requestTo(RestAppleRevocation.TOKEN_URL)).andRespond(answer);
+        assertThatThrownBy(() -> apple.confirm("the-code")).isInstanceOfSatisfying(AppleLoginException.class,
+                e -> assertThat(e.unavailable()).isEqualTo(unavailable)).hasMessageNotContaining("the-code");
     }
 
     @Test
-    void 애플이_거절하거나_장애면_거짓을_돌려준다() {
-        server.expect(requestTo(RestAppleRevocation.TOKEN_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
-        assertThat(apple.revoke("used-code", List.of(MINE))).isFalse();
-
-        server.reset();
-        exchangeGives(MINE);
+    void 연결을_끊지_못하면_거짓을_돌려준다() {
         server.expect(requestTo(RestAppleRevocation.REVOKE_URL)).andRespond(withServerError());
-        assertThat(apple.revoke("the-code", List.of(MINE))).isFalse();
+        assertThat(apple.disconnect(new AppleRevocation.Confirmed(MINE, "refresh-1"))).isFalse();
     }
 
     @Test
     void 키가_없으면_부르지_않고_잘못된_키면_시작할_때_알린다() {
-        assertThat(client(properties(""), RestClient.create()).revoke("code", List.of(MINE))).isFalse();
+        assertThatThrownBy(() -> client(properties(""), RestClient.create()).confirm("code"))
+                .isInstanceOfSatisfying(AppleLoginException.class, e -> assertThat(e.unavailable()).isTrue());
         assertThatThrownBy(() -> client(properties("not-a-key"), RestClient.create()))
                 .isInstanceOf(IllegalStateException.class).hasMessageNotContaining("not-a-key");
     }

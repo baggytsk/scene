@@ -66,7 +66,7 @@ class ClubAccessTest {
     void createClub() {
         ownerId = userId(TestUsers.create(jdbc, tx, UserStatus.ACTIVE));
         club = creation.create(ownerId, new ClubCreationService.NewClub(ClubType.CREW, "크루A", null, Region.SEOUL,
-                java.util.Set.of(), null, false, null, false)).clubId();
+                java.util.Set.of(), null, false, null)).clubId();
     }
 
     @AfterEach

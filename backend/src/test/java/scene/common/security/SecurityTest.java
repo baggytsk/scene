@@ -83,9 +83,9 @@ class SecurityTest {
     }
 
     @Test
-    void 위조_토큰은_401_UNAUTHORIZED() throws Exception {
+    void 위조_토큰은_401_SESSION_ENDED() throws Exception {
         expectProblem(mockMvc.perform(get("/test/public/ok").header(HttpHeaders.AUTHORIZATION, bearer("forged"))),
-                401, "UNAUTHORIZED");
+                401, "SESSION_ENDED");
     }
 
     @Test
@@ -126,16 +126,16 @@ class SecurityTest {
 
         expectProblem(mockMvc.perform(get("/test/active/ok")
                         .header(HttpHeaders.AUTHORIZATION, bearer("forged")).cookie(accessCookie(member))),
-                401, "UNAUTHORIZED");
+                401, "SESSION_ENDED");
     }
 
     @Test
-    void 유효_토큰이어도_탈퇴_완료나_없는_회원이면_401_UNAUTHORIZED() throws Exception {
+    void 유효_토큰이어도_탈퇴_완료나_없는_회원이면_401_SESSION_ENDED() throws Exception {
         expectProblem(mockMvc.perform(get("/test/public/ok")
-                .header(HttpHeaders.AUTHORIZATION, bearerFor(user(UserStatus.WITHDRAWN)))), 401, "UNAUTHORIZED");
+                .header(HttpHeaders.AUTHORIZATION, bearerFor(user(UserStatus.WITHDRAWN)))), 401, "SESSION_ENDED");
         expectProblem(mockMvc.perform(get("/test/public/ok")
                 .header(HttpHeaders.AUTHORIZATION, bearerFor(new TestUsers.TestLogin(UUID.randomUUID(), UUID.randomUUID())))),
-                401, "UNAUTHORIZED");
+                401, "SESSION_ENDED");
     }
 
     @Test

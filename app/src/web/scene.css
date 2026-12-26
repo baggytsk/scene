@@ -37,8 +37,8 @@
 .page { position: absolute; inset: 0; overflow-y: auto; background: var(--bg); display: flex; flex-direction: column; }
 .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .main { flex: 1 0 auto; padding-top: 48px; padding-bottom: 96px; }
-.skip { position: absolute; left: 16px; top: -64px; border: 0; background: var(--ink); color: var(--on-ink); padding: 12px 16px; border-radius: 12px; z-index: 30; }
-.skip:focus { top: 12px; }
+.skip { position: absolute; left: 16px; top: -64px; border: 0; background: var(--ink); color: var(--on-ink); padding: 12px 16px; border-radius: 12px; z-index: 30; opacity: 0; }
+.skip:focus { top: 12px; opacity: 1; }
 .header { position: relative; z-index: 20; flex: 0 0 72px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .header .wrap { height: 72px; display: flex; align-items: center; gap: 24px; }
 .logo { font-size: 22px; font-weight: 700; letter-spacing: .01em; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
@@ -122,6 +122,7 @@ a.list-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .auth { max-width: 480px; margin: 0 auto; }
 .auth .logo-big { font-size: 34px; line-height: 1.6; font-weight: 700; letter-spacing: 0; text-align: center; margin: 8px 0 12px; }
 .auth .lead { text-align: center; color: var(--body); margin: 0 0 32px; font-size: 16px; line-height: 1.6; }
+.auth .primary { width: 100%; justify-content: center; }
 .auth-alt { display: grid; gap: 12px; margin-top: 12px; }
 .auth-alt .textbtn { justify-content: center; }
 .auth .hint, .dialog .hint { text-align: center; color: var(--muted); font-size: 13px; margin-top: 12px; }

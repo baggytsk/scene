@@ -35,7 +35,7 @@ function MemberHome() {
   const upcoming = useMyReservations(signedIn);
   const myClubs = useMyClubs(signedIn);
   const clubs = myClubs.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
-  const applied = useAppliedEvents(true).filter((e) => e.status === 'PUBLISHED');
+  const applied = useAppliedEvents(signedIn).filter((e) => e.status === 'PUBLISHED');
   const invalidateEvents = useInvalidateEvents();
   const [next, ...rest] = upcoming.data?.items ?? [];
   const shortcut = useShortcut(clubs);

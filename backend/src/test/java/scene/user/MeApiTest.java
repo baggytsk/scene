@@ -115,7 +115,7 @@ class MeApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].type").value("TERMS_OF_SERVICE"))
-                .andExpect(jsonPath("$[0].version").value("2026-12-01"))
+                .andExpect(jsonPath("$[0].version").value("2027-01"))
                 .andExpect(jsonPath("$[0].url").value("/terms/service"))
                 .andExpect(jsonPath("$[0].required").value(true));
     }
@@ -255,6 +255,22 @@ class MeApiTest {
 
     private static String bearer(TestTokens.Login login) {
         return "Bearer " + login.accessToken();
+    }
+
+    @Test
+    void 닉네임_미리_보기는_내_것과_빈_것만_쓸_수_있다고_한다() throws Exception {
+        TestTokens.Login me = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+        TestTokens.Login other = testTokens.login(UserStatus.ACTIVE, ClientType.APP);
+        jdbc.update("UPDATE users SET nickname = 'Baggy' WHERE public_id = ?", other.userPublicId());
+        nicknameCheck(me, nickname(me)).andExpect(jsonPath("$.available").value(true));
+        nicknameCheck(me, "새이름").andExpect(jsonPath("$.available").value(true));
+        nicknameCheck(me, "bAGGY").andExpect(jsonPath("$.available").value(false));
+        expectProblem(nicknameCheck(me, "a b"), 400, "VALIDATION_FAILED");
+        mockMvc.perform(get("/me/nickname-check").param("nickname", "새이름")).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions nicknameCheck(TestTokens.Login login, String nickname) throws Exception {
+        return mockMvc.perform(get("/me/nickname-check").param("nickname", nickname).header(HttpHeaders.AUTHORIZATION, bearer(login)));
     }
 
     private ResultActions profile(TestTokens.Login login, String nickname, @Nullable String bio,

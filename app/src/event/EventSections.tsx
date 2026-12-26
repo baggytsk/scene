@@ -7,14 +7,14 @@ import { Icon, Text, notify, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import type { EventDetail } from './api';
 import { isClass, openLink } from './codes';
-import { areaOf, blocksOf, cancelNote, closingOf, contactOf, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from './sections';
+import { areaOf, blocksOf, cancelNote, closingOf, contactOf, feeNote, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from './sections';
 import { detailWhen } from './when';
 
 /** 행사 상세의 본문 (앱). 비어 있는 묶음은 그리지 않는다. 웹은 web/EventSections.tsx */
 export function EventSections({ event: e }: { event: EventDetail }) {
   const prices = pricesOf(e);
   const lineup = lineupOf(e.lineup);
-  const viewing = viewingNote(e);
+  const viewing = [feeNote(e), viewingNote(e)].filter(Boolean).join(' ');
   const contact = contactOf(e);
   // 포스터가 있으면 그 위의 '원본 공지'로 간다
   const origin = e.source?.url && e.posters.length ? undefined : originOf(e);

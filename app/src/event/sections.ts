@@ -105,6 +105,10 @@ export function pricesOf(e: EventDetail): PriceGroup[] {
 /** 관람할 수 없거나 물어봐야 하면 가격 아래에 */
 export const viewingNote = (e: EventDetail) => ({ YES: undefined, NO: '관람은 할 수 없는 행사예요.', ASK: '관람은 주최에 문의해 주세요.' })[e.source?.details?.viewing ?? 'YES'];
 
+/** 가격을 알리지 않는 수업. 줄에 'DM'이라 적힌 것만 (카카오톡 채널로 묻는 곳도 있다) */
+export const feeNote = (e: EventDetail) =>
+  isClass(e.kinds) && e.source?.details?.prices?.some((p) => /DM/i.test(p.amount) && !/\d/.test(p.amount)) ? '수강료와 환불은 DM으로 문의하세요.' : undefined;
+
 /** 쉼표로 나누되 괄호 안과 '1,000'은 그대로 */
 const split = (text: string) => text.split(/,\s+(?![^()]*\))/).map((v) => v.trim()).filter(Boolean);
 
@@ -182,8 +186,31 @@ export function applyLinks(e: EventDetail): { label: string; url: string }[] {
   return e.externalUrl ? [{ label: '신청 페이지', url: e.externalUrl }] : [];
 }
 
+const VIA_DM = 'DM 신청';
+
+/** DM으로 신청을 받는 행사의 받는 계정과 그 프로필 주소. DM으로 받지 않으면 없음 */
+export function dmOf(e: EventDetail): { account?: string; url?: string; /** 다른 신청 방법은 없다 */ only: boolean } | undefined {
+  const via = e.source?.details?.applyVia ?? [];
+  if (e.applyMethod !== 'EXTERNAL' || !via.includes(VIA_DM)) return undefined;
+  const link = [...(e.source?.details?.links?.map((l) => l.url) ?? []), e.externalUrl].find((url) => accountOf(url));
+  const host = hostsOf(e).find((h) => h.account);
+  return { account: accountOf(link) ?? host?.account, url: link ?? host?.url, only: via.every((v) => v === VIA_DM || v === '현장 신청') };
+}
+
+/** 이미 신청한 것을 고치러 갈 곳. 신청 정보는 SCENE에 없어 신청한 곳으로 보낸다 */
+export function whereApplied(e: EventDetail): string | undefined {
+  const dm = dmOf(e);
+  const links = applyLinks(e);
+  return (dm?.only ? dm.url : links.length === 1 ? links[0].url : undefined) ?? originOf(e) ?? e.externalUrl;
+}
+
 /** 신청 버튼 곁 한 줄 */
 export function applyNote(e: EventDetail): string {
+  const dm = dmOf(e);
+  if (dm) {
+    const others = dm.only ? [] : e.source!.details!.applyVia!.filter((v) => v !== VIA_DM && v !== '현장 신청');
+    return `${[...others, 'DM'].join(', ')}으로 신청해요${dm.account ? `\n@${dm.account}` : ''}`;
+  }
   const links = applyLinks(e);
   if (links.every((l) => isInstagram(l.url))) return '신청은 주최 인스타그램에서 진행';
   const form = e.source?.details?.applyVia?.find((v) => v.endsWith('폼'));

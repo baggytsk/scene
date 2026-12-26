@@ -16,6 +16,15 @@ export const APPLE_USER_KEY = 'scene.apple-user';
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+/** 들고 있던 로그인을 서버가 받아 주지 않았다. 회원 정보를 읽기 전이어도 로그인해 있던 사람인 것을 안다 */
+let dropped = false;
+
+/** 한 번만 알려 준다 (늦게 온 요청이 만료 안내를 또 띄우지 않게) */
+export function takeDropped() {
+  const was = dropped;
+  dropped = false;
+  return was;
+}
 
 export function currentAccessToken() {
   return accessToken;
@@ -23,6 +32,7 @@ export function currentAccessToken() {
 
 /** 로그인 · 가입 · refresh 응답을 받으면 */
 export async function saveTokens(tokens: TokenResponse) {
+  dropped = false;
   if (isWeb) {
     return;
   }
@@ -77,6 +87,7 @@ async function refreshNow(): Promise<boolean> {
   }
   if (response.status === 401) {
     await clearTokens();
+    dropped = true;
     return false;
   }
   throw new Error(`refresh ${response.status}`);

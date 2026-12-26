@@ -35,7 +35,13 @@ export const noApply = (e: Pick<EventDetail, 'source'>) => e.source?.details?.ap
 export const canMark = (e: EventDetail) =>
   e.applyMethod === 'EXTERNAL' && Date.parse(e.lastEndsAt) > Date.now() && (e.appliedMark || (e.status === 'PUBLISHED' && !noApply(e)));
 
-export const MARK = { label: '내가 신청했어요', sub: '앱 밖에서 신청했다면 켜 주세요. 나만 볼 수 있어요' } as const;
+export const MARK = {
+  label: '내가 신청했어요',
+  sub: '신청했다면 표시해 주세요. 나만 볼 수 있어요',
+  /** 켠 뒤에 */
+  edit: '신청 정보 고치기',
+  editWhere: '신청한 곳에서',
+} as const;
 
 /** 앱 안 신청을 받지 않는 까닭 */
 export const CLOSED_LABELS = { PREPARING: '신청 준비 중이에요', CLOSED: '신청 마감', FULL: '정원이 모두 찼어요' } as const;

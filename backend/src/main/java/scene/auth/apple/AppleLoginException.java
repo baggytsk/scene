@@ -10,11 +10,11 @@ public class AppleLoginException extends RuntimeException {
         this.unavailable = unavailable;
     }
 
-    static AppleLoginException rejected(String message, Throwable cause) {
+    public static AppleLoginException rejected(String message, Throwable cause) {
         return new AppleLoginException(message, cause, false);
     }
 
-    static AppleLoginException unavailable(String message, Throwable cause) {
+    public static AppleLoginException unavailable(String message, Throwable cause) {
         return new AppleLoginException(message, cause, true);
     }
 

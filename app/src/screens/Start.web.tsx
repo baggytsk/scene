@@ -1,8 +1,8 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { Redirect } from 'expo-router';
+import { useRef } from 'react';
 import { takeReturn } from '../auth/returnTo';
-import { useMe } from '../auth/session';
-import { notifyWithdrawalCanceled } from '../auth/withdrawal';
+import { useMe, useMemberKnown } from '../auth/session';
+import { MemberError } from '../auth/WithdrawalGate';
 
 /**
  * 웹의 첫 주소(/). 로그인하지 않아도 홈으로 간다.
@@ -10,13 +10,8 @@ import { notifyWithdrawalCanceled } from '../auth/withdrawal';
  */
 export default function Start() {
   const me = useMe();
+  const known = useMemberKnown();
   const target = useRef<string | null>(null);
-  const canceled = useLocalSearchParams<{ withdrawalCanceled?: string }>().withdrawalCanceled === '1' && !!me.data;
-  useEffect(() => {
-    if (canceled) {
-      notifyWithdrawalCanceled();
-    }
-  }, [canceled]);
   if (me.isPending) {
     return (
       <div className="sw splash" role="status" aria-label="SCENE을 불러오고 있어요">
@@ -25,6 +20,10 @@ export default function Start() {
       </div>
     );
   }
-  target.current ??= (me.data ? takeReturn() : null) ?? '/home';
+  if (!known && me.isError) {
+    // 누구인지 못 읽었다. 로그인하지 않은 것으로 치지 않고, 돌아갈 곳도 지우지 않고 다시 읽는다
+    return <MemberError me={me} />;
+  }
+  target.current ??= (me.data ? takeReturn(me.data) : null) ?? '/home';
   return <Redirect href={target.current as '/home'} />;
 }

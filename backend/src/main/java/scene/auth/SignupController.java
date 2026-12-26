@@ -19,6 +19,7 @@ import scene.common.error.SceneException;
 import scene.common.moderation.CleanText;
 import scene.common.security.AuthCookies;
 import scene.user.Nickname;
+import scene.user.NicknameChecks;
 import scene.user.ProfileText;
 import scene.user.RealName;
 import scene.user.Terms;
@@ -33,11 +34,13 @@ class SignupController {
 
     private final SignupTokens signupTokens;
     private final SignupService signup;
+    private final NicknameChecks nicknames;
     private final Clock clock;
 
-    SignupController(SignupTokens signupTokens, SignupService signup, Clock clock) {
+    SignupController(SignupTokens signupTokens, SignupService signup, NicknameChecks nicknames, Clock clock) {
         this.signupTokens = signupTokens;
         this.signup = signup;
+        this.nicknames = nicknames;
         this.clock = clock;
     }
 
@@ -45,19 +48,14 @@ class SignupController {
     ResponseEntity<AuthController.TokenResponse> signUp(@Valid @RequestBody SignupRequest body,
             @CookieValue(name = AuthCookies.SIGNUP, required = false) @Nullable String cookie) {
         boolean fromApp = body.signupToken() != null && !body.signupToken().isEmpty();
-        String token = fromApp ? body.signupToken() : cookie;
-        if (token == null || token.isEmpty()) {
-            throw new SceneException(ErrorCode.UNAUTHORIZED);
-        }
-        SignupTokens.SocialAccount account = signupTokens.read(token)
-                .orElseThrow(() -> new SceneException(ErrorCode.UNAUTHORIZED));
+        SignupTokens.SocialAccount account = account(fromApp ? body.signupToken() : cookie);
         ClientType client = fromApp ? ClientType.APP : ClientType.WEB;
 
         List<Terms.Agreed> agreed = body.agreements().stream()
                 .map(a -> new Terms.Agreed(a.type(), a.version()))
                 .toList();
         LoginSessionService.Tokens tokens = signup.signUp(account, client, agreed, body.nickname(), body.realName(),
-                body.bio());
+                body.bio(), Boolean.TRUE.equals(body.deadlineAlert()));
 
         if (client == ClientType.APP) {
             return ResponseEntity.status(HttpStatus.CREATED).body(AuthController.TokenResponse.forApp(tokens));
@@ -70,9 +68,34 @@ class SignupController {
                 .body(AuthController.TokenResponse.forWeb(tokens));
     }
 
+    /** 적는 동안 미리 보기. 가입 중인 사람만 부를 수 있고, 규칙에 안 맞으면 400 */
+    @PostMapping("/auth/signup/nickname-check")
+    NicknameChecks.NicknameCheck checkSignupNickname(@Valid @RequestBody NicknameCheckRequest body,
+            @CookieValue(name = AuthCookies.SIGNUP, required = false) @Nullable String cookie) {
+        boolean fromApp = body.signupToken() != null && !body.signupToken().isEmpty();
+        SignupTokens.SocialAccount account = account(fromApp ? body.signupToken() : cookie);
+        return nicknames.check(account.provider() + ":" + account.providerUserId(), null, body.nickname());
+    }
+
+    private SignupTokens.SocialAccount account(@Nullable String token) {
+        if (token == null || token.isEmpty()) {
+            throw new SceneException(ErrorCode.UNAUTHORIZED);
+        }
+        return signupTokens.read(token).orElseThrow(() -> new SceneException(ErrorCode.UNAUTHORIZED));
+    }
+
+    record NicknameCheckRequest(@Nullable String signupToken, @NotNull @Nickname @CleanText String nickname) {
+
+        NicknameCheckRequest {
+            nickname = ProfileText.clean(nickname);
+        }
+    }
+
+    /** @param deadlineAlert 선택: 스크랩한 행사의 마감 알림을 켠다. 약관이 아니라 알림 설정이라 동의 목록에 섞지 않는다 */
     record SignupRequest(@Nullable String signupToken, @NotNull @Size(max = 10) List<@NotNull Agreement> agreements,
             @NotNull @Nickname @CleanText String nickname, @Nullable @RealName String realName,
-            @Nullable @Size(max = 30) @CleanText String bio) {
+            @Nullable @Size(max = 30) @CleanText String bio,
+            @Nullable Boolean deadlineAlert) {
 
         SignupRequest {
             nickname = ProfileText.clean(nickname);

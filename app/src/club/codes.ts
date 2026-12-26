@@ -45,12 +45,10 @@ export const GENRES: Record<Genre, string> = {
 };
 
 const CLUB_TYPES: Record<ClubType, string> = { CLUB: '동아리', CREW: '크루' };
-/** 화면에서 보이는 구분. 소모임은 서버에 동아리(학교 있음) · 크루로 저장되고 표시가 하나 더 있다 */
-export const clubType = (c: { type: ClubType; smallGroup: boolean }) => (c.smallGroup ? '소모임' : CLUB_TYPES[c.type]);
+export const clubType = (c: { type: ClubType }) => CLUB_TYPES[c.type];
 
-/** 이름 아래 한 줄: 학교가 있으면 학교, 없으면 구분. 소모임은 학교가 있어도 적는다 */
-export const clubPlace = (c: { type: ClubType; smallGroup: boolean; school?: { name: string } }) =>
-  [c.school?.name, c.school && !c.smallGroup ? undefined : clubType(c)].filter(Boolean).join(', ');
+/** 이름 아래 한 줄: 학교가 있으면 학교, 없으면 구분 */
+export const clubPlace = (c: { type: ClubType; school?: { name: string } }) => c.school?.name ?? clubType(c);
 
 export type Day = components['schemas']['PracticeTime']['day'];
 /** 월요일부터 */

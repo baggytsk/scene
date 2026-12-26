@@ -8,7 +8,7 @@ import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapE
 import { isInstagram, kindsLabel, manageStatus } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
 import { CLOSED_LABELS, MARK, applyStep, badgeOf, canMark, cancelQuestion, fieldsOf } from '../event/detail';
-import { applyLinks, applyNote, cancelNote, closingOf, originOf } from '../event/sections';
+import { applyLinks, applyNote, cancelNote, closingOf, dmOf, originOf, whereApplied } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { monthDay } from '../reservation/seoul';
 import { goBackOr } from '../ui/kit';
@@ -244,14 +244,23 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
 function AppliedMark({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
   const mark = useMarkApplied(e.eventId);
   const toggle = () => (loggedIn ? mark.mutate(!e.appliedMark, { onError: (error) => toast(messageOf(error)) }) : loginThenReturn(`/events/${e.eventId}`));
+  const where = e.appliedMark ? whereApplied(e) : undefined;
   return (
-    <button className="switch-row" type="button" role="switch" aria-checked={e.appliedMark} aria-label={MARK.label} aria-describedby="applied-mark" onClick={toggle}>
-      <span>
-        <b>{MARK.label}</b>
-        <small id="applied-mark">{MARK.sub}</small>
-      </span>
-      <i aria-hidden />
-    </button>
+    <>
+      <button className="switch-row" type="button" role="switch" aria-checked={e.appliedMark} aria-label={MARK.label} aria-describedby="applied-mark" onClick={toggle}>
+        <span>
+          <b>{MARK.label}</b>
+          <small id="applied-mark">{MARK.sub}</small>
+        </span>
+        <i aria-hidden />
+      </button>
+      {where ? (
+        <Out className="ev-origin" href={where}>
+          {`${MARK.edit} (${MARK.editWhere})`}
+          <Icon name="next" size={16} />
+        </Out>
+      ) : null}
+    </>
   );
 }
 
@@ -343,6 +352,7 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState<string>();
   const links = applyLinks(e);
+  const dm = dmOf(e);
   if (!links.length) {
     return (
       <Out className="secondary" href={originOf(e) ?? e.externalUrl}>
@@ -393,13 +403,13 @@ function OutsideApply({ event: e }: { event: EventDetail }) {
         </Dialog>
       ) : null}
       {leaving ? (
-        <Dialog title="원본 게시물로 이동할까요?" message="신청은 주최자 인스타그램에서 진행돼요. SCENE에서는 신청이 접수되지 않아요." onClose={() => setLeaving(undefined)}>
+        <Dialog title={dm ? 'DM으로 신청해요' : '원본 게시물로 이동할까요?'} message={dm ? `${dm.account ? `@${dm.account}에` : '주최자에게'} DM을 보내 신청해요. SCENE에서는 신청이 접수되지 않아요. 신청했다면 돌아와서 표시해 주세요.` : '신청은 주최자 인스타그램에서 진행돼요. SCENE에서는 신청이 접수되지 않아요.'} onClose={() => setLeaving(undefined)}>
           <button className="secondary" type="button" onClick={() => setLeaving(undefined)}>
             돌아가기
           </button>
           <Out
             className="primary"
-            href={leaving}
+            href={dm?.url ?? leaving}
             onClick={() => {
               countLinkOpen(e.eventId);
               setLeaving(undefined);

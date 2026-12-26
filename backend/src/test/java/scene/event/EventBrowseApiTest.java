@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,6 +50,12 @@ import scene.user.UserStatus;
 @ExtendWith(MutableClock.Reset.class)
 @TruncateTables
 class EventBrowseApiTest {
+
+    @Autowired
+    EventDeadlineJob deadlines;
+
+    @Autowired
+    MutableClock clock;
 
     static final LocalDate TODAY = SceneTime.date(MutableClock.BASE);
 
@@ -162,6 +169,142 @@ class EventBrowseApiTest {
         authed(get("/me/scraps"), me).andExpect(jsonPath("$.items.length()").value(2));
         authed(delete("/events/" + late + "/scrap"), me).andExpect(status().isNoContent());
         authed(get("/me/scraps"), me).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(early)));
+    }
+
+    @Test
+    void 마감_알림은_켠_사람에게_한_번만_가고_마감이_바뀌면_다시_간다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login on = login();
+        TestTokens.Login off = login();
+        TestTokens.Login applied = login();
+        TestTokens.Login late = login();
+        TestTokens.Login leaving = login();
+        for (TestTokens.Login u : List.of(on, applied, late, leaving)) {
+            deadlineAlert(u);
+        }
+        String soon = publish(admin, external("곧 마감", at(5, 19), at(5, 22)));
+        String unwritten = publish(admin, external("마감 모름", at(1, 1), at(1, 3)));
+        String noted = publish(admin, external("마감이라고 적힘", at(5, 19), at(5, 22)));
+        String canceled = publish(admin, external("취소", at(5, 19), at(5, 22)));
+        Instant closesAt = clock.instant().plus(Duration.ofHours(30));
+        closesAt(closesAt, soon, noted, canceled);
+        jdbc.update("UPDATE events SET external_closes_at = NULL WHERE public_id = ?", UUID.fromString(unwritten));
+        jdbc.update("UPDATE events SET host_name = '주최', source_checked_on = CURRENT_DATE, "
+                + "source_details = '{\"applyVia\": [\"구글폼\"], \"closed\": true}' WHERE public_id = ?", UUID.fromString(noted));
+        for (String e : List.of(soon, unwritten, noted, canceled)) {
+            scrap(e, on);
+        }
+        for (TestTokens.Login u : List.of(off, applied, leaving)) {
+            scrap(soon, u);
+        }
+        authed(put("/events/" + soon + "/applied-mark"), applied).andExpect(status().isNoContent());
+        jdbc.update("UPDATE users SET status = 'WITHDRAWAL_PENDING', withdrawal_requested_at = now() WHERE public_id = ?",
+                leaving.userPublicId());
+        jdbc.update("UPDATE events SET status = 'CANCELED', canceled_at = now() WHERE public_id = ?", UUID.fromString(canceled));
+
+        // 24시간보다 많이 남았다
+        assertThat(deadlines.notifyClosing()).isZero();
+
+        // 24시간 안. 그 뒤에 스크랩한 사람은 이미 마감을 보고 있다
+        clock.advance(Duration.ofHours(7));
+        scrap(soon, late);
+        assertThat(deadlines.notifyClosing()).isEqualTo(1);
+        clock.advance(Duration.ofHours(1));
+        deadlines.notifyClosing();
+        assertThat(deadlineReceivers()).containsExactly(on.userPublicId());
+        authed(get("/me/notifications"), testTokens.again(on, scene.auth.ClientType.APP))
+                .andExpect(jsonPath("$.items[0].body").value("스크랩한 '곧 마감' 신청 마감이 다가왔어요"))
+                .andExpect(jsonPath("$.items[0].target.eventId").value(soon));
+
+        // 마감이 미뤄지면 그 24시간 전에 새로 한 번
+        closesAt(closesAt.plus(Duration.ofDays(2)), soon);
+        assertThat(deadlines.notifyClosing()).isZero();
+        clock.advance(Duration.ofDays(2));
+        deadlines.notifyClosing();
+        assertThat(deadlineReceivers()).containsExactlyInAnyOrder(on.userPublicId(), on.userPublicId(), late.userPublicId());
+
+        // 마감이 지나면 보내지 않는다
+        jdbc.update("DELETE FROM notifications");
+        clock.advance(Duration.ofDays(1));
+        assertThat(deadlines.notifyClosing()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications", Long.class)).isZero();
+    }
+
+    @Test
+    void 앱_신청은_적힌_마감이_있을_때만_마감_알림이_간다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login me = login();
+        deadlineAlert(me);
+        String written = publish(admin, event("PARTY", "마감 적음", at(5, 19), at(5, 22)));
+        String startsSoon = publish(admin, event("PARTY", "안 적음", at(1, 1), at(1, 3)));
+        String startsFirst = publish(admin, event("PARTY", "시작이 마감보다 이름", at(5, 19), at(5, 22)));
+        String started = publish(admin, event("PARTY", "이미 시작함", at(5, 19), at(5, 22)));
+        String full = publish(admin, event("PARTY", "모두 참", at(5, 19), at(5, 22)));
+        String noTicket = publish(admin, event("PARTY", "종류 없음", at(5, 19), at(5, 22)));
+        for (String e : List.of(written, startsSoon, startsFirst, started, full, noTicket)) {
+            jdbc.update("INSERT INTO event_application_forms (event_id, closes_at, collect_contact, collect_affiliation, questions) "
+                    + "SELECT id, ?, false, false, '[]' FROM events WHERE public_id = ?",
+                    e.equals(startsSoon) ? null : java.sql.Timestamp.from(clock.instant().plus(Duration.ofHours(e.equals(startsFirst) ? 40 : 25))),
+                    UUID.fromString(e));
+            if (!e.equals(noTicket)) {
+                jdbc.update("INSERT INTO event_ticket_types (event_id, position, name, price, capacity, applied_count) "
+                        + "SELECT id, 0, '일반', 0, 1, ? FROM events WHERE public_id = ?", e.equals(full) ? 1 : 0, UUID.fromString(e));
+            }
+            scrap(e, me);
+        }
+        startsAt(clock.instant().plus(Duration.ofHours(20)), startsFirst);
+        startsAt(clock.instant().plus(Duration.ofHours(1)), started);
+        clock.advance(Duration.ofHours(2));
+        assertThat(deadlines.notifyClosing()).isEqualTo(1);
+        authed(get("/me/notifications"), testTokens.again(me, scene.auth.ClientType.APP)).andExpect(jsonPath("$.items[*].target.eventId").value(Matchers.contains(written)));
+    }
+
+    @Test
+    void 매주_하는_수업은_마지막_수업이_끝나면_마감_알림이_가지_않는다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login me = login();
+        deadlineAlert(me);
+        String going = publish(admin, external("아직 하는 수업", at(1, 19), at(1, 21)));
+        String over = publish(admin, external("끝난 수업", at(1, 19), at(1, 21)));
+        for (String e : List.of(going, over)) {
+            jdbc.update("UPDATE events SET kind = 'CLASS', kinds = '{CLASS}', weekly_days = '{MONDAY,WEDNESDAY}', weekly_until = "
+                    + "(starts_at AT TIME ZONE 'Asia/Seoul')::date + ? WHERE public_id = ?", e.equals(going) ? 21 : 7, UUID.fromString(e));
+            scrap(e, me);
+        }
+        clock.advance(Duration.ofDays(12));
+        closesAt(clock.instant().plus(Duration.ofHours(20)), going, over);
+        assertThat(deadlines.notifyClosing()).isEqualTo(1);
+        authed(get("/me/notifications"), testTokens.again(me, scene.auth.ClientType.APP)).andExpect(jsonPath("$.items[*].target.eventId").value(Matchers.contains(going)));
+    }
+
+    /** 시작이 앞당겨져 적힌 마감보다 이른 행사 */
+    private void startsAt(Instant startsAt, String eventId) {
+        jdbc.update("UPDATE events SET starts_at = ? WHERE public_id = ?", java.sql.Timestamp.from(startsAt), UUID.fromString(eventId));
+    }
+
+    private void deadlineAlert(TestTokens.Login login) {
+        jdbc.update("INSERT INTO notification_choices (user_id, category, enabled, agreed_at) "
+                + "SELECT id, 'SCRAP_DEADLINE', true, now() FROM users WHERE public_id = ?", login.userPublicId());
+    }
+
+    /** 스크랩 시각은 DB 시계라 시험 시계로 맞춘다 */
+    private void scrap(String eventId, TestTokens.Login login) throws Exception {
+        authed(put("/events/" + eventId + "/scrap"), testTokens.again(login, scene.auth.ClientType.APP)).andExpect(status().isNoContent());
+        jdbc.update("UPDATE event_scraps s SET created_at = ? FROM events e, users u WHERE e.id = s.event_id AND u.id = s.user_id "
+                + "AND e.public_id = ? AND u.public_id = ?", java.sql.Timestamp.from(clock.instant()), UUID.fromString(eventId),
+                login.userPublicId());
+    }
+
+    private void closesAt(Instant when, String... events) {
+        for (String e : events) {
+            jdbc.update("UPDATE events SET external_closes_at = ? WHERE public_id = ?", java.sql.Timestamp.from(when),
+                    UUID.fromString(e));
+        }
+    }
+
+    private List<UUID> deadlineReceivers() {
+        return jdbc.queryForList("SELECT u.public_id FROM notifications n JOIN users u ON u.id = n.user_id "
+                + "WHERE n.type = 'EVENT_DEADLINE'", UUID.class);
     }
 
     @Test

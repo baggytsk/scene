@@ -67,13 +67,15 @@ class AppleLoginController {
             throw new SceneException(ErrorCode.UNAUTHORIZED);
         }
         return AuthController.appResponse(socialLogin.loginOnce(nonce, AppleIdentityTokens.ACCEPTED_FOR,
-                LoginProvider.APPLE, identity.userId()));
+                LoginProvider.APPLE, identity.userId(), Boolean.TRUE.equals(body.choosesWithdrawal())));
     }
 
     /**
      * @param identityToken 애플이 앱에 준 ID 토큰
      * @param nonce 앱이 만든 원래 값 (43~128자). 애플에는 이 값의 SHA-256을 base64url로 넘긴다
+     * @param choosesWithdrawal 탈퇴 취소를 고르는 화면이 있는 앱인가 (빌드 8부터 늘 참)
      */
-    record AppleTokenRequest(@Nullable String identityToken, @Nullable String nonce) {
+    record AppleTokenRequest(@Nullable String identityToken, @Nullable String nonce,
+            @Nullable Boolean choosesWithdrawal) {
     }
 }

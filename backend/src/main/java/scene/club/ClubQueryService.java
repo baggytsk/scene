@@ -46,7 +46,7 @@ public class ClubQueryService {
             """;
 
     private static final String CLUB_COLUMNS = """
-            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at, c.small_group,
+            SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
                    s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
             """ + CLUB_FROM;
 
@@ -117,7 +117,7 @@ public class ClubQueryService {
         List<ClubSummary> items = rows.stream()
                 .map(r -> new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
                         genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
-                        counts.getOrDefault(r.id(), 0), shorten(r.intro()), r.smallGroup()))
+                        counts.getOrDefault(r.id(), 0), shorten(r.intro())))
                 .toList();
         return new ClubSummary.Page(items, next, total);
     }
@@ -142,7 +142,7 @@ public class ClubQueryService {
                 genres(ids).getOrDefault(r.id(), List.of()), r.intro(), r.recruiting(), r.joinPolicy(),
                 cover(r.coverPublicId()), r.createdAt(), memberCounts(ids).getOrDefault(r.id(), 0),
                 userId == null ? null : myMembership(r.id(), userId), shareLinks.club(r.publicId()),
-                r.smallGroup(), practiceTimes(r.id()));
+                practiceTimes(r.id()));
     }
 
     /** 월요일부터, 시작 시각 순 */
@@ -240,11 +240,11 @@ public class ClubQueryService {
                 schoolId == null ? null : new ClubView.SchoolRef(schoolId, rs.getString("school_name")),
                 Region.valueOf(rs.getString("region")), rs.getString("intro"), rs.getBoolean("recruiting"),
                 JoinPolicy.valueOf(rs.getString("join_policy")), rs.getTimestamp("created_at").toInstant(),
-                rs.getObject("cover_public_id", UUID.class), rs.getBoolean("small_group"));
+                rs.getObject("cover_public_id", UUID.class));
     }
 
     private record Row(long id, UUID publicId, ClubType type, String name, ClubView.@Nullable SchoolRef school,
             Region region, @Nullable String intro, boolean recruiting, JoinPolicy joinPolicy, Instant createdAt,
-            @Nullable UUID coverPublicId, boolean smallGroup) {
+            @Nullable UUID coverPublicId) {
     }
 }

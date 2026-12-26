@@ -1,9 +1,6 @@
 package scene.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.endsWith;
-import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -32,6 +29,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 import scene.TestcontainersConfiguration;
@@ -144,18 +142,110 @@ class KakaoLoginApiTest {
     }
 
     @Test
-    void 탈퇴를_신청한_회원이_다시_로그인하면_취소됐다고_알려_준다() throws Exception {
+    void 탈퇴_대기_회원은_웹과_새_앱에서는_대기로_들어오고_옛_앱에서만_바로_취소된다() throws Exception {
         UUID web = member("711", UserStatus.WITHDRAWAL_PENDING);
-        callback(start("web", null), "711")
-                .andExpect(header().string(HttpHeaders.LOCATION, endsWith("/?withdrawalCanceled=1")));
-        callback(start("web", null), "711")
-                .andExpect(header().string(HttpHeaders.LOCATION, not(containsString("?"))));
-        member("712", UserStatus.WITHDRAWAL_PENDING);
+        callback(start("web", null), "711").andExpect(header().string(HttpHeaders.LOCATION, WEB + "/"));
+        assertThat(state(web)).isEqualTo("WITHDRAWAL_PENDING");
+        assertThat(sessions(web, "WEB")).isEqualTo(1);
+
+        UUID app = member("712", UserStatus.WITHDRAWAL_PENDING);
+        mockMvc.perform(post("/auth/app/exchange").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + appCode("712") + "\",\"codeVerifier\":\"" + VERIFIER + "\",\"choosesWithdrawal\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.withdrawalCanceled").doesNotExist());
+        assertThat(state(app)).isEqualTo("WITHDRAWAL_PENDING");
+
         exchange(appCode("712"), VERIFIER).andExpect(status().isOk())
                 .andExpect(jsonPath("$.withdrawalCanceled").value(true));
         exchange(appCode("712"), VERIFIER).andExpect(status().isOk())
                 .andExpect(jsonPath("$.withdrawalCanceled").doesNotExist());
-        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE public_id = ?", String.class, web)).isEqualTo("ACTIVE");
+        assertThat(state(app)).isEqualTo("ACTIVE");
+    }
+
+    // ── 탈퇴 본인 확인 ──
+
+    @Test
+    void 웹의_탈퇴_확인은_세션_없이_5분_쿠키만_주고_그_쿠키로_신청한다() throws Exception {
+        UUID user = member("721", UserStatus.ACTIVE);
+        MvcResult result = callback(startWithdrawal("web"), "721")
+                .andExpect(header().string(HttpHeaders.LOCATION, WEB + "/me/withdraw?confirmed=1")).andReturn();
+        assertThat(kakao.reauthenticated).isTrue();
+        String proof = cookie(setCookies(result), AuthCookies.WITHDRAWAL);
+        assertThat(proof).contains("Path=/me/withdrawal;", "Max-Age=300", "HttpOnly", "Secure", "SameSite=Lax");
+        assertThat(cookie(setCookies(result), AuthCookies.ACCESS, false)).isNull();
+        assertThat(cookie(setCookies(result), AuthCookies.REFRESH, false)).isNull();
+        assertThat(sessions(user, "WEB")).isZero();
+        assertThat(state(user)).isEqualTo("ACTIVE");
+
+        String mine = accessCookie("721");
+        // 우리 웹이 아닌 곳에서 온 요청, 다른 회원, 고친 쿠키는 안 된다
+        withdraw(mine, value(proof), "https://evil.example").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ORIGIN_NOT_ALLOWED"));
+        member("722", UserStatus.ACTIVE);
+        withdraw(accessCookie("722"), value(proof), WEB).andExpect(jsonPath("$.code").value("REAUTH_MISMATCH"));
+        withdraw(mine, value(proof).substring(0, value(proof).length() - 4) + "AAAA", WEB)
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        withdraw(mine, value(proof), WEB).andExpect(status().isOk());
+        assertThat(state(user)).isEqualTo("WITHDRAWAL_PENDING");
+    }
+
+    @Test
+    void 탈퇴_확인_쿠키는_남겨_두어도_5분_뒤에는_통하지_않고_로그아웃하면_지운다() throws Exception {
+        member("723", UserStatus.ACTIVE);
+        String proof = value(cookie(setCookies(callback(startWithdrawal("web"), "723").andReturn()), AuthCookies.WITHDRAWAL));
+        String mine = accessCookie("723");
+        clock.advance(WithdrawalProofs.COOKIE_LIFETIME);
+        withdraw(mine, proof, WEB).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+
+        MvcResult logout = mockMvc.perform(post("/auth/logout").cookie(new Cookie(AuthCookies.REFRESH, "x"))
+                .header(HttpHeaders.ORIGIN, WEB)).andExpect(status().isNoContent()).andReturn();
+        assertThat(cookie(setCookies(logout), AuthCookies.WITHDRAWAL)).contains("Path=/me/withdrawal;", "Max-Age=0");
+    }
+
+    @Test
+    void 앱의_탈퇴_확인은_탈퇴_화면으로_가고_그_코드로는_로그인하지_못한다() throws Exception {
+        UUID user = member("724", UserStatus.ACTIVE);
+        String location = callback(startWithdrawal("app"), "724").andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        assertThat(location).startsWith("scene://me/withdraw?code=");
+        exchange(query(location).get("code"), VERIFIER).andExpect(status().isUnauthorized());
+        assertThat(sessions(user, "APP")).isZero();
+
+        // 처음 온 사람이 확인해도 가입 토큰을 주지 않는다
+        location = callback(startWithdrawal("app"), "9999").andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        exchange(query(location).get("code"), VERIFIER).andExpect(status().isUnauthorized());
+        expectFailed(callback(startWithdrawal("app"), "fail-1"), "scene://me/withdraw?error=LOGIN_FAILED");
+        expectFailed(callback(startWithdrawal("web"), "fail-1"), WEB + "/me/withdraw?error=LOGIN_FAILED");
+    }
+
+    @Test
+    void 용도는_시작할_때_서명한_값만_믿는다() throws Exception {
+        UUID user = member("725", UserStatus.ACTIVE);
+        Started login = start("web", null);
+        mockMvc.perform(get("/auth/kakao/callback").param("code", "725").param("state", login.state())
+                        .param("purpose", "withdrawal").cookie(login.cookie()))
+                .andExpect(header().string(HttpHeaders.LOCATION, WEB + "/"));
+        assertThat(sessions(user, "WEB")).isEqualTo(1);
+        mockMvc.perform(get("/auth/kakao/authorize").param("client", "web").param("purpose", "other"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private Started startWithdrawal(String client) throws Exception {
+        return started(get("/auth/kakao/authorize").param("client", client).param("purpose", "withdrawal")
+                .param("code_challenge", CHALLENGE));
+    }
+
+    private String accessCookie(String kakaoUserId) throws Exception {
+        return value(cookie(setCookies(callback(start("web", null), kakaoUserId).andReturn()), AuthCookies.ACCESS));
+    }
+
+    private ResultActions withdraw(String access, String proof, String origin) throws Exception {
+        return mockMvc.perform(post("/me/withdrawal").header(HttpHeaders.ORIGIN, origin)
+                .cookie(new Cookie(AuthCookies.ACCESS, access), new Cookie(AuthCookies.WITHDRAWAL, proof))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"deletePosts\":false}"));
+    }
+
+    private String state(UUID user) {
+        return jdbc.queryForObject("SELECT status FROM users WHERE public_id = ?", String.class, user);
     }
 
     @Test
@@ -182,7 +272,7 @@ class KakaoLoginApiTest {
 
         mockMvc.perform(get("/actuator/health").header(HttpHeaders.AUTHORIZATION, "Bearer " + signup))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("SESSION_ENDED"));
     }
 
     @Test
@@ -312,6 +402,10 @@ class KakaoLoginApiTest {
         if (redirect != null) {
             request.param("redirect", redirect);
         }
+        return started(request);
+    }
+
+    private Started started(MockHttpServletRequestBuilder request) throws Exception {
         MvcResult result = mockMvc.perform(request).andExpect(status().isFound()).andReturn();
         Map<String, String> query = query(result.getResponse().getHeader(HttpHeaders.LOCATION));
         String cookie = value(cookie(setCookies(result), AuthCookies.OAUTH));
@@ -389,9 +483,11 @@ class KakaoLoginApiTest {
     static class FakeKakao implements KakaoClient {
 
         volatile String lastVerifier;
+        volatile boolean reauthenticated;
 
         @Override
-        public String authorizeUrl(String state, String codeChallenge) {
+        public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {
+            reauthenticated = reauthenticate;
             return "https://kauth.kakao.test/oauth/authorize?state=" + state + "&code_challenge=" + codeChallenge;
         }
 

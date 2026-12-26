@@ -90,7 +90,7 @@ public final class ConstraintErrorCodes {
             "login_sessions_previous_refresh_hash_length_check", "login_sessions_revoke_reason_check",
             "login_sessions_revoked_check", "login_sessions_expiry_check",
             "oauth_exchange_codes_code_hash_length_check", "oauth_exchange_codes_code_challenge_length_check",
-            "oauth_exchange_codes_provider_check",
+            "oauth_exchange_codes_provider_check", "oauth_exchange_codes_purpose_check",
             // 쓴 로그인 nonce: SHA-256만 넣고, 겹치면 ON CONFLICT로 넘어간다
             "used_login_nonces_pkey", "used_login_nonces_nonce_hash_length_check",
             // 사진: 용도 · 공개 여부 · 상태는 서버가 정한다
@@ -200,6 +200,8 @@ public final class ConstraintErrorCodes {
             // 행사 목록 · 좋아요 · 댓글 (V17): 길이는 서비스가 먼저 400, 부모 댓글은 서비스가 먼저 본다
             "events_length_check", "events_time_known_check", "events_collected_check", "events_collected_text_check",
             "event_applied_marks_pkey", "event_applied_marks_event_fkey", "event_applied_marks_user_fkey",
+            // 알림 종류: 값은 enum이고 ON CONFLICT로 쓴다
+            "notification_choices_pkey", "notification_choices_user_fkey",
             "event_scraps_pkey", "event_scraps_event_fkey", "event_scraps_user_fkey",
             "event_likes_pkey", "event_likes_event_fkey", "event_likes_user_fkey",
             "event_comments_public_id_key", "event_comments_public_id_v7_check", "event_comments_event_id_id_key",

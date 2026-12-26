@@ -14,6 +14,7 @@ import org.springframework.http.ResponseCookie;
  *   <li>Refresh는 Path=/auth: refresh와 로그아웃에만 실린다.</li>
  *   <li>OAuth 상태({@code scene_oauth})는 소셜 로그인 콜백에만, 10분. 콜백이 바로 지운다.</li>
  *   <li>가입 토큰({@code scene_signup})은 가입 API(/auth/signup)에만, 10분.</li>
+ *   <li>탈퇴 본인 확인({@code scene_withdrawal})은 탈퇴 신청(/me/withdrawal)에만, 5분.</li>
  * </ul>
  */
 public final class AuthCookies {
@@ -22,10 +23,12 @@ public final class AuthCookies {
     public static final String REFRESH = "scene_refresh";
     public static final String OAUTH = "scene_oauth";
     public static final String SIGNUP = "scene_signup";
+    public static final String WITHDRAWAL = "scene_withdrawal";
 
     private static final String ACCESS_PATH = "/";
     private static final String REFRESH_PATH = "/auth";
     private static final String SIGNUP_PATH = "/auth/signup";
+    private static final String WITHDRAWAL_PATH = "/me/withdrawal";
 
     private AuthCookies() {
     }
@@ -61,6 +64,14 @@ public final class AuthCookies {
 
     public static ResponseCookie clearSignup() {
         return cookie(SIGNUP, "", SIGNUP_PATH, Duration.ZERO);
+    }
+
+    public static ResponseCookie withdrawal(String token, Duration maxAge) {
+        return cookie(WITHDRAWAL, token, WITHDRAWAL_PATH, maxAge);
+    }
+
+    public static ResponseCookie clearWithdrawal() {
+        return cookie(WITHDRAWAL, "", WITHDRAWAL_PATH, Duration.ZERO);
     }
 
     private static ResponseCookie cookie(String name, String value, String path, Duration maxAge) {

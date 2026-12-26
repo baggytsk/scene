@@ -14,10 +14,13 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "이 요청을 할 권한이 없습니다."),
 
-    // 인증 · 접근 (앱은 TOKEN_EXPIRED면 refresh, UNAUTHORIZED면 다시 로그인)
+    // 인증 · 접근 (앱은 TOKEN_EXPIRED면 refresh, SESSION_ENDED면 만료 안내, UNAUTHORIZED는 로그인하지 않음)
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다."),
+    SESSION_ENDED(HttpStatus.UNAUTHORIZED, "로그인이 풀렸습니다. 다시 로그인해 주세요."),
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정입니다."),
     WITHDRAWAL_PENDING(HttpStatus.FORBIDDEN, "탈퇴 신청 중인 계정입니다."),
+    REAUTH_REQUIRED(HttpStatus.FORBIDDEN, "본인 확인이 필요합니다. thescene.co.kr이나 새 버전 앱에서 다시 로그인해 확인해 주세요."),
+    REAUTH_MISMATCH(HttpStatus.FORBIDDEN, "지금 로그인한 계정과 다른 계정입니다. 가입한 계정으로 확인해 주세요."),
     ORIGIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "허용되지 않은 출처의 요청입니다."),
 
     NOT_FOUND(HttpStatus.NOT_FOUND, "찾을 수 없습니다."),

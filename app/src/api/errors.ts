@@ -23,6 +23,9 @@ export class ApiError extends Error {
   }
 }
 
+/** 화면이 글을 그대로 보이는 오류 (서버가 아니라 앱이 정한 말) */
+export class ShownError extends Error {}
+
 export async function readProblem(response: Response): Promise<Problem> {
   try {
     const body = await response.clone().json();
@@ -43,6 +46,9 @@ export function messageOf(error: unknown): string {
   if (error instanceof ApiError) {
     // 칸 옆에 오류를 보이지 않는 화면에서도 까닭을 알 수 있게
     return error.problem.errors?.some((e) => e.reason === BLOCKED_WORD) ? `${BLOCKED_WORD} 고친 뒤 다시 해 주세요.` : error.message;
+  }
+  if (error instanceof ShownError) {
+    return error.message;
   }
   return '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.';
 }

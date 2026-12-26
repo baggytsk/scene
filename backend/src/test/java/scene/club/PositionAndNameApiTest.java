@@ -37,7 +37,7 @@ import scene.support.TruncateTables;
 import scene.user.UserStatus;
 import scene.user.WithdrawalCompleted;
 
-/** 내 포지션 · 기수 · 정기 연습 · 소모임 · 동아리 이름 (FN-2) */
+/** 내 포지션 · 기수 · 정기 연습 · 동아리 이름 (FN-2) */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestTokens.class, TestClockConfiguration.class})
@@ -162,17 +162,16 @@ class PositionAndNameApiTest {
         assertThat(cohortOf(member)).isNull();
     }
 
-    // --- 정기 연습 · 소모임
+    // --- 정기 연습
 
     @Test
     void 정기_연습은_요일_순으로_보이고_빠진_칸은_지금_값이며_예약은_생기지_않는다() throws Exception {
-        profile(",\"smallGroup\":true,\"practiceTimes\":[{\"day\":\"FRIDAY\",\"startsAt\":\"22:00\",\"endsAt\":\"02:00\"},"
+        profile(",\"practiceTimes\":[{\"day\":\"FRIDAY\",\"startsAt\":\"22:00\",\"endsAt\":\"02:00\"},"
                 + "{\"day\":\"MONDAY\",\"startsAt\":\"19:00\",\"endsAt\":\"21:30\"}]").andExpect(status().isOk());
         mockMvc.perform(get("/clubs/" + clubId)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.smallGroup").value(true))
                 .andExpect(jsonPath("$.practiceTimes[0].day").value("MONDAY"))
                 .andExpect(jsonPath("$.practiceTimes[1].endsAt").value("02:00"));
-        profile("").andExpect(status().isOk()).andExpect(jsonPath("$.smallGroup").value(true))
+        profile("").andExpect(status().isOk())
                 .andExpect(jsonPath("$.practiceTimes", hasSize(2)));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations", Long.class)).isZero();
         profile(",\"practiceTimes\":[]").andExpect(status().isOk()).andExpect(jsonPath("$.practiceTimes", hasSize(0)));
@@ -187,21 +186,13 @@ class PositionAndNameApiTest {
         profile(",\"practiceTimes\":[" + same + "," + same + "]").andExpect(status().isBadRequest());
     }
 
-    @Test
-    void 소모임은_학교가_있어도_없어도_만들_수_있다() throws Exception {
-        UUID school = ClubTestSchools.create(jdbc, "T-소모임대");
-        create("CLUB", "락킹 모임", school, true).andExpect(status().isCreated()).andExpect(jsonPath("$.smallGroup").value(true));
-        create("CREW", "동네 모임", null, true).andExpect(status().isCreated()).andExpect(jsonPath("$.smallGroup").value(true));
-        create("CREW", "그냥 크루", null, false).andExpect(status().isCreated()).andExpect(jsonPath("$.smallGroup").value(false));
-    }
-
     // --- 이름
 
     @Test
     void 띄어쓰기와_대소문자만_다른_이름은_같은_학교에서_막고_다른_곳이면_알려만_준다() throws Exception {
         UUID school = ClubTestSchools.create(jdbc, "T-이름대");
-        create("CLUB", "Street Soul", school, false).andExpect(status().isCreated());
-        create("CLUB", "streetsoul", school, false).andExpect(status().isConflict())
+        create("CLUB", "Street Soul", school).andExpect(status().isCreated());
+        create("CLUB", "streetsoul", school).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLUB_NAME_TAKEN"));
         as(member, get("/clubs/name-check").param("name", "STREET  SOUL").param("schoolId", school.toString()))
                 .andExpect(jsonPath("$.taken").value(true)).andExpect(jsonPath("$.similar", hasSize(0)));
@@ -268,9 +259,9 @@ class PositionAndNameApiTest {
                 "{\"region\":\"SEOUL\",\"genres\":[],\"recruiting\":false" + more + "}"));
     }
 
-    private ResultActions create(String type, String name, UUID school, boolean smallGroup) throws Exception {
-        return as(member, json(post("/clubs"), "{\"type\":\"%s\",\"name\":\"%s\",%s\"region\":\"SEOUL\",\"smallGroup\":%s}"
-                .formatted(type, name, school == null ? "" : "\"schoolId\":\"" + school + "\",", smallGroup)));
+    private ResultActions create(String type, String name, UUID school) throws Exception {
+        return as(member, json(post("/clubs"), "{\"type\":\"%s\",\"name\":\"%s\",%s\"region\":\"SEOUL\"}"
+                .formatted(type, name, school == null ? "" : "\"schoolId\":\"" + school + "\",")));
     }
 
     private ResultActions rename(Person who, String name) throws Exception {

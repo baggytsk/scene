@@ -26,7 +26,8 @@ class CleanTextFieldsTest {
 
     /** 사람이 쓰는 글이 아닌 칸 */
     private static final Set<String> NOT_WRITING = Set.of(
-            "SignupRequest.signupToken", "AppleTokenRequest.identityToken", "AppleTokenRequest.nonce",
+            "SignupRequest.signupToken", "NicknameCheckRequest.signupToken",
+            "AppleTokenRequest.identityToken", "AppleTokenRequest.nonce",
             "ExchangeRequest.code", "ExchangeRequest.codeVerifier", "RefreshRequest.refreshToken",
             "PushDeviceRequest.token", "WithdrawalRequest.appleAuthorizationCode",
             "EventBody.externalUrl", "EventBody.instagramUrl", "ImportRowRequest.posterMd5",

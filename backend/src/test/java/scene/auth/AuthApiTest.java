@@ -110,7 +110,7 @@ class AuthApiTest {
 
     @Test
     void 만료가_59초_지난_토큰도_TOKEN_EXPIRED() throws Exception {
-        // 기본 만료 검사(60초 오차)가 다시 끼어들면 여기서 위조(UNAUTHORIZED)로 바뀐다
+        // 기본 만료 검사(60초 오차)가 다시 끼어들면 여기서 위조(SESSION_ENDED)로 바뀐다
         TestTokens.Login login = app();
         clock.advance(Duration.ofMinutes(30).plusSeconds(59));
 
@@ -118,7 +118,7 @@ class AuthApiTest {
     }
 
     @Test
-    void 형식이_다른_토큰은_모두_401_UNAUTHORIZED() throws Exception {
+    void 형식이_다른_토큰은_모두_401_SESSION_ENDED() throws Exception {
         TestTokens.Login login = app();
         JwtClaimsSet claims = claims(login, AccessTokens.ISSUER);
         SecretKey otherKey = new SecretKeySpec(new byte[32], "HmacSHA256");
@@ -133,7 +133,7 @@ class AuthApiTest {
                 unsigned(login),
                 "not-a-jwt");
         for (String token : tokens) {
-            expectProblem(mockMvc.perform(me(token)), 401, "UNAUTHORIZED");
+            expectProblem(mockMvc.perform(me(token)), 401, "SESSION_ENDED");
         }
     }
 
@@ -143,7 +143,7 @@ class AuthApiTest {
         TestTokens.Login other = app();
         String token = accessTokens.issue(mine.userPublicId(), other.sessionPublicId()).token();
 
-        expectProblem(mockMvc.perform(me(token)), 401, "UNAUTHORIZED");
+        expectProblem(mockMvc.perform(me(token)), 401, "SESSION_ENDED");
     }
 
     @Test
@@ -152,7 +152,7 @@ class AuthApiTest {
         clock.advance(LoginSession.SESSION_LIFETIME);
         String fresh = accessTokens.issue(login.userPublicId(), login.sessionPublicId()).token();
 
-        expectProblem(mockMvc.perform(me(fresh)), 401, "UNAUTHORIZED");
+        expectProblem(mockMvc.perform(me(fresh)), 401, "SESSION_ENDED");
     }
 
     // ── 회전 ──
@@ -199,7 +199,7 @@ class AuthApiTest {
 
         // 401은 커밋된 뒤에 나간다 (롤백되면 세션이 살아 있다)
         assertThat(revokeReason(login)).isEqualTo("REUSE_DETECTED");
-        expectProblem(mockMvc.perform(me(login.accessToken())), 401, "UNAUTHORIZED");
+        expectProblem(mockMvc.perform(me(login.accessToken())), 401, "SESSION_ENDED");
     }
 
     @Test
@@ -342,9 +342,9 @@ class AuthApiTest {
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 
         assertThat(revokeReason(login)).isEqualTo("LOGOUT");
-        expectProblem(mockMvc.perform(me(login.accessToken())), 401, "UNAUTHORIZED");
+        expectProblem(mockMvc.perform(me(login.accessToken())), 401, "SESSION_ENDED");
         expectProblem(mockMvc.perform(get("/actuator/health")
-                .header(HttpHeaders.AUTHORIZATION, bearer(login.accessToken()))), 401, "UNAUTHORIZED");
+                .header(HttpHeaders.AUTHORIZATION, bearer(login.accessToken()))), 401, "SESSION_ENDED");
         expectProblem(refreshApp(login.refreshToken()), 401, "UNAUTHORIZED");
     }
 
