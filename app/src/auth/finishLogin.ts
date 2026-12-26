@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import type { components } from '../api/schema';
-import { queryClient } from '../queryClient';
-import { takeReturn } from './returnTo';
+import { exceptMe, queryClient } from '../queryClient';
+import { closeStacked, takeReturn } from './returnTo';
+import { memberUnknown, readMe } from './session';
 import { signupDraft } from './signupDraft';
 import { APPLE_USER_KEY, saveTokens } from './tokens';
 import { notifyWithdrawalCanceled } from './withdrawal';
@@ -27,8 +28,26 @@ export async function finishLogin(data: LoginResponse, appleUser?: string): Prom
   await saveTokens(data as Parameters<typeof saveTokens>[0]);
   // 앞 사람의 동아리 · 권한 캐시가 남지 않게 (질의 키에 회원 구분이 없다).
   // clear()는 아래에 깔린 화면의 질의를 끊어 놓아 다시 읽지 않으므로, 비우고 다시 읽는 reset
-  void queryClient.resetQueries();
-  router.replace((takeReturn() ?? '/home') as '/home');
+  // 누구인지 먼저 읽는다: 활동 회원일 때만 다시 읽고, 대기 · 정지 회원이면 비우기만 한다 (막힌 조회가 나가지 않게)
+  const me = await readMe().catch(() => undefined);
+  if (me === undefined) {
+    // 읽지 못했으면 돌아갈 곳을 지우지 않고 시작 화면에서 다시 읽는다
+    memberUnknown();
+    router.replace('/');
+    return;
+  }
+  if (me === null) {
+    // 그 사이 서버가 끊었다. 만료 안내(sessionEnded)가 이미 떴다
+    return;
+  }
+  if (me.status === 'ACTIVE') {
+    void queryClient.resetQueries(exceptMe);
+  } else {
+    queryClient.removeQueries(exceptMe);
+    closeStacked();
+  }
+  router.replace((takeReturn(me) ?? '/home') as '/home');
+  // 앞 버전 서버는 로그인하면 탈퇴를 바로 취소한다
   if ('withdrawalCanceled' in data && data.withdrawalCanceled) {
     notifyWithdrawalCanceled();
   }

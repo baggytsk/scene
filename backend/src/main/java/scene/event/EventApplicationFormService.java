@@ -158,7 +158,7 @@ public class EventApplicationFormService {
         if (!open && !manager && !user.serviceAdmin()) {
             throw new SceneException(ErrorCode.EVENT_NOT_FOUND);
         }
-        // 서비스 관리자는 검수 때 계좌를 함께 본다
+        // 서비스 관리자는 검수 때 계좌와 정원을 함께 본다
         return view(row.id(), manager, manager || user.serviceAdmin());
     }
 
@@ -173,13 +173,13 @@ public class EventApplicationFormService {
             manage = new ApplicationView.ApplicationFormManage(row.version(), store.hasApplicants(eventId));
         }
         return new ApplicationView.ApplicationFormView(form.closesAt(), form.collectContact(), form.collectAffiliation(),
-                tickets.stream().map(t -> ticket(t, manager)).toList(), form.questions(),
+                tickets.stream().map(t -> ticket(t, manager || showAccount)).toList(), form.questions(),
                 paid || showAccount ? form.account() : null, EventApplicationStore.CONSENT_VERSION, manage);
     }
 
     static ApplicationView.ApplicationTicket ticket(ApplicationForm.Ticket t, boolean manager) {
-        return new ApplicationView.ApplicationTicket(t.publicId(), t.name(), t.price(), t.capacity(), t.remaining(),
-                manager ? t.appliedCount() : null);
+        return new ApplicationView.ApplicationTicket(t.publicId(), t.name(), t.price(),
+                manager ? t.capacity() : null, manager ? t.remaining() : null, manager ? t.appliedCount() : null, t.full());
     }
 
     /** 요청 모양 검사로 못 보는 것: 마감 · 유료 조건 · 개수 · 객관식 보기 */

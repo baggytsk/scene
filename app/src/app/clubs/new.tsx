@@ -16,7 +16,6 @@ import { space } from '../../ui/tokens';
 const TYPES = [
   { value: 'CLUB', label: '동아리' },
   { value: 'CREW', label: '크루' },
-  { value: 'SMALL', label: '소모임' },
 ] as const;
 
 type Errors = Partial<Record<'name' | 'schoolId' | 'intro' | 'form', string>>;
@@ -37,10 +36,10 @@ export default function NewClub() {
   const [busy, setBusy] = useState(false);
   const scroll = useFormScroll();
 
-  // 크루는 학교가 없고, 소모임은 있어도 없어도 된다
+  // 크루는 학교가 없다
   const schoolId = type === 'CREW' ? undefined : school?.schoolId;
   const { taken, notice } = useNameNotice(name, schoolId);
-  const ready = name.trim().length >= 2 && !taken && !!region && (type !== 'CLUB' || !!schoolId);
+  const ready = name.trim().length >= 2 && !taken && !!region && (type === 'CREW' || !!schoolId);
 
   const choosePhoto = async () => {
     try {
@@ -57,8 +56,7 @@ export default function NewClub() {
     try {
       const coverPhotoId = photo ? await uploadPhoto(photo, 'CLUB_COVER') : undefined;
       const club = await create.mutateAsync({
-        type: schoolId ? 'CLUB' : 'CREW',
-        smallGroup: type === 'SMALL',
+        type,
         name,
         schoolId,
         region: region!,
@@ -94,8 +92,7 @@ export default function NewClub() {
           <PickRow label="구분" options={TYPES} selected={[type]} onPick={setType} />
           {type === 'CREW' ? null : (
             <>
-              <InfoRow label={type === 'SMALL' ? '학교 (선택)' : '학교'} value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
-              {type === 'SMALL' && school ? <Button variant="plain" label="학교 빼기" onPress={() => setSchool(undefined)} /> : null}
+              <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
               <Note>학교는 나중에 바꿀 수 없어요.</Note>
             </>
           )}

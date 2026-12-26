@@ -387,9 +387,9 @@ export function MenuCard({ children }: { children: ReactNode }) {
 }
 
 /** 켜고 끄는 한 줄 */
-export function SwitchRow({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (on: boolean) => void }) {
+export function SwitchRow({ label, sub, value, faint, onChange }: { label: string; sub?: string; value: boolean; /** 지금은 소용없는 설정 (바꿀 수는 있다) */ faint?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={styles.switchRow}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={[styles.switchRow, faint && styles.off]}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={type.menu}>{label}</Text>
         {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}

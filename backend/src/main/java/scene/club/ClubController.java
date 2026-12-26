@@ -53,8 +53,7 @@ class ClubController {
     ResponseEntity<ClubView> create(SceneAuthentication user, @Valid @RequestBody CreateClubRequest body) {
         ClubView club = creation.create(user.userId(), new ClubCreationService.NewClub(body.type(), body.name(),
                 body.schoolId(), body.region(), clubGenres(body.genres()),
-                body.intro(), Boolean.TRUE.equals(body.recruiting()), body.coverPhotoId(),
-                Boolean.TRUE.equals(body.smallGroup())));
+                body.intro(), Boolean.TRUE.equals(body.recruiting()), body.coverPhotoId()));
         return ResponseEntity.created(URI.create("/clubs/" + club.clubId())).body(club);
     }
 
@@ -116,7 +115,7 @@ class ClubController {
             @Valid @RequestBody UpdateProfileRequest body) {
         return profile.update(clubId, user.userId(), new ClubProfileService.Profile(body.region(),
                 clubGenres(body.genres()),
-                body.intro(), body.recruiting(), body.coverPhotoId(), body.smallGroup(), body.practiceTimes()));
+                body.intro(), body.recruiting(), body.coverPhotoId(), body.practiceTimes()));
     }
 
     /**
@@ -127,7 +126,6 @@ class ClubController {
             @Nullable @Size(max = 500) @CleanText String intro,
             @NotNull Boolean recruiting,
             @Nullable UUID coverPhotoId,
-            @Nullable Boolean smallGroup,
             @Nullable @Size(max = 14) List<@NotNull @Valid PracticeTime> practiceTimes) {
 
         UpdateProfileRequest {
@@ -147,8 +145,7 @@ class ClubController {
             @Nullable Set<Genre> genres,
             @Nullable @Size(max = 500) @CleanText String intro,
             @Nullable Boolean recruiting,
-            @Nullable UUID coverPhotoId,
-            @Nullable Boolean smallGroup) {
+            @Nullable UUID coverPhotoId) {
 
         CreateClubRequest {
             name = ProfileText.clean(name);

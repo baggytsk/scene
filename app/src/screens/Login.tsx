@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppleButton, startAppleLogin } from '../auth/AppleLogin';
 import { startKakaoLogin } from '../auth/kakao';
 import { loginError } from '../auth/loginError';
-import { forgetReturn } from '../auth/returnTo';
+import { forgetReturn, hasReturn, touchReturn } from '../auth/returnTo';
 import { IconCircle } from '../ui/blocks';
-import { Button, ErrorText, Screen, Text } from '../ui/kit';
+import { Button, ErrorText, Screen, Sub, Text, Title } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 const FEATURES = [
@@ -17,7 +17,12 @@ const FEATURES = [
 
 /** S-02 로그인 · 회원가입. 카카오 + iOS 앱은 애플 (네이버 · 구글은 그 기능 때 버튼을 보인다) */
 export default function Login() {
-  const { error } = useLocalSearchParams<{ error?: string }>();
+  const { error, expired } = useLocalSearchParams<{ error?: string; expired?: string }>();
+  const [ended, setEnded] = useState(expired === '1');
+  // 이미 로그인 화면에 있을 때 끊긴 것도 알린다
+  useEffect(() => {
+    if (expired === '1') setEnded(true);
+  }, [expired]);
   const [busy, setBusy] = useState<'kakao' | 'apple' | undefined>();
   const [failed, setFailed] = useState<string | undefined>();
   const message = failed ?? loginError(error);
@@ -41,6 +46,33 @@ export default function Login() {
     setBusy(undefined);
   };
 
+  const look = () => {
+    forgetReturn();
+    router.replace('/home');
+  };
+
+  if (ended) {
+    const again = () => {
+      touchReturn();
+      setEnded(false);
+    };
+    return (
+      <Screen
+        footer={
+          <>
+            <Button label="로그인하기" onPress={again} />
+            <Button variant="plain" label="로그인 없이 둘러보기" onPress={look} />
+          </>
+        }
+      >
+        <View style={{ flex: 1, justifyContent: 'center', gap: space.sm }}>
+          <Title>다시 로그인해 주세요</Title>
+          <Sub>{hasReturn() ? '로그인이 풀렸어요. 로그인하면 보던 화면으로 돌아가요.' : '로그인이 풀렸어요.'}</Sub>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       footer={
@@ -51,10 +83,7 @@ export default function Login() {
           <Button
             variant="plain"
             label="로그인 없이 둘러보기"
-            onPress={() => {
-              forgetReturn();
-              router.replace('/home');
-            }}
+            onPress={look}
           />
         </>
       }

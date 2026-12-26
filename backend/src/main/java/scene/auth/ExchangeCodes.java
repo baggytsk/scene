@@ -30,33 +30,35 @@ class ExchangeCodes {
 
     /** 새 코드를 만들어 돌려준다. 만료된 행도 이때 지운다 */
     @Transactional
-    String create(String codeChallenge, LoginProvider provider, String providerUserId) {
+    String create(Purpose purpose, String codeChallenge, LoginProvider provider, String providerUserId) {
         Instant now = clock.instant();
         jdbc.sql("DELETE FROM oauth_exchange_codes WHERE expires_at <= ?").param(Timestamp.from(now)).update();
         String code = Pkce.randomValue();
         jdbc.sql("""
-                        INSERT INTO oauth_exchange_codes (code_hash, code_challenge, provider, provider_user_id, expires_at)
-                        VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO oauth_exchange_codes (code_hash, purpose, code_challenge, provider, provider_user_id, expires_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
                         """)
-                .params(hash(code), codeChallenge, provider.name(), providerUserId, Timestamp.from(now.plus(LIFETIME)))
+                .params(hash(code), purpose.name(), codeChallenge, provider.name(), providerUserId,
+                        Timestamp.from(now.plus(LIFETIME)))
                 .update();
         return code;
     }
 
-    /** 코드를 지우면서 꺼낸다. 없거나 만료면 빈 값 (verifier가 틀려도 코드는 이미 지워졌다) */
+    /** 코드를 지우면서 꺼낸다. 없거나 만료면 빈 값 (verifier나 용도가 틀려도 코드는 이미 지워졌다) */
     @Transactional
-    Optional<Entry> take(String code) {
+    Optional<Entry> take(Purpose purpose, String code) {
         if (code == null || code.length() > 64) {
             return Optional.empty();
         }
         return jdbc.sql("""
                         DELETE FROM oauth_exchange_codes WHERE code_hash = ?
-                        RETURNING code_challenge, provider, provider_user_id, expires_at
+                        RETURNING purpose, code_challenge, provider, provider_user_id, expires_at
                         """)
                 .param(hash(code))
-                .query((rs, row) -> new Entry(rs.getString(1), LoginProvider.valueOf(rs.getString(2)), rs.getString(3),
-                        rs.getTimestamp(4).toInstant()))
+                .query((rs, row) -> new Entry(Purpose.valueOf(rs.getString(1)), rs.getString(2),
+                        LoginProvider.valueOf(rs.getString(3)), rs.getString(4), rs.getTimestamp(5).toInstant()))
                 .optional()
+                .filter(entry -> entry.purpose() == purpose)
                 .filter(entry -> clock.instant().isBefore(entry.expiresAt()));
     }
 
@@ -64,6 +66,9 @@ class ExchangeCodes {
         return Pkce.sha256(code.getBytes(StandardCharsets.US_ASCII));
     }
 
-    record Entry(String codeChallenge, LoginProvider provider, String providerUserId, Instant expiresAt) {
+    /** 로그인 코드로 탈퇴하거나 탈퇴 코드로 로그인하지 못하게 */
+    enum Purpose { LOGIN, WITHDRAWAL }
+
+    record Entry(Purpose purpose, String codeChallenge, LoginProvider provider, String providerUserId, Instant expiresAt) {
     }
 }

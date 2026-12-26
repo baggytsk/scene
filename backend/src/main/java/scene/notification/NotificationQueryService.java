@@ -16,8 +16,8 @@ import scene.common.error.SceneException;
 import scene.common.web.IdCursor;
 
 /**
- * 내 알림함 (FN-6). 최근 90일, 내부 번호 내림차순. 알림함을 열면 맨 위 알림까지 읽음으로 한다
- * (열어 둔 사이 새로 온 알림은 그대로).
+ * 내 알림함 (FN-6). 최근 90일, 내부 번호 내림차순. 누른 알림 하나만 읽음으로 하거나, 모두 읽음을
+ * 누르면 그때 맨 위 알림까지 읽음으로 한다 (열어 둔 사이 새로 온 알림은 그대로).
  */
 @Service
 public class NotificationQueryService {
@@ -101,6 +101,22 @@ public class NotificationQueryService {
                 .param("user", userId)
                 .param("upTo", upTo)
                 .update();
+    }
+
+    /** 그 알림 하나만 읽음으로. 이미 읽었으면 그대로, 내 알림이 아니면 404 */
+    @Transactional
+    public void readOne(long userId, UUID notificationId) {
+        int found = jdbc.sql("""
+                        UPDATE notifications SET read_at = COALESCE(read_at, :now)
+                        WHERE public_id = :id AND user_id = :user
+                        """)
+                .param("now", Timestamp.from(clock.instant()))
+                .param("id", notificationId)
+                .param("user", userId)
+                .update();
+        if (found == 0) {
+            throw new SceneException(ErrorCode.NOTIFICATION_NOT_FOUND);
+        }
     }
 
     private record Row(NotificationContents.Source source, UUID publicId, boolean read, Instant createdAt) {

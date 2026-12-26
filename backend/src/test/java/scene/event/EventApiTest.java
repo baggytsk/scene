@@ -93,6 +93,9 @@ class EventApiTest {
         expectProblem(edit(other, eventId, 1, event()), 403, "FORBIDDEN");
         expectProblem(edit(admin, eventId, 1, event()), 403, "FORBIDDEN");
         expectProblem(authed(get("/admin/reviews?status=PENDING"), author), 403, "FORBIDDEN");
+        expectProblem(authed(get("/admin/pending-counts"), author), 403, "FORBIDDEN");
+        authed(get("/admin/pending-counts"), admin).andExpect(jsonPath("$.reviews").value(1))
+                .andExpect(jsonPath("$.reports").value(0));
         mockMvc.perform(get("/admin/reviews?status=PENDING")).andExpect(status().isUnauthorized());
         expectProblem(authed(get("/events/" + UUID.randomUUID()), author), 404, "EVENT_NOT_FOUND");
 

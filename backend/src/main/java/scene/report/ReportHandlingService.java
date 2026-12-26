@@ -119,6 +119,15 @@ public class ReportHandlingService {
             @Nullable Handling handling) {
     }
 
+    /** 처리를 기다리는 건수. 목록처럼 같은 대상의 신고는 하나로 센다 */
+    @RequiresServiceAdmin
+    @Transactional(readOnly = true)
+    public int pendingCount() {
+        return jdbc.sql("SELECT count(DISTINCT (target_type, target_id)) FROM reports WHERE status = 'OPEN'")
+                .query(Integer.class)
+                .single();
+    }
+
     @RequiresServiceAdmin
     @Transactional(readOnly = true)
     public ReportPage list(ReportFilter filter, @Nullable String cursor) {

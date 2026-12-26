@@ -144,7 +144,30 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
        ON CONFLICT DO NOTHING;
    COMMIT;
    ```
+   알림 종류 고르기가 든 서버(DB V41)를 올린 적이 있으면 이어서 이것도 붙여 넣는다
+   ```sql
+   -- 되돌린 동안 탈퇴가 끝난 회원이 고른 알림 종류
+   DELETE FROM notification_choices c USING users u WHERE u.id = c.user_id AND u.status = 'WITHDRAWN';
+   ```
 3. `deploy/deploy.sh`. 전에 올린 이미지를 그대로 다시 쓰면 `--tag <태그>`가 빨라 멈춘 시간이 짧다. 이때도 겹치는 동아리 이름을 먼저 센다
+
+**알림 종류 고르기와 탈퇴 본인 확인이 없는 서버(DB V40까지, `51cb100` 포함)로 되돌릴 때**: 반드시 이 순서로 하고, 앞 서버는 SQL이 끝난 뒤에 띄운다. 먼저 뜨면 그 사이 끈 알림이 나가고 탈퇴용 코드로 로그인될 수 있다. 권한이 일곱 개뿐인 서버까지 가면 서버를 한 번 멈춘 동안 아래 SQL과 다음 절의 SQL을 이어서 돌린다.
+
+1. 서버를 멈춘다(DB는 켜 둠): `sudo docker compose -f /opt/scene/compose.yaml stop app`
+2. DB 창에 붙여 넣고 마지막 줄이 `COMMIT`인지 본다. `ROLLBACK`이면 다음으로 가지 않는다
+   ```sql
+   BEGIN;
+   -- 앞 서버는 종류를 몰라 끈 알림까지 보낸다. 종류를 끈 회원은 푸시를 모두 끈다
+   UPDATE users SET push_enabled = false, updated_at = now()
+       WHERE push_enabled AND id IN (SELECT user_id FROM notification_choices
+                                     WHERE NOT enabled AND category <> 'SCRAP_DEADLINE');
+   -- 로그인하던 사람은 다시 누르면 된다
+   DELETE FROM oauth_exchange_codes;
+   COMMIT;
+   ```
+3. `deploy/deploy.sh --tag <태그>`
+
+끈 푸시는 다시 올려도 저절로 켜지지 않는다(그 사이 직접 끈 사람과 가릴 수 없다). 마감 알림은 지우지 않아도 된다. 앞 서버에서는 탈퇴를 기다리는 회원이 로그인하면 바로 취소되고 탈퇴할 때 본인 확인도 없으므로, 길어지면 공지로 알린다.
 
 **권한이 일곱 개뿐인 서버(`5121124`까지)로 되돌릴 때**는 새 권한 두 가지(물품 관리 · 게시글 관리)를 옮겨 두고 지운다. 옛 서버가 모르는 권한을 읽으면 그 역할 부원의 동아리 화면이 열리지 않는다. 이 순서를 담은 서버부터는 모르는 권한을 건너뛰므로 다음에 권한이 늘어도 필요 없다.
 
@@ -298,7 +321,7 @@ docker compose -f /opt/scene/compose.yaml start app
 - **복원하면 지운 개인 정보가 되살아난다.** 앱을 켜기 전에(위의 마지막 줄 전에) DB에서 두 가지를 한다. 이미 끝난 탈퇴 · 30일 파기는 다음 새벽 작업(04:40~05:10)이 다시 지운다.
   1. 모든 세션을 끊는다 (백업 뒤 로그아웃 · 탈퇴한 기기가 되살아나지 않게):
      `UPDATE login_sessions SET revoked_at = now(), revoke_reason = 'KEY_ROTATED' WHERE revoked_at IS NULL;`
-  2. 백업 뒤에 들어온 탈퇴 신청을 로그에서 찾아(`journalctl CONTAINER_TAG=scene-app | grep '탈퇴 신청'`) 회원 번호 · 시각 · 글도 지움을 다시 넣는다. 그 뒤에 취소했던 사람은 다시 로그인하면 취소된다:
+  2. 백업 뒤에 들어온 탈퇴 신청을 로그에서 찾아(`journalctl CONTAINER_TAG=scene-app | grep '탈퇴 신청'`) 회원 번호 · 시각 · 글도 지움을 다시 넣는다. 그 뒤에 취소한 사람(`grep '탈퇴 취소'`)은 뺀다:
      `UPDATE users SET status = 'WITHDRAWAL_PENDING', withdrawal_requested_at = '<로그 시각>', delete_posts_on_withdrawal = <true|false> WHERE public_id = '<회원>' AND status = 'ACTIVE';`
 
 ## 로그 · 서버 접속

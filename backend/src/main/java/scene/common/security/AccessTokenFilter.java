@@ -18,7 +18,7 @@ import scene.common.error.ProblemWriter;
  *
  * <ul>
  *   <li>토큰이 없으면 아무것도 안 한다 (익명).</li>
- *   <li>토큰을 보냈는데 만료면 공개 경로에서도 401 TOKEN_EXPIRED, 위조 · 형식 오류면 401 UNAUTHORIZED.
+ *   <li>토큰을 보냈는데 만료면 공개 경로에서도 401 TOKEN_EXPIRED, 위조 · 형식 오류면 401 SESSION_ENDED.
  *       익명으로 넘기면 공개 화면이 조용히 비로그인으로 보여 앱이 refresh할 때를 모른다.</li>
  *   <li>거부는 예외를 던지지 않고 바로 쓴다. 이 필터 앞에서 던진 예외는 ExceptionTranslationFilter가 못 잡는다.</li>
  *   <li>Authorization 헤더가 있으면 그것만 보고 쿠키는 무시한다.</li>
@@ -71,7 +71,7 @@ final class AccessTokenFilter extends OncePerRequestFilter {
                 chain.doFilter(request, response);
             }
             case AccessTokenVerifier.Expired expired -> problemWriter.write(request, response, ErrorCode.TOKEN_EXPIRED);
-            case AccessTokenVerifier.Invalid invalid -> problemWriter.write(request, response, ErrorCode.UNAUTHORIZED);
+            case AccessTokenVerifier.Invalid invalid -> problemWriter.write(request, response, ErrorCode.SESSION_ENDED);
         }
     }
 

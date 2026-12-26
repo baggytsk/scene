@@ -14,7 +14,7 @@ import scene.common.code.Region;
 public record ClubPreview(UUID clubId, ClubType type, String name, ClubView.@Nullable SchoolRef school,
         Region region, List<Genre> genres, @Nullable String intro, boolean recruiting, JoinPolicy joinPolicy,
         ClubView.@Nullable Cover coverPhoto, Instant createdAt, int memberCount,
-        @Nullable MyMembership myMembership, @Nullable String shareUrl, boolean smallGroup,
+        @Nullable MyMembership myMembership, @Nullable String shareUrl,
         List<PracticeTime> practiceTimes) {
 
     /**

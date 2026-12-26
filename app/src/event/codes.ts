@@ -61,23 +61,10 @@ export const priceNoteLabel = (note: string) => note.replace(/(\d+(?:\.\d+)?)\s*
 
 const won = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
-/** '28 / 32명 신청 중' · '정원 제한 없음'. 서버는 없는 정원을 null로 준다. 남은 자리는 누구에게나 오고 신청 수는 관리자에게만 온다 */
-export function seatLabel(t: { capacity?: number; remaining?: number }): string {
-  if (t.capacity == null) return '정원 제한 없음';
-  const left = t.remaining ?? t.capacity;
-  return left === 0 ? '정원 마감' : `${t.capacity - left} / ${t.capacity}명 신청 중`;
-}
-
 /** 모든 종류에 정원이 있을 때만 '24 / 30명' (하나라도 없으면 합계 정원은 뜻이 없다) */
 export function seatsLabel(tickets: { capacity?: number; remaining?: number }[]): string | undefined {
   const s = seatsOf(tickets);
   return s && `${s.taken} / ${s.all}명`;
-}
-
-/** 상세 제목 아래 '28명 신청했어요, 정원 32명' */
-export function peopleLabel(tickets: { capacity?: number; remaining?: number }[]): string | undefined {
-  const s = seatsOf(tickets);
-  return s && `${s.taken ? `${s.taken}명 신청했어요, ` : ''}정원 ${s.all}명`;
 }
 
 function seatsOf(tickets: { capacity?: number; remaining?: number }[]) {
@@ -96,4 +83,5 @@ export function openLink(url: string | undefined) {
   }
 }
 
-export const isFull = (t: { capacity?: number; remaining?: number }) => t.capacity != null && t.remaining === 0;
+/** 찼나. 정원과 남은 자리는 관리하는 사람에게만 온다. full이 없는 앞 버전 서버면 남은 자리로 본다 */
+export const isFull = (t: { full?: boolean; capacity?: number; remaining?: number }) => t.full ?? (t.capacity != null && t.remaining === 0);

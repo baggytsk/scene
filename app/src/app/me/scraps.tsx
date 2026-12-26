@@ -5,6 +5,7 @@ import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useAppliedEvents, useScraps, type When } from '../../event/api';
 import { ExploreRow, RowsLoading } from '../../event/ExploreRow';
+import { DeadlineSwitch } from '../../notification/DeadlineSwitch';
 import { Button, Empty, ErrorState, Header, Loading, Note, Screen, Segmented } from '../../ui/kit';
 
 const WHENS = [
@@ -28,6 +29,7 @@ function Scraps() {
     <Screen>
       <Header title="스크랩한 행사" />
       <Segmented options={WHENS} value={when} onChange={setWhen} />
+      {when === 'UPCOMING' ? <DeadlineSwitch /> : null}
       {scraps.isPending ? (
         <RowsLoading />
       ) : !scraps.data ? (

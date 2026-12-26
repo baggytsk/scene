@@ -12,17 +12,21 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import scene.auth.WithdrawalProofs;
+import scene.auth.apple.AppleLoginException;
 import scene.auth.apple.AppleRevocation;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.user.LoginProvider;
 import scene.user.UserStatus;
+import scene.user.WithdrawalCancellation;
+import scene.user.WithdrawalPeriod;
 import scene.user.WithdrawalRequested;
 
 /**
  * 탈퇴 신청 (FN-1). 신청하면 바로 이용이 끝나고 30일 뒤 {@link WithdrawalCompletionJob}이 개인 정보를 지운다.
  * 정지된 회원도 신청할 수 있다. 직접 소유자를 넘길 수 없으므로 소유한 동아리가 있어도 받고 서비스 관리자에게 알린다.
- * 그 안에 다시 로그인하면 취소된다 ({@link scene.auth.SocialLoginService}).
+ * 그 안에 다시 로그인하면 취소할 수 있다 ({@link #cancel}).
  */
 @Service
 public class WithdrawalService {
@@ -34,15 +38,20 @@ public class WithdrawalService {
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
     private final AppleRevocation apple;
+    private final WithdrawalProofs proofs;
+    private final WithdrawalCancellation cancellation;
     private final Clock clock;
 
     WithdrawalService(WithdrawalStore store, JdbcClient jdbc, TransactionTemplate tx,
-            ApplicationEventPublisher events, AppleRevocation apple, Clock clock) {
+            ApplicationEventPublisher events, AppleRevocation apple, WithdrawalProofs proofs,
+            WithdrawalCancellation cancellation, Clock clock) {
         this.store = store;
         this.jdbc = jdbc;
         this.tx = tx;
         this.events = events;
         this.apple = apple;
+        this.proofs = proofs;
+        this.cancellation = cancellation;
         this.clock = clock;
     }
 
@@ -120,15 +129,63 @@ public class WithdrawalService {
     }
 
     /**
-     * 신청을 먼저 저장하고 나서 애플 연결을 끊는다. 순서가 반대면 신청이 거절됐을 때 연결만 끊긴 계정이 남는다.
-     * 애플 쪽이 실패해도 탈퇴는 그대로 간다.
+     * 방금 다시 로그인한 증거. 셋 중 하나만 있으면 된다. 먼저 적은 것부터 본다.
+     *
+     * @param appleAuthorizationCode 애플 확인 창에서 받은 일회용 코드
+     * @param kakao 앱이 카카오로 다시 로그인하고 받은 일회용 코드
+     * @param webCookie 웹이 카카오로 다시 로그인하고 받은 쿠키
      */
-    public WithdrawalReceipt request(long userId, boolean deletePosts, @Nullable String appleAuthorizationCode) {
+    public record Proof(@Nullable String appleAuthorizationCode, @Nullable KakaoCode kakao, @Nullable String webCookie) {
+    }
+
+    public record KakaoCode(String code, String codeVerifier) {
+    }
+
+    /**
+     * 증거를 먼저 쓰고(밖의 호출 포함) → 이 회원의 것인지 보고 → 신청을 저장하고 → 애플 연결을 끊는다.
+     * 이 메서드에는 트랜잭션이 없다: 뒤에서 거절돼도 쓴 코드가 되살아나지 않고, 애플을 기다리는 동안 행을 잠그지 않는다.
+     * 연결 끊기가 저장보다 먼저면 신청이 거절됐을 때 연결만 끊긴 계정이 남는다. 끊기만 실패하면 탈퇴는 그대로 간다.
+     */
+    public WithdrawalReceipt request(long userId, boolean deletePosts, Proof proof) {
+        AppleRevocation.Confirmed confirmed = null;
+        if (proof.appleAuthorizationCode() != null) {
+            confirmed = confirmApple(proof.appleAuthorizationCode());
+            requireMine(userId, LoginProvider.APPLE, confirmed.appleUserId());
+        } else {
+            String kakaoUserId = (proof.kakao() != null
+                    ? proofs.kakaoFromApp(proof.kakao().code(), proof.kakao().codeVerifier())
+                    : proofs.kakaoFromWeb(proof.webCookie()))
+                    .orElseThrow(() -> new SceneException(ErrorCode.REAUTH_REQUIRED));
+            requireMine(userId, LoginProvider.KAKAO, kakaoUserId);
+        }
         Instant requestedAt = tx.execute(s -> save(userId, deletePosts));
-        List<String> appleIds = store.providerUserIds(userId, LoginProvider.APPLE.name());
-        Boolean disconnected = appleIds.isEmpty() ? null
-                : appleAuthorizationCode != null && apple.revoke(appleAuthorizationCode, appleIds);
-        return new WithdrawalReceipt(WithdrawalPeriod.completesAt(requestedAt), disconnected);
+        return new WithdrawalReceipt(WithdrawalPeriod.completesAt(requestedAt),
+                confirmed == null ? null : apple.disconnect(confirmed));
+    }
+
+    private AppleRevocation.Confirmed confirmApple(String authorizationCode) {
+        try {
+            return apple.confirm(authorizationCode);
+        } catch (AppleLoginException e) {
+            log.warn("탈퇴 본인 확인 (애플): {}", e.getMessage());
+            throw new SceneException(e.unavailable() ? ErrorCode.SERVICE_UNAVAILABLE : ErrorCode.REAUTH_REQUIRED);
+        }
+    }
+
+    private void requireMine(long userId, LoginProvider provider, String providerUserId) {
+        if (!store.providerUserIds(userId, provider.name()).contains(providerUserId)) {
+            throw new SceneException(ErrorCode.REAUTH_MISMATCH);
+        }
+    }
+
+    /**
+     * 취소. 두 번 눌러도 되고, 30일이 지났어도 아직 지워지지 않았으면 된다.
+     * 정지 중에 탈퇴한 회원은 정지로 돌아온다.
+     */
+    public void cancel(long userId) {
+        if (cancellation.cancel(userId) == UserStatus.WITHDRAWN) {
+            throw new SceneException(ErrorCode.UNAUTHORIZED);
+        }
     }
 
     private Instant save(long userId, boolean deletePosts) {

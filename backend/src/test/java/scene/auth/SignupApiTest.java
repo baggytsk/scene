@@ -91,7 +91,7 @@ class SignupApiTest {
         assertThat(jdbc.queryForObject("SELECT provider || ':' || provider_user_id FROM login_methods", String.class))
                 .isEqualTo("KAKAO:kakao-1");
         assertThat(jdbc.queryForList("SELECT type || '@' || version FROM terms_agreements ORDER BY type", String.class))
-                .containsExactly("AGE_14@2026-12-01", "PRIVACY_POLICY@2027-01", "TERMS_OF_SERVICE@2026-12-01");
+                .containsExactly("AGE_14@2026-12-01", "PRIVACY_POLICY@2027-01", "TERMS_OF_SERVICE@2027-01");
         assertThat(jdbc.queryForObject("SELECT client FROM login_sessions", String.class)).isEqualTo("APP");
     }
 
@@ -164,7 +164,7 @@ class SignupApiTest {
 
     @Test
     void 필수_약관이_빠지거나_옛_버전이면_400_TERMS_NOT_AGREED() throws Exception {
-        String missing = "[{\"type\":\"TERMS_OF_SERVICE\",\"version\":\"2026-12-01\"}]";
+        String missing = "[{\"type\":\"TERMS_OF_SERVICE\",\"version\":\"2027-01\"}]";
         expectProblem(signup(json(signupToken("kakao-1"), "남진", null, null, missing)), 400, "TERMS_NOT_AGREED");
 
         String old = currentTerms().replaceFirst("2026-12-01", "2026-01-01");
@@ -204,6 +204,44 @@ class SignupApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(null, "남진", null, null, currentTerms()))), 403, "ORIGIN_NOT_ALLOWED");
         assertThat(count("users")).isZero();
+    }
+
+    @Test
+    void 마감_알림은_켠_사람만_켜지고_약관_동의에는_섞이지_않는다() throws Exception {
+        signup(json(signupToken("kakao-1"), "남진", null, null, currentTerms())).andExpect(status().isCreated());
+        assertThat(count("notification_choices")).isZero();
+        signup(json(signupToken("kakao-2"), "영진", null, null, currentTerms()).replaceFirst("}$", ",\"deadlineAlert\":true}"))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("""
+                SELECT u.nickname || ' ' || c.category || ' ' || c.enabled || ' ' || (c.agreed_at IS NOT NULL)
+                FROM notification_choices c JOIN users u ON u.id = c.user_id""", String.class))
+                .isEqualTo("영진 SCRAP_DEADLINE true true");
+        assertThat(count("terms_agreements")).isEqualTo(6);
+    }
+
+    @Test
+    void 닉네임_미리_보기는_가입_토큰이_있어야_하고_1분에_30번까지() throws Exception {
+        signup(json(signupToken("kakao-1"), "Baggy", null, null, currentTerms())).andExpect(status().isCreated());
+        String token = signupToken("kakao-2");
+        nicknameCheck(token, "baggy").andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
+        nicknameCheck(token, "새이름").andExpect(jsonPath("$.available").value(true));
+        expectProblem(nicknameCheck(token, "운영자"), 400, "VALIDATION_FAILED");
+        expectProblem(nicknameCheck(token + "x", "새이름"), 401, "UNAUTHORIZED");
+        for (int i = 0; i < 28; i++) {
+            nicknameCheck(token, "새이름").andExpect(status().isOk());
+        }
+        expectProblem(nicknameCheck(token, "새이름"), 429, "TOO_MANY_REQUESTS");
+        nicknameCheck(signupToken("kakao-3"), "새이름").andExpect(status().isOk());
+        // 웹은 쿠키로
+        mockMvc.perform(post("/auth/signup/nickname-check").contentType(MediaType.APPLICATION_JSON)
+                        .cookie(new Cookie("scene_signup", signupToken("kakao-4"))).header(HttpHeaders.ORIGIN, WEB)
+                        .content("{\"nickname\":\"새이름\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions nicknameCheck(String token, String nickname) throws Exception {
+        return mockMvc.perform(post("/auth/signup/nickname-check").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"signupToken\":\"" + token + "\",\"nickname\":\"" + nickname + "\"}"));
     }
 
     // ── 도우미 ──

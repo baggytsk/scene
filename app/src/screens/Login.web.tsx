@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { startKakaoLogin } from '../auth/kakao';
 import { loginError } from '../auth/loginError';
-import { forgetReturn } from '../auth/returnTo';
+import { forgetReturn, hasReturn, touchReturn } from '../auth/returnTo';
 import { useClubSearch } from '../club/api';
 import { useEventList } from '../event/api';
 import { NO_FILTER } from '../event/filter';
@@ -11,7 +11,12 @@ import { Page } from '../web/Page';
 
 /** 웹 로그인. 애플 로그인은 iPhone 앱에만 있어 안내만 둔다 */
 export default function Login() {
-  const { error } = useLocalSearchParams<{ error?: string }>();
+  const { error, expired } = useLocalSearchParams<{ error?: string; expired?: string }>();
+  const [ended, setEnded] = useState(expired === '1');
+  // 이미 로그인 화면에 있을 때 끊긴 것도 알린다
+  useEffect(() => {
+    if (expired === '1') setEnded(true);
+  }, [expired]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | undefined>();
   const events = useEventList(todaySeoul(), NO_FILTER, true).data?.pages[0]?.total;
@@ -28,6 +33,37 @@ export default function Login() {
       setBusy(false);
     }
   };
+
+  const look = () => {
+    forgetReturn();
+    router.replace('/home');
+  };
+
+  if (ended) {
+    return (
+      <Page title="로그인">
+        <div className="panel auth">
+          <h1>다시 로그인해 주세요</h1>
+          <p className="lead">{hasReturn() ? '로그인이 풀렸어요. 로그인하면 보던 화면으로 돌아가요.' : '로그인이 풀렸어요.'}</p>
+          <button
+            className="primary"
+            type="button"
+            onClick={() => {
+              touchReturn();
+              setEnded(false);
+            }}
+          >
+            로그인하기
+          </button>
+          <div className="auth-alt">
+            <button className="textbtn" type="button" onClick={look}>
+              로그인 없이 둘러보기
+            </button>
+          </div>
+        </div>
+      </Page>
+    );
+  }
 
   return (
     <Page title="로그인">
@@ -51,14 +87,7 @@ export default function Login() {
           카카오로 시작하기
         </button>
         <div className="auth-alt">
-          <button
-            className="textbtn"
-            type="button"
-            onClick={() => {
-              forgetReturn();
-              router.replace('/home');
-            }}
-          >
+          <button className="textbtn" type="button" onClick={look}>
             로그인 없이 둘러보기
           </button>
         </div>

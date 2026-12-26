@@ -2,14 +2,18 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppleBridge } from '../auth/AppleLogin';
 import { LoginHost } from '../auth/LoginHost';
+import { ShownPath } from '../auth/returnTo';
+import { MemberScreen, WithdrawalGate } from '../auth/WithdrawalGate';
 import { isWeb } from '../auth/tokens';
 import { clearExports } from '../event/exportCsv';
 import { PushBridge } from '../notification/PushBridge';
 import { queryClient } from '../queryClient';
 import { ConfirmHost, iconFonts } from '../ui/kit';
+import { OfflineBanner } from '../ui/OfflineBanner';
 import { font } from '../ui/tokens';
 import { UpdateGate } from '../update/UpdateGate';
 import { Frame } from '../web/Frame';
@@ -37,11 +41,19 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         {isWeb ? null : <PushBridge />}
         <AppleBridge />
-        <Frame>
-          <Stack screenOptions={{ headerShown: false }} />
-        </Frame>
+        <ShownPath />
+        {/* 줄이 나오면 아래 화면이 위 안전 영역을 다시 재도록 따로 감싼다 */}
+        <View style={{ flex: 1 }}>
+          <OfflineBanner />
+          <SafeAreaProvider>
+            <Frame>
+              <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => <MemberScreen start={route.name === 'index'}>{children}</MemberScreen>} />
+            </Frame>
+          </SafeAreaProvider>
+        </View>
         <LoginHost />
         <ConfirmHost />
+        <WithdrawalGate />
         <UpdateGate />
       </SafeAreaProvider>
     </QueryClientProvider>

@@ -75,6 +75,15 @@ public class EventReviewService {
     public record ReviewPage(List<ReviewItem> items, @Nullable String nextCursor) {
     }
 
+    /** 검수를 기다리는 건수 ({@link #list}의 기다림과 같은 조건) */
+    @RequiresServiceAdmin
+    @Transactional(readOnly = true)
+    public int pendingCount() {
+        return jdbc.sql("SELECT count(*) FROM event_revisions r JOIN events e ON e.id = r.event_id WHERE r.status = 'REVIEW' AND e.deleted_at IS NULL")
+                .query(Integer.class)
+                .single();
+    }
+
     @RequiresServiceAdmin
     @Transactional(readOnly = true)
     public ReviewPage list(Filter filter, @Nullable String cursor) {

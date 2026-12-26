@@ -46,15 +46,17 @@ public class PushSendJob {
     private final JdbcClient jdbc;
     private final NotificationContents contents;
     private final PushSender sender;
+    private final NotificationChoices choices;
     private final BatchRuns batchRuns;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    PushSendJob(JdbcClient jdbc, NotificationContents contents, PushSender sender, BatchRuns batchRuns,
-            TransactionTemplate tx, Clock clock) {
+    PushSendJob(JdbcClient jdbc, NotificationContents contents, PushSender sender,
+            NotificationChoices choices, BatchRuns batchRuns, TransactionTemplate tx, Clock clock) {
         this.jdbc = jdbc;
         this.contents = contents;
         this.sender = sender;
+        this.choices = choices;
         this.batchRuns = batchRuns;
         this.tx = tx;
         this.clock = clock;
@@ -101,9 +103,11 @@ public class PushSendJob {
             return 0;
         }
 
+        // 보내기 직전에 본다: 알림이 만들어진 뒤에 껐어도 가지 않는다. 알림함에는 그대로 남는다
+        Map<Long, Map<NotificationCategory, Boolean>> chosen = choices.of(waiting.stream().map(Waiting::userId).toList());
         List<Waiting> sendable = new ArrayList<>();
         for (Waiting w : waiting) {
-            if (!w.wantsPush() || !w.createdAt().isAfter(now.minus(STALE))) {
+            if (!w.wantsPush() || turnedOff(w, chosen) || !w.createdAt().isAfter(now.minus(STALE))) {
                 skipped.add(w.source().id());
             } else {
                 sendable.add(w);
@@ -131,6 +135,12 @@ public class PushSendJob {
             decided += send(chunk);
         }
         return decided;
+    }
+
+    private static boolean turnedOff(Waiting w, Map<Long, Map<NotificationCategory, Boolean>> chosen) {
+        NotificationCategory category = w.source().type().category();
+        return category != null
+                && !chosen.getOrDefault(w.userId(), Map.of()).getOrDefault(category, category.defaultEnabled());
     }
 
     /** 묶음 하나를 보내고 결과를 쓴다. @return 상태를 정한 알림 수 */

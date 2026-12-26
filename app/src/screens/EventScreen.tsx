@@ -7,18 +7,19 @@ import { contactUs } from '../contact';
 import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
-import { isInstagram, kindsLabel, manageStatus, openLink, peopleLabel } from '../event/codes';
+import { isInstagram, kindsLabel, manageStatus, openLink } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
 import { CLOSED_LABELS, MARK, applyStep, badgeOf, canMark, cancelQuestion, detailTitle, fieldsOf, noteLines } from '../event/detail';
 import { PhotoViewer } from '../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { CancelNote, EventSections, KeyBox } from '../event/EventSections';
-import { applyLinks, applyNote, closingOf, originOf } from '../event/sections';
+import { applyLinks, applyNote, closingOf, dmOf, originOf, whereApplied } from '../event/sections';
 import { useAskOnReturn } from '../event/returned';
 import { ReportSheet } from '../report/ReportMenu';
+import { canShareToKakao, shareToKakao } from '../share/kakaoShare';
 import { shareLink } from '../share/shareLink';
 import { CountAction, EventPoster } from '../ui/blocks';
-import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, IconButton, Loading, MenuCard, Note, Row, Screen, Sheet, SwitchRow, Text, afterSheet, confirm, goBackOr, notify } from '../ui/kit';
+import { Badge, Button, Card, CardSub, Empty, ErrorState, Header, IconButton, InfoRow, Loading, MenuCard, Note, Row, Screen, Sheet, SwitchRow, Text, afterSheet, confirm, goBackOr, notify } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 /** S-23 행사 상세. 공유 링크(/e/…) · 알림이 여기로 온다. 비로그인도 본다 */
@@ -32,6 +33,7 @@ export default function EventScreen() {
   const [viewing, setViewing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const toComments = () => router.push(`/events/${eventId}/comments`);
 
   if (event.isPending) return <Loading />;
@@ -61,8 +63,6 @@ export default function EventScreen() {
   // 공개 전에는 받은 사람이 열 수 없다
   const share = e.status === 'PUBLISHED' ? e.shareUrl : undefined;
   const isPublic = e.status === 'PUBLISHED' || e.status === 'CANCELED';
-  // 관리하는 사람에게는 정보 카드의 신청 현황으로 보인다
-  const people = e.status === 'PUBLISHED' && !e.manage?.manageable ? peopleLabel(e.apply?.tickets ?? []) : undefined;
   const badge = badgeOf(e);
   const done = () => goBackOr('/admin/reviews');
   if (rejecting && reviewing && review) {
@@ -76,7 +76,7 @@ export default function EventScreen() {
         onBack={() => goBackOr('/events')}
         right={
           <View style={{ flexDirection: 'row' }}>
-            {share ? <IconButton icon="share" name="공유" onPress={() => void shareLink(e.title, share)} /> : null}
+            {share ? <IconButton icon="share" name="공유" onPress={() => (canShareToKakao ? setSharing(true) : void shareLink(e.title, share))} /> : null}
             {isPublic && !reviewing && !e.manage ? <IconButton icon="more" name="더 보기" onPress={() => (me.data ? setReporting(true) : loginThenReturn(`/events/${eventId}`))} /> : null}
           </View>
         }
@@ -104,7 +104,6 @@ export default function EventScreen() {
             {e.title}
           </Text>
           <Text style={[type.bodyStrong, { color: color.subStrong }]}>{e.source?.details?.format ?? [kindsLabel(e.kinds), ...e.genres.map((g) => GENRES[g])].join(', ')}</Text>
-          {people ? <Text style={[type.rowSub, { color: color.sub }]}>{people}</Text> : null}
         </View>
         {isPublic && !reviewing ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
@@ -126,6 +125,25 @@ export default function EventScreen() {
         {e.source && isPublic ? <Button variant="plain" label="주최자이신가요? 수정이나 내림 요청하기" onPress={() => contactUs(`SCENE 행사 수정 요청: ${e.title}`)} /> : null}
       </ScrollView>
       {reporting ? <ReportSheet title="행사" target={{ type: 'EVENT', id: eventId }} onClose={() => setReporting(false)} /> : null}
+      {sharing && share ? (
+        <Sheet title="공유하기" onClose={() => setSharing(false)}>
+          <Button
+            label="카카오톡으로 공유하기"
+            onPress={() => {
+              setSharing(false);
+              afterSheet(() => void shareToKakao(e.title, share));
+            }}
+          />
+          <Button
+            variant="secondary"
+            label="다른 방법으로 공유하기"
+            onPress={() => {
+              setSharing(false);
+              afterSheet(() => void shareLink(e.title, share));
+            }}
+          />
+        </Sheet>
+      ) : null}
       {viewing ? <PhotoViewer photos={e.posters} label={`${e.title} 포스터`} onClose={() => setViewing(false)} /> : null}
     </Screen>
   );
@@ -138,6 +156,7 @@ function AppliedMark({ event: e, loggedIn }: { event: EventDetail; loggedIn: boo
   return (
     <MenuCard>
       <SwitchRow label={MARK.label} sub={MARK.sub} value={e.appliedMark} onChange={toggle} />
+      {e.appliedMark && whereApplied(e) ? <InfoRow label={MARK.edit} value={MARK.editWhere} onPress={() => openLink(whereApplied(e))} /> : null}
     </MenuCard>
   );
 }
@@ -202,6 +221,7 @@ function OutsideApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: bo
   const mark = useMarkApplied(e.eventId);
   const askLater = useAskOnReturn(e.eventId, () => setAsking(true));
   const links = applyLinks(e);
+  const dm = dmOf(e);
   // 인스타 게시물은 신청 화면이 아니라 원본 공지라, 나가기 전에 알린다
   const leave = (url: string) => {
     countLinkOpen(e.eventId);
@@ -234,12 +254,12 @@ function OutsideApply({ event: e, loggedIn }: { event: EventDetail; loggedIn: bo
         </Sheet>
       ) : null}
       {leaving ? (
-        <Sheet title="원본 게시물로 이동할까요?" message="신청은 주최자 인스타그램에서 진행돼요. SCENE에서는 신청이 접수되지 않아요." onClose={() => setLeaving(undefined)}>
+        <Sheet title={dm ? 'DM으로 신청해요' : '원본 게시물로 이동할까요?'} message={dm ? `${dm.account ? `@${dm.account}에` : '주최자에게'} DM을 보내 신청해요. SCENE에서는 신청이 접수되지 않아요. 신청했다면 돌아와서 표시해 주세요.` : '신청은 주최자 인스타그램에서 진행돼요. SCENE에서는 신청이 접수되지 않아요.'} onClose={() => setLeaving(undefined)}>
           <Button
             label="이동하기"
             onPress={() => {
               setLeaving(undefined);
-              leave(leaving);
+              leave(dm?.url ?? leaving);
             }}
           />
           <Button variant="secondary" label="돌아가기" onPress={() => setLeaving(undefined)} />

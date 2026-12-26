@@ -44,7 +44,7 @@ public class MembershipQueryService {
      */
     public record MyClub(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
             @Nullable String coverThumbUrl, MembershipStatus status, @Nullable RoleRef role, boolean owner,
-            @Nullable Instant appliedAt, boolean smallGroup, @Nullable Integer newPostCount) {
+            @Nullable Instant appliedAt, @Nullable Integer newPostCount) {
     }
 
     /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
@@ -96,7 +96,7 @@ public class MembershipQueryService {
     @Transactional(readOnly = true)
     public Items<MyClub> myClubs(long userId) {
         List<MyClub> items = jdbc.sql("""
-                        SELECT c.public_id, c.name, c.type, c.small_group, s.public_id AS school_public_id, s.name AS school_name,
+                        SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
                                r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
                                c.owner_user_id = m.user_id AS owner, m.applied_at,
@@ -135,7 +135,6 @@ public class MembershipQueryService {
                             role == null ? null : RoleRef.of(rs),
                             rs.getBoolean("owner"),
                             status == MembershipStatus.PENDING && applied != null ? applied.toInstant() : null,
-                            rs.getBoolean("small_group"),
                             status == MembershipStatus.ACTIVE ? rs.getInt("new_posts") : null);
                 })
                 .list();

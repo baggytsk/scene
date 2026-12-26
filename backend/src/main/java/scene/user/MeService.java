@@ -133,7 +133,9 @@ public class MeService {
                 user.getRealName() == null || user.getRealNameCorrectedAt() == null, photo,
                 nicknameChangeableAt(user, clock.instant()), user.isPushEnabled(), me.serviceAdmin(), user.getCreatedAt(),
                 user.getStatus() == UserStatus.SUSPENDED ? suspensions.current(user.getId()).orElse(null) : null,
-                positions.of(user.getId()));
+                positions.of(user.getId()),
+                user.getStatus() == UserStatus.WITHDRAWAL_PENDING && user.getWithdrawalRequestedAt() != null
+                        ? WithdrawalPeriod.completesAt(user.getWithdrawalRequestedAt()) : null);
     }
 
     /**
@@ -141,12 +143,13 @@ public class MeService {
      *
      * @param serviceAdmin 앱이 검수 메뉴를 보일지만 정한다. 판정은 요청마다 서버가 다시 한다
      * @param suspension   정지된 회원만: 사유와 기간
+     * @param withdrawalCompletesAt 탈퇴 대기 회원만: 정보가 지워지는 때
      */
     public record Me(UUID publicId, UserStatus status, String nickname, @Nullable String bio,
             @Nullable String realName, boolean realNameEditable, @Nullable ProfilePhoto profilePhoto,
             @Nullable Instant nicknameChangeableAt, boolean pushEnabled, boolean serviceAdmin,
             Instant createdAt, Suspensions.@Nullable Suspension suspension,
-            UserPositions.Position position) {
+            UserPositions.Position position, @Nullable Instant withdrawalCompletesAt) {
     }
 
     public record ProfilePhoto(UUID photoId, String url, String thumbUrl) {

@@ -61,7 +61,7 @@ class AuthController {
                 .body(TokenResponse.forWeb(tokens));
     }
 
-    /** 언제나 204 (토큰이 있었는지 알려 주지 않는다). 쿠키로 왔으면 두 쿠키를 지운다 */
+    /** 언제나 204 (토큰이 있었는지 알려 주지 않는다). 쿠키로 왔으면 인증 쿠키를 지운다 (탈퇴 본인 확인도: 다음 사람이 쓰지 못하게) */
     @PostMapping("/logout")
     ResponseEntity<Void> logout(@RequestBody(required = false) @Nullable RefreshRequest body,
             @CookieValue(name = AuthCookies.REFRESH, required = false) @Nullable String cookie) {
@@ -75,6 +75,7 @@ class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clearAccess().toString())
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clearRefresh().toString())
+                .header(HttpHeaders.SET_COOKIE, AuthCookies.clearWithdrawal().toString())
                 .build();
     }
 
@@ -89,7 +90,8 @@ class AuthController {
         if (body.code() == null || body.codeVerifier() == null) {
             throw new SceneException(ErrorCode.UNAUTHORIZED);
         }
-        return appResponse(socialLogin.exchange(body.code(), body.codeVerifier()));
+        return appResponse(socialLogin.exchange(body.code(), body.codeVerifier(),
+                Boolean.TRUE.equals(body.choosesWithdrawal())));
     }
 
     /** 앱 소셜 로그인의 응답 (카카오 코드 교환 · 애플 ID 토큰이 같은 모양) */
@@ -103,7 +105,8 @@ class AuthController {
         };
     }
 
-    record ExchangeRequest(@Nullable String code, @Nullable String codeVerifier) {
+    /** @param choosesWithdrawal 탈퇴 취소를 고르는 화면이 있는 앱인가 (빌드 8부터 늘 참) */
+    record ExchangeRequest(@Nullable String code, @Nullable String codeVerifier, @Nullable Boolean choosesWithdrawal) {
     }
 
     /** 가입 화면으로: 이 토큰을 가입 API에 함께 보낸다 */
@@ -117,7 +120,7 @@ class AuthController {
     /**
      * 웹은 토큰 없이 만료 시각만 (토큰은 httpOnly 쿠키에).
      *
-     * @param withdrawalCanceled 이 로그인으로 탈퇴 신청이 취소됐을 때만 참, 아니면 없음
+     * @param withdrawalCanceled 옛 앱만: 이 로그인으로 탈퇴 신청이 취소됐을 때 참, 아니면 없음
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record TokenResponse(@Nullable String accessToken, Instant accessTokenExpiresAt, @Nullable String refreshToken,

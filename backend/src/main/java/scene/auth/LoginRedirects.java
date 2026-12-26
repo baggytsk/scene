@@ -16,7 +16,7 @@ import scene.common.error.SceneException;
 class LoginRedirects {
 
     static final String FAILED = "LOGIN_FAILED";
-    static final String WITHDRAWAL_CANCELED = "withdrawalCanceled";
+    static final String WITHDRAWAL_PATH = "/me/withdraw";
 
     /** {@code /}로 시작하고 두 번째 글자가 {@code /}가 아닌 경로. 역슬래시 · 공백 · 제어 문자 · {@code #} 없음 */
     private static final Pattern SAFE_PATH = Pattern.compile("/(?![/\\\\])[A-Za-z0-9\\-._~!$&'()*+,;=:@/%?]{0,511}");
@@ -36,13 +36,31 @@ class LoginRedirects {
         return properties.webUrl() != null && !properties.webUrl().isBlank();
     }
 
-    /** 탈퇴가 취소된 로그인이면 웹이 알려 줄 수 있게 표시를 붙인다 */
-    URI web(@Nullable String path, boolean withdrawalCanceled) {
-        String to = path == null ? "/" : path;
-        if (withdrawalCanceled) {
-            to += (to.contains("?") ? "&" : "?") + WITHDRAWAL_CANCELED + "=1";
-        }
-        return URI.create(webUrl() + to);
+    URI web(@Nullable String path) {
+        return URI.create(webUrl() + (path == null ? "/" : path));
+    }
+
+    /** 탈퇴 본인 확인이 끝난 웹: 쿠키를 갖고 탈퇴 화면으로. 신청은 거기서 직접 누른다 */
+    URI webWithdrawal() {
+        return URI.create(webUrl() + WITHDRAWAL_PATH + "?confirmed=1");
+    }
+
+    URI webWithdrawalFailed() {
+        return URI.create(webUrl() + WITHDRAWAL_PATH + "?error=" + FAILED);
+    }
+
+    /** 로그인과 다른 앱 주소로 보내, 로그인 화면이 탈퇴 코드를 받는 일이 없게 한다 */
+    URI appWithdrawal(String code) {
+        return appWithdrawal().queryParam("code", code).build().toUri();
+    }
+
+    URI appWithdrawalFailed() {
+        return appWithdrawal().queryParam("error", FAILED).build().toUri();
+    }
+
+    private UriComponentsBuilder appWithdrawal() {
+        String scheme = URI.create(properties.appRedirectUri()).getScheme();
+        return UriComponentsBuilder.fromUriString(scheme + ":/" + WITHDRAWAL_PATH);
     }
 
     URI webSignup() {

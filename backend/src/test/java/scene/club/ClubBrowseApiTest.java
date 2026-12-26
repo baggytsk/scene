@@ -224,7 +224,7 @@ class ClubBrowseApiTest {
                 // 비로그인에게 보이는 칸을 고정한다: 칸이 늘면 공개해도 되는지 보고 여기에 더한다
                 .andExpect(jsonPath("$.keys()").value(org.hamcrest.Matchers.containsInAnyOrder("clubId", "type", "name",
                         "school", "region", "genres", "intro", "recruiting", "joinPolicy", "coverPhoto", "createdAt",
-                        "memberCount", "myMembership", "shareUrl", "smallGroup", "practiceTimes")));
+                        "memberCount", "myMembership", "shareUrl", "practiceTimes")));
 
         authed(get("/clubs/" + club), owner)
                 .andExpect(jsonPath("$.myMembership.status").value("ACTIVE"));

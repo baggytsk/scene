@@ -29,6 +29,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 import scene.TestcontainersConfiguration;
 import scene.auth.ClientType;
+import scene.support.KakaoProofs;
 import scene.support.TestTokens;
 import scene.support.TruncateTables;
 import scene.user.UserStatus;
@@ -313,7 +314,9 @@ class ConcurrentRoleTest {
         List<HttpResponse<String>> responses = race(
                 request(owner, "POST", "/clubs/" + club + "/owner-transfer",
                         "{\"userId\":\"" + next.userPublicId() + "\"}"),
-                request(next, "POST", "/me/withdrawal", "{\"deletePosts\":false}"));
+                request(next, "POST", "/me/withdrawal", "{\"deletePosts\":false,\"kakao\":"
+                        + KakaoProofs.of(jdbc, jdbc.queryForObject("SELECT id FROM users WHERE public_id = ?", Long.class,
+                                next.userPublicId()), Instant.now()) + "}"));
 
         assertThat(List.of(responses.get(0).statusCode(), responses.get(1).statusCode()))
                 .isIn(List.of(204, 409), List.of(404, 200));

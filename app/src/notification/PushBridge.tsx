@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { useMe } from '../auth/session';
 import { keys as clubKeys } from '../club/api';
-import { notificationKeys } from './api';
+import { notificationKeys, readOne } from './api';
 import { hrefOf, targetOfPush, type Target } from './links';
 import { registerIfPermitted, setUpForeground } from './push';
 
@@ -19,6 +19,9 @@ export function PushBridge() {
   const me = useMe();
   const client = useQueryClient();
   const active = me.data?.status === 'ACTIVE';
+  // 누구인지 알기 전이면 비어 있다. 로그인하지 않았으면 GUEST
+  const status = me.data?.status ?? (me.isSuccess ? 'GUEST' : undefined);
+  const starting = usePathname() === '/';
   const last = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
@@ -39,13 +42,26 @@ export function PushBridge() {
   };
 
   useEffect(() => {
+    // 누구인지 안 다음에, 시작 화면이 홈으로 옮긴 뒤에 연다
+    if (!status || starting) {
+      return;
+    }
+    if (status === 'WITHDRAWAL_PENDING' || status === 'SUSPENDED') {
+      // 그 화면이 먼저다. 나중에 열리지 않게 버린다
+      if (last) void Notifications.clearLastNotificationResponseAsync();
+      return;
+    }
     if (last && last.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-      const target = targetOfPush(last.notification.request.content.data);
+      const data = last.notification.request.content.data;
+      const target = targetOfPush(data);
+      if (status === 'ACTIVE' && typeof data?.notificationId === 'string') {
+        void readOne(client, data.notificationId);
+      }
       refresh(target);
       router.push(hrefOf(target));
       void Notifications.clearLastNotificationResponseAsync();
     }
-  }, [last, client]);
+  }, [last, client, status, starting]);
 
   useEffect(() => {
     const sub = Notifications.addNotificationReceivedListener((n) => {

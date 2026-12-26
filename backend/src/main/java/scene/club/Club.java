@@ -57,9 +57,6 @@ public class Club {
     @Column(nullable = false)
     private boolean recruiting;
 
-    /** 소모임 표시. 학교가 있으면 동아리, 없으면 크루 구분을 함께 갖는다 */
-    @Column(nullable = false)
-    private boolean smallGroup;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -109,10 +106,6 @@ public class Club {
     public void describe(@Nullable String intro, boolean recruiting) {
         this.intro = intro;
         this.recruiting = recruiting;
-    }
-
-    public void changeSmallGroup(boolean smallGroup) {
-        this.smallGroup = smallGroup;
     }
 
     public void rename(String name) {
@@ -178,10 +171,6 @@ public class Club {
 
     public String getIntro() {
         return intro;
-    }
-
-    public boolean isSmallGroup() {
-        return smallGroup;
     }
 
     public boolean isRecruiting() {

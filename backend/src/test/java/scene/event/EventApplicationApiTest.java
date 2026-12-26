@@ -91,17 +91,24 @@ class EventApplicationApiTest {
 
         authed(get("/events/" + eventId + "/application-form"), fan).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tickets[*].name").value(Matchers.contains("일반", "후원")))
-                .andExpect(jsonPath("$.tickets[0].remaining").value(2))
-                .andExpect(jsonPath("$.tickets[0].appliedCount").doesNotExist())
-                .andExpect(jsonPath("$.tickets[1].remaining").doesNotExist())
+                .andExpect(jsonPath("$.tickets[0].capacity").isEmpty())
+                .andExpect(jsonPath("$.tickets[0].remaining").isEmpty())
+                .andExpect(jsonPath("$.tickets[0].appliedCount").isEmpty())
+                .andExpect(jsonPath("$.tickets[0].full").value(false))
                 .andExpect(jsonPath("$.bankAccount.bankName").value("한빛은행"))
                 .andExpect(jsonPath("$.questions[0].options").value(Matchers.contains("댄서", "관객")))
                 .andExpect(jsonPath("$.manage").doesNotExist());
         authed(get("/events/" + eventId), fan)
                 .andExpect(jsonPath("$.apply.state").value("OPEN"))
                 .andExpect(jsonPath("$.apply.closesAt").value(at(1, 19)))
-                .andExpect(jsonPath("$.apply.tickets[0].remaining").value(2))
+                .andExpect(jsonPath("$.apply.tickets[0].capacity").isEmpty())
+                .andExpect(jsonPath("$.apply.tickets[0].remaining").isEmpty())
                 .andExpect(jsonPath("$.apply.mine").doesNotExist());
+        // 정원과 남은 자리는 행사를 관리하는 사람만 본다
+        mockMvc.perform(get("/events/" + eventId)).andExpect(jsonPath("$.apply.tickets[0].capacity").isEmpty())
+                .andExpect(jsonPath("$.apply.tickets[0].remaining").isEmpty());
+        authed(get("/events/" + eventId), admin).andExpect(jsonPath("$.apply.tickets[0].capacity").value(2))
+                .andExpect(jsonPath("$.apply.tickets[0].remaining").value(2));
 
         // 무료 종류만 남기면 회원에게 계좌가 나가지 않는다 (관리자는 본다)
         String free = ticketId(admin, eventId, 0);
@@ -377,13 +384,15 @@ class EventApplicationApiTest {
         apply(fan, eventId, applyBody(general, Map.of())).andExpect(status().isCreated());
         expectProblem(apply(late, eventId, applyBody(general, Map.of())), 409, "TICKET_FULL");
         authed(get("/events/" + eventId), late).andExpect(jsonPath("$.apply.state").value("OPEN"))
-                .andExpect(jsonPath("$.apply.tickets[0].remaining").value(0));
+                .andExpect(jsonPath("$.apply.tickets[0].full").value(true))
+                .andExpect(jsonPath("$.apply.tickets[0].remaining").isEmpty())
+                .andExpect(jsonPath("$.apply.tickets[1].full").value(false));
         apply(late, eventId, applyBody(audience, Map.of())).andExpect(status().isCreated());
 
         authed(delete("/events/" + eventId + "/applications/me"), fan).andExpect(status().isNoContent());
         expectProblem(authed(delete("/events/" + eventId + "/applications/me"), fan), 404,
                 "EVENT_APPLICATION_NOT_FOUND");
-        authed(get("/events/" + eventId), fan).andExpect(jsonPath("$.apply.tickets[0].remaining").value(1))
+        authed(get("/events/" + eventId), fan).andExpect(jsonPath("$.apply.tickets[0].full").value(false))
                 .andExpect(jsonPath("$.apply.mine").doesNotExist());
         // 무료 신청 취소는 알림이 없다
         assertThat(count("SELECT count(*) FROM notifications")).isZero();

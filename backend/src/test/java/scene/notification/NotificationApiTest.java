@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -262,6 +263,65 @@ class NotificationApiTest {
                 .isFalse();
         expectProblem(authed(put("/me/settings").contentType(MediaType.APPLICATION_JSON).content("{}"), me), 400,
                 "VALIDATION_FAILED");
+    }
+
+    @Test
+    void 종류마다_켜고_끄며_고르지_않은_것은_기본값이고_남에게_번지지_않는다() throws Exception {
+        TestTokens.Login me = login();
+        TestTokens.Login other = login();
+        authed(get("/me/notification-settings"), me).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].category").value(Matchers.contains("EVENT_NEWS", "CLUB_NOTICE",
+                        "RESERVATION", "COMMENT", "SCRAP_DEADLINE")))
+                .andExpect(jsonPath("$.items[*].enabled").value(Matchers.contains(true, true, true, true, false)));
+
+        choose(me, "COMMENT", false).andExpect(status().isOk()).andExpect(jsonPath("$.items[3].enabled").value(false))
+                .andExpect(jsonPath("$.items[2].enabled").value(true));
+        authed(get("/me/notification-settings"), other).andExpect(jsonPath("$.items[3].enabled").value(true));
+        choose(me, "COMMENT", true).andExpect(jsonPath("$.items[3].enabled").value(true));
+        assertThat(count("notification_choices WHERE agreed_at IS NOT NULL")).isZero();
+
+        // 마감 알림은 켠 시각이 남는다: 꺼도 남고, 켠 것을 또 켜면 그대로, 껐다 켜면 새 시각
+        Instant first = clock.instant();
+        choose(me, "SCRAP_DEADLINE", true).andExpect(jsonPath("$.items[4].enabled").value(true));
+        clock.advance(Duration.ofMinutes(1));
+        choose(me, "SCRAP_DEADLINE", true);
+        choose(me, "SCRAP_DEADLINE", false);
+        assertThat(agreedAt()).isEqualTo(first);
+        choose(me, "SCRAP_DEADLINE", true);
+        assertThat(agreedAt()).isEqualTo(first.plusSeconds(60));
+
+        expectProblem(choose(me, "NOPE", true), 400, "MALFORMED_REQUEST");
+        expectProblem(authed(put("/me/notification-settings/COMMENT").contentType(MediaType.APPLICATION_JSON)
+                .content("{}"), me), 400, "VALIDATION_FAILED");
+        mockMvc.perform(get("/me/notification-settings")).andExpect(status().isUnauthorized());
+    }
+
+    private Instant agreedAt() {
+        return jdbc.queryForObject("SELECT agreed_at FROM notification_choices WHERE category = 'SCRAP_DEADLINE'",
+                Timestamp.class).toInstant();
+    }
+
+    private ResultActions choose(TestTokens.Login login, String category, boolean enabled) throws Exception {
+        return authed(put("/me/notification-settings/" + category).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":" + enabled + "}"), login);
+    }
+
+    @Test
+    void 하나만_읽음으로_하면_나머지는_그대로고_남의_알림은_404() throws Exception {
+        TestTokens.Login me = login();
+        TestTokens.Login other = login();
+        long club = fixtures().club("크루", userId(me));
+        for (int i = 1; i <= 3; i++) {
+            write(userId(me), NotificationType.CLUB_APPROVED, NotificationTarget.club(club), userId(me), i);
+        }
+        String middle = JsonPath.read(body(authed(get("/me/notifications"), me)), "$.items[1].id");
+        for (int i = 0; i < 2; i++) {
+            authed(post("/me/notifications/" + middle + "/read"), me).andExpect(status().isNoContent());
+        }
+        authed(get("/me/notifications"), me).andExpect(jsonPath("$.unreadCount").value(2))
+                .andExpect(jsonPath("$.items[*].read").value(Matchers.contains(false, true, false)));
+        expectProblem(authed(post("/me/notifications/" + middle + "/read"), other), 404, "NOTIFICATION_NOT_FOUND");
+        mockMvc.perform(post("/me/notifications/" + middle + "/read")).andExpect(status().isUnauthorized());
     }
 
     // ── 도우미 ──

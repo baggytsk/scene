@@ -14,6 +14,7 @@ export default function Terms() {
   const askLeave = useAskLeave();
   const terms = useTerms();
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [deadlineAlert, setDeadlineAlert] = useState(false);
 
   if (terms.isPending) {
     return <Loading />;
@@ -40,6 +41,7 @@ export default function Terms() {
 
   const next = () => {
     signupDraft.setAgreements(items.filter((t) => checked.has(t.type)).map((t) => ({ type: t.type, version: t.version })));
+    signupDraft.setDeadlineAlert(deadlineAlert);
     router.push('/signup/profile');
   };
 
@@ -48,7 +50,7 @@ export default function Terms() {
       <Header title="약관 동의" onBack={askLeave} right={<HeaderNote>1 / 3</HeaderNote>} />
       <Title>동의가 필요해요</Title>
       <View style={{ gap: 9, paddingTop: space.md }}>
-        <Check label="전체 동의" checked={all} onToggle={() => setChecked(all ? new Set() : new Set(items.map((t) => t.type)))} />
+        <Check label="필수 항목 모두 동의" checked={all} onToggle={() => setChecked(all ? new Set() : new Set(items.map((t) => t.type)))} />
         {items.map((t) => (
           <Check
             key={t.type}
@@ -58,6 +60,7 @@ export default function Terms() {
             onLabel={hasPage(t.url) ? () => WebBrowser.openBrowserAsync(t.url) : undefined}
           />
         ))}
+        <Check label="스크랩한 행사의 마감 알림 (선택)" sub="신청 마감 하루 전부터 한 번 알려 드려요. 나중에 알림 설정에서 바꿀 수 있어요" checked={deadlineAlert} onToggle={() => setDeadlineAlert(!deadlineAlert)} />
       </View>
       {items.some((t) => hasPage(t.url)) ? <Note>체크는 왼쪽 원을, 전문은 항목 이름을 눌러 볼 수 있어요.</Note> : null}
     </Screen>

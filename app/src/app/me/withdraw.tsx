@@ -1,32 +1,57 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { messageOf } from '../../api/errors';
+import { ApiError, ShownError, messageOf } from '../../api/errors';
 import { appleWithdrawalCode } from '../../auth/AppleLogin';
+import { PROOF_FAILED, startKakaoWithdrawal, webDeletePosts, withdrawWithKakao } from '../../auth/kakaoWithdrawal';
 import { useMe } from '../../auth/session';
-import { APPLE_USER_KEY, clearTokens, isWeb } from '../../auth/tokens';
-import { useWithdraw, useWithdrawalPreview } from '../../auth/withdrawal';
-import { queryClient } from '../../queryClient';
-import { clearShortcut } from '../../reservation/shortcut';
-import { clearRecent } from '../../search/recent';
+import { APPLE_USER_KEY, isWeb } from '../../auth/tokens';
+import { useWithdrawalPreview, withdraw, withdrawalDay } from '../../auth/withdrawal';
 import { RadioCard } from '../../ui/blocks';
-import { Button, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, afterSheet, confirm, notify } from '../../ui/kit';
+import { Button, Check, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, afterSheet, confirm } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 
-/** 회원 탈퇴. 소유자인 동아리가 있으면 먼저 넘기거나 지우게 한다 */
+/** 회원 탈퇴. 소유자인 동아리가 있으면 먼저 넘기거나 지우게 한다. 본인 확인이 끝나야 신청된다 */
 export default function Withdraw() {
+  // 앱: 카카오를 거친 딥링크의 code. 웹: 본인 확인을 마치고 돌아오면 confirmed=1 (서버가 구운 5분 쿠키가 증거)
+  const params = useLocalSearchParams<{ code?: string; error?: string; confirmed?: string }>();
   const preview = useWithdrawalPreview();
   const suspended = useMe().data?.status === 'SUSPENDED';
-  const withdraw = useWithdraw();
-  const [deletePosts, setDeletePosts] = useState(false);
+  const [deletePosts, setDeletePosts] = useState(webDeletePosts);
+  const [confirmed, setConfirmed] = useState(isWeb && params.confirmed === '1');
+  const [agreed, setAgreed] = useState(isWeb && params.confirmed === '1');
   const [club, setClub] = useState<{ clubId: string; name: string }>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | undefined>(params.error ? PROOF_FAILED : undefined);
 
   // 소유자를 넘기거나 동아리를 지우고 돌아오면 다시 읽는다
   const { refetch } = preview;
   useFocusEffect(useCallback(() => void refetch(), [refetch]));
+
+  const run = useCallback(
+    async (task: () => Promise<void>) => {
+      setError(undefined);
+      setBusy(true);
+      try {
+        await task();
+      } catch (e) {
+        const again = e instanceof ApiError && e.code === 'REAUTH_REQUIRED';
+        if (again) setConfirmed(false);
+        setError(again ? '본인 확인이 끝나지 않았어요. 다시 해 주세요.' : messageOf(e));
+        void refetch();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refetch],
+  );
+  const { code } = params;
+  useEffect(() => {
+    if (!isWeb && code) {
+      void run(() => withdrawWithKakao(code));
+    }
+  }, [code, run]);
 
   if (!preview.data) {
     return (
@@ -39,40 +64,25 @@ export default function Withdraw() {
   const { ownedClubs, events, reservations, applications, paidApplications, apple, completesAt } = preview.data;
 
   const submit = async () => {
-    if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${day(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소돼요.`, '탈퇴하기', 'danger'))) return;
-    setError(undefined);
-    setBusy(true);
-    let appleUser: string | null = null;
+    if (isWeb && !confirmed) {
+      return run(() => startKakaoWithdrawal(deletePosts));
+    }
+    if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${withdrawalDay(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소할 수 있어요.`, '탈퇴하기', 'danger'))) return;
+    await run(() => (isWeb ? withdraw({ deletePosts }) : apple ? withApple() : startKakaoWithdrawal(deletePosts)));
+  };
+
+  const withApple = async () => {
+    const appleAuthorizationCode = await appleWithdrawalCode();
+    if (appleAuthorizationCode === 'CANCELED') return;
+    if (!appleAuthorizationCode) throw new ShownError(PROOF_FAILED);
+    // 연결이 끊기는 순간 '설정에서 끊겼어요' 안내가 따로 뜨지 않게 지워 두고, 신청하지 못했으면 되돌린다
+    const appleUser = await SecureStore.getItemAsync(APPLE_USER_KEY);
+    await SecureStore.deleteItemAsync(APPLE_USER_KEY);
     try {
-      let code: string | undefined;
-      if (apple) {
-        code = await appleWithdrawalCode();
-        if (code === 'CANCELED') return;
-        if (!isWeb) {
-          // 연결이 끊기는 순간 '설정에서 끊겼어요' 안내가 따로 뜨지 않게
-          appleUser = await SecureStore.getItemAsync(APPLE_USER_KEY);
-          await SecureStore.deleteItemAsync(APPLE_USER_KEY);
-        }
-      }
-      const receipt = await withdraw.mutateAsync({ deletePosts, appleAuthorizationCode: code });
-      await clearTokens();
-      await clearRecent();
-      await clearShortcut();
-      router.replace('/login');
-      queryClient.clear();
-      notify(
-        '탈퇴를 신청했어요',
-        `${day(receipt.completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소돼요.` +
-          (receipt.appleDisconnected === false ? '\n\nApple 연결은 직접 끊어 주세요: iPhone 설정 > 내 이름 > Apple로 로그인 > SCENE.' : ''),
-      );
+      await withdraw({ deletePosts, appleAuthorizationCode });
     } catch (e) {
-      if (appleUser) {
-        await SecureStore.setItemAsync(APPLE_USER_KEY, appleUser);
-      }
-      setError(messageOf(e));
-      void refetch();
-    } finally {
-      setBusy(false);
+      if (appleUser) await SecureStore.setItemAsync(APPLE_USER_KEY, appleUser);
+      throw e;
     }
   };
 
@@ -103,12 +113,12 @@ export default function Withdraw() {
   }
 
   return (
-    <Screen footer={<Button variant="danger" label="탈퇴하기" onPress={submit} busy={busy} />}>
+    <Screen footer={<Button variant={isWeb && !confirmed ? 'primary' : 'danger'} label={isWeb && !confirmed ? '카카오로 본인 확인하기' : '탈퇴하기'} onPress={submit} busy={busy} disabled={!agreed} />}>
       <Header title="회원 탈퇴" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
-          <Title>{`${day(completesAt)}에 계정이 지워져요`}</Title>
-          <Sub>그 전에 다시 로그인하면 탈퇴가 취소돼요. 지워진 뒤에는 되돌릴 수 없어요.</Sub>
+          <Title>{`${withdrawalDay(completesAt)}에 계정이 지워져요`}</Title>
+          <Sub>그 전에 다시 로그인하면 취소할 수 있어요. 지워진 뒤에는 되돌릴 수 없어요.</Sub>
         </View>
         {reservations || applications || events.length ? (
           <View style={{ gap: space.sm }}>
@@ -121,7 +131,7 @@ export default function Withdraw() {
               ))}
             </View>
             <Note>
-              {'다시 로그인해도 돌아오지 않아요.' +
+              {'탈퇴를 취소해도 돌아오지 않아요.' +
                 (paidApplications ? ' 유료 행사의 환불은 주최자에게 직접 요청해 주세요.' : '') +
                 (events.some((e) => e.applicants) ? ' 내가 연 행사의 신청자에게는 취소 알림이 가요.' : '')}
             </Note>
@@ -133,7 +143,14 @@ export default function Withdraw() {
           <RadioCard title="모두 지우기" sub="글, 댓글, 사진, 지난 개인 행사까지 계정과 함께 지워요" on={deletePosts} onPress={() => setDeletePosts(true)} />
         </View>
         {ownedClubs.length ? <Note>{`${ownedClubs.map((c) => c.name).join(', ')}의 소유자는 다른 부원에게 넘어가요. 부원이 나뿐이면 동아리도 지워져요.`}</Note> : null}
-        {apple ? <Note>탈퇴하기를 누르면 Apple 확인 창이 떠요. SCENE과 Apple 계정의 연결을 끊는 데 써요.</Note> : null}
+        <Check label="지워지는 것과 취소되는 것을 확인했어요" checked={agreed} onToggle={() => setAgreed(!agreed)} />
+        <Note>
+          {confirmed
+            ? '본인 확인을 마쳤어요. 5분 안에 탈퇴하기를 눌러 주세요.'
+            : apple
+              ? '탈퇴하기를 누르면 Apple 확인 창이 떠요. 본인인지 확인하고 SCENE과 Apple 계정의 연결을 끊는 데 써요.'
+              : '본인인지 확인하려고 카카오에서 한 번 더 로그인해요.'}
+        </Note>
         <ErrorText>{error}</ErrorText>
       </ScrollView>
     </Screen>
@@ -144,6 +161,3 @@ export default function Withdraw() {
     afterSheet(() => router.push(path as '/me/withdraw'));
   }
 }
-
-/** '1월 24일' */
-const day = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }).format(new Date(iso));

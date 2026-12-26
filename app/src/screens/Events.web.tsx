@@ -42,9 +42,9 @@ export default function Events() {
   const [filtering, setFiltering] = useState(false);
   const [today, setToday] = useState(todaySeoul());
   useFocusEffect(useCallback(() => setToday(todaySeoul()), []));
-  const mine = useAppliedEvents(!!me.data);
+  const mine = useAppliedEvents(me.data?.status === 'ACTIVE');
   const applied = useMemo(() => new Set(mine.map((e) => e.eventId)), [mine]);
-  const scrapped = useScrapped(!!me.data);
+  const scrapped = useScrapped(me.data?.status === 'ACTIVE');
   const total = useEventList(today, wanted, true);
   const count = total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
   const filtered = filter.kinds.length + filter.genres.length + filter.areas.length > 0;

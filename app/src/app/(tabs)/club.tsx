@@ -24,7 +24,7 @@ import { color, radius, size, space, type } from '../../ui/tokens';
  */
 export default function ClubTab() {
   const me = useMe();
-  const mine = useMyClubs(!!me.data);
+  const mine = useMyClubs(me.data?.status === 'ACTIVE');
   const params = useLocalSearchParams<{ clubId?: string }>();
 
   if (me.isPending || (me.data && mine.isPending)) {

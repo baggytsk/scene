@@ -1,15 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { NoticeList } from '../notice/NoticeList';
-import { useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
+import { readOne, useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
 import { ago } from '../reservation/seoul';
 import { IconCircle, ListLoading } from '../ui/blocks';
-import { Button, Empty, ErrorState, Header, Icon, Loading, Screen, Segmented, Text, notify, type IconName } from '../ui/kit';
+import { Button, Empty, ErrorState, Header, HeaderAction, Icon, Loading, Screen, Segmented, Text, notify, type IconName } from '../ui/kit';
 import { color, size, space, type } from '../ui/tokens';
 
 const TABS = [
@@ -30,7 +31,7 @@ export default function Notifications() {
   const shown = onlyNotice ? 'notice' : (picked ?? (me.data ? 'mine' : 'notice'));
   return (
     <Screen>
-      <Header title={onlyNotice ? '서비스 공지' : '알림'} />
+      <Header title={onlyNotice ? '서비스 공지' : '알림'} right={shown === 'mine' && me.data ? <ReadAll /> : undefined} />
       {onlyNotice ? null : <Segmented options={TABS} value={shown} onChange={setPicked} />}
       {shown === 'notice' ? (
         <NoticeList />
@@ -45,24 +46,23 @@ export default function Notifications() {
   );
 }
 
-/** 내 알림. 열면 맨 위 알림까지 읽음 */
+/** 보고 있는 맨 위 알림까지 읽음으로. 안 읽은 것이 있을 때만 보인다 */
+function ReadAll() {
+  const first = useNotifications().data?.pages[0];
+  const read = useReadUpTo();
+  const top = first?.items[0];
+  if (!top || !first.unreadCount) return null;
+  return <HeaderAction label="모두 읽음" busy={read.isPending} onPress={() => read.mutate(top.id, { onError: (e) => notify('읽음으로 바꾸지 못했어요', messageOf(e)) })} />;
+}
+
+/** 내 알림. 누른 것만 읽음이 된다 */
 function Mine() {
   const list = useNotifications();
-  const read = useReadUpTo();
-  const readTop = useRef<string | null>(null);
-
+  const client = useQueryClient();
   const items = list.data?.pages.flatMap((page) => page.items ?? []) ?? [];
-  const top = items[0];
-  const unread = list.data?.pages[0]?.unreadCount ?? 0;
-
-  useEffect(() => {
-    if (top && unread > 0 && readTop.current !== top.id) {
-      readTop.current = top.id;
-      read.mutate(top.id);
-    }
-  }, [top, unread, read]);
 
   const open = (item: NotificationItem) => {
+    if (!item.read) void readOne(client, item.id);
     if (!item.target || item.target.kind === 'NOTIFICATIONS') {
       notify('삭제된 내용입니다');
       return;
@@ -97,7 +97,7 @@ function Mine() {
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button label="알림 설정 보기" onPress={() => router.navigate('/my')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
+          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button label="알림 설정 보기" onPress={() => router.push('/me/notifications')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
           ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}
@@ -110,6 +110,7 @@ function Mine() {
 /** 종류별 아이콘 */
 function iconOf(kind: NotificationItem['type']): IconName {
   if (kind.startsWith('CLUB_')) return 'club';
+  if (kind === 'EVENT_DEADLINE') return 'clock';
   if (kind.startsWith('EVENT_')) return kind.includes('COMMENT') ? 'comment' : 'ticket';
   if (kind.startsWith('NOTICE_') || kind === 'SERVICE_NOTICE') return 'megaphone';
   if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';

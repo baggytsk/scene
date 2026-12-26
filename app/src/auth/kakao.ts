@@ -57,7 +57,7 @@ async function exchange(code: string): Promise<void> {
     router.replace({ pathname: '/login', params: { error: 'LOGIN_FAILED' } });
     return;
   }
-  const { data, error, response } = await api.POST('/auth/app/exchange', { body: { code, codeVerifier } });
+  const { data, error, response } = await api.POST('/auth/app/exchange', { body: { code, codeVerifier, choosesWithdrawal: true } });
   if (!data) {
     const problem = apiError(error, response).problem;
     router.replace({ pathname: '/login', params: { error: problem.code } });

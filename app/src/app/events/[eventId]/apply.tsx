@@ -7,7 +7,7 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe, useRefreshMe } from '../../../auth/session';
 import { AnswerFields, answersOf, missingAnswers } from '../../../event/AnswerFields';
 import { useApplicationForm, useApplyEvent, useEvent, type ApplicationForm, type EventDetail } from '../../../event/api';
-import { isClass, isFull, priceLabel, seatLabel } from '../../../event/codes';
+import { isClass, isFull, priceLabel } from '../../../event/codes';
 import { CancelNote } from '../../../event/EventSections';
 import { askAfterAction } from '../../../notification/push';
 import { Finished, RadioCard } from '../../../ui/blocks';
@@ -194,7 +194,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
             <RadioCard
               key={t.ticketId}
               title={`${t.name}, ${priceLabel(t.price)}`}
-              sub={isFull(t) ? '정원이 다 찼어요' : seatLabel(t)}
+              sub={isFull(t) ? '정원이 다 찼어요' : undefined}
               disabled={isFull(t)}
               on={t.ticketId === picked}
               onPress={() => {

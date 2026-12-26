@@ -39,9 +39,11 @@ class RestKakaoClientTest {
 
     @Test
     void 인가_주소에_state와_S256_challenge를_싣는다() {
-        var params = UriComponentsBuilder.fromUriString(client.authorizeUrl("st", "ch")).build().getQueryParams();
+        var params = UriComponentsBuilder.fromUriString(client.authorizeUrl("st", "ch", false)).build().getQueryParams();
 
-        assertThat(client.authorizeUrl("st", "ch")).startsWith(RestKakaoClient.AUTHORIZE_URL + "?");
+        assertThat(params).doesNotContainKey("prompt");
+        assertThat(client.authorizeUrl("st", "ch", true)).contains("prompt=login");
+        assertThat(client.authorizeUrl("st", "ch", false)).startsWith(RestKakaoClient.AUTHORIZE_URL + "?");
         assertThat(params.toSingleValueMap()).containsEntry("response_type", "code")
                 .containsEntry("client_id", "client-id")
                 .containsEntry("state", "st")
