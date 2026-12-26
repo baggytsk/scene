@@ -417,7 +417,49 @@ class ReservationFeaturesApiTest {
                 + userId(owner))).isEqualTo(2);
     }
 
+    @Test
+    void 끝났거나_취소한_정기_예약의_부원은_새벽에_지우고_지난_회차는_남긴다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        String canceled = JsonPath.read(recur(owner, room, 5, 19, 21, TODAY.plusDays(10), "[" + q(other) + "]")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.recurrenceId");
+        recur(owner, room, 4, 19, 21, TODAY.plusDays(10), "[" + q(member) + "]").andExpect(status().isCreated());
+        authed(delete(path("/recurring-reservations/" + canceled)), owner).andExpect(status().isNoContent());
+
+        assertThat(cleanup.cleanAll()).isEqualTo(1);
+        assertThat(ruleMembers()).containsExactly(userId(member));
+
+        // 마지막 날까지는 남는다
+        clock.advance(Duration.ofDays(10));
+        assertThat(cleanup.cleanAll()).isZero();
+        clock.advance(Duration.ofDays(1));
+        assertThat(cleanup.cleanAll()).isEqualTo(1);
+        assertThat(ruleMembers()).isEmpty();
+        assertThat(count("SELECT count(*) FROM reservation_participants WHERE user_id = " + userId(member))).isEqualTo(2);
+    }
+
     // ── 점검 · 차단 ──
+
+    @Test
+    void 차단_메모에도_금칙어를_쓸_수_없다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        send(post(path("/resources/" + room + "/blocks")), owner, "{\"startsAt\":\"" + at(1, 15) + "\",\"endsAt\":\""
+                + at(1, 16) + "\",\"memo\":\"씨발\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 내_활동의_예약_숫자는_목록처럼_100까지다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        reserve(member, room, at(1, 10), at(1, 11), null).andExpect(status().isCreated());
+        // 한 시간짜리 확정을 120개로
+        jdbc.update("""
+                INSERT INTO reservations (public_id, club_id, resource_id, kind, status, owner_user_id, created_by_user_id,
+                                          starts_at, ends_at, created_at, updated_at)
+                SELECT uuidv7(), club_id, resource_id, kind, status, owner_user_id, created_by_user_id,
+                       starts_at + n * interval '1 hour', ends_at + n * interval '1 hour', created_at, updated_at
+                FROM reservations, generate_series(1, 119) n
+                """);
+        authed(get("/me/club-activity"), member).andExpect(jsonPath("$.items[0].upcomingReservations").value(100));
+    }
 
     @Test
     void 점검은_겹친_예약을_확인받고_켜며_같은_줄을_고친다() throws Exception {
@@ -594,6 +636,148 @@ class ReservationFeaturesApiTest {
                 .andExpect(jsonPath("$.item.pickupPlace").doesNotExist());
         expectProblem(send(put(path("/items/" + item)), owner,
                 itemJson("앰프", ",\"places\":{\"storage\":\"시바새끼\"}")), 400, "VALIDATION_FAILED");
+    }
+
+    // ── 예약이 열리는 방식 ──
+
+    @Test
+    void 매주_열리는_공간은_여는_요일부터_기간만큼만_예약된다() throws Exception {
+        // 오늘은 화요일. 수요일마다 14일씩: 지난 수요일(11/25)부터 12/8까지
+        String room = room("연습실", "AUTO", ",\"opening\":{\"weekday\":3}");
+        authed(get(path("/resources")), member).andExpect(jsonPath("$.items[0].bookingOpenWeekday").value(3))
+                .andExpect(jsonPath("$.items[0].bookableUntil").value(TODAY.plusDays(7).toString()));
+        reserve(member, room, at(7, 23), at(8, 0), null).andExpect(status().isCreated());
+        expectProblem(reserve(member, room, at(8, 0), at(8, 1), null), 400, "OUTSIDE_BOOKING_WINDOW");
+        // 추천도 같은 날까지: 7일 뒤 같은 시각이 그날 안이고 남은 시간이 없으면 없다
+        slots(member, room, at(8, 23), 1).andExpect(jsonPath("$.items.length()").value(0));
+        slots(owner, room, at(8, 23), 1).andExpect(jsonPath("$.items.length()").value(1));
+        // 승인 권한자는 기간과 관계없다
+        reserve(owner, room, at(20, 10), at(20, 11), null).andExpect(status().isCreated());
+
+        // 화요일 밤까지 그대로이고 수요일 0시에 한 번에 열린다
+        clock.advance(Duration.ofHours(15).minusSeconds(1));
+        relogin();
+        expectProblem(reserve(member, room, at(8, 0), at(8, 1), null), 400, "OUTSIDE_BOOKING_WINDOW");
+        clock.advance(Duration.ofSeconds(1));
+        authed(get(path("/resources")), member)
+                .andExpect(jsonPath("$.items[0].bookableUntil").value(TODAY.plusDays(14).toString()));
+        reserve(member, room, at(14, 10), at(14, 11), null).andExpect(status().isCreated());
+        expectProblem(reserve(member, room, at(15, 10), at(15, 11), null), 400, "OUTSIDE_BOOKING_WINDOW");
+    }
+
+    @Test
+    void 열리는_방식을_안_보내면_지금_값이고_요일을_비우면_매일이다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        String path = path("/resources/" + room);
+        authed(get(path("/resources")), member).andExpect(jsonPath("$.items[0].bookingOpenWeekday").doesNotExist())
+                .andExpect(jsonPath("$.items[0].bookableUntil").value(TODAY.plusDays(13).toString()));
+        // 여는 요일이 오늘
+        send(put(path), owner, roomJson("연습실", "AUTO", ",\"opening\":{\"weekday\":2}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookableUntil").value(TODAY.plusDays(13).toString()));
+        // 이 칸을 모르는 이전 앱이 고쳐도 남는다
+        send(put(path), owner, roomJson("큰 연습실", "AUTO", "")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("큰 연습실"))
+                .andExpect(jsonPath("$.bookingOpenWeekday").value(2));
+        // 매주면 7일부터, 요일은 1~7
+        String short6 = roomJson("연습실", "AUTO", "").replace("\"bookingWindowDays\":14", "\"bookingWindowDays\":6");
+        expectProblem(send(put(path), owner, short6), 400, "VALIDATION_FAILED");
+        expectProblem(send(put(path), owner, roomJson("연습실", "AUTO", ",\"opening\":{\"weekday\":8}")), 400,
+                "VALIDATION_FAILED");
+        send(put(path), owner, short6.replace("}", ",\"opening\":{}}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingOpenWeekday").doesNotExist())
+                .andExpect(jsonPath("$.bookableUntil").value(TODAY.plusDays(5).toString()));
+    }
+
+    // ── 내 동아리 목록의 승인 대기와 마지막 활동 ──
+
+    @Test
+    void 승인_대기는_내_권한으로_처리할_수_있는_것만_더한다() throws Exception {
+        String room = room("연습실", "APPROVAL", "");
+        String item = item("스피커", "");
+        jdbc.update("UPDATE resources SET approval_mode = 'APPROVAL' WHERE public_id = ?::uuid", item);
+        waiting(owner, 0);
+        waiting(member, null);
+        reserve(member, room, at(0, 10), at(0, 11), null).andExpect(status().isCreated());
+        reserve(member, room, at(1, 10), at(1, 11), null).andExpect(status().isCreated());
+        send(post(path("/items/" + item + "/reservations")), member,
+                "{\"startsOn\":\"" + TODAY + "\",\"returnsOn\":\"" + TODAY + "\"}").andExpect(status().isCreated());
+        TestTokens.Login applicant = login();
+        apply(applicant, clock.instant());
+        apply(login(), clock.instant().minus(Duration.ofDays(31)));
+        waiting(owner, 4);
+        waiting(member, null);
+        waiting(applicant, null);
+
+        // 예약 승인만 있는 역할은 가입 신청을 세지 않는다
+        jdbc.update("""
+                INSERT INTO club_role_permissions (role_id, permission)
+                SELECT m.role_id, 'RESERVATION_APPROVE' FROM club_memberships m WHERE m.user_id = ?
+                """, userId(other));
+        waiting(other, 3);
+        // 시작한 연습실 대기는 빠지고, 오늘 빌리는 물품은 그날이 끝날 때까지 남는다
+        clock.advance(Duration.ofHours(2));
+        relogin();
+        waiting(other, 2);
+        waiting(owner, 3);
+        // 가입 신청만 볼 수 있으면 예약은 세지 않는다
+        jdbc.update("UPDATE club_role_permissions SET permission = 'MEMBER_MANAGE' WHERE permission = 'RESERVATION_APPROVE' "
+                + "AND role_id = (SELECT role_id FROM club_memberships WHERE user_id = ?)", userId(other));
+        waiting(other, 1);
+    }
+
+    @Test
+    void 소유자는_역할에_권한이_하나도_없어도_승인_대기를_센다() throws Exception {
+        reserve(member, room("연습실", "APPROVAL", ""), at(1, 10), at(1, 11), null).andExpect(status().isCreated());
+        apply(login(), clock.instant());
+        jdbc.update("DELETE FROM club_role_permissions WHERE role_id = "
+                + "(SELECT role_id FROM club_memberships WHERE user_id = ?)", userId(owner));
+        waiting(owner, 2);
+    }
+
+    @Test
+    void 연습실_예약과_정기_예약은_활동이고_물품과_회차와_차단은_아니다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        String item = item("스피커", "");
+        jdbc.update("UPDATE clubs SET created_at = '2026-01-01T00:00:00Z'");
+        lastActive("2026-01-01T00:00:00Z");
+        block(room, at(3, 10), at(3, 11)).andExpect(status().isCreated());
+        send(post(path("/items/" + item + "/reservations")), member,
+                "{\"startsOn\":\"" + TODAY + "\",\"returnsOn\":\"" + TODAY + "\"}").andExpect(status().isCreated());
+        lastActive("2026-01-01T00:00:00Z");
+
+        reserve(member, room, at(1, 10), at(1, 11), null).andExpect(status().isCreated());
+        lastActive("2026-12-01T00:00:00Z");
+        clock.advance(Duration.ofMinutes(10));
+        recur(owner, room, 6, 10, 11, TODAY.plusDays(30), "[]").andExpect(status().isCreated());
+        lastActive("2026-12-01T00:10:00Z");
+        // 새벽 작업이 만든 회차
+        jdbc.update("UPDATE reservations SET created_at = '2026-12-01T00:10:30Z' WHERE recurrence_id IS NOT NULL");
+        clock.advance(Duration.ofMinutes(5));
+        lastActive("2026-12-01T00:10:00Z");
+    }
+
+    private void lastActive(String expected) throws Exception {
+        authed(get("/me/clubs"), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].lastActiveAt").value(expected));
+    }
+
+    private void waiting(TestTokens.Login who, Integer expected) throws Exception {
+        var count = jsonPath("$.items[0].pendingApprovals");
+        authed(get("/me/clubs"), who).andExpect(status().isOk())
+                .andExpect(expected == null ? count.doesNotExist() : count.value(expected));
+    }
+
+    private void apply(TestTokens.Login who, Instant appliedAt) {
+        jdbc.update("INSERT INTO club_memberships (club_id, user_id, status, applied_at) "
+                + "SELECT id, ?, 'PENDING', ? FROM clubs WHERE public_id = ?::uuid", userId(who),
+                Timestamp.from(appliedAt), club);
+    }
+
+    /** 시계를 옮기면 접근 토큰(30분)이 끝난다 */
+    private void relogin() {
+        owner = testTokens.again(owner, ClientType.APP);
+        member = testTokens.again(member, ClientType.APP);
+        other = testTokens.again(other, ClientType.APP);
     }
 
     // ── 도우미 ──

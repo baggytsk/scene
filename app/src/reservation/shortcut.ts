@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { isWeb } from '../auth/tokens';
 import { queryClient } from '../queryClient';
 
-/** 홈 바로가기로 정한 공간. 이 폰에만 두고 로그아웃하면 지운다. 웹에는 설정이 없다 */
+/** 홈 바로가기로 정한 공간. 이 폰에만 두고 로그아웃하거나 새로 로그인하면 지운다. 웹에는 설정이 없다 */
 const KEY = 'scene.reserveShortcut';
 const QUERY = ['device', 'reserve-shortcut'] as const;
 

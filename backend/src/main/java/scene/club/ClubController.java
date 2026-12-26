@@ -57,7 +57,7 @@ class ClubController {
         return ResponseEntity.created(URI.create("/clubs/" + club.clubId())).body(club);
     }
 
-    /** 찾기: 지운 동아리 빼고 최신순. 커서는 앞 응답의 {@code nextCursor}를 그대로 */
+    /** 찾기: 지운 동아리 빼고 최근 활동 순. 커서는 앞 응답의 {@code nextCursor}를 그대로 */
     @GetMapping("/clubs")
     ClubSummary.Page search(@RequestParam(required = false) @Nullable @Size(max = 30) String q,
             @RequestParam(required = false) @Nullable UUID school,

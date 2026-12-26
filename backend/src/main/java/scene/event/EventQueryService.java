@@ -100,7 +100,17 @@ public class EventQueryService {
                 applications.applyInfo(row, user == null ? null : user.userId(), manageable), manage,
                 shareLinks.event(row.publicId()), EventDetail.Source.of(row.source(), row.instagramUrl(), f.externalUrl()),
                 row.weekly(), row.lastEndsAt(), user != null && scrapped(row.id(), user.userId()),
-                user != null && f.applyMethod() == ApplyMethod.EXTERNAL && appliedMark(row.id(), user.userId()));
+                user != null && f.applyMethod() == ApplyMethod.EXTERNAL && appliedMark(row.id(), user.userId()), oneDay(row));
+    }
+
+    private boolean oneDay(EventStore.Row row) {
+        Instant now = clock.instant();
+        CollectedSource source = row.source();
+        boolean closed = source != null && source.details() != null && source.details().closed()
+                || row.fields().applyMethod() == ApplyMethod.EXTERNAL && row.externalClosesAt() != null
+                        && !now.isBefore(row.externalClosesAt());
+        return !closed && row.status() == EventStatus.PUBLISHED && !row.over(now)
+                && OneDayClass.offered(row.kinds(), source, SceneTime.date(now), row.notes(), row.description());
     }
 
     private long likeCount(long eventId) {
@@ -156,13 +166,14 @@ public class EventQueryService {
      *
      * @param closesAt    신청 마감. 앱 신청은 {@code min(운영진 마감, 행사 시작)}(종류가 있을 때, 매주 하는 수업은 운영진 마감만), 외부 신청은 적힌 마감. 모르면 비움
      * @param applyClosed 신청 마감이 지났다
+     * @param oneDay      하루만 들을 수 있는 수업 ({@link OneDayClass}). 신청할 수 없으면 거짓
      * @param minPrice    앱 신청의 가장 싼 종류 가격 ({@code maxPrice}는 가장 비싼 것). 종류가 없으면 비움
      */
     public record EventCard(UUID eventId, EventStatus status, OldEventKind kind, List<EventKind> kinds, String title, Instant startsAt,
             Instant endsAt, Region region, String placeName, boolean paid, List<Genre> genres,
             @Nullable String posterThumbnailUrl, EventDetail.Host host,
             EventDetail.@Nullable Source source, ApplyMethod applyMethod, @Nullable Instant closesAt,
-            boolean applyClosed, @Nullable Integer minPrice, @Nullable Integer maxPrice, @Nullable WeeklyClass weekly) {
+            boolean applyClosed, @Nullable Integer minPrice, @Nullable Integer maxPrice, @Nullable WeeklyClass weekly, boolean oneDay) {
     }
 
     /**
@@ -210,7 +221,8 @@ public class EventQueryService {
             SELECT e.id, e.public_id, e.status, e.kind, e.kinds, e.title, e.starts_at, e.ends_at, e.region,
                    e.place_name, e.paid, c.public_id AS club_public_id, c.name AS club_name,
                    u.nickname AS creator_nickname, e.host_name, e.source_checked_on, e.price_note, e.time_known, e.source_details,
-                   e.instagram_url, e.external_url, e.apply_method, e.weekly_days, e.weekly_until,
+                   e.instagram_url, e.external_url, e.apply_method, e.weekly_days, e.weekly_until, e.last_ends_at,
+                   CASE WHEN e.host_name IS NOT NULL AND e.kinds && '{CLASS,WORKSHOP}' THEN concat_ws(E'\\n', e.notes, e.description) END AS class_text,
                    """ + CLOSES_AT + """
                     AS closes_at,
                    t.min_price, t.max_price,
@@ -344,16 +356,20 @@ public class EventQueryService {
             EventDetail.Host host = club != null
                     ? new EventDetail.Host(new EventDetail.HostClub(club, rs.getString("club_name")), null)
                     : new EventDetail.Host(null, source != null ? source.hostName() : rs.getString("creator_nickname"));
+            boolean closed = closedNote || closesAt != null && !now.isBefore(closesAt);
+            EventStatus status = EventStatus.valueOf(rs.getString("status"));
+            boolean oneDay = !closed && status == EventStatus.PUBLISHED && EventStore.instant(rs, "last_ends_at").isAfter(now)
+                    && OneDayClass.offered(kinds, whole, SceneTime.date(now), rs.getString("class_text"));
             return new Card(rs.getLong("id"), new EventCard(rs.getObject("public_id", UUID.class),
-                    EventStatus.valueOf(rs.getString("status")), EventKind.old(kinds), kinds,
+                    status, EventKind.old(kinds), kinds,
                     rs.getString("title"), EventStore.instant(rs, "starts_at"),
                     EventStore.instant(rs, "ends_at"), Region.valueOf(rs.getString("region")),
                     rs.getString("place_name"), rs.getBoolean("paid"), List.of(),
                     poster == null ? null : photoUrls.published(poster, PhotoKeys.Variant.THUMB), host,
                     EventDetail.Source.of(source, rs.getString("instagram_url"), rs.getString("external_url")),
                     ApplyMethod.valueOf(rs.getString("apply_method")), closesAt,
-                    closedNote || closesAt != null && !now.isBefore(closesAt), rs.getObject("min_price", Integer.class),
-                    rs.getObject("max_price", Integer.class), WeeklyClass.read(rs)));
+                    closed, rs.getObject("min_price", Integer.class),
+                    rs.getObject("max_price", Integer.class), WeeklyClass.read(rs), oneDay));
         }).list();
         Map<Long, List<Genre>> genres = store.genres(rows.stream().map(Card::id).toList());
         return rows.stream()
@@ -362,7 +378,7 @@ public class EventQueryService {
                     return new EventCard(e.eventId(), e.status(), e.kind(), e.kinds(), e.title(), e.startsAt(), e.endsAt(),
                             e.region(), e.placeName(), e.paid(), genres.getOrDefault(c.id(), List.of()),
                             e.posterThumbnailUrl(), e.host(), e.source(), e.applyMethod(), e.closesAt(),
-                            e.applyClosed(), e.minPrice(), e.maxPrice(), e.weekly());
+                            e.applyClosed(), e.minPrice(), e.maxPrice(), e.weekly(), e.oneDay());
                 })
                 .toList();
     }

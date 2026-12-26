@@ -54,6 +54,13 @@ class MembershipController {
         return query.myClubs(user.userId());
     }
 
+    /** 90일 안에 거절된 내 신청. 활동 · 대기는 {@code /me/clubs}에 */
+    @GetMapping("/me/club-applications/rejected")
+    MembershipQueryService.Items<MembershipQueryService.RejectedApplication> rejectedApplications(
+            SceneAuthentication user) {
+        return query.rejectedApplications(user.userId());
+    }
+
     /** 실명이 회원 정보에 없으면 필수. 닉네임 · 소개는 비우면 예전 동아리 값(없으면 전역 값). 동의는 필수 */
     @PostMapping("/clubs/{clubId}/applications")
     @ResponseStatus(HttpStatus.CREATED)

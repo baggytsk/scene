@@ -21,8 +21,8 @@ export const closedLast = (a: AppliedEvent, b: AppliedEvent) => Number(closedAhe
 /** 목록 순서: 날짜, 신청 마감이 지났나, 시각 (서버와 같다) */
 export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt).localeCompare(seoulDate(b.startsAt)) || closedLast(a, b) || Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
-/** 카드의 배지, 두 개까지. 앞의 것이 더 급하다 */
-export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod'>, applied = false): EventBadge[] {
+/** 카드의 배지, 두 개까지. 앞의 것이 더 급하다. 하루만 들을 수 있는 수업이면 '수시 신청' 대신 그것을 알린다 (앞 서버에는 oneDay가 없다) */
+export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod' | 'oneDay'>, applied = false): EventBadge[] {
   const soft = (label: string) => ({ label, strong: false });
   if (e.status === 'CANCELED') return [soft('취소됨')];
   const d = e.source?.details;
@@ -30,10 +30,10 @@ export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt
   const closing = () => {
     if (e.applyClosed) return soft('신청 마감');
     if (e.closesAt) return until('신청', daysTo(lastDay(e.closesAt)));
-    return isClass(e.kinds) && anytime(e) ? soft('수시 신청') : undefined;
+    return isClass(e.kinds) && anytime(e) && !e.oneDay ? soft('수시 신청') : undefined;
   };
   const early = !e.applyClosed && d?.earlyBirdOn ? daysTo(d.earlyBirdOn) : -1;
-  return [applied ? { label: '신청완료', strong: true } : closing(), early >= 0 ? until('얼리버드', early) : undefined, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
+  return [applied ? { label: '신청완료', strong: true } : closing(), early >= 0 ? until('얼리버드', early) : undefined, e.oneDay ? soft('원데이 신청 가능') : undefined, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
     .filter((b): b is EventBadge => !!b)
     .slice(0, 2);
 }
@@ -50,8 +50,11 @@ export function classGroups(rows: EventCard[]): { title: string; data: EventCard
   ].filter((g) => g.data.length);
 }
 
-/** 마감 없이 신청을 받나 */
-const anytime = (e: Pick<EventDetail, 'applyMethod' | 'source'>) => e.applyMethod !== 'ONSITE' && !e.source?.details?.closesNote && !noApply(e);
+/** 신청 시작 전 */
+const notOpen = (e: Pick<EventDetail, 'source'>) => !!e.source?.details?.opensOn && daysTo(e.source.details.opensOn) > 0;
+
+/** 지금 마감 없이 신청을 받나 */
+const anytime = (e: Pick<EventDetail, 'applyMethod' | 'source'>) => e.applyMethod !== 'ONSITE' && !e.source?.details?.closesNote && !noApply(e) && !notOpen(e);
 
 /** 카드의 장소: 앞은 진하게 '서울 동대문구', 뒤는 흐리게 '블루라움 안암점' */
 export const areaOf = (e: Pick<EventCard, 'source'>, region: string) => e.source?.details?.area ?? region;

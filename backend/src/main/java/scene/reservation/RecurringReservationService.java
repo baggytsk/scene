@@ -288,6 +288,17 @@ public class RecurringReservationService {
                 rule.ownerUserId(), userId, now);
     }
 
+    /** 취소했거나 기간이 끝난 정기 예약의 부원을 지운다. 새 회차를 만들 때만 쓰는 명단이다. 지난 회차의 함께 쓰는 사람은 그대로 */
+    @Transactional
+    int clearEndedMembers() {
+        return jdbc.sql("""
+                        DELETE FROM recurring_reservation_members rm USING recurring_reservations rr
+                        WHERE rr.id = rm.recurrence_id AND (rr.canceled_at IS NOT NULL OR rr.ends_on < :today)
+                        """)
+                .param("today", SceneTime.date(clock.instant()))
+                .update();
+    }
+
     // ── 회차 ──
 
     /** {@code from} ~ {@code to}(서울 날짜) 사이 그 요일 칸, 시작이 지금 뒤인 것만 */

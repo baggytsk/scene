@@ -17,6 +17,7 @@ import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.photo.PhotoKeys;
 import scene.photo.PhotoUrls;
+import scene.reservation.ResourceKind;
 
 /** 내 동아리 목록 · 가입 신청 목록. 30일 지난 신청은 읽을 때 대기로 보지 않는다 */
 @Service
@@ -40,11 +41,15 @@ public class MembershipQueryService {
     /**
      * 내 동아리 한 줄. 역할은 활동일 때만, 신청 시각은 대기일 때만.
      *
+     * @param nickname     이 동아리에서 쓰는 닉네임. 따로 정하지 않았으면 회원 닉네임. 언제나 있지만, 되돌린 서버에는 없어 앱이 없을 때를 다루게 선택으로 둔다
      * @param newPostCount 게시판에서 마지막으로 본 글보다 새 글 (내 글 · 차단한 사람의 자유 글 빼고, 100까지). 활동일 때만
+     * @param lastActiveAt 동아리의 마지막 활동. {@code nickname}과 같은 까닭으로 선택
+     * @param pendingApprovals 가입 신청 · 예약 승인 · 물품 대여 가운데 내 권한으로 처리할 수 있는 대기의 합. 그런 권한이 없으면 비움
      */
     public record MyClub(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
             @Nullable String coverThumbUrl, MembershipStatus status, @Nullable RoleRef role, boolean owner,
-            @Nullable Instant appliedAt, @Nullable Integer newPostCount) {
+            @Nullable Instant appliedAt, @Nullable Integer newPostCount, @Nullable String nickname,
+            @Nullable Instant lastActiveAt, @Nullable Integer pendingApprovals) {
     }
 
     /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
@@ -79,6 +84,18 @@ public class MembershipQueryService {
     /** 거절된 신청을 본인에게 보이는 기간 (알림함과 같음) */
     static final Duration REJECTED_VISIBLE = Duration.ofDays(90);
 
+    /** 끝난 멤버십의 마지막 거절 기록 */
+    private static final String REJECTION = """
+            LEFT JOIN LATERAL (
+                SELECT created_at, reason, reason_shared FROM membership_history
+                WHERE club_id = m.club_id AND user_id = m.user_id AND action = 'REJECTED'
+                ORDER BY id DESC LIMIT 1) h ON m.status = 'INACTIVE'
+            """;
+
+    /** 아직 본인에게 보이는 거절 */
+    private static final String REJECTED =
+            "m.status = 'INACTIVE' AND m.end_reason = 'REJECTED' AND h.created_at > :rejected";
+
     public enum MyApplicationStatus {
         PENDING, REJECTED
     }
@@ -92,14 +109,16 @@ public class MembershipQueryService {
     public record MyApplicationResponse(@Nullable MyJoinApplication application) {
     }
 
-    /** 활동 먼저(최근 가입순), 그 뒤 30일 안 대기(최근 신청순). 지운 동아리는 빠진다 */
+    /** 활동 먼저(최근 활동 순), 그 뒤 30일 안 대기(최근 신청순). 지운 동아리는 빠진다 */
     @Transactional(readOnly = true)
     public Items<MyClub> myClubs(long userId) {
+        Instant now = clock.instant();
         List<MyClub> items = jdbc.sql("""
                         SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
                                r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
                                c.owner_user_id = m.user_id AS owner, m.applied_at,
+                               coalesce(m.nickname, u.nickname) AS nickname,
                                (SELECT count(*) FROM (
                                     SELECT 1 FROM posts po
                                     WHERE m.status = 'ACTIVE' AND po.club_id = m.club_id AND po.deleted_at IS NULL
@@ -107,21 +126,45 @@ public class MembershipQueryService {
                                                ELSE po.id > m.board_seen_post_id END
                                       AND po.author_user_id <> m.user_id
                                       AND (po.kind = 'NOTICE' OR NOT {blockedAuthor})
-                                    LIMIT :maxNew) fresh) AS new_posts
+                                    LIMIT :maxNew) fresh) AS new_posts,
+                               {lastActiveAt} AS last_active_at,
+                               CASE WHEN can.members THEN
+                                    (SELECT count(*) FROM club_memberships am
+                                     JOIN users au ON au.id = am.user_id AND au.status = 'ACTIVE'
+                                     WHERE am.club_id = c.id AND am.status = 'PENDING' AND am.applied_at > :cutoff)
+                               END AS pending_members,
+                               CASE WHEN can.reservations THEN
+                                    (SELECT count(*) FROM reservations pr
+                                     JOIN resources ps ON ps.id = pr.resource_id AND ps.deleted_at IS NULL
+                                     WHERE pr.club_id = c.id AND pr.status = 'PENDING'
+                                       AND pr.starts_at > CASE ps.kind WHEN 'ITEM' THEN CAST(:itemOpenAfter AS timestamptz)
+                                                                       ELSE CAST(:spaceOpenAfter AS timestamptz) END)
+                               END AS pending_reservations
                         FROM club_memberships m
                         JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
+                        JOIN users u ON u.id = m.user_id
                         LEFT JOIN schools s ON s.id = c.school_id
                         LEFT JOIN photos p ON p.id = c.cover_photo_id
                         LEFT JOIN club_roles r ON r.club_id = m.club_id AND r.id = m.role_id
+                        LEFT JOIN LATERAL (
+                            SELECT c.owner_user_id = m.user_id
+                                       OR coalesce(bool_or(cp.permission = 'MEMBER_MANAGE'), false) AS members,
+                                   c.owner_user_id = m.user_id
+                                       OR coalesce(bool_or(cp.permission = 'RESERVATION_APPROVE'), false) AS reservations
+                            FROM club_role_permissions cp WHERE cp.role_id = m.role_id) can ON m.status = 'ACTIVE'
                         WHERE m.user_id = :user
                           AND (m.status = 'ACTIVE'
                                OR (m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff)))
-                        ORDER BY m.status = 'ACTIVE' DESC, m.joined_at DESC NULLS LAST, m.applied_at DESC, c.id
-                        """.replace("{blockedAuthor}", UserBlocks.blockedByViewer("po.author_user_id")))
+                        ORDER BY m.status = 'ACTIVE' DESC, CASE WHEN m.status = 'PENDING' THEN m.applied_at END DESC,
+                                 last_active_at DESC, c.id
+                        """.replace("{lastActiveAt}", ClubActivity.LAST_ACTIVE_AT).replace("{blockedAuthor}", UserBlocks.blockedByViewer("po.author_user_id")))
                 .param("user", userId)
                 .param("viewer", userId)
                 .param("maxNew", MAX_NEW_POSTS)
                 .param("cutoff", cutoff())
+                .param("asOf", Timestamp.from(now))
+                .param("spaceOpenAfter", Timestamp.from(ResourceKind.SPACE.openAfter(now)))
+                .param("itemOpenAfter", Timestamp.from(ResourceKind.ITEM.openAfter(now)))
                 .query((rs, n) -> {
                     UUID school = rs.getObject("school_public_id", UUID.class);
                     UUID cover = rs.getObject("cover_public_id", UUID.class);
@@ -135,10 +178,19 @@ public class MembershipQueryService {
                             role == null ? null : RoleRef.of(rs),
                             rs.getBoolean("owner"),
                             status == MembershipStatus.PENDING && applied != null ? applied.toInstant() : null,
-                            status == MembershipStatus.ACTIVE ? rs.getInt("new_posts") : null);
+                            status == MembershipStatus.ACTIVE ? rs.getInt("new_posts") : null,
+                            rs.getString("nickname"), rs.getTimestamp("last_active_at").toInstant(),
+                            sum(rs.getObject("pending_members", Long.class),
+                                    rs.getObject("pending_reservations", Long.class)));
                 })
                 .list();
         return new Items<>(items);
+    }
+
+    /** 둘 다 비면(권한 없음) 비움 */
+    private static @Nullable Integer sum(@Nullable Long members, @Nullable Long reservations) {
+        return members == null && reservations == null ? null
+                : Math.toIntExact((members == null ? 0 : members) + (reservations == null ? 0 : reservations));
     }
 
     /** 본인 신청. 다시 신청하면 거절된 것은 사라지고, 취소 · 만료 · 끝난 활동은 보이지 않는다 */
@@ -152,18 +204,15 @@ public class MembershipQueryService {
                                CASE WHEN h.reason_shared THEN h.reason END AS reject_reason
                         FROM club_memberships m
                         JOIN users u ON u.id = m.user_id
-                        LEFT JOIN LATERAL (
-                            SELECT created_at, reason, reason_shared FROM membership_history
-                            WHERE club_id = m.club_id AND user_id = m.user_id AND action = 'REJECTED'
-                            ORDER BY id DESC LIMIT 1) h ON m.status = 'INACTIVE'
+                        {rejection}
                         WHERE m.club_id = :club AND m.user_id = :user
                           AND ((m.status = 'PENDING' AND (m.applied_at IS NULL OR m.applied_at > :cutoff))
-                               OR (m.status = 'INACTIVE' AND m.end_reason = 'REJECTED' AND h.created_at > :rejected))
-                        """)
+                               OR ({rejected}))
+                        """.replace("{rejection}", REJECTION).replace("{rejected}", REJECTED))
                 .param("club", club)
                 .param("user", userId)
                 .param("cutoff", cutoff())
-                .param("rejected", Timestamp.from(clock.instant().minus(REJECTED_VISIBLE)))
+                .param("rejected", rejectedSince())
                 .query((rs, n) -> {
                     if (MembershipStatus.valueOf(rs.getString("status")) == MembershipStatus.PENDING) {
                         Timestamp applied = rs.getTimestamp("applied_at");
@@ -177,6 +226,40 @@ public class MembershipQueryService {
                 })
                 .optional()
                 .orElse(null));
+    }
+
+    /** 거절된 내 신청 한 줄. 사유는 전달한 것만, 누가 거절했는지는 싣지 않는다 */
+    public record RejectedApplication(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
+            @Nullable String coverThumbUrl, Instant rejectedAt, @Nullable String rejectReason) {
+    }
+
+    /** 90일 안에 거절된 내 신청, 최근순. 다시 신청했거나 지운 동아리는 빠진다 ({@link #myApplication}과 같은 조건) */
+    @Transactional(readOnly = true)
+    public Items<RejectedApplication> rejectedApplications(long userId) {
+        return new Items<>(jdbc.sql("""
+                        SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
+                               p.public_id AS cover_public_id, h.created_at AS rejected_at,
+                               CASE WHEN h.reason_shared THEN h.reason END AS reject_reason
+                        FROM club_memberships m
+                        JOIN clubs c ON c.id = m.club_id AND c.deleted_at IS NULL
+                        LEFT JOIN schools s ON s.id = c.school_id
+                        LEFT JOIN photos p ON p.id = c.cover_photo_id
+                        {rejection}
+                        WHERE m.user_id = :user AND {rejected}
+                        ORDER BY h.created_at DESC, c.id
+                        """.replace("{rejection}", REJECTION).replace("{rejected}", REJECTED))
+                .param("user", userId)
+                .param("rejected", rejectedSince())
+                .query((rs, n) -> {
+                    UUID school = rs.getObject("school_public_id", UUID.class);
+                    UUID cover = rs.getObject("cover_public_id", UUID.class);
+                    return new RejectedApplication(rs.getObject("public_id", UUID.class), rs.getString("name"),
+                            ClubType.valueOf(rs.getString("type")),
+                            school == null ? null : new ClubView.SchoolRef(school, rs.getString("school_name")),
+                            cover == null ? null : photoUrls.published(cover, PhotoKeys.Variant.THUMB),
+                            rs.getTimestamp("rejected_at").toInstant(), rs.getString("reject_reason"));
+                })
+                .list());
     }
 
     /** 처리할 신청: 대기 · 30일 안 · 신청자가 활동 회원. 오래된 순 */
@@ -222,6 +305,10 @@ public class MembershipQueryService {
                 .query(Long.class)
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
+    private Timestamp rejectedSince() {
+        return Timestamp.from(clock.instant().minus(REJECTED_VISIBLE));
     }
 
     private Timestamp cutoff() {

@@ -1,5 +1,7 @@
 package scene.club;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,9 +24,11 @@ import scene.common.web.IdCursor;
 public class ClubHistoryQueryService {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    ClubHistoryQueryService(JdbcClient jdbc) {
+    ClubHistoryQueryService(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     public record HistoryPage<T>(List<T> items, @Nullable String nextCursor) {
@@ -51,7 +55,8 @@ public class ClubHistoryQueryService {
             Person actor, @Nullable Person member, Instant createdAt) {
     }
 
-    /** 지난 부원. 실명 · 내보냈는지 · 이유는 싣지 않는다. {@code joinedAt}~{@code endedAt}은 마지막 활동 기간 */
+    /** 지난 부원. 실명 · 내보냈는지 · 이유는 싣지 않는다. {@code joinedAt}~{@code endedAt}은 마지막 활동 기간.
+     * 다시 신청해 대기 중이면 신청 목록에만 나온다 */
     public record PastMember(UUID userId, String nickname, @Nullable String roleName, @Nullable Instant joinedAt,
             Instant endedAt) {
     }
@@ -68,6 +73,7 @@ public class ClubHistoryQueryService {
                         FROM membership_history h
                         JOIN club_memberships m ON m.club_id = h.club_id AND m.user_id = h.user_id
                                                AND m.status <> 'ACTIVE'
+                                               AND NOT (m.status = 'PENDING' AND m.applied_at > :cutoff)
                         JOIN users u ON u.id = h.user_id AND u.status <> 'WITHDRAWN'
                         WHERE h.club_id = :club AND h.action IN ('LEFT', 'KICKED')
                           AND NOT EXISTS (SELECT 1 FROM membership_history later
@@ -75,6 +81,7 @@ public class ClubHistoryQueryService {
                                             AND later.action IN ('LEFT', 'KICKED') AND later.id > h.id)
                         """ + (before == null ? "" : " AND h.id < :before") + " ORDER BY h.id DESC LIMIT :limit")
                 .param("club", club)
+                .param("cutoff", Timestamp.from(clock.instant().minus(ClubQueryService.APPLICATION_TTL)))
                 .params(optional(null, before, size))
                 .query((rs, n) -> {
                     ids.add(rs.getLong("id"));

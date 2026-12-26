@@ -60,7 +60,7 @@ public record CollectedDetails(@Nullable @Size(max = 100) String format, @Nullab
 
     /** 목록 카드에 쓰는 칸만 */
     CollectedDetails card() {
-        return new CollectedDetails(format, viewing, null, area, null, null, null, null, closesNote, closed, null,
+        return new CollectedDetails(format, viewing, null, area, null, null, null, applyVia, closesNote, closed, opensOn,
                 earlyBirdOn, null);
     }
 

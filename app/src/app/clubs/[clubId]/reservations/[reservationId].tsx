@@ -18,7 +18,7 @@ import {
   useResources,
 } from '../../../../reservation/api';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
-import { END_REASONS, STATUSES, personName, takenBy } from '../../../../reservation/codes';
+import { END_REASONS, STATUSES, maintenanceState, personName, takenBy } from '../../../../reservation/codes';
 import { RejectScreen } from '../../../../reservation/RejectScreen';
 import { deviceIsNotSeoul, hoursBetween, rangeLabel } from '../../../../reservation/seoul';
 import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Row, Screen, Section, Sub, Text, Title, confirm } from '../../../../ui/kit';
@@ -145,7 +145,7 @@ export default function ReservationScreen() {
           {deviceIsNotSeoul() ? <Note>시각은 모두 서울 기준이에요</Note> : null}
         </View>
         <View>
-          <InfoRow label="상태" value={`${r.maintenance ? '점검 중' : block ? '차단' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
+          <InfoRow label="상태" value={`${r.maintenance ? (blockLive ? maintenanceState(r) : '점검 끝남') : block ? '차단' : STATUSES[r.status]}${r.recurrenceId ? ', 정기 예약 회차' : ''}`} />
           {r.endReason ? <InfoRow label="이유" value={END_REASONS[r.endReason]} /> : null}
           {r.rejectReason ? <InfoRow label="거절 사유" value={r.rejectReason} /> : null}
           {!block ? <InfoRow label={decide ? '신청자' : '담당자'} value={r.mine ? '나' : (r.owner ? personName(r.owner) : '')} /> : null}

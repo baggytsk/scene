@@ -267,8 +267,9 @@ class ReservationApiTest {
         expectProblem(reserve(c, c.member, room, at(1, 12), at(1, 10)), 400, "VALIDATION_FAILED");
         expectProblem(reserve(c, c.member, room, at(0, 8), at(0, 10)), 400, "RESERVATION_IN_PAST");
         expectProblem(reserve(c, c.member, room, at(1, 10), at(1, 13)), 400, "RESERVATION_TOO_LONG");
-        expectProblem(reserve(c, c.member, room, at(15, 10), at(15, 11)), 400, "OUTSIDE_BOOKING_WINDOW");
-        reserve(c, c.member, room, at(14, 10), at(14, 11)).andExpect(status().isCreated());
+        expectProblem(reserve(c, c.member, room, at(14, 10), at(14, 11)), 400, "OUTSIDE_BOOKING_WINDOW");
+        // 오늘을 넣어 14일
+        reserve(c, c.member, room, at(13, 10), at(13, 11)).andExpect(status().isCreated());
 
         // 예약 승인 권한자는 공간 최대 시간 · 예약 기간 예외, 24시간은 모두
         reserve(c, c.owner, room, at(2, 10), at(2, 15)).andExpect(status().isCreated())

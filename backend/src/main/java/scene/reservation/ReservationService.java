@@ -122,7 +122,7 @@ public class ReservationService {
             if (resource.maxHours() != null && length.compareTo(Duration.ofHours(resource.maxHours())) > 0) {
                 throw new SceneException(ErrorCode.RESERVATION_TOO_LONG);
             }
-            if (SceneTime.date(input.startsAt()).isAfter(SceneTime.date(now).plusDays(resource.bookingWindowDays()))) {
+            if (SceneTime.date(input.startsAt()).isAfter(resource.bookableUntil(SceneTime.date(now)))) {
                 throw new SceneException(ErrorCode.OUTSIDE_BOOKING_WINDOW);
             }
             if (!resource.openDuring(input.startsAt(), input.endsAt())) {

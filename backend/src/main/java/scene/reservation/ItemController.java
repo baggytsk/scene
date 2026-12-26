@@ -82,6 +82,12 @@ class ItemController {
         return reservations.toHandle(clubId, user.userId());
     }
 
+    /** 끝난 내 대여(반납 · 거절 · 취소), 최근 90일 */
+    @GetMapping("/clubs/{clubId}/item-reservations/mine")
+    ItemReservationList myEndedItemReservations(SceneAuthentication user, @PathVariable UUID clubId) {
+        return reservations.myEnded(clubId, user.userId());
+    }
+
     @GetMapping("/clubs/{clubId}/item-reservations/{reservationId}")
     ItemReservationView itemReservation(SceneAuthentication user, @PathVariable UUID clubId,
             @PathVariable UUID reservationId) {

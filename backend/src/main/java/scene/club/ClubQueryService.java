@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.crypto.SecretKey;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -48,7 +50,7 @@ public class ClubQueryService {
     private static final String CLUB_COLUMNS = """
             SELECT c.id, c.public_id, c.type, c.name, c.region, c.intro, c.recruiting, c.join_policy, c.created_at,
                    s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
-            """ + CLUB_FROM;
+            """;
 
     /** 낱말 하나가 글자(이름 · 학교)나 이름표(지역 · 장르)에 맞는다. #은 낱말 번호 */
     private static final String WORD_MATCHES = """
@@ -61,12 +63,14 @@ public class ClubQueryService {
     private final PhotoUrls photoUrls;
     private final ShareLinks shareLinks;
     private final Clock clock;
+    private final SecretKey cursorKey;
 
-    ClubQueryService(JdbcClient jdbc, PhotoUrls photoUrls, ShareLinks shareLinks, Clock clock) {
+    ClubQueryService(JdbcClient jdbc, PhotoUrls photoUrls, ShareLinks shareLinks, Clock clock, SecretKey accessTokenKey) {
         this.jdbc = jdbc;
         this.photoUrls = photoUrls;
         this.shareLinks = shareLinks;
         this.clock = clock;
+        this.cursorKey = accessTokenKey;
     }
 
     /** 찾기 조건. 비어 있는 조건은 걸지 않는다. {@code q}의 낱말은 모두 맞아야 한다 */
@@ -74,7 +78,7 @@ public class ClubQueryService {
             @Nullable String cursor, int size) {
     }
 
-    /** 최신순(공개 ID 내림차순) 한 페이지. 한 개 더 읽어 다음이 있는지 본다 */
+    /** 최근 활동 순({@link ClubActivity}) 한 페이지. 한 개 더 읽어 다음이 있는지 본다 */
     @Transactional(readOnly = true)
     public ClubSummary.Page search(Search search) {
         StringBuilder sql = new StringBuilder();
@@ -98,26 +102,52 @@ public class ClubQueryService {
         }
         Integer total = search.cursor() != null ? null
                 : jdbc.sql("SELECT count(*) " + CLUB_FROM + sql).params(params).query(Integer.class).single();
-        if (search.cursor() != null) {
-            sql.append(" AND c.public_id < :cursor");
-            params.put("cursor", ClubCursor.decode(search.cursor()));
-        }
-        sql.append(" ORDER BY c.public_id DESC LIMIT :limit");
+        ClubCursor cursor = search.cursor() == null ? null : ClubCursor.decode(search.cursor(), cursorKey);
+        // DB가 마이크로초까지 저장해 커서와 같은 자리에서 자른다
+        Instant asOf = cursor instanceof ClubCursor.ByActivity c ? c.asOf()
+                : clock.instant().truncatedTo(ChronoUnit.MICROS);
+        String after = switch (cursor) {
+            case null -> "";
+            case ClubCursor.ByActivity c -> {
+                params.put("lastActive", Timestamp.from(c.lastActiveAt()));
+                params.put("last", c.last());
+                yield " WHERE (f.last_active_at, f.public_id) < (:lastActive, :last)";
+            }
+            case ClubCursor.ByCreation c -> {
+                params.put("last", c.last());
+                yield " WHERE f.public_id < :last";
+            }
+        };
+        String order = cursor instanceof ClubCursor.ByCreation ? "" : "f.last_active_at DESC, ";
+        params.put("asOf", Timestamp.from(asOf));
         params.put("limit", search.size() + 1);
 
-        List<Row> rows = new ArrayList<>(jdbc.sql(CLUB_COLUMNS + sql).params(params).query(this::row).list());
+        record Found(Row club, Instant lastActiveAt) {
+        }
+        List<Found> rows = jdbc.sql("SELECT * FROM (" + CLUB_COLUMNS + ", " + ClubActivity.LAST_ACTIVE_AT
+                        + " AS last_active_at " + CLUB_FROM + sql + ") f" + after
+                        + " ORDER BY " + order + "f.public_id DESC LIMIT :limit")
+                .params(params)
+                .query((rs, n) -> new Found(row(rs, n), rs.getTimestamp("last_active_at").toInstant()))
+                .list();
         String next = null;
         if (rows.size() > search.size()) {
             rows = rows.subList(0, search.size());
-            next = ClubCursor.encode(rows.getLast().publicId());
+            Found last = rows.getLast();
+            next = cursor instanceof ClubCursor.ByCreation
+                    ? new ClubCursor.ByCreation(last.club().publicId()).encode()
+                    : new ClubCursor.ByActivity(asOf, last.lastActiveAt(), last.club().publicId()).encode(cursorKey);
         }
-        List<Long> ids = rows.stream().map(Row::id).toList();
+        List<Long> ids = rows.stream().map(f -> f.club().id()).toList();
         Map<Long, List<Genre>> genres = genres(ids);
         Map<Long, Integer> counts = memberCounts(ids);
         List<ClubSummary> items = rows.stream()
-                .map(r -> new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
-                        genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
-                        counts.getOrDefault(r.id(), 0), shorten(r.intro())))
+                .map(f -> {
+                    Row r = f.club();
+                    return new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
+                            genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
+                            counts.getOrDefault(r.id(), 0), shorten(r.intro()), f.lastActiveAt());
+                })
                 .toList();
         return new ClubSummary.Page(items, next, total);
     }
@@ -132,7 +162,7 @@ public class ClubQueryService {
     @NoClubPermission("공개 미리보기")
     @Transactional(readOnly = true)
     public ClubPreview preview(UUID clubId, @Nullable Long userId) {
-        Row r = jdbc.sql(CLUB_COLUMNS + " AND c.public_id = :club")
+        Row r = jdbc.sql(CLUB_COLUMNS + CLUB_FROM + " AND c.public_id = :club")
                 .param("club", clubId)
                 .query(this::row)
                 .optional()

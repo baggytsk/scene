@@ -46,6 +46,11 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_APP_IOS_MIN_BUILD` · `_LATEST_BUILD` · `_UPDATE_URL`, `SCENE_APP_ANDROID_…` 셋 | 아니오 | 강제 업데이트. 비면 막지 않는다 (아래 '강제 업데이트') |
 | `SCENE_EVENT_CREATION` | 아니오 | `on`이면 회원이 행사를 올릴 수 있다. 비거나 다른 값이면 꺼짐 (아래 '행사 만들기 켜고 끄기') |
 
+애플 연결 끊기는 `backend/src/main/resources/application.yml`의 `scene.apple.client-ids`(비밀이 아님) **첫 값**으로 한다. 정식 앱 `kr.co.thescene.app`이 맨 위가 아니면 정식 앱의 탈퇴에서 연결이 끊기지 않는다. 앱 ID를 더할 때는 아래에 붙이고, 배포 전에 두 줄을 본다.
+
+- `grep -A2 'client-ids:' backend/src/main/resources/application.yml` → 첫 줄이 `kr.co.thescene.app`
+- `grep -c 'CLIENT_IDS\|CLIENTIDS' ~/.config/scene/prod.env` → `0` (환경 변수로 덮어쓰지 않았는지. 값은 보이지 않고 수만 나온다)
+
 행사 시트 연결은 서버가 뜰 때 기록에 `행사 시트 연결: 켜짐` 또는 `꺼짐 (빠진 설정: …)` 한 줄로 남는다. 구글 키는 만료가 없다.
 
 - 바꾸기: 새 키 만들기 → `prod.env` → `deploy.sh --env` → 관리자 화면에서 불러오기 확인 → 옛 키 지우기
@@ -150,6 +155,8 @@ deploy/deploy.sh --tag <태그>    # 이미 올린 태그로 (되돌리기)
    DELETE FROM notification_choices c USING users u WHERE u.id = c.user_id AND u.status = 'WITHDRAWN';
    ```
 3. `deploy/deploy.sh`. 전에 올린 이미지를 그대로 다시 쓰면 `--tag <태그>`가 빨라 멈춘 시간이 짧다. 이때도 겹치는 동아리 이름을 먼저 센다
+
+**예약이 열리는 방식이 없는 서버(DB V41까지)로 되돌릴 때**: 이 때문에 따로 할 일은 없다(더 앞 서버면 아래와 위의 절차를 그대로 한다). 되돌린 동안 매주 열리던 공간도 매일 열리고, 모든 공간의 예약 기간이 하루 길어진다. 고른 요일은 남아 있어 다시 올리면 이어진다. 그 사이 잡힌 예약은 그대로 둔다.
 
 **알림 종류 고르기와 탈퇴 본인 확인이 없는 서버(DB V40까지, `51cb100` 포함)로 되돌릴 때**: 반드시 이 순서로 하고, 앞 서버는 SQL이 끝난 뒤에 띄운다. 먼저 뜨면 그 사이 끈 알림이 나가고 탈퇴용 코드로 로그인될 수 있다. 권한이 일곱 개뿐인 서버까지 가면 서버를 한 번 멈춘 동안 아래 SQL과 다음 절의 SQL을 이어서 돌린다.
 

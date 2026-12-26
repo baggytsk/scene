@@ -118,14 +118,15 @@ class PositionAndNameApiTest {
     }
 
     @Test
-    void 부원_목록에는_기수와_장르만_나가고_탈퇴가_끝나면_지운다() throws Exception {
-        position(member, "{\"danceMajor\":false,\"joinedYear\":2020,\"genres\":[\"KRUMP\"]}").andExpect(status().isOk());
+    void 부원_목록에는_기수와_주_장르만_나가고_탈퇴가_끝나면_지운다() throws Exception {
+        position(member, "{\"danceMajor\":false,\"joinedYear\":2020,\"genres\":[\"KRUMP\",\"HIPHOP\"]}").andExpect(status().isOk());
         cohort(member, member, "23").andExpect(status().isNoContent());
         String body = as(staff, get("/clubs/" + clubId + "/members")).andExpect(status().isOk())
                 .andExpect(jsonPath("$..[?(@.nickname=='부원')].cohort").value(23))
                 .andExpect(jsonPath("$..[?(@.nickname=='부원')].genres[0]").value("KRUMP"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("danceMajor", "joinedYear");
+        assertThat(body).doesNotContain("danceMajor", "joinedYear", "HIPHOP");
+        as(member, get("/me")).andExpect(jsonPath("$.position.genres", hasSize(2)));
 
         tx.executeWithoutResult(s -> events.publishEvent(new WithdrawalCompleted(member.id(), false, clock.instant())));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_positions", Long.class)).isZero();

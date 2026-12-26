@@ -113,6 +113,7 @@ class RecurringReservationApiTest {
     void 확정과_겹치는_회차는_확인받고_건너뛰며_겹치는_대기는_거절된다() throws Exception {
         Club c = club();
         String room = resource(c, "연습실", "APPROVAL", null);
+        jdbc.update("UPDATE resources SET booking_window_days = 15");
         reserve(c, c.owner, room, at(7, 19), at(7, 20)).andExpect(status().isCreated());
         String pending = id(reserve(c, c.member, room, at(14, 20), at(14, 21)).andExpect(status().isCreated()));
 

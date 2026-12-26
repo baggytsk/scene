@@ -88,7 +88,8 @@ public final class SecurityRules {
                 // 동아리 소개 · 이름 고치기 (이름은 메서드의 소유자 확인): 활동 회원 + 메서드의 CLUB_MANAGE
                 .requestMatchers(PUT, "/clubs/{clubId}/profile", "/clubs/{clubId}/name").hasAuthority(SceneAuthorities.ACTIVE)
                 // 내 동아리 · 가입 신청 · 취소 · 신청 목록 · 승인 · 거절 · 나가기 · 강퇴: 활동 회원 + 메서드의 동아리 권한
-                .requestMatchers(GET, "/me/clubs", "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/me",
+                .requestMatchers(GET, "/me/clubs", "/me/club-applications/rejected",
+                        "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/me",
                         "/clubs/{clubId}/join-questions", "/clubs/{clubId}/members/past").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/applications", "/clubs/{clubId}/applications/{userId}/approve",
                         "/clubs/{clubId}/applications/{userId}/reject").hasAuthority(SceneAuthorities.ACTIVE)
@@ -134,7 +135,8 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 // 물품 예약: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/items", "/clubs/{clubId}/items/{itemId}",
-                        "/clubs/{clubId}/item-reservations", "/clubs/{clubId}/item-reservations/{reservationId}")
+                        "/clubs/{clubId}/item-reservations", "/clubs/{clubId}/item-reservations/mine",
+                        "/clubs/{clubId}/item-reservations/{reservationId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/items", "/clubs/{clubId}/items/{itemId}/reservations",
                         "/clubs/{clubId}/item-reservations/{reservationId}/return")

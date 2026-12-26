@@ -24,6 +24,18 @@ SSH=(ssh -i "${SSH_KEY/#\~/$HOME}" -o StrictHostKeyChecking=accept-new -o Connec
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# 웹 번들에 카카오 네이티브 앱 키가 있나. 이름(kakaoNativeAppKey · nativeAppKey)과 실제 키 값을 둘 다 본다. 값은 화면에 찍지 않는다
+web_has_kakao_key() {
+  local key="${KAKAO_NATIVE_APP_KEY:-}"
+  if [[ -z "$key" && -f "$CONF_DIR/kakao-native-app-key" ]]; then
+    key="$(tr -d '[:space:]' < "$CONF_DIR/kakao-native-app-key")"
+  fi
+  if [[ -n "$key" ]] && grep -rqF -f <(printf '%s\n' "$key") "$1"; then
+    return 0
+  fi
+  grep -rqE '[nN]ativeAppKey[\\"'"'"']*:[[:space:]]*[\\"'"'"']+[0-9A-Za-z]' "$1"
+}
+
 # V39가 겹치는 이름을 만나면 새 서버가 뜨지 않는다. 서버를 건드리기 전에 세고, 있으면 멈춘다 (README '겹치는 동아리 이름')
 check_club_names() {
   local dup
@@ -110,6 +122,11 @@ else
   (cd app && npm run build:web:prod)
   if ! grep -rq "api.thescene.co.kr" app/dist || grep -rq "localhost:8080" app/dist; then
     echo "웹 번들의 서버 주소가 운영 주소가 아닙니다 (EXPO_PUBLIC_API_URL)" >&2
+    exit 1
+  fi
+
+  if web_has_kakao_key app/dist; then
+    echo "웹 번들에 카카오 네이티브 앱 키가 실렸습니다 (app/package.json의 build:web:prod)" >&2
     exit 1
   fi
 

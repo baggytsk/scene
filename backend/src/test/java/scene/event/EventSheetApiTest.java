@@ -2,6 +2,7 @@ package scene.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -225,6 +227,39 @@ class EventSheetApiTest {
         }
         mockMvc.perform(get("/events?from=" + TODAY + "&to=" + TODAY.plusDays(7) + "&kinds=CLASS"))
                 .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void 원데이_근거가_있는_수업만_목록과_상세에_표시한다() throws Exception {
+        clazz("원데이 수업", "a", Map.of(EventSheet.PRICE, "수강료 | 원데이 | 40,000원"));
+        clazz("글로 적은 수업", "b", Map.of(EventSheet.INFO, "[신청]\n- 원데이 가능 합니다"));
+        clazz("쿠폰은 안 되는 수업", "c", Map.of(EventSheet.INFO, "- 원데이 쿠폰은 불가능"));
+        clazz("마감된 수업", "d", Map.of(EventSheet.PRICE, "수강료 | 원데이 | 40,000원", EventSheet.DEADLINE, "신청 마감"));
+        clazz("구경만 하는 수업", "e", Map.of(EventSheet.PRICE, "수강료 | 원데이 | 40,000원", EventSheet.APPLY_VIA, "신청 없음"));
+        clazz("신청 시작 전 수업", "f", Map.of(EventSheet.PRICE, "수강료 | 원데이 | 40,000원",
+                EventSheet.OPENS, TODAY.plusDays(1).toString()));
+        syncAll();
+
+        mockMvc.perform(get("/events?from=" + TODAY + "&to=" + TODAY.plusDays(7)))
+                .andExpect(jsonPath("$.items.length()").value(6))
+                // 카드가 '수시 신청'으로 잘못 보이지 않게 신청 방식과 시작일도 준다
+                .andExpect(jsonPath("$.items[?(@.title == '구경만 하는 수업')].source.details.applyVia[0]").value("신청 없음"))
+                .andExpect(jsonPath("$.items[?(@.title == '신청 시작 전 수업')].source.details.opensOn")
+                        .value(TODAY.plusDays(1).toString()))
+                .andExpect(jsonPath("$.items[?(@.oneDay == true)].title").value(containsInAnyOrder("원데이 수업", "글로 적은 수업")));
+        for (String title : List.of("원데이 수업", "글로 적은 수업", "쿠폰은 안 되는 수업", "마감된 수업", "구경만 하는 수업",
+                "신청 시작 전 수업")) {
+            mockMvc.perform(get("/events/" + eventId(title)))
+                    .andExpect(jsonPath("$.oneDay").value(List.of("원데이 수업", "글로 적은 수업").contains(title)));
+        }
+    }
+
+    private static void clazz(String title, String post, Map<Integer, String> cells) {
+        int row = add("등록 예정", title, 3, post);
+        Map<Integer, String> all = new HashMap<>(Map.of(EventSheet.KIND, "클래스", EventSheet.PRICE, "수강료 | 4회 | 100,000원",
+                EventSheet.DEADLINE, ""));
+        all.putAll(cells);
+        all.forEach((column, value) -> GOOGLE.rows.get(row - 1).put(column, new FakeGoogle.Cell(value, null, false)));
     }
 
     @Test

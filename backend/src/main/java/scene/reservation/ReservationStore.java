@@ -5,10 +5,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -73,11 +76,24 @@ class ReservationStore {
     record ResourceRow(long id, UUID publicId, long clubId, ResourceKind kind, String name, @Nullable String notice,
             @Nullable Integer capacity, ApprovalMode approvalMode, int bookingWindowDays, @Nullable Integer maxHours,
             boolean returnRecordEnabled, boolean noticeConsentRequired, int openHour, int closeHour,
-            @Nullable String storagePlace, @Nullable String pickupPlace) {
+            @Nullable Integer bookingOpenWeekday, @Nullable String storagePlace, @Nullable String pickupPlace) {
 
         /** 예약 전에 동의를 받는 주의사항의 SHA-256. 동의를 받지 않는 공간이면 빈 값 */
         @Nullable String noticeHash() {
             return noticeConsentRequired && notice != null ? sha256(notice) : null;
+        }
+
+        /**
+         * 지금 예약할 수 있는 마지막 날. 예약 검사 · 빈 시간 추천 · 공간 응답이 이 계산 하나를 쓴다.
+         * 기간은 열린 날을 넣어 센다: 매일이면 오늘부터, 매주면 가장 최근의 여는 요일(오늘 포함)부터
+         */
+        LocalDate bookableUntil(LocalDate today) {
+            if (bookingOpenWeekday == null) {
+                return today.plusDays(bookingWindowDays - 1L);
+            }
+            // 이 칸을 모르는 앞 서버가 기간을 7일보다 줄였어도 빈 날이 생기지 않게 한다
+            return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.of(bookingOpenWeekday)))
+                    .plusDays(Math.max(bookingWindowDays, 7) - 1L);
         }
 
         /** 예약의 한 시간 칸이 모두 예약 가능 시간(서울)에 드는가. 끝이 시작보다 이르면 다음 날까지 */
@@ -779,7 +795,8 @@ class ReservationStore {
                 ResourceKind.valueOf(rs.getString("kind")), rs.getString("name"), rs.getString("notice"), cap,
                 ApprovalMode.valueOf(rs.getString("approval_mode")), rs.getInt("booking_window_days"), max,
                 rs.getBoolean("return_record_enabled"), rs.getBoolean("notice_consent_required"),
-                rs.getInt("open_hour"), rs.getInt("close_hour"), rs.getString("storage_place"),
+                rs.getInt("open_hour"), rs.getInt("close_hour"), rs.getObject("booking_open_weekday", Integer.class),
+                rs.getString("storage_place"),
                 rs.getString("pickup_place"));
     }
 }

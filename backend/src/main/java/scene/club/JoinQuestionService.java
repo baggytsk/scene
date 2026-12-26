@@ -78,8 +78,13 @@ public class JoinQuestionService {
         access.recheck(club.getId(), actorId, ClubPermission.MEMBER_MANAGE);
         List<JoinQuestion> before = of(club.getId());
         Set<UUID> kept = new HashSet<>();
+        Set<String> labels = new HashSet<>();
         List<JoinQuestion> after = new ArrayList<>();
         for (Input input : inputs) {
+            // 답은 질문 글과 함께 남으므로 글이 같으면 어느 질문의 답인지 알 수 없다
+            if (!labels.add(input.label())) {
+                throw invalid("questions", "'" + input.label() + "' 질문이 두 개 있어요. 하나를 지우거나 글을 바꿔 주세요");
+            }
             boolean choice = input.kind() == JoinQuestion.Kind.CHOICE;
             List<String> options = choice ? input.options() : List.of();
             if (choice && (options.size() < MIN_OPTIONS || new HashSet<>(options).size() != options.size())) {

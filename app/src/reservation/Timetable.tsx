@@ -3,8 +3,8 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { myPermissions, useClub } from '../club/api';
-import { useResources, useTimetable, useTodayReservations, type Reservation, type Resource } from './api';
-import { STATUSES, personName, takenBy } from './codes';
+import { useResources, useTimetable, useTodayReservations, type Reservation } from './api';
+import { STATUSES, maintenanceText, personName, takenBy } from './codes';
 import { FreeSlots } from './FreeSlots';
 import { openRun, openText } from './hours';
 import {
@@ -15,7 +15,6 @@ import {
   isDate,
   isPast,
   mondayOf,
-  monthDay,
   overlaps,
   rangeLabel,
   seoulDate,
@@ -51,19 +50,22 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
 
   // 돌아올 때마다 다시 읽고 오늘도 다시 구한다 (켜 둔 채 자정이 지나도 지난 칸이 맞게)
   const { refetch } = table;
+  const { refetch: refetchResources } = resources;
   useFocusEffect(
     useCallback(() => {
       setToday(todaySeoul());
       setPicked(null);
       void refetch();
-    }, [refetch]),
+      // 예약할 수 있는 마지막 날도 0시에 바뀐다
+      void refetchResources();
+    }, [refetch, refetchResources]),
   );
 
   if (club.isPending || resources.isPending) return <Loading />;
   const resource = resources.data?.items?.find((r) => r.resourceId === resourceId);
   const perms = myPermissions(club.data);
   const approver = perms.has('RESERVATION_APPROVE');
-  const lastDay = resource && !approver ? addDays(today, resource.bookingWindowDays) : undefined;
+  const lastDay = resource && !approver ? (resource.bookableUntil ?? addDays(today, resource.bookingWindowDays)) : undefined;
   // 승인하는 사람은 예약 가능 시간과 관계없이 잡는다
   const closed = (h: number) => !!resource && !approver && !openRun(resource, h);
   const dimmed = (d: string, h: number) => isPast(d, h) || (!!lastDay && d > lastDay) || closed(h);
@@ -169,9 +171,6 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   );
 }
 
-/** '점검 중, 바닥 공사, 12월 30일까지' */
-export const maintenanceText = (m: NonNullable<Resource['maintenance']>) => `점검 중, ${m.reason}, ${monthDay(m.endsOn)}까지`;
-
 function Chips({ children }: { children: ReactNode }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: space.sm }}>
@@ -267,7 +266,8 @@ function SlotSheet({
         <Note>{`${openHours}에 예약할 수 있는 공간이에요`}</Note>
       ) : dimmed ? (
         <Note>지난 시간이거나 아직 예약할 수 없는 날이에요</Note>
-      ) : taken ? (
+      ) : null}
+      {!canCreate ? null : taken && !isPast(slot.date, slot.hour) ? (
         <FreeSlots
           clubId={clubId}
           resourceId={resourceId}
@@ -275,7 +275,7 @@ function SlotSheet({
           hours={1}
           onPick={(s) => go(`/clubs/${clubId}/reservations/new?resourceId=${s.resourceId}&date=${seoulDate(s.startsAt)}&hour=${seoulHour(s.startsAt)}`)}
         />
-      ) : (
+      ) : dimmed ? null : (
         <Button label="예약 신청하기" onPress={() => go(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${slot.date}&hour=${slot.hour}`)} />
       )}
       {canBlock ? (

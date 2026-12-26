@@ -119,14 +119,15 @@ public class ReservationBrowseService {
         }).toList());
     }
 
-    /** 내 활동의 숫자: 동아리(내부 번호)마다 다가오는 연습 공간 예약 */
+    /** 내 활동의 숫자: 동아리(내부 번호)마다 다가오는 연습 공간 예약. 목록과 같이 {@link #MAX_MINE}까지 */
     @Transactional(readOnly = true)
     public Map<Long, Integer> upcomingCounts(long userId) {
         Map<Long, Integer> counts = new HashMap<>();
         jdbc.sql("""
-                        SELECT r.club_id, count(*) AS n FROM reservations r JOIN resources s ON s.id = r.resource_id
+                        SELECT r.club_id, least(count(*), :max) AS n FROM reservations r JOIN resources s ON s.id = r.resource_id
                         WHERE r.kind = 'RESERVATION' AND s.kind = 'SPACE' AND\s""" + UPCOMING_MINE
                         + " GROUP BY r.club_id")
+                .param("max", MAX_MINE)
                 .param("me", userId)
                 .param("now", ReservationStore.utc(clock.instant()))
                 .query(rs -> {
@@ -223,7 +224,7 @@ public class ReservationBrowseService {
                 .query((rs, n) -> new Busy(ReservationStore.instant(rs, "starts_at"),
                         ReservationStore.instant(rs, "ends_at")))
                 .list();
-        LocalDate lastDay = SceneTime.date(now).plusDays(resource.bookingWindowDays());
+        LocalDate lastDay = resource.bookableUntil(SceneTime.date(now));
         for (Instant start : candidates) {
             Instant end = start.plus(length);
             if (start.isAfter(now)

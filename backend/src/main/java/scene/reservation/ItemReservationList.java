@@ -2,6 +2,6 @@ package scene.reservation;
 
 import java.util.List;
 
-/** 예약 승인 권한자가 볼 것: 승인 대기 · 대여 중 · 반납 늦음, 시작 순 */
+/** 물품 예약 여러 건: 예약 승인 권한자가 처리할 것(시작 순) 또는 끝난 내 대여(늦게 끝난 순) */
 public record ItemReservationList(List<ItemReservationView> items) {
 }

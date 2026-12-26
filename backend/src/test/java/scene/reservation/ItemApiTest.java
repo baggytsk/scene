@@ -337,6 +337,63 @@ class ItemApiTest {
         assertThat(tx.<Integer>execute(s -> reminderJob.remind())).isZero();
     }
 
+    // ── 끝난 내 대여 ──
+
+    @Test
+    void 끝난_내_대여는_반납_거절_취소가_늦게_끝난_순으로_90일() throws Exception {
+        Club c = club();
+        String item = item(c, "스피커", "APPROVAL");
+        ended(c, c.member);
+        String returned = id(borrow(c, c.member, item, 0, 0));
+        authed(post(c.path("/reservations/" + returned + "/approve")), c.owner).andExpect(status().isOk());
+        String rejected = id(borrow(c, c.member, item, 3, 3));
+        String hidden = id(borrow(c, c.member, item, 4, 4));
+        String canceled = id(borrow(c, c.member, item, 5, 5));
+        String open = id(borrow(c, c.member, item, 6, 6));
+        ended(c, c.member);
+
+        clock.advance(Duration.ofMinutes(1));
+        authed(json(post(c.path("/reservations/" + rejected + "/reject")),
+                "{\"reason\":\"동아리 행사\",\"shareReason\":true}"), c.owner).andExpect(status().isOk());
+        clock.advance(Duration.ofMinutes(1));
+        authed(json(post(c.path("/reservations/" + hidden + "/reject")), "{\"reason\":\"메모\"}"), c.owner)
+                .andExpect(status().isOk());
+        clock.advance(Duration.ofMinutes(1));
+        giveBack(c, c.member, returned).andExpect(status().isOk());
+        clock.advance(Duration.ofMinutes(1));
+        authed(post(c.path("/reservations/" + canceled + "/cancel")), c.member).andExpect(status().isOk());
+        // 지운 물품의 기록도 남는다
+        String gone = item(c, "마이크", "APPROVAL");
+        String lost = id(borrow(c, c.member, gone, 2, 2));
+        clock.advance(Duration.ofMinutes(1));
+        authed(delete(c.path("/items/" + gone)), c.owner).andExpect(status().isNoContent());
+
+        ended(c, c.member, lost, canceled, returned, hidden, rejected)
+                .andExpect(jsonPath("$.items[0].itemName").value("마이크"))
+                .andExpect(jsonPath("$.items[2].state").value("RETURNED"))
+                .andExpect(jsonPath("$.items[2].returnedAt").isNotEmpty())
+                .andExpect(jsonPath("$.items[3].rejectReason").doesNotExist())
+                .andExpect(jsonPath("$.items[4].rejectReason").value("동아리 행사"));
+        // 남의 것은 승인 권한자의 목록에도 없고, 부원이 아니면 막는다
+        ended(c, c.owner);
+        expectProblem(authed(get(c.path("/item-reservations/mine")), login()), 403, "FORBIDDEN");
+
+        // 일괄 처리 전이라도 시작일이 끝난 대기는 거절로 보인다
+        clock.advance(Duration.ofDays(7));
+        c.member = again(c.member);
+        ended(c, c.member, open, lost, canceled, returned, hidden, rejected)
+                .andExpect(jsonPath("$.items[0].state").value("REJECTED"))
+                .andExpect(jsonPath("$.items[0].endReason").value("EXPIRED"));
+        clock.advance(Duration.ofDays(83));
+        c.member = again(c.member);
+        ended(c, c.member, open);
+    }
+
+    private ResultActions ended(Club c, TestTokens.Login who, String... ids) throws Exception {
+        return authed(get(c.path("/item-reservations/mine")), who).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].reservationId").value(org.hamcrest.Matchers.equalTo(List.of(ids))));
+    }
+
     // ── 도우미 ──
 
     private void remindReturns() {

@@ -37,7 +37,7 @@ export default function NotificationSettings() {
       <Header title="알림 설정" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         {isWeb ? (
-          <Note>폰 알림은 SCENE 앱에서 받을 수 있어요.</Note>
+          <Note>{pushOn ? '폰 알림은 SCENE 앱에서 받을 수 있어요.' : '지금은 폰 알림이 모두 꺼져 있어요. SCENE 앱의 알림 설정에서 켜면 아래에서 고른 대로 와요.'}</Note>
         ) : (
           <View style={{ gap: space.sm }}>
             <MenuCard>
@@ -52,9 +52,9 @@ export default function NotificationSettings() {
               <Section title="받을 알림" />
               <MenuCard>
                 {ROWS.map((r) => (
-                  <SwitchRow key={r.category} label={r.label} sub={r.sub} faint={!isWeb && !pushOn} value={enabled(r.category)} onChange={(on) => choose.mutate({ category: r.category, enabled: on })} />
+                  <SwitchRow key={r.category} label={r.label} sub={r.sub} faint={!pushOn} value={enabled(r.category)} onChange={(on) => choose.mutate({ category: r.category, enabled: on })} />
                 ))}
-                <DeadlineSwitch faint={!isWeb && !pushOn} />
+                <DeadlineSwitch faint={!pushOn} />
               </MenuCard>
             </View>
             <ErrorText>{choose.isError ? messageOf(choose.error) : undefined}</ErrorText>

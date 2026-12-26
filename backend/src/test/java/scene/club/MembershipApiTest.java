@@ -404,6 +404,9 @@ class MembershipApiTest {
         jdbc.update("UPDATE clubs SET deleted_at = now(), owner_user_id = NULL, owner_status = NULL "
                 + "WHERE public_id = ?::uuid", gone);
         apply(waiting, me, Map.of()).andExpect(status().isCreated());
+        jdbc.update("UPDATE club_memberships SET nickname = '우리끼리' WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?::uuid) AND user_id = (SELECT id FROM users WHERE public_id = ?)",
+                joined, me.userPublicId());
+        String global = jdbc.queryForObject("SELECT nickname FROM users WHERE public_id = ?", String.class, me.userPublicId());
 
         authed(get("/me/clubs"), me)
                 .andExpect(status().isOk())
@@ -411,6 +414,8 @@ class MembershipApiTest {
                 .andExpect(jsonPath("$.items[0].role.name").value(ClubCreationService.MEMBER_ROLE))
                 .andExpect(jsonPath("$.items[0].owner").value(false))
                 .andExpect(jsonPath("$.items[0].appliedAt").isEmpty())
+                .andExpect(jsonPath("$.items[0].nickname").value("우리끼리"))
+                .andExpect(jsonPath("$.items[1].nickname").value(global))
                 .andExpect(jsonPath("$.items[1].owner").value(true))
                 .andExpect(jsonPath("$.items[2].status").value("PENDING"))
                 .andExpect(jsonPath("$.items[2].role").isEmpty())

@@ -13,6 +13,7 @@ const itemKeys = {
   items: (clubId: string) => ['club', clubId, 'items'] as const,
   item: (clubId: string, itemId: string) => ['club', clubId, 'items', itemId] as const,
   loans: (clubId: string) => ['club', clubId, 'item-loans'] as const,
+  ended: (clubId: string) => ['club', clubId, 'item-loans', 'mine'] as const,
   loan: (clubId: string, reservationId: string) => ['club', clubId, 'item-loans', reservationId] as const,
 };
 
@@ -40,6 +41,16 @@ export function useLoans(clubId: string, enabled: boolean) {
     queryKey: itemKeys.loans(clubId),
     queryFn: () => unwrap(api.GET('/clubs/{clubId}/item-reservations', { params: { path: { clubId } } })),
     enabled,
+  });
+}
+
+/** 끝난 내 대여(반납, 거절, 취소) 90일, 늦게 끝난 순. 앞 서버에는 없어 실패하면 그 부분만 숨긴다 */
+export function useEndedLoans(clubId: string, enabled = true) {
+  return useQuery({
+    queryKey: itemKeys.ended(clubId),
+    queryFn: () => unwrap(api.GET('/clubs/{clubId}/item-reservations/mine', { params: { path: { clubId } } })),
+    enabled,
+    retry: false,
   });
 }
 

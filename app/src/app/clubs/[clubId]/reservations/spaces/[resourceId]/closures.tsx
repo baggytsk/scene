@@ -3,10 +3,14 @@ import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../../club/manage';
 import { useBlocks, useDeleteBlock, useEndMaintenance, useResources, type Reservation } from '../../../../../../reservation/api';
-import { monthDay, rangeLabel } from '../../../../../../reservation/seoul';
+import { maintenanceState } from '../../../../../../reservation/codes';
+import { label, monthDay, rangeLabel } from '../../../../../../reservation/seoul';
 import { ListLoading } from '../../../../../../ui/blocks';
 import { Badge, Button, Empty, ErrorText, InfoRow, Loading, Note, Row, Section, Title, confirm } from '../../../../../../ui/kit';
 import { space } from '../../../../../../ui/tokens';
+
+/** 시작 전이면 언제부터인지도 */
+const startOf = (startsAt: string) => (Date.parse(startsAt) > Date.now() ? `${label(startsAt)}부터 ` : '');
 
 /** 공간 하나의 점검과 앞으로의 차단: 보고, 켜고, 푼다 */
 export default function Closures() {
@@ -40,7 +44,7 @@ export default function Closures() {
               <Section title="점검" />
               {now ? (
                 <>
-                  <Row title={now.reason} sub={`${monthDay(now.endsOn)}까지`} right={<Badge label="점검 중" tone="strong" />} />
+                  <Row title={now.reason} sub={`${startOf(now.startsAt)}${monthDay(now.endsOn)}까지`} right={<Badge label={maintenanceState(now)} tone="strong" />} />
                   <InfoRow label="이유, 날짜 고치기" onPress={() => router.push(`${base}/maintenance`)} />
                   <InfoRow label="점검 끝내기" onPress={() => !end.isPending && void doEnd()} />
                 </>

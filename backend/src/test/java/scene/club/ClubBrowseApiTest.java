@@ -12,6 +12,8 @@ import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -36,6 +39,7 @@ import scene.photo.PhotoPurpose;
 import scene.photo.PhotoService;
 import scene.photo.TestImages;
 import scene.support.MutableClock;
+import scene.support.MutableClock;
 import scene.support.TestClockConfiguration;
 import scene.support.TestTokens;
 import scene.support.TruncateTables;
@@ -46,6 +50,7 @@ import scene.user.UserStatus;
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestClockConfiguration.class, TestTokens.class,
         InMemoryPhotoStorage.class})
+@ExtendWith(MutableClock.Reset.class)
 @TruncateTables
 class ClubBrowseApiTest {
 
@@ -191,6 +196,84 @@ class ClubBrowseApiTest {
     }
 
     @Test
+    void 찾기는_최근_활동_순이고_넘기는_사이_활동해도_중복과_누락이_없다() throws Exception {
+        TestTokens.Login owner = login();
+        List<String> made = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            made.add(create(owner, Map.of("type", "CREW", "name", "크루" + i, "region", "SEOUL")));
+        }
+        jdbc.update("UPDATE clubs SET created_at = '2026-01-01T00:00:00Z'");
+        jdbc.update("UPDATE clubs SET created_at = '2026-02-01T00:00:00Z' WHERE public_id = ?::uuid", made.get(3));
+        wrote(made.get(1), owner, "2026-03-01T00:00:00.123456Z", false);
+        wrote(made.get(2), owner, "2026-04-01T00:00:00Z", true); // 지운 글은 세지 않는다
+        List<String> order = List.of(made.get(1), made.get(3), made.get(4), made.get(2), made.get(0));
+
+        String first = page(null);
+        assertThat(JsonPath.<List<String>>read(first, "$.items[*].clubId")).isEqualTo(order.subList(0, 2));
+        assertThat(JsonPath.<String>read(first, "$.items[0].lastActiveAt")).isEqualTo("2026-03-01T00:00:00.123456Z");
+        assertThat(JsonPath.<String>read(first, "$.items[1].lastActiveAt")).isEqualTo("2026-02-01T00:00:00Z");
+
+        // 아직 안 본 동아리와 이미 본 동아리에 새 글
+        wrote(made.get(0), owner, "2026-12-01T00:00:01Z", false);
+        wrote(made.get(3), owner, "2026-12-01T00:00:01Z", false);
+        String second = page(JsonPath.read(first, "$.nextCursor"));
+        String third = page(JsonPath.read(second, "$.nextCursor"));
+        assertThat(JsonPath.<List<String>>read(second, "$.items[*].clubId")).isEqualTo(order.subList(2, 4));
+        assertThat(JsonPath.<List<String>>read(third, "$.items[*].clubId")).isEqualTo(order.subList(4, 5));
+        assertThat(JsonPath.<String>read(third, "$.nextCursor")).isNull();
+    }
+
+    @Test
+    void 커서의_시각을_바꿔_지난_활동을_물을_수_없다() throws Exception {
+        TestTokens.Login owner = login();
+        for (int i = 0; i < 3; i++) {
+            create(owner, Map.of("type", "CREW", "name", "크루" + i, "region", "SEOUL"));
+        }
+        String cursor = JsonPath.read(page(null), "$.nextCursor");
+        page(cursor);
+        // 첫 8바이트가 첫 페이지를 읽은 시각, 끝 16바이트가 서명
+        for (int at : new int[] {3, 10, 20, 47}) {
+            byte[] bytes = Base64.getUrlDecoder().decode(cursor);
+            bytes[at] ^= 1;
+            String forged = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            expectProblem(mockMvc.perform(get("/clubs").param("cursor", forged)), 400, "VALIDATION_FAILED");
+        }
+        String unsigned = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Arrays.copyOf(Base64.getUrlDecoder().decode(cursor), 32));
+        expectProblem(mockMvc.perform(get("/clubs").param("cursor", unsigned)), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void 만든_순서로_넘기던_앞_서버의_커서는_그_순서로_끝까지_넘긴다() throws Exception {
+        TestTokens.Login owner = login();
+        List<String> made = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            made.add(create(owner, Map.of("type", "CREW", "name", "크루" + i, "region", "SEOUL")));
+        }
+        jdbc.update("UPDATE clubs SET created_at = now() + interval '1 day' WHERE public_id = ?::uuid", made.get(0));
+        String page = page(new ClubCursor.ByCreation(UUID.fromString(made.get(3))).encode());
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].clubId")).containsExactly(made.get(2), made.get(1));
+        page = page(JsonPath.read(page, "$.nextCursor"));
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].clubId")).containsExactly(made.get(0));
+    }
+
+    private String page(String cursor) throws Exception {
+        MockHttpServletRequestBuilder request = get("/clubs").param("size", "2");
+        if (cursor != null) {
+            request.param("cursor", cursor);
+        }
+        return mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private void wrote(String club, TestTokens.Login author, String at, boolean deleted) {
+        jdbc.update("""
+                INSERT INTO posts (club_id, kind, author_user_id, title, body, created_at, deleted_at, deleted_by_user_id)
+                SELECT id, 'POST', ?, 'a', 'a', ?::timestamptz, CASE WHEN ? THEN now() END, CASE WHEN ? THEN ? END
+                FROM clubs WHERE public_id = ?::uuid
+                """, userId(author), at, deleted, deleted, userId(author), club);
+    }
+
+    @Test
     void 목록의_소개는_앞_120자만이고_글자를_반으로_자르지_않는다() throws Exception {
         String intro = "가".repeat(119) + "🕺" + "나".repeat(50);
         create(login(), Map.of("type", "CREW", "name", "크루", "region", "SEOUL", "intro", intro));
@@ -202,6 +285,7 @@ class ClubBrowseApiTest {
     void 잘못된_커서와_크기는_400() throws Exception {
         expectProblem(mockMvc.perform(get("/clubs").param("cursor", "!!!")), 400, "VALIDATION_FAILED");
         expectProblem(mockMvc.perform(get("/clubs").param("cursor", "AAAA")), 400, "VALIDATION_FAILED");
+        expectProblem(mockMvc.perform(get("/clubs").param("cursor", "A".repeat(64))), 400, "VALIDATION_FAILED");
         expectProblem(mockMvc.perform(get("/clubs").param("size", "0")), 400, "VALIDATION_FAILED");
         expectProblem(mockMvc.perform(get("/clubs").param("size", "51")), 400, "VALIDATION_FAILED");
     }
