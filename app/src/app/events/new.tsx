@@ -5,6 +5,7 @@ import { ApiError } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMyClubs } from '../../club/api';
 import { useCreateEvent } from '../../event/api';
+import { useEventCreation } from '../../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../../event/codes';
 import { EventForm } from '../../event/EventForm';
 import { askAfterAction } from '../../notification/push';
@@ -26,8 +27,17 @@ export default function NewEvent() {
   const mine = useMyClubs(active);
   const clubs = useHostableClubs(mine.data?.items ?? []);
   const create = useCreateEvent();
+  const creation = useEventCreation();
 
-  if (me.isPending) return <Loading />;
+  if (me.isPending || creation.isPending) return <Loading />;
+  if (!creation.on) {
+    return (
+      <Screen>
+        <Header title="등록하기" />
+        <Empty title="지금은 행사를 새로 올릴 수 없어요" />
+      </Screen>
+    );
+  }
   if (!me.data) return <Redirect href="/login" />;
   if (!active) {
     return (

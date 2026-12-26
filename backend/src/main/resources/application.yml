@@ -107,6 +107,9 @@ scene:
     android-cert-sha256: ${SCENE_SHARE_ANDROID_CERT_SHA256:}
     app-store-url: ${SCENE_SHARE_APP_STORE_URL:}
     play-store-url: ${SCENE_SHARE_PLAY_STORE_URL:}
+  # 회원의 행사 만들기: on이면 켬. 비거나 다른 값이면 꺼짐. 켜는 순서는 deploy/README.md
+  event:
+    creation: ${SCENE_EVENT_CREATION:off}
   # 강제 업데이트: 최소 빌드보다 낮은 앱을 막는다. 비면 막지 않는다. 바꾸는 순서는 deploy/README.md
   app-version:
     ios:

@@ -34,6 +34,7 @@ export const eventKeys = {
   detail: (eventId: string) => ['events', 'detail', eventId] as const,
   comments: (eventId: string) => ['events', 'comments', eventId] as const,
   hosted: (when: When) => ['events', 'hosted', when] as const,
+  managed: ['events', 'managed'] as const,
   club: (clubId: string, when: When) => ['events', 'club', clubId, when] as const,
   form: (eventId: string) => ['events', 'form', eventId] as const,
   roster: (eventId: string) => ['events', 'roster', eventId] as const,

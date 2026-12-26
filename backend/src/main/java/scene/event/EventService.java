@@ -36,20 +36,23 @@ public class EventService {
     private final EventQueryService queries;
     private final EventApplicationStore applications;
     private final NotificationWriter notifications;
+    private final EventCreation creation;
     private final Clock clock;
 
     EventService(EventStore store, EventQueryService queries, EventApplicationStore applications,
-            NotificationWriter notifications, Clock clock) {
+            NotificationWriter notifications, EventCreation creation, Clock clock) {
         this.store = store;
         this.queries = queries;
         this.applications = applications;
         this.notifications = notifications;
+        this.creation = creation;
         this.clock = clock;
     }
 
     /** 동아리 명의({@code hostClubId})는 그 동아리 {@code CLUB_MANAGE}가 있을 때만 (트랜잭션 안에서 확인) */
     @Transactional
     public EventDetail create(SceneAuthentication user, @Nullable UUID hostClubId, EventInput input) {
+        creation.require();
         Instant now = clock.instant();
         check(input);
         if (input.source() != null) {
@@ -86,8 +89,15 @@ public class EventService {
         if (row.version() != version) {
             throw new SceneException(ErrorCode.EVENT_STALE);
         }
+        if (row.status() != EventStatus.PUBLISHED && !row.collected()) {
+            // 검수 대기 · 반려 고치기는 새로 내는 것과 같다
+            creation.require();
+        }
         EventInput input = withSource(row, body, now);
         check(input);
+        if (!row.collected()) {
+            creation.requireSameEvent(locked.content(), input);
+        }
         checkApplications(row, input);
         boolean fieldsChanged = !input.fields().equals(row.fields());
         switch (row.status()) {

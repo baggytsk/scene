@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { messageOf } from '../../../../api/errors';
 import { useManaged } from '../../../../club/manage';
 import { useClubEvents, type When } from '../../../../event/api';
+import { useEventCreation } from '../../../../event/creation';
 import { ManagedList } from '../../../../event/ManagedList';
 import { Empty, ErrorText, Header, Loading, Screen } from '../../../../ui/kit';
 
@@ -12,7 +13,8 @@ export default function ClubEvents() {
   const allowed = perms.has('CLUB_MANAGE');
   const [when, setWhen] = useState<When>('UPCOMING');
   const events = useClubEvents(clubId, when, allowed);
-  const register = () => router.push(`/events/new?clubId=${clubId}`);
+  const creation = useEventCreation();
+  const register = creation.on ? () => router.push(`/events/new?clubId=${clubId}`) : undefined;
   if (club.isPending) return <Loading />;
   return (
     <Screen>

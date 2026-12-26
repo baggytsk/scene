@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { useMe } from '../../../auth/session';
 import { useApplicationForm, useEvent, useSaveForm, type ApplicationForm, type BankAccount, type EventDetail, type FormRequest } from '../../../event/api';
+import { useEventCreation } from '../../../event/creation';
 import { priceLabel } from '../../../event/codes';
 import { DateTimeField } from '../../../event/DateTimeField';
 import { commonQuestions, templateOf } from '../../../event/formTemplates';
@@ -24,8 +25,9 @@ export default function ApplicationFormScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const event = useEvent(eventId);
   const form = useApplicationForm(eventId, !!event.data?.manage?.manageable);
+  const creation = useEventCreation();
   const e = event.data;
-  if (event.isPending || (e?.manage?.manageable && form.isPending)) return <Loading />;
+  if (event.isPending || creation.isPending || (e?.manage?.manageable && form.isPending)) return <Loading />;
   const error = event.error ?? form.error;
   const over = e && (e.status === 'CANCELED' || Date.parse(e.endsAt) <= Date.now());
   if (!e?.manage?.manageable || !form.data?.manage || over) {
@@ -41,7 +43,16 @@ export default function ApplicationFormScreen() {
       </Screen>
     );
   }
-  return <Editor event={e} form={form.data} />;
+  const seatsOnly = creation.off && !e.source;
+  if (seatsOnly && (e.status !== 'PUBLISHED' || isBlank(form.data))) {
+    return (
+      <Screen>
+        <Header title="신청 양식" onBack={() => goBackOr(`/events/${eventId}/manage`)} />
+        <Empty title="지금은 신청 양식을 새로 만들 수 없어요" />
+      </Screen>
+    );
+  }
+  return <Editor event={e} form={form.data} seatsOnly={seatsOnly} />;
 }
 
 type Draft = {
@@ -82,7 +93,8 @@ function draftOf(event: EventDetail, form: ApplicationForm): Draft {
 
 type Errors = Partial<Record<'tickets' | 'questions' | 'closesAt' | 'bankAccount' | 'form', string>>;
 
-function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) {
+/** seatsOnly: 만들기를 꺼 둔 때라 정원과 마감만 바꿀 수 있다 (서버가 막는다) */
+function Editor({ event, form, seatsOnly }: { event: EventDetail; form: ApplicationForm; seatsOnly: boolean }) {
   // 열 때의 양식을 붙잡아 둔다 (뒤에서 새로 읽혀도 남의 수정을 모르고 덮어쓰지 않게)
   const [opened, setOpened] = useState(form);
   const [first] = useState(() => isBlank(form));
@@ -97,7 +109,7 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
   const scroll = useFormScroll();
   const leave = useConfirmLeave(dirty);
 
-  const locked = opened.manage!.hasApplicants;
+  const locked = seatsOnly || opened.manage!.hasApplicants;
   // 공개 뒤에는 있던 계좌를 서비스 관리자만 바꾼다. 처음 넣기는 된다
   const accountLocked = event.status === 'PUBLISHED' && !!opened.bankAccount && !me.data?.serviceAdmin;
   const charges = draft.tickets.some((t) => (t.price ?? 0) > 0);
@@ -181,8 +193,8 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
         {first ? <Sub>행사 형태에 맞춘 예시를 채워 뒀어요. 필요한 만큼 고쳐 주세요.</Sub> : null}
         {locked ? (
           <Card>
-            <Text style={type.bodyStrong}>신청한 사람이 있어요</Text>
-            <CardSub>가격, 질문, 받을 정보는 바꿀 수 없어요. 종류를 더하거나 정원, 마감을 바꾸는 것은 돼요.</CardSub>
+            <Text style={type.bodyStrong}>{seatsOnly ? '지금은 정원과 마감만 바꿀 수 있어요' : '신청한 사람이 있어요'}</Text>
+            <CardSub>{seatsOnly ? '종류, 가격, 질문, 받을 정보를 바꿔야 하면 SCENE에 문의해 주세요.' : '가격, 질문, 받을 정보는 바꿀 수 없어요. 종류를 더하거나 정원, 마감을 바꾸는 것은 돼요.'}</CardSub>
           </Card>
         ) : null}
         <View>
@@ -196,7 +208,7 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
               onPress={() => setTicket(t)}
             />
           ))}
-          {draft.tickets.length < MAX_TICKETS ? <Button variant="plain" label="종류 추가하기" onPress={() => setTicket({ key: newKey(), name: '', price: event.paid ? undefined : 0, applied: 0 })} /> : null}
+          {!seatsOnly && draft.tickets.length < MAX_TICKETS ? <Button variant="plain" label="종류 추가하기" onPress={() => setTicket({ key: newKey(), name: '', price: event.paid ? undefined : 0, applied: 0 })} /> : null}
           <ErrorText>{errors.tickets}</ErrorText>
         </View>
         <View>
@@ -262,13 +274,14 @@ function Editor({ event, form }: { event: EventDetail; form: ApplicationForm }) 
           ticket={ticket}
           paid={event.paid}
           locked={locked}
+          seatsOnly={seatsOnly}
           onClose={() => setTicket(null)}
           onSave={(t) => {
             set({ tickets: put(draft.tickets, t) });
             setTicket(null);
           }}
           onRemove={
-            draft.tickets.some((t) => t.key === ticket.key)
+            !seatsOnly && draft.tickets.some((t) => t.key === ticket.key)
               ? () => {
                   set({ tickets: draft.tickets.filter((t) => t.key !== ticket.key) });
                   setTicket(null);

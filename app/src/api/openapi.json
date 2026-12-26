@@ -656,6 +656,24 @@
         "tags" : [ "admin-report-controller" ]
       }
     },
+    "/app/features" : {
+      "get" : {
+        "operationId" : "features",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppFeatures"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "app-features-controller" ]
+      }
+    },
     "/app/minimum-version" : {
       "get" : {
         "operationId" : "minimumVersion",
@@ -4516,6 +4534,24 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/me/events/managed" : {
+      "get" : {
+        "operationId" : "managedPresence",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManagedPresence"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/me/notifications" : {
       "get" : {
         "operationId" : "list_5",
@@ -4992,6 +5028,15 @@
             "type" : "string"
           }
         }
+      },
+      "AppFeatures" : {
+        "type" : "object",
+        "properties" : {
+          "eventCreation" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "eventCreation" ]
       },
       "AppleTokenRequest" : {
         "type" : "object",
@@ -7025,6 +7070,22 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "ManagedPresence" : {
+        "type" : "object",
+        "properties" : {
+          "clubIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "personal" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "clubIds", "personal" ]
       },
       "ManagedReview" : {
         "type" : "object",

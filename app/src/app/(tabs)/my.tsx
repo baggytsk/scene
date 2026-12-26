@@ -7,6 +7,7 @@ import { isWeb } from '../../auth/tokens';
 import { CONTACT_EMAIL, contactUs } from '../../contact';
 import { useMyClubs } from '../../club/api';
 import { roleOf } from '../../club/members';
+import { useManagedRows } from '../../event/creation';
 import { useHostedEvents, useMyApplications, useScrapped } from '../../event/api';
 import { usePushSetting } from '../../notification/api';
 import { enableOnDevice } from '../../notification/push';
@@ -28,6 +29,7 @@ export default function My() {
   // 직접 표시한 행사는 세지 않는다
   const applied = useMyApplications('UPCOMING', !!me.data).data?.pages[0]?.items.filter((a) => a.status === 'APPLIED').length;
   const scrapped = useScrapped(!!me.data).size;
+  const managed = useManagedRows(!!me.data);
   const hosted = useHostedEvents('UPCOMING', !!me.data).data?.items.length;
 
   if (me.isPending) {
@@ -77,7 +79,7 @@ export default function My() {
           <MenuCard>
             <InfoRow label="내가 신청한 행사" value={count(applied)} onPress={() => router.push('/me/applications')} />
             <InfoRow label="스크랩한 행사" value={count(scrapped)} onPress={() => router.push('/me/scraps')} />
-            <InfoRow label="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} />
+            {managed.mine ? <InfoRow label="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} /> : null}
             <InfoRow label="내 글 활동" onPress={() => router.push('/me/posts')} />
             <InfoRow label="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />
           </MenuCard>

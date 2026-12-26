@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useMe } from '../../auth/session';
 import { useMyClubs } from '../../club/api';
 import { useEventsOfClubs, useHostedEvents, type When } from '../../event/api';
+import { useEventCreation } from '../../event/creation';
 import { useHostableClubs } from '../../event/hostable';
 import { ManagedList, ManagedRow } from '../../event/ManagedList';
 import { Header, Loading, Screen, Section } from '../../ui/kit';
@@ -19,6 +20,7 @@ export default function HostedEvents() {
 function Hosted() {
   const [when, setWhen] = useState<When>('UPCOMING');
   const events = useHostedEvents(when);
+  const creation = useEventCreation();
   const mine = useMyClubs(true);
   const hostable = useHostableClubs(mine.data?.items ?? []);
   const byClub = useEventsOfClubs(hostable.items.map((c) => c.clubId), when);
@@ -30,7 +32,7 @@ function Hosted() {
         when={when}
         onWhen={setWhen}
         query={events}
-        onRegister={() => router.push('/events/new')}
+        onRegister={creation.on ? () => router.push('/events/new') : undefined}
         more={
           clubEvents.length ? (
             <View>

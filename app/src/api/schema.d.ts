@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["features"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app/minimum-version": {
         parameters: {
             query?: never;
@@ -1716,6 +1732,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/events/managed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["managedPresence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -1979,6 +2011,9 @@ export interface components {
         Agreement: {
             type?: string;
             version?: string;
+        };
+        AppFeatures: {
+            eventCreation: boolean;
         };
         AppleTokenRequest: {
             identityToken?: string;
@@ -2664,6 +2699,10 @@ export interface components {
         };
         ManagedEvents: {
             items: components["schemas"]["ManagedEvent"][];
+        };
+        ManagedPresence: {
+            clubIds: string[];
+            personal: boolean;
         };
         ManagedReview: {
             /** @enum {string} */
@@ -4318,6 +4357,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    features: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppFeatures"];
+                };
             };
         };
     };
@@ -7165,6 +7224,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedEvents"];
+                };
+            };
+        };
+    };
+    managedPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPresence"];
                 };
             };
         };

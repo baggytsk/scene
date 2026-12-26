@@ -64,6 +64,8 @@ public final class SecurityRules {
                 .requestMatchers(GET, "/terms").permitAll()
                 // 강제 업데이트 확인 (앱을 켤 때, 로그인 전에도)
                 .requestMatchers(GET, "/app/minimum-version").permitAll()
+                // 켜고 끄는 기능 (앱 · 웹을 켤 때, 로그인 전에도)
+                .requestMatchers(GET, "/app/features").permitAll()
                 // 내 정보 보기: 탈퇴 대기 · 정지 본인도 (정지 사유 · 기간 · 복구 안내)
                 .requestMatchers(GET, "/me").hasAnyAuthority(ANY_MEMBER)
                 // 내 정보 고치기: 활동 회원만
@@ -168,7 +170,7 @@ public final class SecurityRules {
                 // 행사 취소 · 지우기 · 내가 연 행사 · 동아리 행사: 활동 회원 + 메서드의 행사 관리자 · 동아리 권한 확인
                 .requestMatchers(POST, "/events/{eventId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/events/{eventId}").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(GET, "/me/events/hosted", "/me/scraps", "/me/applied-marks",
+                .requestMatchers(GET, "/me/events/hosted", "/me/events/managed", "/me/scraps", "/me/applied-marks",
                         "/clubs/{clubId}/events").hasAuthority(SceneAuthorities.ACTIVE)
                 // 행사 신청 양식 · 신청 · 본인 취소 · 내가 신청한 행사: 활동 회원 (양식 저장은 메서드의 행사 관리자 확인)
                 .requestMatchers(GET, "/events/{eventId}/application-form", "/me/applications",

@@ -3,6 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
 import { REGIONS } from '../../../club/codes';
 import { useCancelEvent, useDeleteEvent, useEvent } from '../../../event/api';
+import { useEventCreation } from '../../../event/creation';
 import { manageStatus } from '../../../event/codes';
 import { monthDay, seoulDate } from '../../../reservation/seoul';
 import { Button, Empty, ErrorState, Header, InfoRow, Loading, Note, Screen, Section, Sub, Title, confirm, goBackOr, notify } from '../../../ui/kit';
@@ -14,6 +15,7 @@ export default function ManageEvent() {
   const event = useEvent(eventId);
   const cancel = useCancelEvent(eventId);
   const remove = useDeleteEvent(eventId);
+  const creation = useEventCreation();
 
   if (event.isPending) return <Loading />;
   const e = event.data;
@@ -37,13 +39,16 @@ export default function ManageEvent() {
   const seats = tickets.length && tickets.every((t) => t.capacity) ? ` / ${tickets.reduce((sum, t) => sum + (t.capacity ?? 0), 0)}` : '명';
 
   const rejected = review?.status === 'REJECTED' ? review.rejectReason : undefined;
-  const note =
-    e.status === 'REVIEW'
+  // 만들기를 꺼 두면 아직 공개되지 않은 행사는 지우기만 된다
+  const stopped = creation.off && !e.source && (e.status === 'REVIEW' || e.status === 'REJECTED');
+  const note = stopped
+    ? '지금은 새 행사를 공개하지 않아요. 고치거나 다시 신청할 수도 없어요.'
+    : e.status === 'REVIEW'
       ? '승인되면 탐색 탭에 보이고 알림을 보내 드려요.'
       : e.status === 'PUBLISHED' && review?.kind === 'CHANGE' && review.status === 'REVIEW'
         ? '승인될 때까지 바꾸기 전 내용이 보여요.'
         : undefined;
-  const editable = e.status !== 'CANCELED' && !ended;
+  const editable = e.status !== 'CANCELED' && !ended && !stopped;
   const edit = () => router.push(`/events/${eventId}/edit`);
 
   const doCancel = async () => {
@@ -84,7 +89,7 @@ export default function ManageEvent() {
           <View>
             <Section title="반려 사유" />
             <Note>{rejected}</Note>
-            <Note>고친 뒤 다시 신청하면 검수를 다시 받아요.</Note>
+            {stopped ? null : <Note>고친 뒤 다시 신청하면 검수를 다시 받아요.</Note>}
           </View>
         ) : null}
         {e.apply || (form.applyMethod === 'IN_APP' && editable) ? (

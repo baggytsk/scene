@@ -121,6 +121,12 @@ class EventController {
         return queries.hosted(user, when);
     }
 
+    /** 내가 관리하는 행사가 있는지만 (지난 · 취소 · 반려 포함). '내가 연 행사' · '동아리 행사' 줄을 보일지 */
+    @GetMapping("/me/events/managed")
+    EventQueryService.ManagedPresence managedPresence(SceneAuthentication user) {
+        return queries.managedPresence(user.userId());
+    }
+
     /** 내가 스크랩한 행사. {@code when} 기본은 다가오는 */
     @GetMapping("/me/scraps")
     EventQueryService.EventSearch scraps(SceneAuthentication user,
