@@ -7,12 +7,16 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -51,6 +55,7 @@ class ConcurrentRoleTest {
     @Autowired
     ApplicationEventPublisher events;
 
+    private final SoftAssertions softly = new SoftAssertions();
     private final HttpClient http = HttpClient.newHttpClient();
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
 
@@ -210,6 +215,91 @@ class ConcurrentRoleTest {
                     manager.userPublicId()));
             assertThat(response.statusCode()).as(request.method() + " " + request.uri().getPath()).isEqualTo(403);
         }
+    }
+
+    /** 예약 · 공간 · 동아리 정보도 같다. 재확인이 대상 찾기보다 먼저라 없는 번호로 불러도 403이다 */
+    @Test
+    void 예약_공간_동아리_정보도_검사를_지난_뒤_권한을_빼면_막힌다() throws Exception {
+        TestTokens.Login owner = login();
+        TestTokens.Login manager = login();
+        String club = club(owner);
+        join(club, manager, "멤버");
+        String path = "/clubs/" + club;
+        String none = UUID.randomUUID().toString();
+        String resource = path + "/resources/" + none;
+        String reservation = path + "/reservations/" + none;
+        String recurring = path + "/recurring-reservations";
+        String room = "{\"name\":\"연습실\",\"approvalMode\":\"AUTO\",\"bookingWindowDays\":14,\"returnRecordEnabled\":false}";
+        String time = "\"startsAt\":\"2030-01-01T01:00:00Z\",\"endsAt\":\"2030-01-01T02:00:00Z\"";
+        String rule = "\"name\":\"정기\",\"weekday\":2,\"startHour\":19,\"endHour\":21,\"endsOn\":\"2030-02-01\"";
+
+        Map<String, List<HttpRequest>> writes = Map.of(
+                "RESOURCE_MANAGE", List.of(
+                        request(manager, "POST", path + "/resources", room),
+                        request(manager, "PUT", resource, room),
+                        request(manager, "DELETE", resource, "")),
+                "RESERVATION_CREATE", List.of(
+                        request(manager, "POST", path + "/reservations", "{\"resourceId\":\"" + none + "\"," + time + "}"),
+                        request(manager, "POST", path + "/items/" + none + "/reservations",
+                                "{\"startsOn\":\"2030-01-01\",\"returnsOn\":\"2030-01-02\"}")),
+                "RESERVATION_APPROVE", List.of(
+                        request(manager, "POST", reservation + "/approve", ""),
+                        request(manager, "POST", reservation + "/reject", ""),
+                        request(manager, "PUT", reservation + "/owner", "{\"userId\":\"" + owner.userPublicId() + "\"}"),
+                        request(manager, "POST", reservation + "/return/confirm", ""),
+                        request(manager, "POST", resource + "/blocks", "{" + time + "}"),
+                        request(manager, "DELETE", resource + "/blocks/" + none, ""),
+                        request(manager, "POST", recurring,
+                                "{\"resourceId\":\"" + none + "\",\"startsOn\":\"2030-01-01\"," + rule + "}"),
+                        request(manager, "DELETE", recurring + "/" + none, "")),
+                "CLUB_MANAGE", List.of(request(manager, "PUT", path + "/profile",
+                        "{\"region\":\"BUSAN\",\"genres\":[],\"recruiting\":true}")));
+
+        for (Map.Entry<String, List<HttpRequest>> entry : writes.entrySet()) {
+            for (HttpRequest request : entry.getValue()) {
+                assertThat(http.send(request(owner, "PUT", path + "/members/" + manager.userPublicId() + "/manager", """
+                        {"name":"담당","permissions":["POST_WRITE","RESERVATION_CREATE","RESERVATION_APPROVE",
+                                                      "RESOURCE_MANAGE","CLUB_MANAGE"]}"""),
+                        HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(204);
+                HttpResponse<String> response = whileLocked(club, request, () -> jdbc.update("""
+                        DELETE FROM club_role_permissions WHERE permission = ?
+                        AND role_id = (SELECT id FROM club_roles WHERE member_user_id IS NOT NULL)""", entry.getKey()));
+                softly.assertThat(response.statusCode()).as(request.method() + " " + request.uri().getPath()).isEqualTo(403);
+            }
+        }
+        softly.assertAll();
+    }
+
+    /** 정기 예약 고치기는 규칙을 먼저 찾으므로 있는 규칙으로 본다 */
+    @Test
+    void 정기_예약_고치기도_검사를_지난_뒤_권한을_빼면_막힌다() throws Exception {
+        TestTokens.Login owner = login();
+        TestTokens.Login manager = login();
+        String club = club(owner);
+        join(club, manager, "멤버");
+        String path = "/clubs/" + club;
+        assertThat(http.send(request(owner, "POST", path + "/resources", "{\"name\":\"연습실\",\"approvalMode\":\"AUTO\","
+                + "\"bookingWindowDays\":14,\"returnRecordEnabled\":false}"), HttpResponse.BodyHandlers.ofString())
+                .statusCode()).isEqualTo(201);
+        String room = jdbc.queryForObject("SELECT public_id::text FROM resources", String.class);
+        LocalDate from = LocalDate.now().plusDays(1);
+        String rule = "\"weekday\":2,\"startHour\":19,\"endHour\":21,\"endsOn\":\"" + from.plusDays(20)
+                + "\",\"ownerId\":\"" + owner.userPublicId() + "\"";
+        assertThat(http.send(request(owner, "POST", path + "/recurring-reservations", "{\"name\":\"정기\",\"resourceId\":\""
+                + room + "\",\"startsOn\":\"" + from + "\"," + rule + "}"), HttpResponse.BodyHandlers.ofString())
+                .statusCode()).isEqualTo(201);
+        String id = jdbc.queryForObject("SELECT public_id::text FROM recurring_reservations", String.class);
+        assertThat(http.send(request(owner, "PUT", path + "/members/" + manager.userPublicId() + "/manager",
+                "{\"name\":\"담당\",\"permissions\":[\"RESERVATION_APPROVE\"]}"), HttpResponse.BodyHandlers.ofString())
+                .statusCode()).isEqualTo(204);
+
+        HttpResponse<String> response = whileLocked(club, request(manager, "PUT", path + "/recurring-reservations/" + id,
+                "{\"name\":\"바뀜\"," + rule + "}"), () -> jdbc.update("""
+                DELETE FROM club_role_permissions WHERE permission = 'RESERVATION_APPROVE'
+                AND role_id = (SELECT id FROM club_roles WHERE member_user_id IS NOT NULL)"""));
+
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT name FROM recurring_reservations", String.class)).isEqualTo("정기");
     }
 
     /** 탈퇴 신청도 동아리 행부터 잡아 넘기기와 차례로 간다 */

@@ -108,8 +108,10 @@ public class ReservationService {
         }
         Set<Long> people = new HashSet<>(participants);
         people.add(ownerId);
+        people.add(userId);
         // 멤버십 → 공간 순서 (나가기 · 강퇴와 같은 순서)
         store.lockActiveMembers(club, people);
+        store.recheck(club, userId, ClubPermission.RESERVATION_CREATE);
         ReservationStore.ResourceRow resource = store.lockResource(club, input.resourceId());
 
         checkSlot(input.startsAt(), input.endsAt(), now);
@@ -145,7 +147,7 @@ public class ReservationService {
     @Transactional
     public ReservationView approve(UUID clubId, long userId, UUID reservationId) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.ResourceRow resource = store.lockAnyResource(club, store.resourceIdOf(club, reservationId));
         ReservationStore.Row target = pending(club, reservationId, now);
         ReservationView view = target.view();
@@ -165,7 +167,7 @@ public class ReservationService {
     @Transactional
     public ReservationView reject(UUID clubId, long userId, UUID reservationId) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.Row target = pending(club, reservationId, now);
         store.decide(target.id(), ReservationStatus.REJECTED, EndReason.REJECTED_BY_APPROVER, userId, now);
         store.notifyPeople(target.id(), NotificationType.RESERVATION_REJECTED, target.ownerUserId(), userId, now);
@@ -226,7 +228,8 @@ public class ReservationService {
         Instant now = clock.instant();
         ReservationStore.ClubRow club = store.lockClub(clubId);
         long newOwner = store.userIds(Set.of(newOwnerId)).get(newOwnerId);
-        store.lockActiveMembers(club, Set.of(newOwner));
+        store.lockActiveMembers(club, List.of(userId, newOwner));
+        store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.Peek peek = store.peek(club, reservationId);
         ReservationStore.@Nullable ResourceRow resource = peek.status() == ReservationStatus.PENDING
                 ? store.lockAnyResource(club, peek.resourceId()) : null;
@@ -358,7 +361,7 @@ public class ReservationService {
     @Transactional
     public ReservationView block(UUID clubId, long userId, UUID resourceId, NewBlock input) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.ResourceRow resource = store.lockResource(club, resourceId);
         checkSlot(input.startsAt(), input.endsAt(), now);
         if (Duration.between(input.startsAt(), input.endsAt()).compareTo(MAX_BLOCK) > 0) {
@@ -391,7 +394,7 @@ public class ReservationService {
     @Transactional
     public void unblock(UUID clubId, long userId, UUID resourceId, UUID reservationId) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.Row target = store.lockReservation(club, reservationId);
         ReservationView view = target.view();
         if (view.kind() != ReservationKind.BLOCK || !view.resourceId().equals(resourceId)) {

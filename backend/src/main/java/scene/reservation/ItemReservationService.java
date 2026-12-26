@@ -79,8 +79,7 @@ public class ItemReservationService {
     public ItemReservationView reserve(UUID clubId, long userId, UUID itemId, LocalDate startsOn, LocalDate returnsOn,
             @Nullable String memo) {
         Instant now = clock.instant();
-        ReservationStore.ClubRow club = store.lockClub(clubId);
-        store.lockActiveMembers(club, Set.of(userId));
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESERVATION_CREATE);
         ReservationStore.ResourceRow item = store.lockItem(club, itemId);
 
         LocalDate today = SceneTime.date(now);

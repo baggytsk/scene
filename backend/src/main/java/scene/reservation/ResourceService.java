@@ -49,7 +49,7 @@ public class ResourceService {
     @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
     @Transactional
     public ResourceView create(UUID clubId, long userId, Input input) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESOURCE_MANAGE);
         store.checkResourceName(club, input.name(), null);
         UUID created = jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, capacity, approval_mode,
@@ -77,7 +77,7 @@ public class ResourceService {
     @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
     @Transactional
     public ResourceView update(UUID clubId, long userId, UUID resourceId, Input input) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESOURCE_MANAGE);
         ReservationStore.ResourceRow resource = store.lockResource(club, resourceId);
         store.checkResourceName(club, input.name(), resource.id());
         jdbc.sql("""
@@ -105,7 +105,7 @@ public class ResourceService {
     @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
     @Transactional
     public void delete(UUID clubId, long userId, UUID resourceId) {
-        ReservationStore.ClubRow club = store.lockClub(clubId);
+        ReservationStore.ClubRow club = store.lockClub(clubId, userId, ClubPermission.RESOURCE_MANAGE);
         ReservationStore.ResourceRow resource = store.lockResource(club, resourceId);
         Instant now = clock.instant();
         jdbc.sql("UPDATE resources SET deleted_at = :now, updated_at = :now WHERE id = :id")

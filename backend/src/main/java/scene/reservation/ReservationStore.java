@@ -23,6 +23,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import scene.club.ClubAccess;
+import scene.club.ClubPermission;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.notification.NotificationTarget;
@@ -53,10 +55,12 @@ class ReservationStore {
 
     private final JdbcClient jdbc;
     private final NotificationWriter notifications;
+    private final ClubAccess access;
 
-    ReservationStore(JdbcClient jdbc, NotificationWriter notifications) {
+    ReservationStore(JdbcClient jdbc, NotificationWriter notifications, ClubAccess access) {
         this.jdbc = jdbc;
         this.notifications = notifications;
+        this.access = access;
     }
 
     record ClubRow(long id, long ownerUserId) {
@@ -101,6 +105,21 @@ class ReservationStore {
                 .query((rs, n) -> new ClubRow(rs.getLong("id"), rs.getLong("owner_user_id")))
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
+    }
+
+    /** 권한이 필요한 쓰기의 첫 읽기: 동아리 행을 잡고 권한을 다시 본다 */
+    ClubRow lockClub(UUID clubPublicId, long userId, ClubPermission permission) {
+        ClubRow club = lockClub(clubPublicId);
+        recheck(club, userId, permission);
+        return club;
+    }
+
+    /**
+     * 내 소속 행도 잡는다. 다른 사람의 소속까지 잡는 쓰기는 나를 {@link #lockActiveMembers}에 함께 넣어
+     * 회원 순으로 잡은 뒤에 부른다 (내 행을 먼저 잡으면 강퇴와 교착할 수 있다)
+     */
+    void recheck(ClubRow club, long userId, ClubPermission permission) {
+        access.recheck(club.id(), userId, permission);
     }
 
     /** 잠그지 않고 읽는다 (상세) */
