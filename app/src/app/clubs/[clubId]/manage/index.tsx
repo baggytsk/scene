@@ -62,6 +62,7 @@ export default function Manage() {
               ) : null}
               {perms.has('CLUB_MANAGE') ? (
                 <>
+                  <InfoRow label="게시판 카테고리" onPress={go('categories')} />
                   <InfoRow label="동아리 정보" onPress={go('profile')} />
                   <InfoRow label="동아리 행사" onPress={go('events')} />
                 </>

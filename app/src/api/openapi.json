@@ -1837,6 +1837,139 @@
         "tags" : [ "club-role-controller" ]
       }
     },
+    "/clubs/{clubId}/post-categories" : {
+      "get" : {
+        "operationId" : "listPostCategories",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostCategories"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      },
+      "post" : {
+        "operationId" : "createPostCategory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CategoryNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostCategory"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      }
+    },
+    "/clubs/{clubId}/post-categories/{categoryId}" : {
+      "delete" : {
+        "operationId" : "deletePostCategory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "categoryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      },
+      "put" : {
+        "operationId" : "renamePostCategory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "categoryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CategoryNameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostCategory"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      }
+    },
     "/clubs/{clubId}/posts" : {
       "get" : {
         "operationId" : "list_3",
@@ -1855,6 +1988,22 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "POST", "NOTICE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoryId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "uncategorized",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         }, {
           "in" : "query",
@@ -5043,6 +5192,25 @@
         },
         "required" : [ "items" ]
       },
+      "CategoryNameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "[^\\p{Cntrl}]{1,10}"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "CategoryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "Change" : {
         "type" : "object",
         "properties" : {
@@ -7087,6 +7255,9 @@
             "maxLength" : 5000,
             "minLength" : 1
           },
+          "category" : {
+            "$ref" : "#/components/schemas/CategoryRequest"
+          },
           "kind" : {
             "type" : "string",
             "enum" : [ "POST", "NOTICE" ]
@@ -7444,6 +7615,31 @@
         },
         "required" : [ "left" ]
       },
+      "PostCategories" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PostCategory"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "PostCategory" : {
+        "type" : "object",
+        "properties" : {
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "categoryId", "name" ]
+      },
       "PostClub" : {
         "type" : "object",
         "properties" : {
@@ -7465,6 +7661,9 @@
           },
           "body" : {
             "type" : "string"
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/PostCategory"
           },
           "commentCount" : {
             "type" : "integer",
@@ -7518,6 +7717,9 @@
             "type" : "string",
             "maxLength" : 5000,
             "minLength" : 1
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/CategoryRequest"
           },
           "photoIds" : {
             "type" : "array",
@@ -7587,6 +7789,9 @@
           },
           "bodyPreview" : {
             "type" : "string"
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/PostCategory"
           },
           "commentCount" : {
             "type" : "integer",
@@ -8187,6 +8392,11 @@
       "ReservationRequest" : {
         "type" : "object",
         "properties" : {
+          "agreedNoticeHash" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
           "endsAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -8195,6 +8405,9 @@
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
+          },
+          "openToShare" : {
+            "type" : "boolean"
           },
           "ownerId" : {
             "type" : "string",
@@ -8242,6 +8455,9 @@
           "mine" : {
             "type" : "boolean"
           },
+          "openToShare" : {
+            "type" : "boolean"
+          },
           "owner" : {
             "$ref" : "#/components/schemas/ReservationOwner"
           },
@@ -8272,7 +8488,7 @@
             "enum" : [ "PENDING", "CONFIRMED", "REJECTED", "CANCELED", "RETURNED" ]
           }
         },
-        "required" : [ "endsAt", "kind", "mine", "participants", "reservationId", "resourceId", "startsAt", "status" ]
+        "required" : [ "endsAt", "kind", "mine", "openToShare", "participants", "reservationId", "resourceId", "startsAt", "status" ]
       },
       "ResourceList" : {
         "type" : "object",
@@ -8320,6 +8536,9 @@
             "maxLength" : 500,
             "minLength" : 0
           },
+          "noticeConsentRequired" : {
+            "type" : "boolean"
+          },
           "returnRecordEnabled" : {
             "type" : "boolean"
           }
@@ -8351,6 +8570,12 @@
           "notice" : {
             "type" : "string"
           },
+          "noticeConsentRequired" : {
+            "type" : "boolean"
+          },
+          "noticeHash" : {
+            "type" : "string"
+          },
           "resourceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -8359,7 +8584,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "approvalMode", "bookingWindowDays", "name", "resourceId", "returnRecordEnabled" ]
+        "required" : [ "approvalMode", "bookingWindowDays", "name", "noticeConsentRequired", "resourceId", "returnRecordEnabled" ]
       },
       "ReturnItem" : {
         "type" : "object",

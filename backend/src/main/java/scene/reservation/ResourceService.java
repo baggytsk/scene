@@ -26,9 +26,18 @@ public class ResourceService {
         this.clock = clock;
     }
 
-    /** 공간 하나의 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다 */
+    /**
+     * 공간 하나의 값 전부. 입력 규칙은 컨트롤러 요청에서 이미 검사했다.
+     * {@code noticeConsentRequired}가 비면 이 값을 모르는 이전 앱: 새 공간은 끔, 고칠 때는 지금 값
+     */
     public record Input(String name, @Nullable String notice, @Nullable Integer capacity, ApprovalMode approvalMode,
-            int bookingWindowDays, @Nullable Integer maxHours, boolean returnRecordEnabled) {
+            int bookingWindowDays, @Nullable Integer maxHours, boolean returnRecordEnabled,
+            @Nullable Boolean noticeConsentRequired) {
+
+        /** 주의사항이 비면 동의를 받을 글이 없다 */
+        boolean consent(boolean current) {
+            return notice != null && (noticeConsentRequired == null ? current : noticeConsentRequired);
+        }
     }
 
     @RequiresClubMember
@@ -44,8 +53,10 @@ public class ResourceService {
         store.checkResourceName(club, input.name(), null);
         UUID created = jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, capacity, approval_mode,
-                                               booking_window_days, max_hours, return_record_enabled)
-                        VALUES (:club, 'SPACE', :name, :notice, :capacity, :mode, :window, :maxHours, :returnRecord)
+                                               booking_window_days, max_hours, return_record_enabled,
+                                               notice_consent_required)
+                        VALUES (:club, 'SPACE', :name, :notice, :capacity, :mode, :window, :maxHours, :returnRecord,
+                                :consent)
                         RETURNING public_id
                         """)
                 .param("club", club.id())
@@ -56,6 +67,7 @@ public class ResourceService {
                 .param("window", input.bookingWindowDays())
                 .param("maxHours", input.maxHours())
                 .param("returnRecord", input.returnRecordEnabled())
+                .param("consent", input.consent(false))
                 .query(UUID.class)
                 .single();
         return ResourceView.of(store.findResource(clubId, created));
@@ -72,7 +84,7 @@ public class ResourceService {
                         UPDATE resources
                         SET name = :name, notice = :notice, capacity = :capacity, approval_mode = :mode,
                             booking_window_days = :window, max_hours = :maxHours, return_record_enabled = :returnRecord,
-                            updated_at = :now
+                            notice_consent_required = :consent, updated_at = :now
                         WHERE id = :id
                         """)
                 .param("name", input.name())
@@ -82,6 +94,7 @@ public class ResourceService {
                 .param("window", input.bookingWindowDays())
                 .param("maxHours", input.maxHours())
                 .param("returnRecord", input.returnRecordEnabled())
+                .param("consent", input.consent(resource.noticeConsentRequired()))
                 .param("now", ReservationStore.utc(clock.instant()))
                 .param("id", resource.id())
                 .update();

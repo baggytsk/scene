@@ -42,6 +42,7 @@ export function ResourceForm({
   const [maxHours, setMaxHours] = useState(current ? (current.maxHours ?? 0) : FIRST_MAX_HOURS);
   const [capacity, setCapacity] = useState(current?.capacity ? String(current.capacity) : '');
   const [notice, setNotice] = useState(current?.notice ?? '');
+  const [consent, setConsent] = useState(current?.noticeConsentRequired ?? false);
   const [returns, setReturns] = useState(current?.returnRecordEnabled ?? false);
   const [error, setError] = useState<unknown>();
   const field = (f: string) => (error instanceof ApiError ? error.fieldError(f) : undefined);
@@ -57,6 +58,7 @@ export function ResourceForm({
         capacity: optionalNumber(capacity),
         notice: notice.trim() || undefined,
         returnRecordEnabled: returns,
+        noticeConsentRequired: consent && !!notice.trim(),
       });
     } catch (e) {
       setError(e);
@@ -76,7 +78,10 @@ export function ResourceForm({
           <SwitchRow label="사용 후 기록 받기" sub="예약이 끝나면 담당자가 메시지와 사진을 남길 수 있어요" value={returns} onChange={setReturns} />
         </View>
         <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
-        <Field label="공지 (선택)" value={notice} onChangeText={setNotice} placeholder="시간표 위에 보여요" maxLength={500} multiline error={field('notice')} />
+        <View style={{ gap: space.sm }}>
+          <Field label="주의사항 (선택)" value={notice} onChangeText={setNotice} placeholder="시간표 위에 보여요" maxLength={500} multiline error={field('notice')} />
+          {notice.trim() ? <SwitchRow label="예약 전에 동의받기" sub="예약할 때마다 주의사항을 보여 주고 동의를 받아요" value={consent} onChange={setConsent} /> : null}
+        </View>
         <Note>
           {mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '운영진이 승인해야 확정돼요.'} 예약을 승인하는 사람은 최대 예약 시간, 기간과 관계없이 잡을 수 있어요.
         </Note>

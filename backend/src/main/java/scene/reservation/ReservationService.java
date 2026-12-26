@@ -56,7 +56,8 @@ public class ReservationService {
 
     /** 예약 신청. {@code ownerId}가 다른 사람이면 대리 예약. {@code participantIds}는 함께하는 사람 */
     public record NewReservation(UUID resourceId, Instant startsAt, Instant endsAt, @Nullable String memo,
-            @Nullable UUID ownerId, Set<UUID> participantIds) {
+            @Nullable UUID ownerId, Set<UUID> participantIds, @Nullable String agreedNoticeHash,
+            boolean openToShare) {
     }
 
     /** 차단 시간. {@code cancelReservationIds}는 앞 409 응답에서 확인한 겹치는 예약들 */
@@ -124,9 +125,18 @@ public class ReservationService {
                 throw new SceneException(ErrorCode.OUTSIDE_BOOKING_WINDOW);
             }
         }
+        // 주의사항 동의도 승인 권한자에게는 묻지 않는다. 본 글이 지금 글과 다르면 다시 받는다
+        String notice = approver ? null : resource.noticeHash();
+        if (notice != null && !notice.equals(input.agreedNoticeHash())) {
+            throw new SceneException(input.agreedNoticeHash() == null ? ErrorCode.RESERVATION_NOTICE_REQUIRED
+                    : ErrorCode.RESERVATION_NOTICE_CHANGED);
+        }
 
         long id = store.place(club, resource, ownerId, participants, userId, approver, input.startsAt(),
                 input.endsAt(), input.memo(), now);
+        if (notice != null || input.openToShare()) {
+            store.mark(id, notice, input.openToShare(), now);
+        }
         return store.view(id, userId);
     }
 
@@ -297,7 +307,7 @@ public class ReservationService {
                                r.ends_at, r.memo, r.end_reason, r.owner_user_id, u.public_id AS owner_public_id,
                                COALESCE(m.nickname, u.nickname) AS owner_nickname,
                                c.public_id AS club_public_id, c.name AS club_name, s.name AS resource_name,
-                               rr.public_id AS recurrence_public_id, s.kind AS resource_kind
+                               rr.public_id AS recurrence_public_id, s.kind AS resource_kind, r.open_to_share
                         FROM reservations r
                         LEFT JOIN recurring_reservations rr ON rr.id = r.recurrence_id
                         JOIN resources s ON s.id = r.resource_id

@@ -19,7 +19,7 @@ class CleanTextFieldsTest {
     private static final Set<String> LIMITED_READERS = Set.of(
             "SignupRequest.realName", "RealNameRequest.realName", "ApplyRequest.realName", "ApplyRequest.reason",
             "RejectRequest.reason", "ReviewRejectRequest.reason", "ReportRequest.detail",
-            "ReservationRequest.memo", "ItemReservationRequest.memo", "BlockRequest.memo", "ReturnRequest.message",
+            "ItemReservationRequest.memo", "BlockRequest.memo", "ReturnRequest.message",
             "EventApplyRequest.realName", "EventApplyRequest.contact", "EventApplyRequest.affiliation",
             "EventApplyRequest.depositorName",
             "BankAccountRequest.bankName", "BankAccountRequest.accountNumber", "BankAccountRequest.accountHolder");
@@ -30,7 +30,7 @@ class CleanTextFieldsTest {
             "ExchangeRequest.code", "ExchangeRequest.codeVerifier", "RefreshRequest.refreshToken",
             "PushDeviceRequest.token", "WithdrawalRequest.appleAuthorizationCode",
             "EventBody.externalUrl", "EventBody.instagramUrl", "ImportRowRequest.posterMd5",
-            "SheetPosterRequest.fileId");
+            "SheetPosterRequest.fileId", "ReservationRequest.agreedNoticeHash");
 
     @Test
     void 요청의_글자_칸은_금칙어를_보거나_예외로_적혀_있다() {

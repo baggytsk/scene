@@ -91,7 +91,8 @@ class ReservationController {
         ReservationView created = reservations.create(clubId, user.userId(),
                 new ReservationService.NewReservation(body.resourceId(), body.startsAt(), body.endsAt(),
                         body.memo(), body.ownerId(),
-                        body.participantIds() == null ? Set.of() : body.participantIds()));
+                        body.participantIds() == null ? Set.of() : body.participantIds(),
+                        body.agreedNoticeHash(), Boolean.TRUE.equals(body.openToShare())));
         return ResponseEntity.created(URI.create("/clubs/" + clubId + "/reservations/" + created.reservationId()))
                 .body(created);
     }
@@ -186,14 +187,18 @@ class ReservationController {
         reservations.unblock(clubId, user.userId(), resourceId, reservationId);
     }
 
-    /** 이름은 NFC · 앞뒤 공백 정리 뒤 1~30자, 제어 문자 없음. 최대 시간을 비우면 제한 없음 */
+    /**
+     * 이름은 NFC · 앞뒤 공백 정리 뒤 1~30자, 제어 문자 없음. 최대 시간을 비우면 제한 없음.
+     * {@code noticeConsentRequired}를 안 보내면(이전 앱) 고칠 때 지금 값을 지킨다. 주의사항이 비면 꺼진다
+     */
     record ResourceRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,30}") @CleanText String name,
             @Nullable @Size(max = 500) @CleanText String notice,
             @Nullable @Min(1) @Max(999) Integer capacity,
             @NotNull ApprovalMode approvalMode,
             @NotNull @Min(1) @Max(90) Integer bookingWindowDays,
             @Nullable @Min(1) @Max(24) Integer maxHours,
-            boolean returnRecordEnabled) {
+            boolean returnRecordEnabled,
+            @Nullable Boolean noticeConsentRequired) {
 
         ResourceRequest {
             name = ProfileText.clean(name);
@@ -202,14 +207,18 @@ class ReservationController {
 
         ResourceService.Input input() {
             return new ResourceService.Input(name, notice, capacity, approvalMode, bookingWindowDays, maxHours,
-                    returnRecordEnabled);
+                    returnRecordEnabled, noticeConsentRequired);
         }
     }
 
-    /** {@code ownerId}는 대리 예약(예약 승인 권한자만) */
+    /**
+     * {@code ownerId}는 대리 예약(예약 승인 권한자만). {@code memo}는 부원 모두에게 보이는 예약 제목.
+     * {@code agreedNoticeHash}는 동의한 주의사항의 {@link ResourceView#noticeHash()}, {@code openToShare}는 함께 써도 된다는 표시
+     */
     record ReservationRequest(@NotNull UUID resourceId, @NotNull Instant startsAt, @NotNull Instant endsAt,
-            @Nullable @Size(max = 100) String memo, @Nullable UUID ownerId,
-            @Nullable @Size(max = 20) Set<UUID> participantIds) {
+            @Nullable @Size(max = 100) @CleanText String memo, @Nullable UUID ownerId,
+            @Nullable @Size(max = 20) Set<UUID> participantIds,
+            @Nullable @Size(max = 64) String agreedNoticeHash, @Nullable Boolean openToShare) {
 
         ReservationRequest {
             memo = ProfileText.clean(memo);

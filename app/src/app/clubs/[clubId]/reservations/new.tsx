@@ -10,9 +10,9 @@ import { HoursPicker, longestFrom } from '../../../../reservation/HoursPicker';
 import { MemberPicker } from '../../../../reservation/MemberPicker';
 import { addDays, hourNow, isDate, mondayOf, rangeLabel, toIso, todaySeoul } from '../../../../reservation/seoul';
 import { Finished } from '../../../../ui/blocks';
-import { Badge, Button, Empty, ErrorText, Field, Header, InfoRow, Loading, Note, Row, Screen, Sub, Title, goBackOr } from '../../../../ui/kit';
+import { Badge, Button, Check, Empty, ErrorText, Field, Header, InfoRow, Loading, Note, Row, Screen, Section, Sub, SwitchRow, Text, Title, goBackOr } from '../../../../ui/kit';
 import { useFormScroll } from '../../../../ui/keyboard';
-import { space } from '../../../../ui/tokens';
+import { color, space, type } from '../../../../ui/tokens';
 
 /** 주소의 날짜 · 시가 틀리면 오늘(서울)의 다음 시각 */
 function slotOf(date: unknown, hour: unknown): { date: string; hour: number } {
@@ -26,7 +26,11 @@ function slotOf(date: unknown, hour: unknown): { date: string; hour: number } {
 
 type Result = { kind: 'taken' } | { kind: 'done'; confirmed: boolean; startsAt: string; endsAt: string };
 
-/** S-35B 예약 신청: 시작 칸 · 길이 · 목적 · 함께 쓰는 부원 · (승인 권한자) 담당자 */
+/** 화면을 보는 사이 운영진이 동의받기를 켰다. 서버 문구는 이 화면이 없는 이전 앱에 하는 말이다 */
+const reserveError = (error: unknown) =>
+  error instanceof ApiError && error.code === 'RESERVATION_NOTICE_REQUIRED' ? '주의사항 동의가 필요한 공간이에요. 확인하고 동의해 주세요.' : messageOf(error);
+
+/** S-35B 예약 신청: 시작 칸 · 길이 · 제목 · 함께 쓰는 부원 · (승인 권한자) 담당자 · (동의받는 공간) 주의사항 */
 export default function NewReservation() {
   const params = useLocalSearchParams<{ clubId: string; resourceId: string; date?: string; hour?: string; hours?: string }>();
   const { clubId, resourceId } = params;
@@ -42,6 +46,9 @@ export default function NewReservation() {
   const [result, setResult] = useState<Result>();
   const scroll = useFormScroll();
   const [memo, setMemo] = useState('');
+  const [share, setShare] = useState(false);
+  /** 동의한 주의사항의 해시. 글이 바뀌면 달라져서 동의가 저절로 풀린다 */
+  const [agreed, setAgreed] = useState<string>();
   const [people, setPeople] = useState<Member[]>([]);
   const [owner, setOwner] = useState<Member | null>(null);
   const [picking, setPicking] = useState<'people' | 'owner' | null>(null);
@@ -49,6 +56,9 @@ export default function NewReservation() {
   if (club.isPending || resources.isPending || me.isPending) return <Loading />;
   const resource = resources.data?.items?.find((r) => r.resourceId === resourceId);
   const approver = myPermissions(club.data).has('RESERVATION_APPROVE');
+  // 승인하는 사람에게는 묻지 않는다
+  const noticeHash = approver ? undefined : resource?.noticeHash;
+  const consented = !noticeHash || agreed === noticeHash;
   const maxHours = approver ? 24 : Math.min(resource?.maxHours ?? 24, 24);
   // 시작 칸에 이미 대기 신청이 있으면 0이다. 그때는 다음 예약을 따지지 않고 서버가 정한다
   const longest = longestFrom(table.data?.items ?? [], start.date, start.hour, maxHours) || maxHours;
@@ -68,6 +78,8 @@ export default function NewReservation() {
         memo: memo.trim() || undefined,
         participantIds: people.map((p) => p.userId),
         ownerId: owner ? owner.userId : undefined,
+        agreedNoticeHash: noticeHash,
+        openToShare: share,
       });
       setResult({ kind: 'done', confirmed: made.status === 'CONFIRMED', startsAt: made.startsAt, endsAt: made.endsAt });
       void askAfterAction();
@@ -110,7 +122,7 @@ export default function NewReservation() {
 
   const nextDay = start.hour + hours > 24;
   return (
-    <Screen footer={resource ? <Button label="예약 신청하기" onPress={submit} busy={reserve.isPending} /> : undefined}>
+    <Screen footer={resource ? <Button label={noticeHash ? '동의하고 예약하기' : '예약 신청하기'} onPress={submit} busy={reserve.isPending} disabled={!consented} /> : undefined}>
       <Header title="예약 신청" />
       {!resource ? (
         <Empty title="볼 수 없는 공간이에요">지워졌거나 볼 수 있는 권한이 없어요.</Empty>
@@ -122,14 +134,22 @@ export default function NewReservation() {
           </View>
           {nextDay ? <Row title="날짜가 바뀌는 예약이에요" sub={`${rangeLabel(startsAt, endsAt).split(' – ')[1]}에 끝나요`} right={<Badge label="자정 넘김" />} /> : null}
           <HoursPicker date={start.date} hour={start.hour} hours={hours} limit={maxHours} longest={longest} note={!approver && !!resource.maxHours} onChange={setHours} />
-          <Field label="예약 목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="루틴 연습" onFocus={scroll.onFocus} />
+          <Field label="예약 제목 (선택)" value={memo} onChangeText={setMemo} maxLength={30} placeholder="루틴 연습" hint="시간표에 이 제목으로 보여요" onFocus={scroll.onFocus} />
           <View>
             <InfoRow label="승인 방식" value={auto ? '바로 예약' : '운영진 승인 필요'} />
             <InfoRow label="함께 쓰는 부원" value={people.length ? people.map((p) => p.nickname).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} />
             {approver ? <InfoRow label="담당자" value={owner ? owner.nickname : '나'} onPress={() => setPicking('owner')} /> : null}
+            <SwitchRow label="함께 써도 괜찮아요" sub="시간표에 표시만 돼요. 이 시간에 다른 예약은 할 수 없어요" value={share} onChange={setShare} />
           </View>
+          {noticeHash ? (
+            <View>
+              <Section title="주의사항" />
+              <Text style={[type.prose, { color: color.sub }]}>{resource.notice}</Text>
+              <Check label="위 주의사항에 동의해요" checked={consented} onToggle={() => setAgreed(consented ? undefined : noticeHash)} />
+            </View>
+          ) : null}
           <Note>{[auto ? '신청하면 바로 확정돼요.' : '승인되면 알림으로 알려드려요. 같은 시간에 다른 신청이 먼저 승인되면 예약되지 않아요.', people.length ? '함께 쓰는 부원에게도 알림이 가요.' : undefined].filter(Boolean).join(' ')}</Note>
-          <ErrorText>{reserve.error ? messageOf(reserve.error) : undefined}</ErrorText>
+          <ErrorText>{reserve.error ? reserveError(reserve.error) : undefined}</ErrorText>
         </ScrollView>
       )}
       <MemberPicker

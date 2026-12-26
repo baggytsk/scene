@@ -41,7 +41,7 @@ class BoardStore {
                    p.schedule_starts_at, p.schedule_ends_at, p.schedule_all_day, p.schedule_place,
                    m.status = 'ACTIVE' AND u.status IN ('ACTIVE', 'SUSPENDED') AS author_active,
                    u.public_id AS author_public_id, coalesce(m.nickname, u.nickname) AS author_nickname,
-                   r.name AS author_role,
+                   r.name AS author_role, cat.public_id AS category_public_id, cat.name AS category_name,
                    (SELECT count(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
                    (SELECT count(*) FROM post_comments pc WHERE pc.post_id = p.id AND pc.deleted_at IS NULL
                                                         AND NOT {blockedComment})
@@ -51,6 +51,7 @@ class BoardStore {
             JOIN club_memberships m ON m.club_id = p.club_id AND m.user_id = p.author_user_id
             JOIN users u ON u.id = p.author_user_id
             LEFT JOIN club_roles r ON r.id = m.role_id
+            LEFT JOIN post_categories cat ON cat.id = p.category_id
             """.replace("{blockedComment}", UserBlocks.blockedByViewer("pc.author_user_id"));
 
     /** {@code :viewer}가 차단한 사람의 자유 글이 아님. 공지는 운영 정보라 차단해도 보인다 */
@@ -173,6 +174,16 @@ class BoardStore {
                 .orElseThrow(() -> new SceneException(ErrorCode.COMMENT_NOT_FOUND));
     }
 
+    /** 이 동아리의 카테고리 내부 ID. 동아리 행을 잡은 뒤 부른다 (그 사이 지워지지 않는다) */
+    long categoryId(long clubId, UUID categoryPublicId) {
+        return jdbc.sql("SELECT id FROM post_categories WHERE club_id = :club AND public_id = :category")
+                .param("club", clubId)
+                .param("category", categoryPublicId)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> new SceneException(ErrorCode.POST_CATEGORY_NOT_FOUND));
+    }
+
     int pinnedCount(long clubId) {
         return jdbc.sql("SELECT count(*) FROM posts WHERE club_id = :club AND pinned_at IS NOT NULL")
                 .param("club", clubId)
@@ -236,7 +247,8 @@ class BoardStore {
         return spec.query((rs, n) -> new PostSummary(rs.getObject("public_id", UUID.class),
                         PostKind.valueOf(rs.getString("kind")), rs.getString("title"), rs.getString("body"),
                         author(rs), instant(rs, "created_at"), instant(rs, "edited_at"), rs.getBoolean("pinned"),
-                        schedule(rs), rs.getLong("like_count"), rs.getLong("comment_count"), rs.getBoolean("liked")))
+                        schedule(rs), rs.getLong("like_count"), rs.getLong("comment_count"), rs.getBoolean("liked"),
+                        category(rs)))
                 .list();
     }
 
@@ -250,7 +262,7 @@ class BoardStore {
                         PostKind.valueOf(rs.getString("kind")), rs.getString("title"), rs.getString("body"),
                         author(rs), instant(rs, "created_at"), instant(rs, "edited_at"), rs.getBoolean("pinned"),
                         schedule(rs), rs.getLong("like_count"), rs.getLong("comment_count"), rs.getBoolean("liked"),
-                        photos(rs.getLong("id"))))
+                        photos(rs.getLong("id")), category(rs)))
                 .optional()
                 .orElseThrow(() -> new SceneException(ErrorCode.POST_NOT_FOUND));
     }
@@ -322,6 +334,11 @@ class BoardStore {
         }
         return new PostAuthor(false, rs.getObject("author_public_id", UUID.class), rs.getString("author_nickname"),
                 rs.getString("author_role"));
+    }
+
+    private static @Nullable PostCategory category(ResultSet rs) throws SQLException {
+        UUID id = rs.getObject("category_public_id", UUID.class);
+        return id == null ? null : new PostCategory(id, rs.getString("category_name"));
     }
 
     static @Nullable PostSchedule schedule(ResultSet rs) throws SQLException {

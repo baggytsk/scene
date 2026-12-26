@@ -122,7 +122,7 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
       <View style={{ gap: space.sm }}>
         <Title>{p.title}</Title>
         <Sub>
-          {[authorName(p.author), p.author.roleName, p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : undefined, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}
+          {[authorName(p.author), p.author.roleName, p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : p.category?.name, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}
         </Sub>
       </View>
       {p.schedule ? (

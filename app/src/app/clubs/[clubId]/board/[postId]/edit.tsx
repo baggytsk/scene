@@ -38,8 +38,8 @@ function Edit({ clubId, post }: { clubId: string; post: PostDetail }) {
       heading={opened.kind === 'NOTICE' ? '공지 수정' : '글 수정'}
       submitLabel="저장하기"
       post={opened}
-      onSubmit={async ({ title, body, schedule, photoIds }) => {
-        await update.mutateAsync({ title, body, schedule, photoIds });
+      onSubmit={async ({ title, body, schedule, photoIds, category }) => {
+        await update.mutateAsync({ title, body, schedule, photoIds, category });
         return () => goBackOr(`/clubs/${clubId}/board/${post.postId}`);
       }}
     />

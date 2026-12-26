@@ -820,6 +820,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/post-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPostCategories"];
+        put?: never;
+        post: operations["createPostCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/post-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["renamePostCategory"];
+        post?: never;
+        delete: operations["deletePostCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/posts": {
         parameters: {
             query?: never;
@@ -1992,6 +2024,13 @@ export interface components {
         BlockedUsers: {
             items: components["schemas"]["BlockedUser"][];
         };
+        CategoryNameRequest: {
+            name: string;
+        };
+        CategoryRequest: {
+            /** Format: uuid */
+            categoryId?: string;
+        };
         Change: {
             after: components["schemas"]["EventFields"];
             before: components["schemas"]["EventFields"];
@@ -2695,6 +2734,7 @@ export interface components {
         };
         NewPostRequest: {
             body: string;
+            category?: components["schemas"]["CategoryRequest"];
             /** @enum {string} */
             kind: "POST" | "NOTICE";
             photoIds?: string[];
@@ -2825,6 +2865,14 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        PostCategories: {
+            items: components["schemas"]["PostCategory"][];
+        };
+        PostCategory: {
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+        };
         PostClub: {
             /** Format: uuid */
             clubId: string;
@@ -2833,6 +2881,7 @@ export interface components {
         PostDetail: {
             author: components["schemas"]["PostAuthor"];
             body: string;
+            category?: components["schemas"]["PostCategory"];
             /** Format: int64 */
             commentCount: number;
             /** Format: date-time */
@@ -2853,6 +2902,7 @@ export interface components {
         };
         PostEditRequest: {
             body: string;
+            category?: components["schemas"]["CategoryRequest"];
             photoIds?: string[];
             schedule?: components["schemas"]["ScheduleRequest"];
             title: string;
@@ -2873,6 +2923,7 @@ export interface components {
         PostSummary: {
             author: components["schemas"]["PostAuthor"];
             bodyPreview: string;
+            category?: components["schemas"]["PostCategory"];
             /** Format: int64 */
             commentCount: number;
             /** Format: date-time */
@@ -3093,9 +3144,11 @@ export interface components {
             userId: string;
         };
         ReservationRequest: {
+            agreedNoticeHash?: string;
             /** Format: date-time */
             endsAt: string;
             memo?: string;
+            openToShare?: boolean;
             /** Format: uuid */
             ownerId?: string;
             participantIds?: string[];
@@ -3113,6 +3166,7 @@ export interface components {
             kind: "RESERVATION" | "BLOCK";
             memo?: string;
             mine: boolean;
+            openToShare: boolean;
             owner?: components["schemas"]["ReservationOwner"];
             participants: components["schemas"]["ReservationOwner"][];
             /** Format: uuid */
@@ -3140,6 +3194,7 @@ export interface components {
             maxHours?: number;
             name: string;
             notice?: string;
+            noticeConsentRequired?: boolean;
             returnRecordEnabled: boolean;
         };
         ResourceView: {
@@ -3153,6 +3208,8 @@ export interface components {
             maxHours?: number;
             name: string;
             notice?: string;
+            noticeConsentRequired: boolean;
+            noticeHash?: string;
             /** Format: uuid */
             resourceId: string;
             returnRecordEnabled: boolean;
@@ -5008,10 +5065,108 @@ export interface operations {
             };
         };
     };
+    listPostCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostCategories"];
+                };
+            };
+        };
+    };
+    createPostCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryNameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostCategory"];
+                };
+            };
+        };
+    };
+    renamePostCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryNameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostCategory"];
+                };
+            };
+        };
+    };
+    deletePostCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_3: {
         parameters: {
             query?: {
                 kind?: "POST" | "NOTICE";
+                categoryId?: string;
+                uncategorized?: boolean;
                 cursor?: string;
             };
             header?: never;

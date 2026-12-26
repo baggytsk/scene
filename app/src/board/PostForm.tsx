@@ -5,11 +5,11 @@ import { ApiError, messageOf } from '../api/errors';
 import { DateTimeField } from '../event/DateTimeField';
 import { uploadPhoto, type PickedPhoto } from '../photo';
 import { addDays, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
-import { Button, ErrorText, Field, Header, Note, Screen, SwitchRow } from '../ui/kit';
+import { Button, ErrorText, Field, Header, Note, PickRow, Screen, SwitchRow } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
-import type { NewPost, PostDetail } from './api';
+import { usePostCategories, type NewPost, type PostDetail } from './api';
 
 type Draft = {
   title: string;
@@ -23,6 +23,8 @@ type Draft = {
   endsAt: string;
   hasEnd: boolean;
   place: string;
+  /** 동아리가 정한 카테고리. 빈 글자면 일반 */
+  category: string;
 };
 
 const MAX_DAYS = 31;
@@ -30,11 +32,11 @@ const MAX_LENGTH = MAX_DAYS * 24 * 3600_000;
 
 function blank(notice: boolean): Draft {
   const day = addDays(todaySeoul(), 1);
-  return { title: '', body: '', notice, pinned: false, scheduled: false, allDay: false, startsAt: toIso(day, 19), endsAt: toIso(day, 21), hasEnd: false, place: '' };
+  return { title: '', body: '', notice, pinned: false, scheduled: false, allDay: false, startsAt: toIso(day, 19), endsAt: toIso(day, 21), hasEnd: false, place: '', category: '' };
 }
 
 function draftOf(p: PostDetail): Draft {
-  const base = { ...blank(p.kind === 'NOTICE'), title: p.title, body: p.body, pinned: p.pinned };
+  const base = { ...blank(p.kind === 'NOTICE'), title: p.title, body: p.body, pinned: p.pinned, category: p.category?.categoryId ?? '' };
   const s = p.schedule;
   if (!s) return base;
   const first = seoulDate(s.startsAt);
@@ -55,7 +57,7 @@ function scheduleOf(d: Draft): NewPost['schedule'] {
   return { allDay: false, startsAt: d.startsAt, endsAt: d.hasEnd ? d.endsAt : undefined, place };
 }
 
-type Errors = Partial<Record<'title' | 'body' | 'endsAt' | 'place' | 'form', string>>;
+type Errors = Partial<Record<'title' | 'body' | 'endsAt' | 'place' | 'category' | 'form', string>>;
 
 function check(d: Draft): Errors {
   const e: Errors = {};
@@ -101,6 +103,9 @@ export function PostForm({
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const scroll = useFormScroll();
+  const categories = usePostCategories(clubId);
+  // 바꿨을 때만 보낸다: 그 사이 지워진 카테고리의 글도 그대로 저장된다 (서버에서 이미 일반이 됐다)
+  const firstCategory = post?.category?.categoryId ?? '';
   const upload = useCallback((photo: PickedPhoto) => uploadPhoto(photo, 'CLUB_POST', clubId), [clubId]);
   const photos = usePhotos(post?.photos, upload);
   const photoKeys = photos.items.map((p) => p.key).join();
@@ -130,15 +135,21 @@ export function PostForm({
     setBusy(true);
     try {
       const pinned = draft.notice && draft.pinned;
-      leave(await onSubmit({ kind: draft.notice ? 'NOTICE' : 'POST', title: draft.title.trim(), body: draft.body.trim(), pinned, schedule: scheduleOf(draft), photoIds: photos.ids }));
+      leave(await onSubmit({ kind: draft.notice ? 'NOTICE' : 'POST', title: draft.title.trim(), body: draft.body.trim(), pinned, schedule: scheduleOf(draft), photoIds: photos.ids, category: draft.notice || draft.category === firstCategory ? undefined : { categoryId: draft.category || undefined } }));
     } catch (e) {
       const next: Errors = {};
       if (e instanceof ApiError) {
         next.title = e.fieldError('title');
         next.body = e.fieldError('body');
         next.place = e.fieldError('schedule.place');
+        if (e.code === 'POST_CATEGORY_NOT_FOUND') {
+          // 쓰는 사이 지워진 카테고리: 일반으로 돌리고 다시 고르게 한다
+          next.category = '고른 카테고리가 지워졌어요. 다시 골라 주세요.';
+          setDraft((d) => ({ ...d, category: '' }));
+          void categories.refetch();
+        }
       }
-      if (!next.title && !next.body && !next.place) next.form = messageOf(e);
+      if (!next.title && !next.body && !next.place && !next.category) next.form = messageOf(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -162,6 +173,16 @@ export function PostForm({
         <Field onFocus={scroll.onFocus} label="본문" value={draft.body} onChangeText={(body) => set({ body })} error={errors.body} maxLength={5000} multiline />
         <PhotoField low photos={photos} name="사진" />
         <View>
+          {!draft.notice && (categories.data?.items.length || errors.category) ? (
+            <PickRow
+              label="카테고리"
+              placeholder="일반"
+              options={[{ value: '', label: '일반' }, ...(categories.data?.items ?? []).map((c) => ({ value: c.categoryId, label: c.name }))]}
+              selected={[draft.category]}
+              error={errors.category}
+              onPick={(category) => set({ category })}
+            />
+          ) : null}
           {!post && canNotice && canPost ? <SwitchRow label="공지로 올리기" sub="부원 전원에게 푸시" value={draft.notice} onChange={(notice) => set({ notice })} /> : null}
           {!post && !canNotice ? <Note>공지로 올리기는 운영진만 할 수 있어요.</Note> : null}
           {!post && canNotice && !canPost ? <Note>공지는 부원 모두에게 알림이 가요</Note> : null}

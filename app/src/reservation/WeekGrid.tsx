@@ -26,7 +26,7 @@ function piecesOf(items: Reservation[], date: string): Piece[] {
     });
 }
 
-/** 블록 안 글자: 목적(없으면 이름). 시각은 왼쪽 눈금에 있다 */
+/** 블록 안 글자: 제목(없으면 이름). 시각은 왼쪽 눈금에 있다 */
 function textOf(r: Reservation): string {
   if (r.kind === 'BLOCK') return '차단';
   if (r.status === 'PENDING') return '대기';

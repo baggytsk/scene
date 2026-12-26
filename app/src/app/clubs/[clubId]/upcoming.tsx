@@ -22,7 +22,7 @@ const KINDS = [
 export default function UpcomingScreen() {
   const { clubId, active, blocked } = useBoard('다가오는 것');
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('전체');
-  const posts = usePosts(clubId, false, active);
+  const posts = usePosts(clubId, 'ALL', active);
   const schedule = useClubSchedule(clubId);
   const events = useEventsOfClub(clubId);
   if (blocked) return blocked;

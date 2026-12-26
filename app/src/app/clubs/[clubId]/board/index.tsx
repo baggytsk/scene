@@ -1,23 +1,28 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView } from 'react-native';
 import { messageOf } from '../../../../api/errors';
-import { usePosts, type PostSummary } from '../../../../board/api';
+import { usePostCategories, usePosts, type BoardFilter, type PostSummary } from '../../../../board/api';
 import { postSub } from '../../../../board/labels';
 import { useBoard } from '../../../../board/useBoard';
 import { ListLoading } from '../../../../ui/blocks';
-import { Button, Empty, ErrorState, FAB_SPACE, FloatingButton, Header, Row, Screen, Segmented, goBackOr } from '../../../../ui/kit';
+import { Button, Chip, Empty, ErrorState, FAB_SPACE, FloatingButton, Header, Row, Screen, Segmented, goBackOr } from '../../../../ui/kit';
+import { space } from '../../../../ui/tokens';
 
 const KINDS = [
   { value: 'ALL', label: '전체' },
   { value: 'NOTICE', label: '공지' },
 ] as const;
 
-/** S-37 동아리 공지 · 게시판. 고정 공지가 맨 위, 나머지는 최신순 */
+/** S-37 동아리 공지 · 게시판. 고정 공지가 맨 위, 나머지는 최신순. 동아리가 정한 카테고리가 있으면 칩으로 거른다 */
 export default function BoardScreen() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('공지, 게시판');
-  const [kind, setKind] = useState<'ALL' | 'NOTICE'>('ALL');
-  const posts = usePosts(clubId, kind === 'NOTICE', active);
+  const [picked, setPicked] = useState<BoardFilter>('ALL');
+  const categories = usePostCategories(clubId, active).data?.items ?? [];
+  const filters: { value: BoardFilter; label: string }[] = [...KINDS, { value: 'GENERAL', label: '일반' }, ...categories.map((c) => ({ value: c.categoryId, label: c.name }))];
+  // 고른 카테고리가 그 사이 지워졌으면 전체로
+  const kind = (categories.length ? filters : KINDS).some((f) => f.value === picked) ? picked : 'ALL';
+  const posts = usePosts(clubId, kind, active);
   if (blocked) return blocked;
 
   const pinned = posts.data?.pages[0]?.pinned ?? [];
@@ -30,7 +35,15 @@ export default function BoardScreen() {
   return (
     <Screen>
       <Header title="공지, 게시판" onBack={() => goBackOr('/club')} />
-      <Segmented options={KINDS} value={kind} onChange={setKind} />
+      {categories.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: space.sm }}>
+          {filters.map((f) => (
+            <Chip key={f.value} label={f.label} on={f.value === kind} onPress={() => setPicked(f.value)} />
+          ))}
+        </ScrollView>
+      ) : (
+        <Segmented options={KINDS} value={kind === 'NOTICE' ? 'NOTICE' : 'ALL'} onChange={setPicked} />
+      )}
       {posts.isPending ? (
         <ListLoading what="글을" />
       ) : !posts.data ? (
