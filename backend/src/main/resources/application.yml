@@ -107,6 +107,9 @@ scene:
     android-cert-sha256: ${SCENE_SHARE_ANDROID_CERT_SHA256:}
     app-store-url: ${SCENE_SHARE_APP_STORE_URL:}
     play-store-url: ${SCENE_SHARE_PLAY_STORE_URL:}
+  # 회원의 행사 만들기: on이면 켬. 비거나 다른 값이면 꺼짐. 켜는 순서는 deploy/README.md
+  event:
+    creation: ${SCENE_EVENT_CREATION:off}
   # 푸시. 켜면 Expo Push 서비스로 보내고, 끄면 로그만 (local 기본). 접근 토큰은 환경 변수로만
   push:
     expo-enabled: ${SCENE_PUSH_EXPO_ENABLED:false}
