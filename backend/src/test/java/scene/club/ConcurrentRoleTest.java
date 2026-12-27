@@ -206,7 +206,8 @@ class ConcurrentRoleTest {
                 request(manager, "DELETE", itemPath, ""))) {
             // 멤버의 권한은 남겨 둔다: 권한의 범위가 아니라 '부원 · 역할 관리'나 '물품 관리' 자체를 다시 보는지
             assertThat(http.send(request(owner, "PUT", path + "/members/" + manager.userPublicId() + "/manager", """
-                    {"name":"담당","permissions":["POST_WRITE","RESERVATION_CREATE","ITEM_MANAGE","MEMBER_MANAGE"]}"""),
+                    {"name":"담당","permissionsVersion":2,
+                     "permissions":["POST_WRITE","RESERVATION_CREATE","ITEM_MANAGE","MEMBER_MANAGE"]}"""),
                     HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(204);
             boolean items = request.uri().getPath().contains("/items");
             HttpResponse<String> response = whileLocked(club, request, () -> jdbc.update("""
@@ -291,7 +292,7 @@ class ConcurrentRoleTest {
                 .statusCode()).isEqualTo(201);
         String id = jdbc.queryForObject("SELECT public_id::text FROM recurring_reservations", String.class);
         assertThat(http.send(request(owner, "PUT", path + "/members/" + manager.userPublicId() + "/manager",
-                "{\"name\":\"담당\",\"permissions\":[\"RESERVATION_APPROVE\"]}"), HttpResponse.BodyHandlers.ofString())
+                "{\"name\":\"담당\",\"permissionsVersion\":2,\"permissions\":[\"RESERVATION_APPROVE\"]}"), HttpResponse.BodyHandlers.ofString())
                 .statusCode()).isEqualTo(204);
 
         HttpResponse<String> response = whileLocked(club, request(manager, "PUT", path + "/recurring-reservations/" + id,
@@ -344,7 +345,7 @@ class ConcurrentRoleTest {
 
     private HttpRequest manager(TestTokens.Login by, String club, TestTokens.Login target, String name) {
         return request(by, "PUT", "/clubs/" + club + "/members/" + target.userPublicId() + "/manager",
-                "{\"name\":\"" + name + "\",\"permissions\":[\"ITEM_MANAGE\"]}");
+                "{\"name\":\"" + name + "\",\"permissionsVersion\":2,\"permissions\":[\"ITEM_MANAGE\"]}");
     }
 
     private long managerRoles() {

@@ -83,7 +83,8 @@ class ClubRoleController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setManager(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID userId,
             @Valid @RequestBody ManagerRequest body) {
-        roles.setManager(clubId, user.userId(), userId, body.name(), body.permissions());
+        roles.setManager(clubId, user.userId(), userId, body.name(), body.permissions(),
+                body.permissionsVersion() != null);
     }
 
     /** 넘긴 뒤 내 역할을 고를 수 있다 (비우면 지금 역할 그대로) */
@@ -128,9 +129,9 @@ class ClubRoleController {
         }
     }
 
-    /** 이름 규칙은 역할과 같다. 권한에는 운영 권한이 하나는 있어야 한다 */
+    /** 이름 규칙과 {@code permissionsVersion}은 역할과 같다. 권한에는 운영 권한이 하나는 있어야 한다 */
     record ManagerRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,20}") @CleanText String name,
-            @NotNull Set<ClubPermission> permissions) {
+            @NotNull Set<ClubPermission> permissions, @Nullable @Min(2) @Max(2) Integer permissionsVersion) {
 
         ManagerRequest {
             name = ProfileText.clean(name);

@@ -6,7 +6,7 @@ import { PERMISSIONS } from '../../../../club/codes';
 import { label } from '../../../../reservation/seoul';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { ListLoading } from '../../../../ui/blocks';
-import { Empty, ErrorText, Row, Segmented } from '../../../../ui/kit';
+import { Empty, ErrorState, ErrorText, Row, Segmented } from '../../../../ui/kit';
 
 const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
   CREATED: '동아리 만듦',
@@ -61,10 +61,11 @@ function roleLine(r: RoleRecord) {
 
 /** 기록: 가입 · 역할 지정 / 역할 변경. 끝까지 내리면 더 읽는다 */
 export default function History() {
-  const { clubId, club } = useManaged();
+  const { clubId, club, perms } = useManaged();
+  const allowed = perms.has('MEMBER_MANAGE');
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('members');
-  const members = useMemberHistory(clubId);
-  const roles = useRoleHistory(clubId);
+  const members = useMemberHistory(clubId, allowed && kind === 'members');
+  const roles = useRoleHistory(clubId, allowed && kind === 'roles');
   const query = kind === 'members' ? members : roles;
   const lines =
     kind === 'members'
@@ -74,15 +75,15 @@ export default function History() {
   return (
     <ManageScreen title="기록" club={club} need="MEMBER_MANAGE">
       <Segmented options={KINDS} value={kind} onChange={setKind} />
-      <ErrorText>{query.error ? messageOf(query.error) : undefined}</ErrorText>
+      <ErrorText>{query.data && query.error ? messageOf(query.error) : undefined}</ErrorText>
       <FlatList
         data={lines}
         keyExtractor={(l) => l.key}
-        renderItem={({ item }) => <Row title={item.title} sub={item.sub} />}
+        renderItem={({ item }) => <Row lines={2} subLines={0} title={item.title} sub={item.sub} />}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}
-        ListEmptyComponent={query.isPending ? <ListLoading what="기록을" /> : <Empty title="기록이 없어요" />}
+        ListEmptyComponent={query.isPending ? <ListLoading what="기록을" /> : query.error ? <ErrorState message={messageOf(query.error)} onRetry={() => void query.refetch()} /> : <Empty title="기록이 없어요" />}
       />
     </ManageScreen>
   );

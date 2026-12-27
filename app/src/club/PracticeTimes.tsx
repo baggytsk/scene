@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { TimePicker } from '../event/MonthGrid';
+import { MenuRow } from '../ui/blocks';
 import { Button, ChipGroup, ErrorText, InfoRow, Label, Note, Section, Sheet } from '../ui/kit';
 import { space } from '../ui/tokens';
 import type { PracticeTime } from './api';
@@ -31,8 +32,8 @@ export function PracticeTimes({ value, onChange }: { value: PracticeTime[]; onCh
       {value.map((t, i) => (
         <InfoRow key={order(t)} label={`${DAYS[t.day]}요일`} value={practiceHours(t)} onPress={() => setEditing(i)} />
       ))}
-      {value.length < MAX ? <Button variant="plain" label="연습 시간 추가하기" onPress={() => setEditing(value.length)} /> : null}
-      <Note>소개에만 보여요. 연습실은 따로 예약해 주세요.</Note>
+      {value.length < MAX ? <MenuRow last icon="plus" title="연습 시간 추가하기" onPress={() => setEditing(value.length)} /> : null}
+      <Note>소개에만 보여요. 연습실 예약은 정기 예약에서 따로 잡아요.</Note>
       {editing !== undefined ? (
         <TimeSheet
           first={value[editing] ?? { day: 'FRIDAY', startsAt: '19:00', endsAt: '21:00' }}

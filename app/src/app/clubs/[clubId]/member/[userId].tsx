@@ -43,7 +43,7 @@ export default function MemberProfile() {
           {m.cohort || m.genres.length || m.joinedAt ? (
             <View>
               {m.cohort ? <KeyValue label="기수" value={cohortText(m.cohort)!} /> : null}
-              {m.genres.length ? <KeyValue label="주 장르" value={m.genres.map((g) => GENRES[g]).join(', ')} /> : null}
+              {m.genres.length ? <KeyValue label="주 장르" value={GENRES[m.genres[0]]} /> : null}
               {m.joinedAt ? <KeyValue label="가입일" value={`${Number(seoulDate(m.joinedAt).slice(0, 4))}년 ${monthDay(seoulDate(m.joinedAt))}`} /> : null}
             </View>
           ) : null}

@@ -121,6 +121,21 @@ class ClubManagerApiTest {
     }
 
     @Test
+    void 매니저를_고칠_때_나뉜_권한을_아는_앱은_보낸_그대로이고_모르는_앱은_짝을_맞춘다() throws Exception {
+        managerWith(owner, member, 2, "살림", "RESOURCE_MANAGE", "NOTICE_MANAGE").andExpect(status().isNoContent());
+        assertThat(permissions(roleIdOf(member))).containsExactlyInAnyOrder("RESOURCE_MANAGE", "NOTICE_MANAGE");
+
+        managerWith(owner, member, 2, "살림", "RESOURCE_MANAGE", "ITEM_MANAGE").andExpect(status().isNoContent());
+        assertThat(permissions(roleIdOf(member))).containsExactlyInAnyOrder("RESOURCE_MANAGE", "ITEM_MANAGE");
+
+        // 표시가 없으면 역할과 같이: 그대로 둔 부모의 짝은 지금 값, 새로 켠 부모의 짝은 함께
+        managerWith(owner, member, null, "살림", "RESOURCE_MANAGE", "NOTICE_MANAGE").andExpect(status().isNoContent());
+        assertThat(permissions(roleIdOf(member))).containsExactlyInAnyOrder("RESOURCE_MANAGE", "ITEM_MANAGE",
+                "NOTICE_MANAGE", "POST_MANAGE");
+        expect(managerWith(owner, member, 3, "살림", "RESOURCE_MANAGE"), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
     void 내게_없는_권한_나보다_큰_사람_나_자신_소유자는_매니저로_정할_수_없다() throws Exception {
         TestTokens.Login chief = join("멤버");
         manager(owner, chief, "부원 담당", "MEMBER_MANAGE", "POST_WRITE", "RESERVATION_CREATE")
@@ -379,8 +394,13 @@ class ClubManagerApiTest {
 
     private ResultActions manager(TestTokens.Login by, TestTokens.Login target, String name, String... permissions)
             throws Exception {
+        return managerWith(by, target, 2, name, permissions);
+    }
+
+    private ResultActions managerWith(TestTokens.Login by, TestTokens.Login target, Integer version, String name,
+            String... permissions) throws Exception {
         return authed(put(path("/members/" + target.userPublicId() + "/manager")).contentType(MediaType.APPLICATION_JSON)
-                .content(ClubApiTest.json(Map.of("name", name, "permissions", List.of(permissions)))), by);
+                .content(roleJson(name, List.of(permissions), version)), by);
     }
 
     private ResultActions createRole(TestTokens.Login by, String name, List<String> permissions, Integer version)

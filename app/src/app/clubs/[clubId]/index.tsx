@@ -109,7 +109,7 @@ export default function ClubPreviewScreen() {
           {c.intro ? <Text style={[type.prose, { color: color.subStrong }]}>{c.intro}</Text> : null}
           <InfoBox
             items={[
-              ...(c.practiceTimes.length ? [{ label: '정기 연습', value: c.practiceTimes.map(practiceLabel).join('\n') }] : []),
+              ...(c.practiceTimes?.length ? [{ label: '정기 연습', value: c.practiceTimes.map(practiceLabel).join('\n') }] : []),
               { label: '활동 지역', value: [REGIONS[c.region], c.school?.name].filter(Boolean).join(', ') },
             ]}
           />

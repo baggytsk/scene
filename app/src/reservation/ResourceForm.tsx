@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
 import { useKnowsNewFields, useKnowsOpening } from '../club/api';
-import { Button, ErrorText, Field, Note, PickRow, SheetRow, SwitchRow } from '../ui/kit';
+import { RadioCard } from '../ui/blocks';
+import { Button, ChipGroup, ErrorText, Field, Label, Note, PickRow, Section, SheetRow, SwitchRow } from '../ui/kit';
 import { space } from '../ui/tokens';
 import type { Resource, ResourceRequest } from './api';
 import { NumberStepper } from './DateHourPicker';
@@ -16,8 +17,8 @@ const MODES = [
 ] as const;
 
 const OPENINGS = [
-  { value: 'DAILY', label: '매일 하루씩' },
-  { value: 'WEEKLY', label: '매주 정한 요일' },
+  { value: 'DAILY', label: '매일 조금씩 열려요', sub: '오늘부터 정한 기간까지 예약할 수 있고, 자정에 하루씩 새로 열려요.' },
+  { value: 'WEEKLY', label: '매주 정해진 요일에 열려요', sub: '고른 요일에 다음 기간이 한 번에 열려요.' },
 ] as const;
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: `${weekdayName(value)}요일` }));
@@ -106,10 +107,23 @@ export function ResourceForm({
   return (
     <View style={{ flex: 1, gap: space.md }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
-        <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="연습실 A" error={field('name')} />
+        <Section title="기본 정보" />
+        <Field label="공간 이름" value={name} onChangeText={setName} maxLength={30} placeholder="연습실 A" error={field('name')} />
+        <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
+        <Section title="예약 규칙" />
+        <View style={{ gap: space.sm }}>
+          <Label>승인 방식</Label>
+          <ChipGroup options={MODES} selected={[mode]} onPick={setMode} />
+        </View>
+        {withOpening ? (
+          <View style={{ gap: space.sm }}>
+            <Label>예약이 열리는 방식</Label>
+            {OPENINGS.map((o) => (
+              <RadioCard key={o.value} outline title={o.label} sub={o.sub} on={(o.value === 'WEEKLY') === !!openWeekday} onPress={() => pickOpening(o.value)} />
+            ))}
+          </View>
+        ) : null}
         <View>
-          <PickRow label="승인 방식" options={MODES} selected={[mode]} onPick={setMode} />
-          {withOpening ? <PickRow label="예약이 열리는 방식" options={OPENINGS} selected={[openWeekday ? 'WEEKLY' : 'DAILY']} onPick={pickOpening} /> : null}
           {withOpening && openWeekday ? <PickRow label="열리는 요일" options={WEEKDAYS} selected={[openWeekday]} onPick={setOpenWeekday} /> : null}
           <SheetRow label="예약 가능 기간" value={`${windowDays}일`} error={field('bookingWindowDays')}>
             <NumberStepper label="예약 가능 기간" value={windowDays} min={openWeekday ? WEEKLY_MIN_DAYS : 1} max={90} format={(n) => `${n}일`} onChange={setWindowDays} />
@@ -132,7 +146,6 @@ export function ResourceForm({
           ) : null}
           <SwitchRow label="사용 후 기록 받기" sub="예약이 끝나면 담당자가 메시지와 사진을 남길 수 있어요" value={returns} onChange={setReturns} />
         </View>
-        <Field label="정원 (선택)" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={3} error={field('capacity')} />
         <View style={{ gap: space.sm }}>
           <Field label="주의사항 (선택)" value={notice} onChangeText={setNotice} placeholder="시간표 위에 보여요" maxLength={500} multiline error={field('notice')} />
           {notice.trim() ? <SwitchRow label="예약 전에 동의받기" sub="예약할 때마다 주의사항을 보여 주고 동의를 받아요" value={consent} onChange={setConsent} /> : null}
@@ -143,7 +156,7 @@ export function ResourceForm({
         {children}
         <ErrorText>{error && !(error instanceof ApiError && error.problem.errors?.length) ? messageOf(error) : undefined}</ErrorText>
       </ScrollView>
-      <Button label={current ? '저장하기' : '공간 만들기'} disabled={!name.trim()} busy={busy} onPress={submit} />
+      <Button label={current ? '저장하기' : '공간 추가하기'} disabled={!name.trim()} busy={busy} onPress={submit} />
     </View>
   );
 }

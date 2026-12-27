@@ -25,6 +25,8 @@ export default function NewRecurrence() {
           onSubmit={async (input) => {
             const { ownerId, skipDates, ...rest } = input;
             await create.mutateAsync({ ...rest, ownerId, skipDates });
+          }}
+          onDone={() => {
             notify('정기 예약을 만들었어요');
             router.back();
           }}

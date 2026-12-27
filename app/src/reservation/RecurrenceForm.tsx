@@ -3,13 +3,15 @@ import { ScrollView, View } from 'react-native';
 import { messageOf, occurrencesOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { useKnowsNewFields } from '../club/api';
-import { Button, ErrorText, Field, InfoRow, Note, PickRow, Row, SheetRow, Text } from '../ui/kit';
-import { space, type } from '../ui/tokens';
+import { MenuRow } from '../ui/blocks';
+import { Badge, Button, ErrorText, Field, InfoRow, Note, PickRow, Row, SheetRow, Sub, Title } from '../ui/kit';
+import { useConfirmLeave } from '../ui/leave';
+import { space } from '../ui/tokens';
 import type { Recurrence, Resource } from './api';
 import { DateHourPicker, NumberStepper } from './DateHourPicker';
 import { personName, takenBy } from './codes';
 import { MemberPicker, type Person } from './MemberPicker';
-import { endsOnOf, firstOccurrence, hoursLabel, lastEndsOn, maxWeeks } from './recurrence';
+import { endsOnOf, firstOccurrence, hoursLabel, lastEndsOn, maxWeeks, upcomingDates } from './recurrence';
 import { addDays, monthDay, todaySeoul, weekdayName } from './seoul';
 
 export type RecurrenceInput = {
@@ -39,6 +41,7 @@ export function RecurrenceForm({
   current,
   busy,
   onSubmit,
+  onDone,
   children,
 }: {
   clubId: string;
@@ -48,6 +51,8 @@ export function RecurrenceForm({
   busy: boolean;
   /** 실패하면 던진다 */
   onSubmit: (input: RecurrenceInput) => Promise<void>;
+  /** 저장한 뒤 화면을 옮긴다 */
+  onDone: () => void;
   /** 고치기 화면의 딸린 줄 (삭제 등) */
   children?: ReactNode;
 }) {
@@ -68,6 +73,8 @@ export function RecurrenceForm({
   const knowsNew = useKnowsNewFields(clubId);
   const withPeople = current ? !!current.participants : knowsNew;
   const [overlaps, setOverlaps] = useState<Overlap[]>([]);
+  /** 이 요일 · 시각에서 지금까지 빼기로 확인한 날. 겹치는 날이 번갈아 나타나도 다시 묻지 않게 모아 보낸다 (서버는 지금 겹치는 날만 뺀다) */
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [error, setError] = useState<string>();
 
   // 만들기: 요일 · 시작 시를 바꾸면 첫 회차를 다시 구한다
@@ -77,16 +84,22 @@ export function RecurrenceForm({
   const finalEndsOn = editing ? endsOn : endsOnOf(startsOn, count);
   const minEndsOn = startsOn > todaySeoul() ? startsOn : todaySeoul();
   const rescheduled = editing && (day !== current.weekday || startHour !== current.startHour || endHour !== current.endHour);
-  const allOverlap = !editing && overlaps.length >= count;
+  const left = editing ? upcomingDates(day, startHour, startsOn, endsOn) : [];
+  const allOverlap = editing ? left.length > 0 && left.every((d) => overlaps.some((o) => o.date === d)) : overlaps.length >= count;
+  // 겹치는 날을 확인하는 단계에서 뒤로 가면 적던 화면으로
+  const leave = useConfirmLeave(false, overlaps.length ? () => setOverlaps([]) : undefined);
   const valid = !!resourceId && name.trim().length > 0 && endHour > startHour;
 
   const change = (fn: () => void) => {
     fn();
     setOverlaps([]);
+    setSkipped([]);
     setError(undefined);
   };
 
-  const submit = async (skipDates: string[]) => {
+  const submit = async (confirmed: string[]) => {
+    const skipDates = [...new Set([...skipped, ...confirmed])];
+    setSkipped(skipDates);
     setError(undefined);
     try {
       await onSubmit({
@@ -101,6 +114,7 @@ export function RecurrenceForm({
         participantIds: withPeople ? people.map((p) => p.userId) : undefined,
         skipDates,
       });
+      leave(onDone);
     } catch (e) {
       const found = occurrencesOf(e);
       setOverlaps(found);
@@ -108,10 +122,34 @@ export function RecurrenceForm({
     }
   };
 
+  if (overlaps.length) {
+    const rest = count - overlaps.length;
+    return (
+      <View style={{ flex: 1, gap: space.md }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
+          <View style={{ gap: space.sm }}>
+            <Title>{allOverlap ? (editing ? '남은 날이 모두 겹쳐요' : '만들 수 있는 날이 없어요') : editing ? `쓸 수 없는 날이 ${overlaps.length}개 있어요` : `${count}회 중 ${rest}회를 만들 수 있어요`}</Title>
+            <Sub>{allOverlap ? (editing ? '저장하면 남는 회차가 없어 저장할 수 없어요. 요일, 시각이나 끝일을 바꿔 주세요.' : '모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요.') : `겹치는 ${overlaps.length}회는 빼고 ${editing ? '저장해요' : '만들어요'}.`}</Sub>
+          </View>
+          <View>
+            {overlaps.map((o) => (
+              <Row key={o.date} title={`${monthDay(o.date)} ${hoursLabel(startHour, endHour)}`} subLines={2} sub={o.reservations.map(takenBy).join(' / ')} right={<Badge label="제외" />} />
+            ))}
+          </View>
+          <ErrorText>{error}</ErrorText>
+        </ScrollView>
+        <View style={{ gap: space.sm }}>
+          {allOverlap && !editing ? null : <Button disabled={allOverlap} label={editing ? '이 날은 빼고 저장하기' : `${rest}회 정기 예약 만들기`} busy={busy} onPress={() => submit(overlaps.map((o) => o.date))} />}
+          <Button variant={allOverlap ? 'primary' : 'plain'} label={editing ? '요일, 시각, 기간 바꾸기' : '요일, 시각 바꾸기'} onPress={() => setOverlaps([])} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, gap: space.md }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
-        <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="정기 연습" />
+        <Field label="예약 제목" value={name} onChangeText={setName} maxLength={30} placeholder="정기 연습" />
         <View>
           {editing ? (
             <InfoRow label="공간" value={current.resourceName} />
@@ -158,8 +196,8 @@ export function RecurrenceForm({
               </>
             )}
           </SheetRow>
-          <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking('owner')} />
-          {withPeople ? <InfoRow label="함께 쓰는 사람" value={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} /> : null}
+          <MenuRow last={!withPeople} icon="my" title="담당자" sub={owner?.nickname ?? '나'} onPress={() => setPicking('owner')} />
+          {withPeople ? <MenuRow last icon="club" title="함께 쓰는 사람" sub={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} /> : null}
         </View>
         <Note>
           {editing
@@ -170,23 +208,9 @@ export function RecurrenceForm({
           {withPeople && people.length ? ' 함께 쓰는 사람의 내 예약에도 회차마다 보여요.' : ''}
         </Note>
         {children}
-        {overlaps.length ? (
-          <View style={{ gap: space.sm }}>
-            <Text style={type.bodyStrong}>{`쓸 수 없는 날 ${overlaps.length}개`}</Text>
-            {overlaps.map((o) => (
-              <Row key={o.date} title={monthDay(o.date)} subLines={2} sub={o.reservations.map(takenBy).join(' / ')} />
-            ))}
-            {allOverlap ? <ErrorText>모든 날이 겹쳐요. 요일이나 시각을 바꿔 주세요</ErrorText> : null}
-          </View>
-        ) : (
-          <ErrorText>{error}</ErrorText>
-        )}
+        <ErrorText>{error}</ErrorText>
       </ScrollView>
-      {overlaps.length && !allOverlap ? (
-        <Button label={editing ? '이 날은 빼고 저장' : '이 날은 빼고 만들기'} busy={busy} onPress={() => submit(overlaps.map((o) => o.date))} />
-      ) : (
-        <Button label={editing ? '저장하기' : '정기 예약 만들기'} disabled={!valid || allOverlap} busy={busy} onPress={() => submit([])} />
-      )}
+      <Button label={editing ? '저장하기' : '정기 예약 만들기'} disabled={!valid} busy={busy} onPress={() => submit([])} />
       <MemberPicker
         clubId={clubId}
         visible={picking === 'owner'}

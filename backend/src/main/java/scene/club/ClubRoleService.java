@@ -273,17 +273,20 @@ public class ClubRoleService {
     /**
      * 한 사람을 매니저로: 이름과 권한을 그 사람에게만 정한다. 이미 매니저면 고친다.
      * 운영 권한이 하나도 없으면 매니저가 아니라 부원이므로 거절한다 (앱이 가입 기본 역할을 지정한다).
+     *
+     * @param splitAware 나뉜 권한을 아는 앱인가. 모르는 앱이 매니저를 고치면 역할과 같이 짝 권한을 부모에 맞춘다
      */
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
     @Transactional
-    public void setManager(UUID clubId, long actorId, UUID userId, String name, Set<ClubPermission> granted) {
-        if (granted.stream().noneMatch(ClubPermission.OPERATION::contains)
+    public void setManager(UUID clubId, long actorId, UUID userId, String name, Set<ClubPermission> requested,
+            boolean splitAware) {
+        if (requested.stream().noneMatch(ClubPermission.OPERATION::contains)
                 || RESERVED_NAMES.contains(name.replaceAll("[\\s\\p{Z}\\p{Cf}]", ""))) {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
         Club club = lockedClub(clubId);
         Actor actor = actor(club, actorId);
-        actor.require(granted);
+        actor.require(requested);
         Long targetId = activeUserIds(Set.of(userId)).get(userId);
         if (targetId == null) {
             throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
@@ -301,6 +304,11 @@ public class ClubRoleService {
         ClubRole from = roles.findByClubIdAndId(club.getId(), target.getRoleId()).orElseThrow();
         Set<ClubPermission> current = permissionsOf(from.getId());
         actor.require(current);
+        Set<ClubPermission> granted = splitAware || !from.isManager() ? requested : withSplit(current, requested);
+        actor.require(granted);
+        if (granted.stream().noneMatch(ClubPermission.OPERATION::contains)) {
+            throw new SceneException(ErrorCode.VALIDATION_FAILED);
+        }
 
         if (from.isManager()) {
             String nameBefore = from.getName();

@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { FlatList } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { usePostCategories, usePostCategoryActions, type PostCategory } from '../../../../board/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
-import { ListLoading } from '../../../../ui/blocks';
-import { Button, Empty, ErrorText, FAB_SPACE, Field, FloatingButton, Note, Row, Sheet, afterSheet, confirm } from '../../../../ui/kit';
+import { ListLoading, MenuRow } from '../../../../ui/blocks';
+import { Badge, Button, ErrorText, Field, Note, Row, Section, Sheet, SheetMenuRow, afterSheet, confirm } from '../../../../ui/kit';
+import { space } from '../../../../ui/tokens';
 
 const LIMIT = 5;
+/** 화면이 이미 쓰는 이름 (서버와 같다) */
+const BASIC = ['전체', '공지', '일반'];
 
 /** 게시판 카테고리. 공지와 일반은 늘 있고, 동아리가 5개까지 더한다 */
 export default function ManageCategories() {
@@ -27,19 +30,31 @@ export default function ManageCategories() {
 
   return (
     <ManageScreen title="게시판 카테고리" club={club} need="CLUB_MANAGE">
-      <Note>공지와 일반은 늘 있어요. 동아리에 맞는 카테고리를 {LIMIT}개까지 더할 수 있어요.</Note>
+      <Note>공지와 일반은 기본 카테고리예요. {LIMIT}개까지 더 만들 수 있어요.</Note>
       <ErrorText>{list.error ? messageOf(list.error) : remove.error ? messageOf(remove.error) : undefined}</ErrorText>
-      <FlatList
-        data={items}
-        keyExtractor={(c) => c.categoryId}
-        renderItem={({ item }) => <Row title={item.name} onPress={() => setEditing(item)} />}
-        ListEmptyComponent={list.isPending ? <ListLoading what="카테고리를" /> : list.data ? <Empty title="아직 더한 카테고리가 없어요">연습, 모집처럼 자주 올리는 글을 나눠 보세요.</Empty> : undefined}
-        contentContainerStyle={{ paddingBottom: FAB_SPACE }}
-      />
-      {list.data && items.length < LIMIT ? <FloatingButton label="카테고리 추가" onPress={() => setEditing('new')} /> : null}
+      {list.data ? (
+        <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+          <View>
+            <Section title="기본 카테고리" />
+            <Row title="공지" right={<Badge label="기본" />} />
+            <Row title="일반" right={<Badge label="기본" />} />
+          </View>
+          <View>
+            <Section title="직접 만든 카테고리" />
+            {items.map((c) => (
+              <Row key={c.categoryId} title={c.name} onPress={() => setEditing(c)} />
+            ))}
+            {items.length ? null : <Note>연습, 모집처럼 자주 올리는 글을 나눠 보세요.</Note>}
+            {items.length < LIMIT ? <MenuRow last icon="plus" title="카테고리 추가하기" onPress={() => setEditing('new')} /> : null}
+          </View>
+        </ScrollView>
+      ) : list.isPending ? (
+        <ListLoading what="카테고리를" />
+      ) : null}
       {editing ? (
         <CategorySheet
           current={editing === 'new' ? undefined : editing}
+          others={items.filter((c) => editing === 'new' || c.categoryId !== editing.categoryId).map((c) => c.name)}
           onSave={(name) => save.mutateAsync({ categoryId: editing === 'new' ? undefined : editing.categoryId, name })}
           onRemove={editing === 'new' ? undefined : () => askRemove(editing)}
           onClose={() => setEditing(null)}
@@ -49,10 +64,12 @@ export default function ManageCategories() {
   );
 }
 
-function CategorySheet({ current, onSave, onRemove, onClose }: { current?: PostCategory; onSave: (name: string) => Promise<unknown>; onRemove?: () => void; onClose: () => void }) {
+function CategorySheet({ current, others, onSave, onRemove, onClose }: { current?: PostCategory; others: string[]; onSave: (name: string) => Promise<unknown>; onRemove?: () => void; onClose: () => void }) {
   const [name, setName] = useState(current?.name ?? '');
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const typed = name.trim().normalize('NFC');
+  const taken = BASIC.includes(typed) ? '기본으로 있는 이름이라 쓸 수 없어요' : others.some((o) => o.toLowerCase() === typed.toLowerCase()) ? '같은 이름의 카테고리가 있어요' : undefined;
   const submit = async () => {
     setError(undefined);
     setBusy(true);
@@ -69,13 +86,16 @@ function CategorySheet({ current, onSave, onRemove, onClose }: { current?: PostC
       <Field
         label="이름"
         value={name}
-        onChangeText={setName}
+        onChangeText={(v) => {
+          setName(v);
+          setError(undefined);
+        }}
         maxLength={10}
         placeholder="연습"
-        error={error ? ((error instanceof ApiError ? error.fieldError('name') : undefined) ?? messageOf(error)) : undefined}
+        error={taken ? taken : error ? ((error instanceof ApiError ? error.fieldError('name') : undefined) ?? messageOf(error)) : undefined}
       />
-      <Button label={current ? '저장하기' : '추가하기'} onPress={submit} busy={busy} disabled={!name.trim()} />
-      {onRemove ? <Button variant="plain" label="카테고리 지우기" onPress={onRemove} /> : null}
+      <Button label={current ? '저장하기' : '추가하기'} onPress={submit} busy={busy} disabled={!typed || !!taken || typed === current?.name} />
+      {onRemove ? <SheetMenuRow last danger label="카테고리 지우기" onPress={onRemove} /> : null}
     </Sheet>
   );
 }

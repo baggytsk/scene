@@ -81,6 +81,7 @@ const ICONS = {
   clock: 'clock',
   place: 'map-pin',
   filter: 'sliders',
+  up: 'chevron-up',
   down: 'chevron-down',
   comment: 'message-circle',
   send: 'send',

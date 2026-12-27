@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../../api/errors';
 import { myPermissions, useClub } from '../../../../../club/api';
@@ -9,7 +9,8 @@ import { useApproveReservation, useCancelReservation, useDeleteRejectReason, use
 import { RejectScreen } from '../../../../../reservation/RejectScreen';
 import { personName } from '../../../../../reservation/codes';
 import { label } from '../../../../../reservation/seoul';
-import { Button, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Sub, Title, confirm } from '../../../../../ui/kit';
+import { KeyValue, MenuRow, Pair } from '../../../../../ui/blocks';
+import { Badge, Button, Empty, ErrorState, ErrorText, Header, Loading, Note, Screen, Sub, Title, confirm } from '../../../../../ui/kit';
 import { space } from '../../../../../ui/tokens';
 
 /** 물품 예약 상세. 알림을 눌러도 여기로 온다. 빌린 사람은 취소 · 반납, 예약 승인 권한자는 승인 · 거절도 */
@@ -64,14 +65,18 @@ export default function LoanScreen() {
     if (await confirm('반납할까요?', `${loan.itemName}. 반납하면 되돌릴 수 없고, 다른 부원이 바로 빌릴 수 있어요.`, '반납하기', 'primary')) giveBack.mutate(reservationId, again);
   };
 
+  const actions: ComponentProps<typeof MenuRow>[] = [];
+  if (approver && loan.rejectReason) actions.push({ icon: 'trash', title: '거절 사유 지우기', onPress: () => !eraseReason.isPending && void doErase() });
+  if (decide && loan.mine) actions.push({ icon: 'close', title: '예약 취소하기', onPress: () => !cancel.isPending && void doCancel() });
+
   return (
     <Screen
       footer={
         decide ? (
-          <>
-            <Button variant="plain" label="거절하기" onPress={doReject} busy={reject.isPending} />
-            <Button label="승인하기" onPress={() => approve.mutate(reservationId, again)} busy={approve.isPending} />
-          </>
+          <Pair
+            left={<Button variant="secondary" label="거절하기" onPress={doReject} busy={reject.isPending} />}
+            right={<Button label="승인하기" onPress={() => approve.mutate(reservationId, again)} busy={approve.isPending} />}
+          />
         ) : returnable ? (
           <Button label="반납하기" onPress={doReturn} busy={giveBack.isPending} />
         ) : cancelable ? (
@@ -84,20 +89,25 @@ export default function LoanScreen() {
         <View style={{ gap: space.sm }}>
           <Title>{loan.itemName}</Title>
           <Sub>{periodOf(loan)}</Sub>
+          <View style={{ alignItems: 'flex-start' }}>
+            <Badge label={LOAN_STATES[loan.state]} tone={loan.state === 'OVERDUE' ? 'urgent' : loan.state === 'RESERVED' ? 'applied' : 'default'} />
+          </View>
         </View>
         <View>
-          <InfoRow label="상태" value={LOAN_STATES[loan.state]} />
-          {loan.endReason ? <InfoRow label="이유" value={LOAN_END_REASONS[loan.endReason]} /> : null}
-          {loan.rejectReason ? <InfoRow label="거절 사유" value={loan.rejectReason} /> : null}
-          <InfoRow label={decide ? '신청자' : '빌리는 사람'} value={loan.mine ? '나' : loan.borrower ? personName(loan.borrower) : ''} />
-          {loan.returnedAt ? <InfoRow label="반납한 때" value={label(loan.returnedAt)} /> : null}
-          {loan.memo ? <InfoRow label="목적" value={loan.memo} /> : null}
+          {loan.endReason ? <KeyValue label="이유" value={LOAN_END_REASONS[loan.endReason]} /> : null}
+          {loan.rejectReason ? <KeyValue label="거절 사유" value={loan.rejectReason} /> : null}
+          <KeyValue label={decide ? '신청자' : '빌리는 사람'} value={loan.mine ? '나' : loan.borrower ? personName(loan.borrower) : ''} />
+          {loan.returnedAt ? <KeyValue label="반납한 때" value={label(loan.returnedAt)} /> : null}
+          {loan.memo ? <KeyValue label="목적" value={loan.memo} /> : null}
         </View>
         {decide ? <Note>승인하면 신청자에게 알림이 가요. 날짜가 겹치는 다른 신청은 거절돼요.</Note> : null}
         {returnable ? <Note>{loan.mine ? '물품을 돌려놓은 뒤 반납하기를 눌러 주세요. 안 가져갔어도 반납하기를 누르면 끝나요.' : '물품을 돌려받았으면 대신 반납 처리할 수 있어요.'}</Note> : null}
         <ErrorText>{error ? messageOf(error) : undefined}</ErrorText>
-        {approver && loan.rejectReason ? <InfoRow label="거절 사유 지우기" onPress={() => !eraseReason.isPending && void doErase()} /> : null}
-        {decide && loan.mine ? <InfoRow label="예약 취소" onPress={() => !cancel.isPending && void doCancel()} /> : null}
+        <View>
+          {actions.map((a, i) => (
+            <MenuRow key={a.title} last={i === actions.length - 1} {...a} />
+          ))}
+        </View>
       </ScrollView>
     </Screen>
   );

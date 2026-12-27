@@ -62,7 +62,7 @@ export const color = {
   primarySoft: palette.grey800,
   /** 포인트 색 자리. 확정 전까지 잉크 */
   accent: palette.grey900,
-  /** 탈퇴 · 삭제 · 확인 창의 되돌릴 수 없는 버튼 · 입력 오류만. 그 밖의 취소 · 거절은 회색 버튼 */
+  /** 탈퇴 · 삭제 · 확인 창의 되돌릴 수 없는 버튼 · 입력 오류만. 그 밖의 취소 · 거절은 검정이나 회색 버튼 */
   danger: palette.red,
   /** 연한 빨강 바탕 위 글자 (대비 4.5 이상) */
   onDangerSoft: palette.redDeep,

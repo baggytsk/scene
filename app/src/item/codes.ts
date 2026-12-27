@@ -28,6 +28,9 @@ export const MAX_LOAN_DAYS = 14;
 
 export const periodOf = (loan: Pick<Loan, 'startsOn' | 'returnsOn'>) => daysLabel(loan.startsOn, loan.returnsOn);
 
+/** '보관 장소 …\n대여 장소 …'. 없으면 빈 글 */
+export const placesOf = (item: Item) => [item.storagePlace && `보관 장소 ${item.storagePlace}`, item.pickupPlace && `대여 장소 ${item.pickupPlace}`].filter(Boolean).join('\n');
+
 /** 빌려 간 것만 말한다. 있는 물품은 아무것도 붙이지 않는다 */
 export function currentOf(item: Item): string | undefined {
   if (!item.current) return undefined;
