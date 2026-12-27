@@ -62,7 +62,7 @@ export async function askAfterAction(): Promise<void> {
     return;
   }
   await SecureStore.setItemAsync(ASKED_KEY, '1');
-  if (!(await confirm('결과를 알림으로 받을까요?', '승인, 예약 소식을 바로 알려 드려요.', '받기', 'primary'))) {
+  if (!(await confirm('알림을 켤까요?', '원하는 소식만 골라서 알려드려요.', '알림 켜기', 'primary', '나중에 하기'))) {
     return;
   }
   if ((await Notifications.requestPermissionsAsync()).granted) {

@@ -9,10 +9,12 @@ const daysTo = (date: string) => Math.round((Date.parse(date) - Date.parse(today
 /** 마감일. 0시 마감은 그 전날까지다 */
 const lastDay = (iso: string) => seoulDate(new Date(Date.parse(iso) - 1).toISOString());
 
-export type EventBadge = { label: string; /** 검은 바탕. 급하지 않으면 흐리게 */ strong: boolean };
+export type EventBadge = { label: string; /** 검은 바탕. 급하지 않으면 흐리게 */ strong: boolean; tone: 'applied' | 'urgent' | 'soon' | 'soft' };
 
 /** 이만큼 남으면 급한 것으로 */
 const SOON_DAYS = 7;
+/** 이만큼 남으면 주황 */
+const SOON_TONE_DAYS = 5;
 
 /** 신청 마감이 지났고 아직 끝나지 않은 행사 */
 export const closedAhead = (e: AppliedEvent) => 'applyClosed' in e && e.applyClosed && (!!e.weekly || Date.parse(e.endsAt) > Date.now());
@@ -21,21 +23,53 @@ export const closedLast = (a: AppliedEvent, b: AppliedEvent) => Number(closedAhe
 /** 목록 순서: 날짜, 신청 마감이 지났나, 시각 (서버와 같다) */
 export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt).localeCompare(seoulDate(b.startsAt)) || closedLast(a, b) || Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
+const isClosed = (e: Pick<EventCard, 'applyClosed' | 'closesAt'>) => e.applyClosed || (!!e.closesAt && Date.parse(e.closesAt) <= Date.now());
+
 /** 카드의 배지, 두 개까지. 앞의 것이 더 급하다. 하루만 들을 수 있는 수업이면 '수시 신청' 대신 그것을 알린다 (앞 서버에는 oneDay가 없다) */
 export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod' | 'oneDay'>, applied = false): EventBadge[] {
-  const soft = (label: string) => ({ label, strong: false });
+  const soft = (label: string) => ({ label, strong: false, tone: 'soft' as const });
   if (e.status === 'CANCELED') return [soft('취소됨')];
   const d = e.source?.details;
-  const until = (name: string, left: number) => (left <= 0 ? { label: `오늘 ${name} 마감`, strong: true } : { label: `${name} 마감 D-${left}`, strong: left <= SOON_DAYS });
+  const until = (name: string, left: number) => (left <= 0 ? { label: `오늘 ${name} 마감`, strong: true, tone: 'urgent' as const } : { label: `${name} 마감 D-${left}`, strong: left <= SOON_DAYS, tone: left <= SOON_TONE_DAYS ? ('soon' as const) : ('soft' as const) });
+  // 읽어 둔 사이에 마감이 지났을 수 있다
+  const closed = isClosed(e);
   const closing = () => {
-    if (e.applyClosed) return soft('신청 마감');
+    if (closed) return soft('신청 마감');
     if (e.closesAt) return until('신청', daysTo(lastDay(e.closesAt)));
     return isClass(e.kinds) && anytime(e) && !e.oneDay ? soft('수시 신청') : undefined;
   };
-  const early = !e.applyClosed && d?.earlyBirdOn ? daysTo(d.earlyBirdOn) : -1;
-  return [applied ? { label: '신청완료', strong: true } : closing(), early >= 0 ? until('얼리버드', early) : undefined, e.oneDay ? soft('원데이 신청 가능') : undefined, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
+  const early = !closed && d?.earlyBirdOn ? daysTo(d.earlyBirdOn) : -1;
+  return [applied ? { label: '신청완료', strong: true, tone: 'applied' as const } : closing(), early >= 0 ? until('얼리버드', early) : undefined, e.oneDay ? soft('원데이 신청 가능') : undefined, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
     .filter((b): b is EventBadge => !!b)
     .slice(0, 2);
+}
+
+/** 먼저 오는 날: 신청 마감과 얼리버드 마감 가운데 */
+function dueOn(e: Pick<EventCard, 'closesAt' | 'source'>): { day: string; early: boolean } | undefined {
+  const close = e.closesAt ? lastDay(e.closesAt) : undefined;
+  const early = e.source?.details?.earlyBirdOn;
+  if (early && daysTo(early) >= 0 && (!close || early < close)) return { day: early, early: true };
+  return close ? { day: close, early: false } : undefined;
+}
+
+/** 한 줄에 하나만 보일 때의 배지: 신청했으면 신청완료, 아니면 먼저 오는 마감 */
+export function firstBadge(e: EventCard, applied = false): EventBadge | undefined {
+  const badges = badgesOf(e, applied);
+  return !applied && dueOn(e)?.early && !isClosed(e) ? (badges.find((b) => b.label.includes('얼리버드')) ?? badges[0]) : badges[0];
+}
+
+/** 지금 신청할 수 있는 행사 몇 개, 이미 신청한 것은 뺀다. 마감(얼리버드 포함)이 가까운 것 → 곧 시작하는 것 → 진행 중인 것 */
+export function closingSoon(rows: EventCard[], applied: string[], count: number): EventCard[] {
+  const now = Date.now();
+  const today = todaySeoul();
+  const open = rows.filter((e) => e.status === 'PUBLISHED' && !isClosed(e) && !applied.includes(e.eventId) && Date.parse(e.endsAt) > now);
+  // 날짜만 아는 행사는 0시로 저장되어 있다
+  const begun = (e: EventCard) => (e.source?.timeKnown === 'DATE_ONLY' ? seoulDate(e.startsAt) < today : Date.parse(e.startsAt) <= now);
+  const due = open
+    .filter(dueOn)
+    .sort((a, b) => dueOn(a)!.day.localeCompare(dueOn(b)!.day) || Date.parse(a.closesAt ?? a.startsAt) - Date.parse(b.closesAt ?? b.startsAt));
+  const rest = open.filter((e) => !dueOn(e));
+  return [...due, ...rest.filter((e) => !begun(e)), ...rest.filter(begun)].slice(0, count);
 }
 
 /** 클래스 목록의 묶음. 신청 마감이 있는 것을 가까운 순으로 먼저, 그다음 마감 없이 받는 것 */

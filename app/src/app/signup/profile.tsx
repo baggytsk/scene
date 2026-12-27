@@ -94,10 +94,10 @@ export default function Profile() {
   };
 
   return (
-    <Screen footer={<Button label="다음, 동아리 연결" onPress={submit} busy={busy} disabled={nickname.trim().length < 2} />}>
+    <Screen footer={<Button label="다음" onPress={submit} busy={busy} disabled={nickname.trim().length < 2 || check.checking || !!(errors.nickname ?? check.error)} />}>
       <Header title="프로필 입력" right={<HeaderNote>2 / 3</HeaderNote>} />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
-        <Title>어떻게 불러드릴까요?</Title>
+        <Title>어떻게 부를까요?</Title>
         <View style={{ paddingVertical: space.md }}>
           <PhotoCircle uri={photo?.uri} name={nickname} onPress={choosePhoto} />
         </View>
@@ -118,16 +118,27 @@ export default function Profile() {
         />
         <Field label="한 줄 소개 (선택)" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
         {withRealName ? (
-          <Field
-            label="실명 (선택)"
-            value={realName}
-            onChangeText={setRealName}
-            error={errors.realName}
-            hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요. 한 번만 고칠 수 있어요."
-            autoComplete="name"
-            autoFocus
-            onFocus={scroll.onFocus}
-          />
+          <View>
+            <Field
+              label="실명 (선택)"
+              value={realName}
+              onChangeText={setRealName}
+              error={errors.realName}
+              hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요. 한 번만 고칠 수 있어요."
+              autoComplete="name"
+              autoFocus
+              onFocus={scroll.onFocus}
+            />
+            <Button
+              variant="plain"
+              label="실명 적지 않기"
+              onPress={() => {
+                setWithRealName(false);
+                setRealName('');
+                setErrors((e) => ({ ...e, realName: undefined }));
+              }}
+            />
+          </View>
         ) : (
           <Button variant="plain" label="실명 추가하기" onPress={() => setWithRealName(true)} />
         )}

@@ -5,14 +5,13 @@ import { AppleButton, startAppleLogin } from '../auth/AppleLogin';
 import { startKakaoLogin } from '../auth/kakao';
 import { loginError } from '../auth/loginError';
 import { forgetReturn, hasReturn, touchReturn } from '../auth/returnTo';
-import { IconCircle } from '../ui/blocks';
-import { Button, ErrorText, Screen, Sub, Text, Title } from '../ui/kit';
-import { color, space, type } from '../ui/tokens';
+import { Button, ErrorText, Icon, Screen, Sub, Text, Title } from '../ui/kit';
+import { space, type } from '../ui/tokens';
 
 const FEATURES = [
-  { icon: 'events', title: '행사 찾기', sub: '배틀, 공연, 세션을 날짜로 확인해요' },
-  { icon: 'club', title: '동아리 활동', sub: '공지, 게시판, 부원 관리를 함께해요' },
-  { icon: 'clock', title: '연습실 예약', sub: '빈 시간을 보고 바로 신청해요' },
+  { icon: 'events', title: '행사 찾기' },
+  { icon: 'landmark', title: '동아리 활동' },
+  { icon: 'clock', title: '연습실 예약' },
 ] as const;
 
 /** S-02 로그인 · 회원가입. 카카오 + iOS 앱은 애플 (네이버 · 구글은 그 기능 때 버튼을 보인다) */
@@ -65,9 +64,10 @@ export default function Login() {
           </>
         }
       >
-        <View style={{ flex: 1, justifyContent: 'center', gap: space.sm }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+          <Text style={[type.logo, { paddingBottom: space.lg }]}>SCENE.</Text>
           <Title>다시 로그인해 주세요</Title>
-          <Sub>{hasReturn() ? '로그인이 풀렸어요. 로그인하면 보던 화면으로 돌아가요.' : '로그인이 풀렸어요.'}</Sub>
+          <Sub>{hasReturn() ? '로그인이 풀렸어요. 보던 화면으로 돌아가요.' : '로그인이 풀렸어요.'}</Sub>
         </View>
       </Screen>
     );
@@ -88,17 +88,14 @@ export default function Login() {
         </>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 84, gap: space.sm }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', gap: space.lg, paddingVertical: space.xxl }}>
         <Text style={type.logo}>SCENE.</Text>
         <Text style={type.slogan}>{'대학 댄스씬을\n한 곳에서'}</Text>
-        <View style={{ gap: 18, paddingTop: space.lg }}>
+        <View style={{ gap: 22, paddingTop: space.xl }}>
           {FEATURES.map((f) => (
             <View key={f.title} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-              <IconCircle icon={f.icon} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={type.rowTitle}>{f.title}</Text>
-                <Text style={[type.rowSub, { color: color.sub }]}>{f.sub}</Text>
-              </View>
+              <Icon name={f.icon} />
+              <Text style={type.bodyStrong}>{f.title}</Text>
             </View>
           ))}
         </View>

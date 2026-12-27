@@ -32,14 +32,14 @@ export default function ClubTab() {
   }
   if (!me.data) {
     return (
-      <Screen>
+      <Screen tab>
         <ClubFinder header={<TopBar title="동아리 찾기" />} />
       </Screen>
     );
   }
   if (!mine.data) {
     return (
-      <Screen>
+      <Screen tab>
         <TopBar title="동아리" />
         <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
       </Screen>
@@ -57,7 +57,7 @@ export default function ClubTab() {
 /** S-34E 가입한 동아리 없음 */
 function NoClub({ pending }: { pending: MyClub[] }) {
   return (
-    <Screen>
+    <Screen tab>
       <TopBar title="동아리" />
       <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }}>
         {pending.map((c) => (
@@ -111,7 +111,7 @@ function ClubHome({ current }: { current: MyClub }) {
   const timetable = () => router.push(`/clubs/${id}/reservations`);
 
   return (
-    <Screen bare>
+    <Screen bare tab>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingTop: top, paddingBottom: space.xxl }}>
         <ClubHead
           low

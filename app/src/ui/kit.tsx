@@ -108,12 +108,12 @@ export const iconFonts = { ...AntDesign.font, ...Feather.font, ...Ionicons.font 
 const FOOTER_GAP = 28;
 
 /** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
-export function Screen({ children, footer, bar, bare }: { children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 (탐색 쪽 화면) */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean }) {
+export function Screen({ children, footer, bar, bare, tab }: { children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 (탐색 쪽 화면) */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean; /** 탭 화면: 목록이 탭 바에 붙는다 (안전 영역은 탭 바가 맡음) */ tab?: boolean }) {
   const bottom = Math.max(FOOTER_GAP - useSafeAreaInsets().bottom, space.sm);
   return (
-    <SafeAreaView style={styles.screen} edges={bare ? ['left', 'right', 'bottom'] : undefined}>
+    <SafeAreaView style={styles.screen} edges={[...(bare ? [] : (['top'] as const)), 'left', 'right', ...(tab ? [] : (['bottom'] as const))]}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
-        <View style={styles.body}>{children}</View>
+        <View style={[styles.body, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
         {footer ? <View style={[styles.footer, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -206,23 +206,8 @@ export function Field({ label, error, hint, onFocus, onBlur, multiline, ...input
 
 const CHECK_GAP = 14;
 
-/** onLabel: 글을 누르면 하는 일이 따로 있을 때 (약관 전문 보기). 그때는 동그라미만 체크한다 */
-export function Check({ label, sub, checked, onToggle, onLabel, left, right, children }: { label: string; sub?: string; /** 이름 아래 긴 설명. 동그라미 오른쪽 열 안에서만 줄이 바뀐다 */ children?: ReactNode; checked: boolean; onToggle: () => void; onLabel?: () => void; left?: ReactNode; right?: ReactNode }) {
-  if (onLabel) {
-    return (
-      <View style={styles.checkRow}>
-        <View style={styles.checkHit}>
-          <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onToggle} hitSlop={10}>
-            <View style={[styles.circle, checked && styles.circleOn]}>{checked ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}</View>
-          </Pressable>
-          <Pressable accessibilityRole="link" accessibilityLabel={`${label} 전문 보기`} onPress={onLabel} style={styles.checkLink}>
-            <Text style={styles.checkLabel}>{label}</Text>
-          </Pressable>
-        </View>
-        {right}
-      </View>
-    );
-  }
+/** 동그라미 고르기 한 줄. right는 따로 누르는 것 (약관 '보기') */
+export function Check({ label, sub, checked, onToggle, left, right, children }: { label: string; sub?: string; /** 이름 아래 긴 설명. 동그라미 오른쪽 열 안에서만 줄이 바뀐다 */ children?: ReactNode; checked: boolean; onToggle: () => void; left?: ReactNode; right?: ReactNode }) {
   const row = (
     <View style={styles.checkRow}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={[styles.checkHit, left ? { paddingVertical: space.sm } : null]}>
@@ -267,21 +252,23 @@ export function goBackOr(fallback: Href) {
   }
 }
 
-/** 위 줄: 뒤로 ‹ · 가운데 제목 · 오른쪽 자리 */
+/** 머리글 위 여백. 시계 줄(안전 영역)이 있으면 그 아래로 바로 붙인다 */
+export const useTopGap = () => (useSafeAreaInsets().top ? space.xs : 18);
+
+/** 위 줄: 뒤로 ‹ · 왼쪽 제목 · 오른쪽 자리 */
 export function Header({ title, right, back = true, onBack = goBack }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void }) {
+  const top = useTopGap();
   return (
-    <View style={styles.header}>
-      <View style={styles.headerSide}>
-        {back ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onBack} hitSlop={10} style={styles.headerBack}>
-            <Icon name="back" />
-          </Pressable>
-        ) : null}
-      </View>
-      <Text style={styles.headerTitle} numberOfLines={1}>
+    <View style={[styles.header, { paddingTop: top }]}>
+      {back ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onBack} hitSlop={10} style={styles.headerBack}>
+          <Icon name="back" />
+        </Pressable>
+      ) : null}
+      <Text accessibilityRole="header" style={styles.headerTitle} numberOfLines={1}>
         {title}
       </Text>
-      <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
+      {right}
     </View>
   );
 }
@@ -303,8 +290,9 @@ export function HeaderNote({ children }: { children: ReactNode }) {
 
 /** 탭 화면 위 줄: 왼쪽 이름 + 오른쪽 자리. brand는 'SCENE.' */
 export function TopBar({ title, brand, tight, onTitle, right }: { title: string; brand?: boolean; /** 바로 아래에 바꾸기가 붙는 화면 */ tight?: boolean; onTitle?: () => void; right?: ReactNode }) {
+  const top = useTopGap();
   return (
-    <View style={[styles.topBar, tight && { marginBottom: 0 }]}>
+    <View style={[styles.topBar, { paddingTop: top }, tight && { marginBottom: 0 }]}>
       <Pressable accessibilityRole={onTitle ? 'button' : undefined} disabled={!onTitle} onPress={onTitle} style={styles.topTitle}>
         <Text style={brand ? type.brand : type.pageTitle} numberOfLines={1}>
           {title}
@@ -512,6 +500,15 @@ export function Sheet({ title, message, onClose, children }: { title: string; me
   );
 }
 
+/** 시트 안의 할 일 한 줄 (앨범에서 선택 · 신고하기). 마지막 줄은 '닫기' */
+export function SheetMenuRow({ label, danger, last, onPress }: { label: string; danger?: boolean; last?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.sheetRow, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
+      <Text style={[type.bodyStrong, danger && { color: color.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** 목록 한 줄 */
 export function Row({ title, sub, left, right, lines = 1, subLines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   return (
@@ -532,7 +529,7 @@ export function Row({ title, sub, left, right, lines = 1, subLines = 1, onPress 
           </Text>
         ) : null}
       </View>
-      {right ? <View style={styles.rowRight}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
+      {right ? <View style={[styles.rowRight, !sub && { alignSelf: 'center', marginTop: 0 }]}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>
   );
 }
@@ -585,6 +582,11 @@ const BADGE = {
   white: { box: { backgroundColor: color.bg }, text: color.text },
   /** 확정된 것 (예약 확정 · 신청완료) */
   strong: { box: { backgroundColor: color.primary }, text: color.onPrimary },
+  /** 행사: 신청함 · 오늘 마감 · 마감 가까움 · 보통 */
+  applied: { box: { backgroundColor: color.appliedSoft }, text: color.applied },
+  urgent: { box: { backgroundColor: color.urgentSoft }, text: color.urgent },
+  soon: { box: { backgroundColor: color.soonSoft }, text: color.soon },
+  soft: { box: { backgroundColor: color.badgeSoft }, text: color.subStrong },
 } as const;
 
 /** 상태 표시 알약 ('예약됨' · '승인 대기') */
@@ -597,10 +599,10 @@ export function Badge({ label, tone = 'default', small }: { label: string; tone?
 }
 
 /** 묶음 제목 + 오른쪽 자리 */
-export function Section({ title, right }: { title: string; right?: ReactNode }) {
+export function Section({ title, right, large }: { title: string; right?: ReactNode; /** 홈 · 검색 결과 */ large?: boolean }) {
   return (
     <View style={styles.section}>
-      <Text style={[type.section, { flexShrink: 1 }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[large ? type.sectionLarge : type.section, { flexShrink: 1 }]}>{title}</Text>
       {right}
     </View>
   );
@@ -627,12 +629,13 @@ export function Chip({ label, name, on, icon, removable, onPress, disabled }: { 
  * 비어 있음. title이 있으면 화면 하나를 채우는 큰 모양(제목 + 설명 + 버튼),
  * 없으면 목록 안 한 줄
  */
-export function Empty({ children, title, action }: { children?: ReactNode; title?: string; action?: ReactNode }) {
+export function Empty({ children, title, icon, action }: { children?: ReactNode; title?: string; /** 제목 위 선 아이콘 */ icon?: IconName; action?: ReactNode }) {
   if (!title) {
     return <Text style={styles.emptyLine}>{children}</Text>;
   }
   return (
     <View style={styles.empty}>
+      {icon ? <Icon name={icon} size={32} color={color.subStrong} /> : null}
       <Text accessibilityRole="header" style={[type.section, styles.middle]}>{title}</Text>
       {children ? <Text style={[type.note, styles.middle, { color: color.sub }]}>{children}</Text> : null}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
@@ -643,8 +646,8 @@ export function Empty({ children, title, action }: { children?: ReactNode; title
 /** 불러오기 실패 + 다시 시도 */
 export function ErrorState({ title = '불러오지 못했어요', message, onRetry }: { title?: string; message?: string; onRetry?: () => void }) {
   return (
-    <Empty title={title} action={onRetry ? <Button label="다시 시도하기" onPress={onRetry} /> : undefined}>
-      {message ?? '연결을 확인하고 다시 시도해 주세요.'}
+    <Empty title={title} action={onRetry ? <Button label="다시 시도" onPress={onRetry} /> : undefined}>
+      {message ?? '잠시 뒤 다시 시도해 주세요.'}
     </Empty>
   );
 }
@@ -654,24 +657,17 @@ export function Label({ children }: { children: ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
 }
 
-/** 검색 화면으로 가는 칸 (홈). 여기서 바로 쓰지는 않는다 */
-export function SearchLink({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.search}>
-      <Icon name="search" size={size.iconSm} color={color.sub} />
-      <Text numberOfLines={1} style={[type.label, { flex: 1, color: color.sub }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** 검색칸: 회색 채움 + 돋보기 */
+/** 검색칸: 회색 채움 + 돋보기. 글이 있으면 지우기 */
 export function SearchField(props: TextInputProps) {
   return (
     <View style={styles.search}>
       <Icon name="search" size={size.iconSm} />
       <TextInput returnKeyType="search" {...props} style={styles.searchInput} />
+      {props.value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기" onPress={() => props.onChangeText?.('')} style={styles.searchClear}>
+          <Icon name="close" size={18} color={color.sub} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -697,19 +693,19 @@ export function Picked({ on }: { on: boolean }) {
   return on ? <Icon name="check" size={size.iconSm} /> : <View style={{ width: size.iconSm }} />;
 }
 
-type Question = { title: string; message: string; ok: string; tone: 'danger' | 'primary'; answer: (ok: boolean) => void };
+type Question = { title: string; message: string; ok: string; tone: 'danger' | 'primary'; cancel: string; answer: (ok: boolean) => void };
 let ask: ((q: Question) => void) | undefined;
 
 /** 확인 창 (ST-04). 빨강(danger)은 지우기와 탈퇴에만. 시트가 떠 있으면 그 위에 그릴 수 없어 시스템 창으로 묻는다 */
-export function confirm(title: string, message: string, ok = '확인', tone: Question['tone'] = 'primary'): Promise<boolean> {
+export function confirm(title: string, message: string, ok = '확인', tone: Question['tone'] = 'primary', cancel = '돌아가기'): Promise<boolean> {
   return new Promise((resolve) => {
     if (ask && openSheets === 0) {
-      ask({ title, message, ok, tone, answer: resolve });
+      ask({ title, message, ok, tone, cancel, answer: resolve });
     } else if (Platform.OS === 'web') {
       resolve(window.confirm(`${title}\n\n${message}`));
     } else {
       Alert.alert(title, message, [
-        { text: '돌아가기', style: 'cancel', onPress: () => resolve(false) },
+        { text: cancel, style: 'cancel', onPress: () => resolve(false) },
         { text: ok, style: tone === 'danger' ? 'destructive' : 'default', onPress: () => resolve(true) },
       ]);
     }
@@ -754,7 +750,7 @@ export function ConfirmHost() {
         <Text style={[type.prose, { color: color.sub }]}>{question.message}</Text>
         <View style={styles.dialogButtons}>
           <View style={styles.fill}>
-            <Button small variant="secondary" label="돌아가기" onPress={() => close(false)} />
+            <Button small variant="secondary" label={question.cancel} onPress={() => close(false)} />
           </View>
           <View style={styles.fill}>
             <Button small variant={question.tone} label={question.ok} onPress={() => close(true)} />
@@ -826,18 +822,16 @@ const styles = StyleSheet.create({
   },
   circleOn: { backgroundColor: color.primary, borderColor: color.primary },
   checkLabel: { ...type.menu, flexShrink: 1 },
-  checkLink: { flexShrink: 1, minHeight: size.touch, justifyContent: 'center' },
 
-  header: { flexDirection: 'row', alignItems: 'center', minHeight: size.touch, marginHorizontal: -space.xs, marginBottom: space.lg },
-  headerSide: { minWidth: 64, flexDirection: 'row', alignItems: 'center' },
-  headerRight: { justifyContent: 'flex-end' },
-  headerBack: { width: size.touch, height: size.touch, justifyContent: 'center' },
-  headerTitle: { ...type.headerTitle, flex: 1, textAlign: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: space.xs },
+  // 화살표가 본문 왼쪽 선에 맞게 누르는 자리를 밖으로 뺀다
+  headerBack: { width: size.touch, height: size.touch, marginLeft: -10, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { ...type.headerTitle, flex: 1, minHeight: size.touch, lineHeight: size.touch },
 
   headerAction: { minHeight: size.touch, justifyContent: 'center', paddingRight: space.xs },
   headerNote: { ...type.labelStrong, color: color.text },
   headerNotePad: { paddingRight: space.xs },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: size.touch, marginBottom: space.lg },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.xs },
   topTitle: { flex: 1, minHeight: size.touch, justifyContent: 'center' },
   fab: { position: 'absolute', right: space.page, bottom: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.sm, height: size.fab, paddingLeft: 18, paddingRight: 22, borderRadius: radius.pill, backgroundColor: color.primary },
   iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
@@ -873,7 +867,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
 
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.pill, backgroundColor: color.outline },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: radius.pill, backgroundColor: color.outline },
+
+  sheetRow: { minHeight: 52, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: color.line },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   rowText: { flex: 1, gap: 2 },
@@ -899,6 +895,7 @@ const styles = StyleSheet.create({
   circleSm: { width: 22, height: 22 },
 
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 48, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: 14 },
+  searchClear: { width: size.touch, height: size.touch, marginRight: -14, alignItems: 'center', justifyContent: 'center' },
   searchInput: { flex: 1, height: '100%', fontSize: type.label.fontSize },
   step: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
   stepOff: { opacity: 0.3 },

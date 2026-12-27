@@ -3336,6 +3336,8 @@ export interface components {
             clubId: string;
             coverThumbUrl?: string;
             /** Format: date-time */
+            joinedAt?: string;
+            /** Format: date-time */
             lastActiveAt?: string;
             name: string;
             /** Format: int32 */

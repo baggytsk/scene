@@ -34,7 +34,7 @@ export default function My() {
   }
   if (!me.data) {
     return (
-      <Screen>
+      <Screen tab>
         <TopBar title="프로필" />
         <Empty title="로그인이 필요해요" action={<Button label="로그인하기" onPress={() => router.push('/login')} />}>
           로그인하면 신청한 행사와 동아리 활동을 볼 수 있어요.
@@ -46,9 +46,9 @@ export default function My() {
   const active = clubs?.filter((c) => c.status === 'ACTIVE') ?? [];
   const pending = clubs?.filter((c) => c.status === 'PENDING').length ?? 0;
   return (
-    <Screen>
+    <Screen tab>
       <TopBar title="프로필" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingBottom: space.page }}>
         <Pressable accessibilityRole="button" accessibilityHint="프로필 수정" onPress={() => router.push('/me/profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingBottom: space.md }}>
           <Avatar uri={me.data.profilePhoto?.thumbUrl} name={me.data.nickname} size={64} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -101,6 +101,7 @@ export default function My() {
           <Section title="설정" />
           <MenuCard>
             <InfoRow label="알림 설정" value={isWeb || me.data.pushEnabled ? undefined : '꺼짐'} onPress={() => router.push('/me/notifications')} />
+            {active.length && !isWeb ? <InfoRow label="홈 바로가기 설정" onPress={() => router.push('/me/shortcut')} /> : null}
             <InfoRow label="차단 목록" onPress={() => router.push('/me/blocks')} />
             <InfoRow label="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
             <InfoRow label="약관, 정책" onPress={() => router.push('/me/policies')} />

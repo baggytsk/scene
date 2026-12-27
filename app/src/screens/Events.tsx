@@ -62,7 +62,7 @@ export default function Events() {
   const part = { today, tab, filter: withTab(filter, tab), applied: appliedIds, scrapped, empty };
 
   return (
-    <Screen>
+    <Screen tab>
       <TopBar
         brand
         tight

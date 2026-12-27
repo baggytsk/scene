@@ -2,7 +2,7 @@ import { useMe, type Me } from '../auth/session';
 import { loginThenReturn } from '../auth/returnTo';
 import { useClubSearch, useMyClubs } from '../club/api';
 import { newPostsText, roleOf } from '../club/members';
-import { useAppliedEvents, useEventList, type EventCard as Event } from '../event/api';
+import { useAppliedEvents, useAppliedStatus, useEventList, type EventCard as Event } from '../event/api';
 import { NO_FILTER, withTab } from '../event/filter';
 import { daysOf } from '../event/when';
 import { useMyReservations } from '../reservation/api';
@@ -108,6 +108,7 @@ type Plan = { key: string; date: string; time: string; title: string; when: stri
 /** 신청한 행사와 연습 예약을 시간 순서로 */
 function usePlans(signedIn: boolean) {
   const applied = useAppliedEvents(signedIn).filter((e) => e.status === 'PUBLISHED');
+  const status = useAppliedStatus(signedIn);
   const reservations = useMyReservations(signedIn);
   const today = todaySeoul();
   const plans: Plan[] = [
@@ -135,14 +136,23 @@ function usePlans(signedIn: boolean) {
       event: false,
     })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  return { plans, applied, loading: reservations.isPending && signedIn };
+  return {
+    plans,
+    applied,
+    loading: (reservations.isPending && signedIn) || status.loading,
+    failed: (reservations.isError && !reservations.data) || status.failed,
+    retry: () => {
+      if (reservations.isError) void reservations.refetch();
+      if (status.failed) status.retry();
+    },
+  };
 }
 
 function MemberHome({ me }: { me: Me }) {
   const signedIn = me.status === 'ACTIVE';
-  const { plans, applied, loading } = usePlans(signedIn);
+  const { plans, applied, loading, failed, retry } = usePlans(signedIn);
   const clubs = useMyClubs(signedIn).data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
-  const shortcut = useShortcut(clubs);
+  const shortcut = useShortcut(clubs).target;
   const today = plans.find((p) => p.date === todaySeoul());
   return (
     <>
@@ -164,6 +174,15 @@ function MemberHome({ me }: { me: Me }) {
                 <Go className="primary" href={today.href}>
                   {today.event ? '행사 보기' : '예약 보기'}
                 </Go>
+              </div>
+            </>
+          ) : failed ? (
+            <>
+              <h2>오늘 일정을 불러오지 못했어요</h2>
+              <div className="guest-actions">
+                <button type="button" className="primary" onClick={retry}>
+                  다시 시도
+                </button>
               </div>
             </>
           ) : loading ? (
@@ -196,7 +215,7 @@ function MemberHome({ me }: { me: Me }) {
               </span>
             </Go>
           ))}
-          {plans.length || loading ? null : <p className="meta">신청한 행사와 연습 예약이 여기에 보여요</p>}
+          {plans.length || loading || failed ? null : <p className="meta">신청한 행사와 연습 예약이 여기에 보여요</p>}
           <Go className="textbtn" href="/events?view=calendar&scope=mine" how="navigate">
             캘린더에서 모두 보기
           </Go>

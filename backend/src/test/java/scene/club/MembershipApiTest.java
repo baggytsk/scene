@@ -422,6 +422,34 @@ class MembershipApiTest {
                 .andExpect(jsonPath("$.items[2].appliedAt").isString());
     }
 
+    @Test
+    void 내_동아리의_가입_시각은_활동일_때만_온다() throws Exception {
+        TestTokens.Login me = loginWithRealName();
+        String first = recruitingClub(login());
+        String second = recruitingClub(login());
+        String again = recruitingClub(login());
+        joinAs(first, me, ClubCreationService.MEMBER_ROLE);
+        joinAs(second, me, ClubCreationService.MEMBER_ROLE);
+        joinAs(again, me, ClubCreationService.MEMBER_ROLE);
+        jdbc.update("UPDATE club_memberships SET joined_at = '2026-01-02T03:04:05Z' WHERE club_id = (SELECT id FROM clubs WHERE public_id = ?::uuid) AND user_id = (SELECT id FROM users WHERE public_id = ?)",
+                first, me.userPublicId());
+        leave(me, again).andExpect(status().isNoContent());
+        apply(again, me, Map.of()).andExpect(status().isCreated());
+        // 다시 신청한 대기에는 전에 가입한 때가 표에 남아 있다
+        assertThat(membership(again, me)).containsEntry("status", "PENDING");
+        assertThat(membership(again, me).get("joined_at")).isNotNull();
+
+        String mine = "$.items[?(@.clubId == '%s')].joinedAt";
+        authed(get("/me/clubs"), me)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath(mine.formatted(first)).value("2026-01-02T03:04:05Z"))
+                .andExpect(jsonPath(mine.formatted(second)).value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.isA(String.class))))
+                .andExpect(jsonPath(mine.formatted(second)).isNotEmpty())
+                .andExpect(jsonPath("$.items[2].clubId").value(again))
+                .andExpect(jsonPath("$.items[2].joinedAt").isEmpty());
+    }
+
     // ── 도우미 ──
 
     /** 강퇴 대상으로 공개 ID만 쓰는 경우 */

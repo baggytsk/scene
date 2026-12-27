@@ -6,12 +6,12 @@ import { useMe } from '../auth/session';
 import { isWeb } from '../auth/tokens';
 import { useClubSearch, useMyClubs } from '../club/api';
 import { REGIONS } from '../club/codes';
-import { useAppliedEvents, useEventSearch, useScrapped, type EventCard } from '../event/api';
+import { useAppliedEvents, useEventSearch, type EventCard } from '../event/api';
 import { isClass } from '../event/codes';
-import { ExploreRow } from '../event/ExploreRow';
+import { EventLine } from '../event/ExploreRow';
 import { clearRecent, recentSearches, rememberSearch } from '../search/recent';
 import { ListLoading, More } from '../ui/blocks';
-import { Avatar, Badge, Button, ChipGroup, Empty, ErrorState, HeaderAction, Note, Row, Screen, SearchField, Section, Text, goBack, useDebounced } from '../ui/kit';
+import { Avatar, Badge, Button, ChipGroup, Empty, ErrorState, HeaderAction, Note, Row, Screen, SearchField, Section, Text, goBack, useDebounced, useTopGap } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 
 /** 행사가 아래로 밀리지 않게 동아리는 몇 개만 */
@@ -24,6 +24,7 @@ const MIN_LENGTH = 2;
 /** S-12 전체 검색. only=events면 행사와 클래스만 (탐색 탭의 검색, S-21C). 검색어는 주소에 남겨 웹에서 새로고침해도 그대로 */
 export default function Search() {
   const params = useLocalSearchParams<{ only?: string; q?: string }>();
+  const top = useTopGap();
   const onlyEvents = params.only === 'events';
   const me = useMe();
   const [text, setText] = useState(params.q ?? '');
@@ -44,7 +45,6 @@ export default function Search() {
   const events = useEventSearch(q);
   const mine = new Set(useMyClubs(!!me.data).data?.items?.filter((c) => c.status === 'ACTIVE').map((c) => c.clubId));
   const applied = new Set(useAppliedEvents(!!me.data).map((e) => e.eventId));
-  const scrapped = useScrapped(!!me.data);
 
   const remember = () => {
     if (short) return;
@@ -73,16 +73,16 @@ export default function Search() {
   const eventRows = (title: string, rows: EventCard[]) =>
     rows.length ? (
       <View>
-        <Section title={title} />
-        {rows.map((e, i) => (
-          <ExploreRow key={e.eventId} event={e} last={i === rows.length - 1} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} onOpen={remember} />
+        <Section large title={title} />
+        {rows.map((e) => (
+          <EventLine key={e.eventId} place event={e} applied={applied.has(e.eventId)} onOpen={remember} />
         ))}
       </View>
     ) : null;
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: top }}>
         <View style={{ flex: 1 }}>
           <SearchField
             autoFocus
@@ -97,11 +97,11 @@ export default function Search() {
         <HeaderAction label="취소" onPress={() => goBack()} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingBottom: space.xxl }}>
-        {recent.length && (!typed || any) ? (
+        {recent.length && !typed ? (
           <View style={{ gap: space.sm, paddingVertical: space.sm }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={[type.caption, { color: color.sub }]}>최근 검색</Text>
-              <More label="지우기" onPress={() => void clearRecent().then(() => setRecent([]))} />
+              <More label="모두 지우기" onPress={() => void clearRecent().then(() => setRecent([]))} />
             </View>
             <ChipGroup options={recent.map((r) => ({ value: r, label: r }))} selected={[]} onPick={setText} />
           </View>
@@ -117,7 +117,7 @@ export default function Search() {
         ) : !any && !events.isError && !clubsFailed ? (
           <Empty
             title="검색 결과가 없어요"
-            action={<Button label="행사 둘러보기" onPress={() => router.dismissTo('/events')} />}
+            action={<Button variant="secondary" label="검색어 지우기" onPress={() => setText('')} />}
           >
             다른 검색어로 찾아보세요
           </Empty>
@@ -126,6 +126,7 @@ export default function Search() {
             {foundClubs.length ? (
               <View>
                 <Section
+                  large
                   title="동아리"
                   right={foundClubs.length > MAX_CLUBS ? <More label="더 보기" onPress={() => open(() => router.push(`/clubs?q=${encodeURIComponent(q)}`))} /> : undefined}
                 />
@@ -134,8 +135,8 @@ export default function Search() {
                     key={c.clubId}
                     left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
                     title={c.name}
-                    sub={`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount}명`}
-                    right={mine.has(c.clubId) ? <Badge label="가입됨" /> : c.recruiting ? undefined : <Badge label="모집 마감" />}
+                    sub={c.school?.name ?? REGIONS[c.region]}
+                    right={mine.has(c.clubId) ? <Badge label="가입됨" /> : undefined}
                     onPress={() => open(() => router.push(`/clubs/${c.clubId}`))}
                   />
                 ))}

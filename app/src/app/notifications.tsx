@@ -9,9 +9,9 @@ import { NoticeList } from '../notice/NoticeList';
 import { readOne, useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
 import { ago } from '../reservation/seoul';
-import { IconCircle, ListLoading } from '../ui/blocks';
-import { Button, Empty, ErrorState, Header, HeaderAction, Icon, Loading, Screen, Segmented, Text, notify, type IconName } from '../ui/kit';
-import { color, size, space, type } from '../ui/tokens';
+import { ListLoading } from '../ui/blocks';
+import { Button, Empty, ErrorState, Header, HeaderAction, Loading, Note, Screen, Segmented, Text, notify } from '../ui/kit';
+import { color, radius, space, type } from '../ui/tokens';
 
 const TABS = [
   { value: 'notice', label: '전체 공지' },
@@ -32,7 +32,7 @@ export default function Notifications() {
   return (
     <Screen>
       <Header title={onlyNotice ? '서비스 공지' : '알림'} right={shown === 'mine' && me.data ? <ReadAll /> : undefined} />
-      {onlyNotice ? null : <Segmented options={TABS} value={shown} onChange={setPicked} />}
+      {onlyNotice ? null : <Segmented ink options={TABS} value={shown} onChange={setPicked} />}
       {shown === 'notice' ? (
         <NoticeList />
       ) : me.data ? (
@@ -52,7 +52,7 @@ function ReadAll() {
   const read = useReadUpTo();
   const top = first?.items[0];
   if (!top || !first.unreadCount) return null;
-  return <HeaderAction label="모두 읽음" busy={read.isPending} onPress={() => read.mutate(top.id, { onError: (e) => notify('읽음으로 바꾸지 못했어요', messageOf(e)) })} />;
+  return <HeaderAction label="모두 읽음으로 표시" busy={read.isPending} onPress={() => read.mutate(top.id, { onError: (e) => notify('읽음으로 바꾸지 못했어요', messageOf(e)) })} />;
 }
 
 /** 내 알림. 누른 것만 읽음이 된다 */
@@ -72,7 +72,7 @@ function Mine() {
 
   const renderItem = ({ item }: { item: NotificationItem }) => (
     <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
-      <IconCircle icon={iconOf(item.type)} on={!item.read} />
+      <View style={[styles.dot, !item.read && { backgroundColor: color.primary }]} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={type.bodyStrong} numberOfLines={3}>
           {item.body}
@@ -81,14 +81,13 @@ function Mine() {
           {[item.read ? undefined : '새 알림', item.club?.name ?? item.title, ago(item.createdAt)].filter(Boolean).join(', ')}
         </Text>
       </View>
-      <Icon name="next" size={size.iconSm} color={color.faint} />
     </Pressable>
   );
 
   return (
     <>
       {list.isPending ? (
-        <ListLoading what="알림을" left="round" />
+        <ListLoading what="알림을" />
       ) : list.isError ? (
         <ErrorState message={messageOf(list.error)} onRetry={() => void list.refetch()} />
       ) : (
@@ -97,8 +96,8 @@ function Mine() {
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
-          ListEmptyComponent={<Empty title="새 알림이 없어요" action={<Button label="알림 설정 보기" onPress={() => router.push('/me/notifications')} />}>승인 결과나 공지가 오면 알려드릴게요.</Empty>}
-          ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
+          ListEmptyComponent={<Empty icon="bell" title="새 알림이 없어요" action={<Button variant="secondary" label="프로필에서 알림 설정하기" onPress={() => router.push('/me/notifications')} />} />}
+          ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : items.length && !list.hasNextPage ? <View style={{ paddingVertical: space.lg }}><Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note></View> : undefined}
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}
         />
@@ -107,17 +106,8 @@ function Mine() {
   );
 }
 
-/** 종류별 아이콘 */
-function iconOf(kind: NotificationItem['type']): IconName {
-  if (kind.startsWith('CLUB_')) return 'club';
-  if (kind === 'EVENT_DEADLINE') return 'clock';
-  if (kind.startsWith('EVENT_')) return kind.includes('COMMENT') ? 'comment' : 'ticket';
-  if (kind.startsWith('NOTICE_') || kind === 'SERVICE_NOTICE') return 'megaphone';
-  if (kind.startsWith('POST_') || kind.startsWith('COMMENT_')) return 'comment';
-  if (kind === 'REPORT_RECEIVED' || kind === 'CONTENT_REMOVED') return 'alert';
-  return kind === 'RESERVATION_STARTING' || kind === 'RESERVATION_ENDING' || kind === 'ITEM_OVERDUE' ? 'clock' : 'events';
-}
-
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: 14 },
+  // 첫 줄 글의 가운데
+  dot: { width: 8, height: 8, marginTop: 6, borderRadius: radius.pill },
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Avatar, Button, Icon, Row, Sheet, Text, afterSheet } from './ui/kit';
+import { Avatar, Icon, Sheet, SheetMenuRow, Text, afterSheet } from './ui/kit';
 import { color, radius, size, space, type } from './ui/tokens';
 
 /** 프로필 사진 고르기: 동그란 사진 + 카메라 배지. onRemove가 있으면 시트(ST-03)에서 고르거나 뺀다 */
@@ -11,7 +11,7 @@ export function PhotoCircle({ uri, name, label = uri ? '사진 바꾸기' : '사
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onRemove ? () => setAsking(true) : onPress} style={{ alignSelf: 'center', alignItems: 'center', gap: space.md }}>
         <View>
           <Avatar uri={uri} name={name} size={size.avatarLg} />
-          <View style={{ position: 'absolute', right: -6, bottom: -6, width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', right: -6, bottom: -6, width: size.touch, height: size.touch, borderRadius: radius.pill, borderWidth: 3, borderColor: color.bg, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="camera" size={size.iconSm} color={color.onPrimary} />
           </View>
         </View>
@@ -20,22 +20,22 @@ export function PhotoCircle({ uri, name, label = uri ? '사진 바꾸기' : '사
       {asking && onRemove ? (
         <Sheet title="프로필 사진" onClose={() => setAsking(false)}>
           <View>
-            <Row
-              title="앨범에서 선택"
+            <SheetMenuRow
+              label="앨범에서 선택"
               onPress={() => {
                 setAsking(false);
                 afterSheet(onPress);
               }}
             />
-            <Row
-              title="기본 이미지로 되돌리기"
+            <SheetMenuRow
+              label="기본 이미지로 되돌리기"
               onPress={() => {
                 setAsking(false);
                 onRemove();
               }}
             />
+            <SheetMenuRow last label="닫기" onPress={() => setAsking(false)} />
           </View>
-          <Button variant="plain" label="닫기" onPress={() => setAsking(false)} />
         </Sheet>
       ) : null}
     </>
