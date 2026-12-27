@@ -109,8 +109,6 @@ export const type = {
   /** 탭 화면 위 이름 ('SCENE.' · 동아리 이름) */
   brand: t(font.bold, 25, 32),
   pageTitle: t(font.bold, 21, 26),
-  /** 커버 아래 이름 (동아리) */
-  coverTitle: t(font.bold, 22, 30),
   /** 행사 상세의 이름 */
   eventTitle: t(font.bold, 26, 33),
   section: t(font.semibold, 17, 22),

@@ -1,17 +1,17 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
-import { useCancelApplication, useMyClubs, type MyClub } from '../../club/api';
+import { useMyClubs } from '../../club/api';
+import { ClubRow } from '../../club/ClubRow';
 import { clubPlace } from '../../club/codes';
-import { roleOf } from '../../club/members';
+import { useRejectedApplications } from '../../club/rejected';
 import { monthDay, seoulDate } from '../../reservation/seoul';
-import { ListLoading } from '../../ui/blocks';
-import { Badge, Button, Empty, ErrorState, ErrorText, Header, Loading, Note, Row, Screen, Section, Sheet } from '../../ui/kit';
+import { Finished, ListLoading, RetryLine } from '../../ui/blocks';
+import { Button, ErrorState, Header, Loading, Note, Screen, Section } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 
-/** S-68 가입 신청 현황: 기다리는 신청(취소할 수 있음)과 승인된 동아리 */
+/** S-68 가입 신청 현황: 기다리는 신청과 거절된 신청. 누르면 하나씩 본다 */
 export default function MyClubApplications() {
   const me = useMe();
   if (me.isPending) return <Loading />;
@@ -21,69 +21,44 @@ export default function MyClubApplications() {
 
 function Applications() {
   const mine = useMyClubs(true);
+  const turned = useRejectedApplications(true);
   const pending = mine.data?.items?.filter((c) => c.status === 'PENDING') ?? [];
-  const active = mine.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  const rejected = turned.data?.items ?? [];
   return (
     <Screen>
       <Header title="가입 신청 현황" />
-      {mine.isPending ? (
-        <ListLoading what="신청을" />
+      {mine.isPending || turned.isPending ? (
+        <ListLoading what="신청을" left="round" />
       ) : !mine.data ? (
         <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
-      ) : pending.length + active.length === 0 ? (
-        <Empty title="가입 신청이 없어요" action={<Button label="동아리 찾기" onPress={() => router.push('/clubs')} />}>
-          동아리를 찾아 신청해 보세요.
-        </Empty>
       ) : (
-        <ScrollView contentContainerStyle={{ gap: space.md }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, gap: space.md, paddingBottom: space.xxl }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void Promise.all([mine.refetch(), turned.refetch()])} />}>
           {pending.length ? (
             <View>
+              <Section title="신청 중" />
               {pending.map((c) => (
-                <Pending key={c.clubId} club={c} />
+                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[clubPlace(c), c.appliedAt && `${monthDay(seoulDate(c.appliedAt))} 신청`].filter(Boolean).join(', ')} badge="승인 대기" onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
               ))}
+              <Note>승인 결과는 알림으로 알려드려요.</Note>
             </View>
           ) : null}
-          {active.length ? (
+          {rejected.length ? (
             <View>
-              <Section title="지난 신청" />
-              {active.map((c) => (
-                <Row key={c.clubId} title={c.name} sub={`${clubPlace(c)}, ${roleOf(c)}`} right={<Badge label="승인됨" tone="strong" />} onPress={() => router.navigate(`/club?clubId=${c.clubId}`)} />
+              <Section title="거절됨" />
+              {rejected.map((c) => (
+                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={`${clubPlace(c)}, ${monthDay(seoulDate(c.rejectedAt))} 거절`} badge="거절됨" onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
               ))}
+              <Note>거절된 신청은 90일 동안 보여요.</Note>
             </View>
           ) : null}
-          <Note>승인 결과는 알림으로 알려드려요.</Note>
+          {turned.isError && !turned.data ? <RetryLine what="거절된 신청을" onRetry={() => void turned.refetch()} /> : null}
+          {pending.length + rejected.length === 0 && turned.data ? (
+            <Finished icon="landmark" title="가입 신청이 없어요" action={<Button label="동아리 찾기" onPress={() => router.push('/clubs')} />}>
+              동아리를 찾아 신청해 보세요.
+            </Finished>
+          ) : null}
         </ScrollView>
       )}
     </Screen>
-  );
-}
-
-function Pending({ club }: { club: MyClub }) {
-  const cancel = useCancelApplication(club.clubId);
-  const [asking, setAsking] = useState(false);
-  return (
-    <View>
-      <Row
-        title={club.name}
-        sub={[club.appliedAt && `${monthDay(seoulDate(club.appliedAt))} 신청`, '운영진 확인 중'].filter(Boolean).join(', ')}
-        right={<Badge label="승인 대기" />}
-        onPress={() => router.push(`/clubs/${club.clubId}`)}
-      />
-      <Button variant="plain" label="신청 취소하기" onPress={() => setAsking(true)} busy={cancel.isPending} />
-      <ErrorText>{cancel.error ? messageOf(cancel.error) : undefined}</ErrorText>
-      {asking ? (
-        <Sheet title="가입 신청을 취소할까요?" message={`${club.name}에 다시 신청할 수 있어요.`} onClose={() => setAsking(false)}>
-          <Button
-            variant="danger"
-            label="신청 취소하기"
-            onPress={() => {
-              setAsking(false);
-              cancel.mutate();
-            }}
-          />
-          <Button variant="plain" label="계속 기다리기" onPress={() => setAsking(false)} />
-        </Sheet>
-      ) : null}
-    </View>
   );
 }

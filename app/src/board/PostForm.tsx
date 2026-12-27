@@ -5,7 +5,7 @@ import { ApiError, messageOf } from '../api/errors';
 import { DateTimeField } from '../event/DateTimeField';
 import { uploadPhoto, type PickedPhoto } from '../photo';
 import { addDays, seoulDate, seoulHour, seoulMinute, toIso, todaySeoul } from '../reservation/seoul';
-import { Button, ErrorText, Field, Header, Note, PickRow, Screen, SwitchRow } from '../ui/kit';
+import { Button, ChipGroup, ErrorText, Field, Header, Label, Note, Screen, SwitchRow } from '../ui/kit';
 import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
@@ -27,6 +27,8 @@ type Draft = {
   category: string;
 };
 
+const MAX_PINNED = 3;
+const NOTICE = 'NOTICE';
 const MAX_DAYS = 31;
 const MAX_LENGTH = MAX_DAYS * 24 * 3600_000;
 
@@ -73,7 +75,7 @@ function check(d: Draft): Errors {
 }
 
 /**
- * S-39 글쓰기 · 고치기. 공지 · 고정은 쓸 때만 고르고, 일정은 공지에만 붙는다.
+ * S-39 글쓰기 · 고치기. 공지인지는 쓸 때만 고르고, 고정은 고칠 때도 바꾼다. 일정은 공지에만 붙는다.
  * onSubmit은 저장한 뒤 화면을 옮길 함수를 돌려준다. 실패하면 던진다 (쓴 내용은 남는다)
  */
 export function PostForm({
@@ -83,7 +85,7 @@ export function PostForm({
   post,
   canPost = false,
   canNotice = false,
-  pinFull = false,
+  pinnedCount,
   onSubmit,
 }: {
   clubId: string;
@@ -93,8 +95,8 @@ export function PostForm({
   post?: PostDetail;
   canPost?: boolean;
   canNotice?: boolean;
-  /** 고정 공지가 이미 3개 */
-  pinFull?: boolean;
+  /** 지금 고정된 공지 수. 모르면 비움 */
+  pinnedCount?: number;
   onSubmit: (body: NewPost) => Promise<() => void>;
 }) {
   // 공지만 쓸 수 있으면 공지로 연다
@@ -111,6 +113,11 @@ export function PostForm({
   const photoKeys = photos.items.map((p) => p.key).join();
   const [firstPhotos] = useState(photoKeys);
   const leave = useConfirmLeave(dirty || photoKeys !== firstPhotos);
+
+  const kinds = [
+    ...(!post && canNotice ? [{ value: NOTICE, label: '공지' }] : []),
+    ...(post || canPost ? [{ value: '', label: '일반' }, ...(categories.data?.items ?? []).map((c) => ({ value: c.categoryId, label: c.name }))] : []),
+  ];
 
   const set = (change: Partial<Draft>) => {
     setDirty(true);
@@ -169,31 +176,32 @@ export function PostForm({
     >
       <Header title={heading} />
       <ScrollView {...scroll.scrollProps} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+        {/* 공지는 쓸 때만 고른다. 공지를 고칠 때는 바꿀 것이 없다 */}
+        {post?.kind === 'NOTICE' ? null : (
+          <View style={{ gap: space.sm }}>
+            <Label>카테고리</Label>
+            <ChipGroup
+              options={kinds}
+              selected={[draft.notice ? NOTICE : draft.category]}
+              onPick={(k) => set(k === NOTICE ? { notice: true } : { notice: false, category: k })}
+            />
+            <ErrorText>{errors.category}</ErrorText>
+            {post || canNotice ? null : <Note>공지는 운영진만 쓸 수 있어요.</Note>}
+            {!post && draft.notice ? <Note>공지는 부원 모두에게 알림이 가요.</Note> : null}
+          </View>
+        )}
         <Field onFocus={scroll.onFocus} label="제목" value={draft.title} onChangeText={(title) => set({ title })} error={errors.title} maxLength={100} />
         <Field onFocus={scroll.onFocus} label="본문" value={draft.body} onChangeText={(body) => set({ body })} error={errors.body} maxLength={5000} multiline />
         <PhotoField low photos={photos} name="사진" />
         <View>
-          {!draft.notice && (categories.data?.items.length || errors.category) ? (
-            <PickRow
-              label="카테고리"
-              placeholder="일반"
-              options={[{ value: '', label: '일반' }, ...(categories.data?.items ?? []).map((c) => ({ value: c.categoryId, label: c.name }))]}
-              selected={[draft.category]}
-              error={errors.category}
-              onPick={(category) => set({ category })}
-            />
-          ) : null}
-          {!post && canNotice && canPost ? <SwitchRow label="공지로 올리기" sub="부원 전원에게 푸시" value={draft.notice} onChange={(notice) => set({ notice })} /> : null}
-          {!post && !canNotice ? <Note>공지로 올리기는 운영진만 할 수 있어요.</Note> : null}
-          {!post && canNotice && !canPost ? <Note>공지는 부원 모두에게 알림이 가요</Note> : null}
           {draft.notice ? (
             <>
-              {post ? null : pinFull ? (
-                <Note>고정 공지가 3개라 더 고정할 수 없어요. 하나를 풀면 고정할 수 있어요.</Note>
+              {!post?.pinned && (pinnedCount ?? 0) >= MAX_PINNED ? (
+                <Note>{`고정 공지가 ${MAX_PINNED}개라 더 고정할 수 없어요. 하나를 풀면 고정할 수 있어요.`}</Note>
               ) : (
-                <SwitchRow label="목록 맨 위에 고정" value={draft.pinned} onChange={(pinned) => set({ pinned })} />
+                <SwitchRow label="공지로 고정하기" sub={`고정은 최대 ${MAX_PINNED}개까지예요.${pinnedCount === undefined ? '' : ` 지금 ${pinnedCount}개 고정 중이에요.`}`} value={draft.pinned} onChange={(pinned) => set({ pinned })} />
               )}
-              <SwitchRow label="일정 첨부" value={draft.scheduled} onChange={(scheduled) => set({ scheduled })} />
+              <SwitchRow label="일정 첨부하기" sub="다가오는 일정에도 함께 보여요" value={draft.scheduled} onChange={(scheduled) => set({ scheduled })} />
               {draft.scheduled ? (
                 <>
                   <SwitchRow label="종일" value={draft.allDay} onChange={(allDay) => set({ allDay })} />

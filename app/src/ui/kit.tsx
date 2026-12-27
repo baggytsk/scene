@@ -92,10 +92,14 @@ const ICONS = {
   scrap: 'bookmark',
   list: 'list',
   item: 'package',
+  post: 'file-text',
+  report: 'flag',
+  shield: 'shield',
+  trash: 'trash-2',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
-const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
+const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline', pin: 'pin-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
 export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | 'landmark';
 
@@ -531,13 +535,17 @@ export function SheetMenuRow({ label, icon, danger, last, onPress }: { label: st
   );
 }
 
-/** 목록 한 줄 */
-export function Row({ title, sub, left, right, lines = 1, subLines = 1, onPress }: { title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+/** 글자를 많이 키우면 오른쪽 배지가 이름을 밀어낸다: 이름 아래로 내린다 */
+export const useStacked = () => useWindowDimensions().fontScale > 1.5;
+
+/** 목록 한 줄. plain은 선 없이 촘촘한 줄 (동아리), 배지는 가운데 */
+export function Row({ title, sub, left, right, plain, lines = 1, subLines = 1, onPress }: { plain?: boolean; title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+  const under = useStacked() && plain && !!right;
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && onPress && styles.pressed]}
+      style={({ pressed }) => [styles.row, plain && styles.rowPlain, pressed && onPress && styles.pressed]}
       disabled={!onPress}
     >
       {left}
@@ -550,8 +558,9 @@ export function Row({ title, sub, left, right, lines = 1, subLines = 1, onPress 
             {sub}
           </Text>
         ) : null}
+        {under ? <View style={{ alignItems: 'flex-start', paddingTop: space.xs }}>{right}</View> : null}
       </View>
-      {right ? <View style={[styles.rowRight, !sub && { alignSelf: 'center', marginTop: 0 }]}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
+      {under ? null : right ? <View style={[styles.rowRight, (plain || !sub) && { alignSelf: 'center', marginTop: 0 }]}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>
   );
 }
@@ -900,6 +909,7 @@ const styles = StyleSheet.create({
   sheetRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: color.line },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
+  rowPlain: { gap: 14, minHeight: 64, borderBottomWidth: 0 },
   rowText: { flex: 1, gap: 2 },
   rowSub: { ...type.rowSub, color: color.sub },
   // 배지 · 글은 제목 줄에 맞춘다
@@ -913,7 +923,7 @@ const styles = StyleSheet.create({
   badgeSmall: { minHeight: 22, paddingHorizontal: 8 },
   badgeText: type.tiny,
 
-  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: 10 },
+  section: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: 10 },
 
   chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: size.chip, paddingVertical: space.xs, minWidth: size.touch, paddingHorizontal: 15, borderRadius: radius.pill, backgroundColor: color.fill },
   chipOutline: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.outline, paddingHorizontal: 12 },

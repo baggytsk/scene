@@ -1,8 +1,8 @@
 import { Pressable, View } from 'react-native';
-import { Chip, Icon, Note, Section, Text } from '../ui/kit';
+import { Chip, Icon, Note, Text } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import type { Reservation } from './api';
-import { overlaps, slotRange, timeLabel, toIso } from './seoul';
+import { overlaps, slotRange, timeLabel, toIso, weekday, weekdayName } from './seoul';
 
 /** 최대가 이 시간 이하면 칩을 모두 펼치고, 넘으면 1~3시간 칩 옆에 더하고 빼는 버튼을 둔다 */
 const ALL_CHIPS = 4;
@@ -16,7 +16,7 @@ export function longestFrom(items: Reservation[], date: string, hour: number, li
   return n;
 }
 
-/** '몇 시간 쓸까요?' (시간표 · 예약 신청이 함께 쓴다). 최대는 제품 고정값이 아니라 공간마다 운영진이 정한 값이다 */
+/** 고른 시간과 길이 (시간표 · 예약 신청이 함께 쓴다). 최대는 제품 고정값이 아니라 공간마다 운영진이 정한 값이다 */
 export function HoursPicker({ date, hour, hours, limit, longest, note, onChange }: {
   date: string;
   hour: number;
@@ -36,8 +36,10 @@ export function HoursPicker({ date, hour, hours, limit, longest, note, onChange 
   const tint = long ? color.onPrimary : color.subStrong;
   return (
     <View>
-      <Section title="몇 시간 쓸까요?" right={<Text style={[type.rowSub, { color: color.sub }]}>{`${start} 시작`}</Text>} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      <Text style={[type.tinySub, { color: color.sub }]}>예약 시간</Text>
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[type.section, { paddingTop: 2, paddingBottom: space.sm }]}>{`${weekdayName(weekday(date))}요일 ${start}–${hour + hours > 24 ? `다음 날 ${timeLabel(toIso(date, hour + hours))}` : hour + hours === 24 ? '24:00' : timeLabel(toIso(date, hour + hours))}, ${hours}시간`}</Text>
+      {/* 가장 좁은 화면(375)에서 길이 조절까지 한 줄에 들어가는 간격 */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: space.sm }}>
         {chips.map((n) => (
           <Chip key={n} label={`${n}시간`} on={n === hours} onPress={() => onChange(n)} />
         ))}
@@ -50,7 +52,7 @@ export function HoursPicker({ date, hour, hours, limit, longest, note, onChange 
         ) : null}
       </View>
       <View style={{ paddingTop: space.sm }}>
-        <Note>{`${start}부터 ${timeLabel(toIso(date, hour + hours))}까지${longest < limit ? `, 뒤에 예약이 있어 ${longest}시간까지 쓸 수 있어요.` : note ? `, 최대 ${limit}시간까지 예약할 수 있어요.` : ' 써요.'}`}</Note>
+        <Note>{longest < limit ? `뒤에 예약이 있어 ${longest}시간까지 쓸 수 있어요.` : note ? `한 번에 최대 ${limit}시간까지 예약할 수 있어요.` : `${start}에 시작해요.`}</Note>
       </View>
     </View>
   );
@@ -58,7 +60,7 @@ export function HoursPicker({ date, hour, hours, limit, longest, note, onChange 
 
 function Step({ icon, name, tint, disabled, onPress }: { icon: 'minus' | 'plus'; name: string; tint: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={{ width: 40, height: size.touch, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={{ width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
       <Icon name={icon} size={size.iconXs} color={tint} />
     </Pressable>
   );

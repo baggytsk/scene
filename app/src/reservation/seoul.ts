@@ -191,6 +191,17 @@ export function deviceIsNotSeoul(now = Date.now()): boolean {
   return new Date(now).getTimezoneOffset() !== -540;
 }
 
+/** 오늘에 걸친 예약인가. 어제 시작해 오늘 끝나는 것도 (이미 끝났으면 아니다) */
+export function isToday(r: { startsAt: string; endsAt: string }, now = Date.now()): boolean {
+  const [from] = slotRange(todaySeoul(now), 0);
+  return overlaps(r.startsAt, r.endsAt, Math.max(from, now), from + DAY);
+}
+
+/** 오늘 카드의 시각: '오늘 19:00', 어제 시작했으면 '오늘 01:00까지' */
+export function todayLabel(r: { startsAt: string; endsAt: string }): string {
+  return seoulDate(r.startsAt) < todaySeoul() ? `${soonLabel(r.endsAt)}까지` : `오늘 ${timeLabel(r.startsAt)}`;
+}
+
 /** 칸이 지났는가 (시작이 지금 이전) */
 export function isPast(date: string, hour: number, now = Date.now()): boolean {
   return slotRange(date, hour)[0] <= now;

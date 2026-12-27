@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
-import { useState, type ReactElement } from 'react';
+import { useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { ListLoading } from '../ui/blocks';
-import { Avatar, Badge, Button, Chip, Empty, ErrorState, FAB_SPACE, FloatingButton, Row, SearchField, useDebounced } from '../ui/kit';
+import { Finished, ListLoading } from '../ui/blocks';
+import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, SearchField, useDebounced } from '../ui/kit';
 import { space } from '../ui/tokens';
-import { useClubSearch, type ClubSummary, type School } from './api';
+import { useClubSearch, type School } from './api';
+import { ClubRow, recruitBadge } from './ClubRow';
 import { REGIONS, regionCodes, type Region } from './codes';
 import { SchoolPicker } from './SchoolPicker';
 
-/** S-30 동아리 찾기. /clubs 화면과 내 동아리 탭(소속 없음)이 같이 쓴다 */
-export function ClubFinder({ header, initial = '' }: { header?: ReactElement; initial?: string }) {
+/** S-30 동아리 찾기 */
+export function ClubFinder({ initial = '' }: { initial?: string }) {
   const me = useMe();
   const [q, setQ] = useState(initial);
   const [school, setSchool] = useState<School | undefined>();
@@ -32,7 +33,7 @@ export function ClubFinder({ header, initial = '' }: { header?: ReactElement; in
 
   return (
     <View style={{ flex: 1, gap: space.md, marginHorizontal: -space.page, paddingHorizontal: space.page }}>
-      {header}
+      <Header title="동아리 찾기" />
       <SearchField
         value={q}
         onChangeText={setQ}
@@ -73,11 +74,14 @@ export function ClubFinder({ header, initial = '' }: { header?: ReactElement; in
         contentContainerStyle={{ paddingBottom: FAB_SPACE }}
         data={clubs}
         keyExtractor={(c) => c.clubId}
-        renderItem={({ item }) => <ClubRow club={item} />}
+        renderItem={({ item: c }) => (
+          <ClubRow name={c.name} photo={c.coverPhoto?.thumbUrl} sub={`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount}명`} {...recruitBadge(c)} onPress={() => router.push(`/clubs/${c.clubId}`)} />
+        )}
         onEndReached={() => search.hasNextPage && !search.isFetchingNextPage && search.fetchNextPage()}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          <Empty
+          <Finished
+            icon="search"
             title="찾는 동아리가 없어요"
             action={
               <>
@@ -87,7 +91,7 @@ export function ClubFinder({ header, initial = '' }: { header?: ReactElement; in
             }
           >
             검색어를 바꿔보세요.
-          </Empty>
+          </Finished>
         }
         keyboardShouldPersistTaps="handled"
       />
@@ -102,17 +106,5 @@ export function ClubFinder({ header, initial = '' }: { header?: ReactElement; in
         }}
       />
     </View>
-  );
-}
-
-function ClubRow({ club }: { club: ClubSummary }) {
-  return (
-    <Row
-      title={club.name}
-      sub={`${club.school?.name ?? REGIONS[club.region]}, 부원 ${club.memberCount}명`}
-      left={<Avatar uri={club.coverPhoto?.thumbUrl} name={club.name} />}
-      right={club.recruiting ? undefined : <Badge label="모집 마감" />}
-      onPress={() => router.push(`/clubs/${club.clubId}`)}
-    />
   );
 }

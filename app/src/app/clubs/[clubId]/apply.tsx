@@ -1,14 +1,16 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../api/errors';
+import { rememberReturn } from '../../../auth/returnTo';
 import { useMe, useRefreshMe } from '../../../auth/session';
 import { useApply, useClub, useJoinQuestions } from '../../../club/api';
 import { AnswerFields, answersOf, missingAnswers } from '../../../event/AnswerFields';
 import { askAfterAction } from '../../../notification/push';
 import { REGIONS } from '../../../club/codes';
-import { Finished } from '../../../ui/blocks';
-import { Badge, Button, CardSub, Check, ErrorState, ErrorText, Field, Header, Loading, Note, Row, Screen, notify } from '../../../ui/kit';
+import { ClubRow, recruitBadge } from '../../../club/ClubRow';
+import { Finished, KeyValue } from '../../../ui/blocks';
+import { Button, CardSub, Check, ErrorState, ErrorText, Field, Header, Loading, Note, Screen, notify } from '../../../ui/kit';
 import { useFormScroll } from '../../../ui/keyboard';
 import { space } from '../../../ui/tokens';
 
@@ -31,9 +33,17 @@ export default function Apply() {
   const scroll = useFormScroll();
   const [errors, setErrors] = useState<Errors>({});
 
-  if (me.isPending || club.isPending || (me.data && asked.isPending)) {
-    return <Loading />;
+  if (me.isPending) return <Loading />;
+  if (!me.data) return <ToLogin path={`/clubs/${clubId}/apply`} />;
+  if (club.isPending) return <Loading />;
+  // 신청할 수 있는 상태가 아니면 칸을 보이지 않고 맞는 화면으로. 방금 신청한 것은 아래에서 끝 화면을 보인다
+  if (club.data && !done && !apply.isPending && !apply.isSuccess) {
+    const status = club.data.myMembership?.status;
+    if (status === 'ACTIVE') return <Redirect href={`/club?clubId=${clubId}`} />;
+    if (status === 'PENDING') return <Redirect href={`/clubs/${clubId}/application`} />;
+    if (!club.data.recruiting) return <Redirect href={`/clubs/${clubId}`} />;
   }
+  if (asked.isPending) return <Loading />;
   // 무엇을 묻는지 모르면 신청을 받지 않는다. 질문을 모르는 앞 서버(정기 연습 칸이 함께 없다)에서는 묻지 않고 신청한다
   const unread = club.data ? (me.data && !asked.data && club.data.joinPolicy !== 'AUTO' && club.data.practiceTimes !== undefined ? asked : undefined) : club;
   if (unread) {
@@ -100,31 +110,36 @@ export default function Apply() {
 
   if (done) {
     return (
-      <Screen
-        footer={
-          <>
-            <Button variant="plain" label="동아리 둘러보기" onPress={() => router.dismissTo('/clubs')} />
-            <Button label="가입 신청 현황 보기" onPress={() => router.replace('/me/clubs')} />
-          </>
-        }
-      >
-        <Finished title="가입 신청이 접수됐어요">운영진이 승인하면 알림으로 알려드릴게요.</Finished>
+      <Screen>
+        <Finished
+          icon="check"
+          title="가입 신청이 접수됐어요"
+          action={
+            <>
+              <Button label="가입 신청 현황 보기" onPress={() => router.replace(`/clubs/${clubId}/application`)} />
+              <Button variant="plain" label="동아리 둘러보기" onPress={() => router.dismissTo('/clubs')} />
+            </>
+          }
+        >
+          운영진이 승인하면 알림으로 알려드릴게요.
+        </Finished>
       </Screen>
     );
   }
 
   return (
-    <Screen footer={<Button label={agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
-      <Header title="가입 신청" />
+    <Screen footer={<Button label={auto ? (agreed ? '바로 가입하기' : '동의 후 바로 가입하기') : agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
+      <Header title={auto ? '바로 가입' : '가입 신청'} />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
-        {club.data ? <Row title={club.data.name} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, 부원 ${club.data.memberCount}명`} right={club.data.recruiting ? undefined : <Badge label="모집 마감" />} /> : null}
+        {club.data ? <ClubRow name={club.data.name} photo={club.data.coverPhoto?.thumbUrl} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, 부원 ${club.data.memberCount}명`} {...recruitBadge(club.data)} /> : null}
+        {auto ? <KeyValue label="가입 방식" value="승인 없이 바로 가입해요" /> : null}
         {needsRealName ? (
           <Field
             label="실명"
             value={realName}
             onChangeText={setRealName}
             error={errors.realName}
-            hint="동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요. 회원 정보에 저장돼요."
+            hint="동아리 운영진과 부원 관리 권한자, 내가 신청한 행사의 주최자에게만 보여요. 회원 정보에 저장돼요."
             autoComplete="name"
             onFocus={scroll.onFocus}
           />
@@ -147,7 +162,7 @@ export default function Apply() {
         <ErrorText>{errors.answers}</ErrorText>
         {/* 서버의 MembershipService.CONSENT_VERSION '2027-01'에 묶인 문구 (처리방침 3절과 같은 내용). 뜻이 바뀌면 판도 올린다 */}
         <Check label="개인정보 제공 동의 (필수)" checked={agreed} onToggle={() => setAgreed(!agreed)}>
-          <CardSub>받는 사람: 이 동아리의 운영진</CardSub>
+          <CardSub>받는 사람: 이 동아리의 운영진과 부원 관리 권한자</CardSub>
           <CardSub>쓰는 곳: 가입 확인 · 부원 관리</CardSub>
           <CardSub>{`항목: 실명 · 닉네임 · 소개 · 프로필 사진${auto ? '' : ' · 가입 이유와 가입 질문의 답'}`}</CardSub>
           <CardSub>
@@ -164,4 +179,10 @@ export default function Apply() {
       </ScrollView>
     </Screen>
   );
+}
+
+/** 로그인하면 이 화면으로 돌아온다 */
+function ToLogin({ path }: { path: string }) {
+  useEffect(() => rememberReturn(path), [path]);
+  return <Redirect href="/login" />;
 }

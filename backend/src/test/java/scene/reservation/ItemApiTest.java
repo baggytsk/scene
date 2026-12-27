@@ -81,6 +81,7 @@ class ItemApiTest {
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].name").value("스피커"))
                 .andExpect(jsonPath("$.items[0].current").doesNotExist())
+                .andExpect(jsonPath("$.availableCount").value(1))
                 .andExpect(jsonPath("$.mine.length()").value(0));
         authed(get(c.path("/resources")), c.member)
                 .andExpect(jsonPath("$.items.length()").value(1))
@@ -131,6 +132,7 @@ class ItemApiTest {
         Club c = club();
         TestTokens.Login other = c.join("멤버");
         String item = item(c, "스피커", "APPROVAL");
+        item(c, "마이크", "AUTO");
 
         ResultActions requested = borrow(c, c.member, item, 0, 2);
         requested.andExpect(status().isCreated())
@@ -147,9 +149,12 @@ class ItemApiTest {
                 .andExpect(jsonPath("$.items.length()").value(0));
 
         authed(post(c.path("/reservations/" + loan + "/approve")), c.owner).andExpect(status().is2xxSuccessful());
+        // 이름순이라 마이크가 먼저
         authed(get(c.path("/items")), other)
-                .andExpect(jsonPath("$.items[0].current.returnsOn").value(TODAY.plusDays(2).toString()))
-                .andExpect(jsonPath("$.items[0].current.overdue").value(false));
+                .andExpect(jsonPath("$.items[1].current.returnsOn").value(TODAY.plusDays(2).toString()))
+                .andExpect(jsonPath("$.items[1].current.overdue").value(false))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.availableCount").value(1));
         expectProblem(borrow(c, other, item, 2, 3), 409, "RESERVATION_CONFLICT");
         expectProblem(giveBack(c, other, loan), 403, "FORBIDDEN");
 
@@ -158,6 +163,7 @@ class ItemApiTest {
         giveBack(c, c.owner, loan).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT returned_by_user_id FROM reservations WHERE public_id = ?::uuid",
                 Long.class, loan)).isEqualTo(userId(c.member));
+        authed(get(c.path("/items")), other).andExpect(jsonPath("$.availableCount").value(2));
         borrow(c, other, item, 0, 0).andExpect(status().isCreated());
     }
 

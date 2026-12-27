@@ -13,7 +13,7 @@ export function Overlaps({ items, what, busy, onConfirm }: { items: Reservation[
       {items.map((r) => (
         <Row key={r.reservationId} title={`${r.owner ? personName(r.owner) : ''}, ${STATUSES[r.status]}${r.recurrenceId ? ', 정기' : ''}`} sub={rangeLabel(r.startsAt, r.endsAt)} />
       ))}
-      <Note>이 예약들은 취소되고 담당자와 함께 쓰는 부원에게 알림이 가요. 겹치는 승인 대기는 거절돼요.</Note>
+      <Note>이 예약들은 취소되고 담당자와 함께 쓰는 사람에게 알림이 가요. 겹치는 승인 대기는 거절돼요.</Note>
       <Button label={`이 예약들을 취소하고 ${what}`} busy={busy} onPress={() => onConfirm(items.map((r) => r.reservationId))} />
     </View>
   );

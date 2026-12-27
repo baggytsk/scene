@@ -7964,6 +7964,10 @@
       "ItemList" : {
         "type" : "object",
         "properties" : {
+          "availableCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "items" : {
             "type" : "array",
             "items" : {
@@ -7977,7 +7981,7 @@
             }
           }
         },
-        "required" : [ "items", "mine" ]
+        "required" : [ "availableCount", "items", "mine" ]
       },
       "ItemRequest" : {
         "type" : "object",
@@ -8881,6 +8885,10 @@
       "MyMembership" : {
         "type" : "object",
         "properties" : {
+          "appliedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "bio" : {
             "type" : "string"
           },

@@ -16,6 +16,8 @@ import Ellipsis from 'lucide-react/icons/ellipsis';
 import ExternalLink from 'lucide-react/icons/external-link';
 import CalendarDays from 'lucide-react/icons/calendar-days';
 import Minus from 'lucide-react/icons/minus';
+import FileText from 'lucide-react/icons/file-text';
+import Flag from 'lucide-react/icons/flag';
 import Heart from 'lucide-react/icons/heart';
 import House from 'lucide-react/icons/house';
 import ImageIcon from 'lucide-react/icons/image';
@@ -26,12 +28,15 @@ import MapPin from 'lucide-react/icons/map-pin';
 import Megaphone from 'lucide-react/icons/megaphone';
 import MessageSquare from 'lucide-react/icons/message-square';
 import Package from 'lucide-react/icons/package';
+import Pin from 'lucide-react/icons/pin';
 import Plus from 'lucide-react/icons/plus';
 import Search from 'lucide-react/icons/search';
 import Send from 'lucide-react/icons/send';
 import Share2 from 'lucide-react/icons/share-2';
+import Shield from 'lucide-react/icons/shield';
 import SlidersHorizontal from 'lucide-react/icons/sliders-horizontal';
 import Ticket from 'lucide-react/icons/ticket';
+import Trash2 from 'lucide-react/icons/trash-2';
 import User from 'lucide-react/icons/user';
 import Users from 'lucide-react/icons/users';
 import X from 'lucide-react/icons/x';
@@ -77,6 +82,11 @@ const APP: Record<IconName, LucideIcon> = {
   landmark: Landmark,
   list: List,
   item: Package,
+  post: FileText,
+  report: Flag,
+  pin: Pin,
+  shield: Shield,
+  trash: Trash2,
 };
 
 /** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */

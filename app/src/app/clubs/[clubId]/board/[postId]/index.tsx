@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { PhotoPager } from '../../../../../PhotoPager';
 import { messageOf } from '../../../../../api/errors';
 import type { components } from '../../../../../api/schema';
@@ -11,15 +11,16 @@ import { ReportRows, type Reportable } from '../../../../../report/ReportMenu';
 import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
 import { CommentInput, CommentList, type CommentItem, type Sent } from '../../../../../comment/CommentList';
-import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Screen, Sheet, SheetMenuRow, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
-import { color, size, space, type } from '../../../../../ui/tokens';
+import { CountAction, Finished } from '../../../../../ui/blocks';
+import { Avatar, Badge, Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Screen, Section, Sheet, SheetMenuRow, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
+import { color, space, type } from '../../../../../ui/tokens';
 
 const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
 
 /** S-38 글 상세 + 댓글. 알림(새 공지 · 댓글 · 일정 바뀜)이 여기로 온다 */
 export default function PostScreen() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
-  const { clubId, blocked, canWrite, canNotice, canModerate } = useBoard('글');
+  const { clubId, blocked, canWrite, canNotice, canModerate } = useBoard('게시판');
   const me = useMe();
   const post = usePost(clubId, postId);
   const comments = usePostComments(clubId, postId);
@@ -37,11 +38,11 @@ export default function PostScreen() {
   if (!p || isGone(post.error)) {
     return (
       <Screen>
-        <Header title="글" onBack={() => goBackOr(board)} />
+        <Header title="게시판" onBack={() => goBackOr(board)} />
         {isGone(post.error) ? (
-          <Empty title="볼 수 없는 글이에요" action={<Button label="게시판으로 돌아가기" onPress={() => router.replace(board)} />}>
+          <Finished icon="alert" title="볼 수 없는 글이에요" action={<Button label="게시판으로 돌아가기" onPress={() => router.replace(board)} />}>
             삭제됐거나 볼 수 있는 권한이 없어요.
-          </Empty>
+          </Finished>
         ) : (
           <ErrorState message={messageOf(post.error)} onRetry={() => void post.refetch()} />
         )}
@@ -89,7 +90,7 @@ export default function PostScreen() {
   return (
     <Screen footer={canWrite ? <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} /> : <Note>댓글을 쓸 권한이 없어요</Note>}>
       <Header
-        title={p.kind === 'NOTICE' ? '공지' : '글'}
+        title="게시판"
         onBack={() => goBackOr(board)}
         right={<IconButton icon="more" name="더 보기" onPress={() => setMenu(true)} />}
       />
@@ -117,11 +118,16 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
   const { like } = usePostActions(clubId, p.postId);
   return (
     <View style={{ gap: space.lg }}>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
+        <Badge label={p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : (p.category?.name ?? '일반')} />
         <Title>{p.title}</Title>
-        <Sub>
-          {[authorName(p.author), p.author.roleName, p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : p.category?.name, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}
-        </Sub>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Avatar name={authorName(p.author)} size={44} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={type.bodyStrong}>{authorName(p.author)}</Text>
+            <Text style={[type.rowSub, { color: color.sub }]}>{[p.author.roleName, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}</Text>
+          </View>
+        </View>
       </View>
       {p.schedule ? (
         <Card>
@@ -133,18 +139,14 @@ function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: Pos
         {p.body}
       </Text>
       <PhotoPager photos={p.photos} label="첨부 사진" onError={onPhotoError} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`글 좋아요 ${p.likeCount}개${p.likedByMe ? ', 누름' : ''}`}
-          onPress={() => like.mutate(!p.likedByMe, { onError: fail })}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch }}
-        >
-          <Icon name={p.likedByMe ? 'heartOn' : 'heart'} size={size.iconMd} color={p.likedByMe ? color.text : color.subStrong} />
-          <Text style={type.section}>{`좋아요 ${p.likeCount}개,`}</Text>
-        </Pressable>
-        <Text style={type.section}>{`댓글 ${p.commentCount}개`}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
+        <CountAction icon="heart" label={String(p.likeCount)} name={`글 좋아요 ${p.likeCount}개${p.likedByMe ? ', 누름' : ''}`} on={p.likedByMe} onPress={() => like.mutate(!p.likedByMe, { onError: fail })} />
+        <View accessible accessibilityLabel={`댓글 ${p.commentCount}개`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Icon name="comment" size={18} />
+          <Text style={type.captionStrong}>{String(p.commentCount)}</Text>
+        </View>
       </View>
+      <Section title={`댓글 ${p.commentCount}`} />
     </View>
   );
 }
@@ -167,7 +169,7 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
   // 차단하면 자유 글은 볼 수 없게 되고 공지는 그대로 보인다
   const blocked = () => (p.kind === 'NOTICE' ? undefined : goBackOr(`/clubs/${clubId}/board`));
   return (
-    <Sheet title={p.kind === 'NOTICE' ? '공지' : '글'} onClose={onClose}>
+    <Sheet title={p.kind === 'NOTICE' ? '공지 관리' : '글 관리'} onClose={onClose}>
       <View>
         {actions.edit ? (
           <SheetMenuRow
@@ -179,7 +181,7 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
           />
         ) : null}
         {actions.pin ? <SheetMenuRow label={p.pinned ? '공지 고정 해제하기' : '공지 고정하기'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
-        {actions.remove ? <SheetMenuRow label="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
+        {actions.remove ? <SheetMenuRow danger label="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
         {mine ? null : <ReportRows target={target} onClose={onClose} onBlocked={blocked} />}
         <SheetMenuRow last label="닫기" onPress={onClose} />
       </View>

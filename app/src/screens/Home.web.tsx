@@ -8,7 +8,7 @@ import { daysOf } from '../event/when';
 import { useMyReservations } from '../reservation/api';
 import { useShortcut } from '../reservation/useShortcut';
 import { STATUSES } from '../reservation/codes';
-import { addDays, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
+import { addDays, rangeLabel, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
 import { clock, fullDay } from '../web/format';
 import { Go } from '../web/Go';
 import { Page } from '../web/Page';
@@ -129,7 +129,7 @@ function usePlans(signedIn: boolean) {
       date: seoulDate(r.startsAt),
       time: timeLabel(r.startsAt),
       title: r.memo || '연습실 예약',
-      when: `${timeLabel(r.startsAt)}부터 ${timeLabel(r.endsAt)}까지`,
+      when: rangeLabel(r.startsAt, r.endsAt),
       place: `${club.name} ${resourceName}`,
       state: r.status === 'CONFIRMED' ? '예약 확정' : STATUSES.PENDING,
       href: `/clubs/${club.clubId}/reservations/${r.reservationId}`,
@@ -224,7 +224,7 @@ function MemberHome({ me }: { me: Me }) {
       <SoonEvents applied={new Set(applied.map((e) => e.eventId))} />
       <section className="section">
         <SectionHead title="내 동아리">
-          <Go className="textbtn" href={clubs.length ? '/me/clubs' : '/clubs'}>
+          <Go className="textbtn" href={clubs.length ? '/club?list=1' : '/clubs'} how={clubs.length ? 'navigate' : undefined}>
             {clubs.length ? '모두 보기' : '동아리 찾기'}
           </Go>
         </SectionHead>

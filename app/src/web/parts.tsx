@@ -83,7 +83,7 @@ export function ClubCard({ club: c, as: H = 'h3' }: { club: ClubSummary; as?: He
           <p>{`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount.toLocaleString('ko-KR')}명`}</p>
         </div>
       </div>
-      {c.recruiting ? null : <p className="status">모집 마감</p>}
+      {c.recruiting ? <p className="status">모집 중</p> : null}
       {c.intro ? <p className="desc">{c.intro}</p> : null}
       {c.genres.length ? (
         <div className="tags">

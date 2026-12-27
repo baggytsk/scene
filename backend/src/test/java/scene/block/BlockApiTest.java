@@ -9,9 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -170,7 +173,48 @@ class BlockApiTest {
                         other.userPublicId())), b).andExpect(status().isCreated());
     }
 
+    /** 대리 예약, 담당자 바꾸기, 정기 예약의 담당자. 이미 담당자인 사람은 그대로 둔다 */
+    @Test
+    void 나를_차단한_사람은_담당자로_정할_수_없다() throws Exception {
+        String space = publicId("resources", new Fixtures(jdbc, tx).resource(club, "연습실")).toString();
+        jdbc.update("INSERT INTO club_role_permissions (role_id, permission) SELECT id, 'RESERVATION_APPROVE' FROM club_roles");
+        Instant starts = Instant.now().plus(Duration.ofDays(1)).truncatedTo(ChronoUnit.HOURS);
+        String body = "{\"resourceId\":\"%s\",\"startsAt\":\"%s\",\"endsAt\":\"%s\",\"ownerId\":\"%s\"}";
+        String reservations = clubPath + "/reservations";
+        problem(send(post(reservations), body.formatted(space, starts, starts.plus(Duration.ofHours(1)), a.userPublicId()), b),
+                404, "MEMBER_NOT_FOUND");
+        String made = JsonPath.read(send(post(reservations),
+                body.formatted(space, starts, starts.plus(Duration.ofHours(1)), other.userPublicId()), b)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.reservationId");
+
+        String owner = reservations + "/" + made + "/owner";
+        String to = "{\"userId\":\"%s\"}";
+        problem(send(put(owner), to.formatted(a.userPublicId()), b), 404, "MEMBER_NOT_FOUND");
+        // 차단하지 않은 다른 운영진은 정할 수 있고, 이미 담당자면 나에게도 그대로 된다
+        send(put(owner), to.formatted(a.userPublicId()), other).andExpect(status().isOk());
+        send(put(owner), to.formatted(a.userPublicId()), b).andExpect(status().isOk());
+
+        LocalDate from = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2);
+        String rule = "\"name\":\"정기 연습\",\"weekday\":" + from.getDayOfWeek().getValue()
+                + ",\"startHour\":%d,\"endHour\":%d,\"endsOn\":\"" + from.plusDays(7) + "\",\"ownerId\":\"%s\"}";
+        String create = "{\"resourceId\":\"" + space + "\",\"startsOn\":\"" + from + "\"," + rule;
+        String recurring = clubPath + "/recurring-reservations";
+        problem(send(post(recurring), create.formatted(10, 11, a.userPublicId()), b), 404, "MEMBER_NOT_FOUND");
+        String mine = JsonPath.read(send(post(recurring), create.formatted(10, 11, b.userPublicId()), b)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.recurrenceId");
+        problem(send(put(recurring + "/" + mine), "{" + rule.formatted(10, 11, a.userPublicId()), b), 404,
+                "MEMBER_NOT_FOUND");
+        String theirs = JsonPath.read(send(post(recurring), create.formatted(13, 14, a.userPublicId()), other)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.recurrenceId");
+        send(put(recurring + "/" + theirs), "{" + rule.formatted(13, 14, a.userPublicId()), b).andExpect(status().isOk());
+    }
+
     // ── 도우미 ──
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String body, TestTokens.Login login)
+            throws Exception {
+        return authed(request.contentType(MediaType.APPLICATION_JSON).content(body), login);
+    }
 
     private TestTokens.Login login() {
         return testTokens.login(UserStatus.ACTIVE, ClientType.APP);

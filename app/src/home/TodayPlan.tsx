@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
 import type { AppliedEvent } from '../event/api';
 import { daysOf } from '../event/when';
 import type { Upcoming } from '../reservation/api';
 import { STATUSES } from '../reservation/codes';
-import { addDays, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
-import { Badge, Icon, Text } from '../ui/kit';
-import { color, radius, size, space, type } from '../ui/tokens';
+import { addDays, isToday, seoulDate, timeLabel, todayLabel, todaySeoul } from '../reservation/seoul';
+import { Badge } from '../ui/kit';
+import { PlanCard } from './PlanCard';
 
 type Plan = { key: string; time: string; title: string; when: string; place: string; pending: boolean; href: `/${string}` };
 
@@ -15,12 +14,13 @@ export function todayPlan(reservations: Upcoming[], events: AppliedEvent[]): Pla
   const today = todaySeoul();
   const plans: Plan[] = [
     ...reservations
-      .filter(({ reservation: r }) => seoulDate(r.startsAt) === today)
+      .filter(({ reservation: r }) => isToday(r))
       .map(({ reservation: r, club, resourceName }) => ({
         key: r.reservationId,
-        time: timeLabel(r.startsAt),
+        // 어제 시작한 것은 맨 앞
+        time: seoulDate(r.startsAt) < today ? '' : timeLabel(r.startsAt),
         title: r.memo || '연습실 예약',
-        when: `오늘 ${timeLabel(r.startsAt)}`,
+        when: todayLabel(r),
         place: `${club.name} ${resourceName}`,
         pending: r.status === 'PENDING',
         href: `/clubs/${club.clubId}/reservations/${r.reservationId}` as const,
@@ -47,40 +47,6 @@ export function todayPlan(reservations: Upcoming[], events: AppliedEvent[]): Pla
 
 /** 홈의 오늘 카드. 없으면 한 줄 */
 export function TodayPlan({ plan }: { plan?: Plan }) {
-  const clock = (
-    <View style={styles.clock}>
-      <Icon name="clock" size={26} color={color.subStrong} />
-    </View>
-  );
-  if (!plan) {
-    return (
-      <View style={styles.card}>
-        {clock}
-        <Text style={[type.rowTitle, { flex: 1 }]}>오늘 일정이 없어요</Text>
-      </View>
-    );
-  }
-  return (
-    <Pressable accessibilityRole="button" onPress={() => router.push(plan.href as '/home')} style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}>
-      {clock}
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text style={[type.rowTitle, { flexShrink: 1 }]} numberOfLines={1}>
-            {plan.title}
-          </Text>
-          {plan.pending ? <Badge small label={STATUSES.PENDING} tone="soft" /> : null}
-        </View>
-        <Text style={[type.rowSub, { color: color.sub }]}>{plan.when}</Text>
-        <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={1}>
-          {plan.place}
-        </Text>
-      </View>
-      <Icon name="next" size={size.iconSm} />
-    </Pressable>
-  );
+  if (!plan) return <PlanCard title="오늘 일정이 없어요" />;
+  return <PlanCard title={plan.title} badge={plan.pending ? <Badge small label={STATUSES.PENDING} tone="soft" /> : undefined} lines={[plan.when, plan.place]} onPress={() => router.push(plan.href as '/home')} />;
 }
-
-const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 94, borderRadius: radius.sheet, backgroundColor: color.surface, paddingHorizontal: space.xl, paddingVertical: space.lg },
-  clock: { width: 54, height: 54, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
-});

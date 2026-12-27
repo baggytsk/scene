@@ -327,7 +327,11 @@ class ClubBrowseApiTest {
         jdbc.update("UPDATE club_memberships SET status = 'INACTIVE', end_reason = 'KICKED' WHERE user_id = ?",
                 userId(left));
 
-        authed(get("/clubs/" + club), waiting).andExpect(jsonPath("$.myMembership.status").value("PENDING"));
+        authed(get("/clubs/" + club), waiting).andExpect(jsonPath("$.myMembership.status").value("PENDING"))
+                .andExpect(jsonPath("$.myMembership.appliedAt")
+                        .value(MutableClock.BASE.minus(Duration.ofDays(29)).toString()));
+        authed(get("/clubs/" + club), owner).andExpect(jsonPath("$.myMembership.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.myMembership.appliedAt").isEmpty());
         authed(get("/clubs/" + club), expired).andExpect(jsonPath("$.myMembership").isEmpty());
         authed(get("/clubs/" + club), left).andExpect(jsonPath("$.myMembership").isEmpty());
         mockMvc.perform(get("/clubs/" + club)).andExpect(jsonPath("$.memberCount").value(1));

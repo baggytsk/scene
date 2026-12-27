@@ -6,7 +6,9 @@ import type { Reservation } from './api';
 import { personName } from './codes';
 import { addDays, dayLabel, overlaps, slotRange, todaySeoul, weekday, weekdayName } from './seoul';
 
-const ROW = 46;
+const ROW = 44;
+/** 칸 크기가 정해져 있어 격자 안 글자는 이만큼만 커진다. 누르면 시트와 아래 글에서 크게 읽는다 */
+const MAX_SCALE = 1.2;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 /** 열 때 보이는 첫 시각 (저녁 연습 시간대) */
 const FIRST_VISIBLE_HOUR = 15;
@@ -33,9 +35,9 @@ function textOf(r: Reservation): string {
   return r.memo || (r.mine ? '내 예약' : (r.owner ? personName(r.owner) : ''));
 }
 
-function BlockText({ item, tint }: { item: Reservation; tint: string }) {
+function BlockText({ item, tint, height }: { item: Reservation; tint: string; height: number }) {
   return (
-    <Text style={[styles.blockName, { color: tint }]} numberOfLines={2} ellipsizeMode="clip">
+    <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.blockName, { color: tint }]} numberOfLines={Math.max(1, Math.floor(height / 20))} ellipsizeMode="clip">
       {textOf(item)}
     </Text>
   );
@@ -43,7 +45,7 @@ function BlockText({ item, tint }: { item: Reservation; tint: string }) {
 
 /**
  * 시간표 주간 격자 7열 (S-35). 한 예약은 여러 시간이어도 블록 하나.
- * 내 예약 잉크 · 다른 예약 회색 · 승인 대기 흰 바탕 + 테두리(내 것은 진하게) · 차단 옅은 회색 · 고른 칸 잉크 테두리.
+ * 내 예약 잉크 · 다른 예약 회색 · 승인 대기 흰 바탕 + 테두리(내 것은 진하게) · 차단 진한 회색 · 고른 칸 잉크 테두리.
  * 칸을 누르면 onPressSlot
  */
 export function WeekGrid({
@@ -72,11 +74,11 @@ export function WeekGrid({
     return () => clearTimeout(timer);
   }, [monday]);
 
-  // 고르면 아래 칸이 생기며 격자가 낮아진다: 고른 칸이 가려지지 않게 그 앞 한 시간부터 보인다
+  // 고르면 아래 칸이 생기며 격자가 낮아진다: 작은 화면에서도 보이게 고른 칸을 맨 위로
   const pickedHour = selected?.hour;
   useEffect(() => {
     if (pickedHour === undefined) return;
-    const timer = setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, (pickedHour - 2) * ROW), animated: true }), 50);
+    const timer = setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, pickedHour * ROW - 8), animated: true }), 50);
     return () => clearTimeout(timer);
   }, [pickedHour]);
 
@@ -85,17 +87,17 @@ export function WeekGrid({
       <View style={styles.headRow}>
         <View style={styles.hourCol} />
         {days.map((d) => (
-          <Text key={d} style={[styles.head, d === today && styles.todayHead]}>
+          <Text key={d} maxFontSizeMultiplier={MAX_SCALE} style={[styles.head, d === today && styles.todayHead]}>
             {weekdayName(weekday(d))}
           </Text>
         ))}
       </View>
-      <ScrollView ref={scroll}>
+      <ScrollView ref={scroll} nestedScrollEnabled>
         <View style={{ flexDirection: 'row' }}>
           <View style={styles.hourCol}>
             {HOURS.map((h) => (
-              <Text key={h} style={styles.hour}>
-                {h}
+              <Text key={h} maxFontSizeMultiplier={MAX_SCALE} style={styles.hour}>
+                {`${String(h).padStart(2, '0')}:00`}
               </Text>
             ))}
           </View>
@@ -107,26 +109,28 @@ export function WeekGrid({
                   accessibilityRole="button"
                   accessibilityLabel={`${dayLabel(d)} ${h}시`}
                   onPress={() => onPressSlot(d, h)}
-                  style={[styles.cell, dimmed(d, h) && styles.dim]}
-                />
+                  style={styles.cell}
+                >
+                  <View style={[styles.cellFace, dimmed(d, h) && styles.dim]} />
+                </Pressable>
               ))}
               {selected?.date === d ? (
-                <View pointerEvents="none" style={[styles.block, styles.selected, { top: selected.hour * ROW + 3, height: Math.min(selected.hours, 24 - selected.hour) * ROW - 6 }]}>
-                  <Text style={styles.blockName}>선택</Text>
+                <View pointerEvents="none" style={[styles.block, styles.selected, { top: selected.hour * ROW + 1.5, height: Math.min(selected.hours, 24 - selected.hour) * ROW - 3 }]}>
+                  <Text maxFontSizeMultiplier={MAX_SCALE} style={styles.blockName}>선택</Text>
                 </View>
               ) : null}
               {piecesOf(confirmed, d).map(({ item, top, height }) => (
                 <View
                   key={item.reservationId}
                   pointerEvents="none"
-                  style={[styles.block, item.kind === 'BLOCK' ? styles.blocked : styles.taken, item.mine && styles.mine, { top: top + 3, height: height - 6 }]}
+                  style={[styles.block, item.kind === 'BLOCK' ? styles.blocked : styles.taken, item.mine && styles.mine, { top: top + 1.5, height: height - 3 }]}
                 >
-                  <BlockText item={item} tint={item.kind !== 'BLOCK' && item.mine ? color.onPrimary : color.sub} />
+                  <BlockText item={item} height={height} tint={item.kind === 'BLOCK' ? color.subStrong : item.mine ? color.onPrimary : color.sub} />
                 </View>
               ))}
               {piecesOf(pending, d).map(({ item, top, height }) => (
-                <View key={item.reservationId} pointerEvents="none" style={[styles.block, styles.pending, item.mine && styles.myPending, { top: top + 3, height: height - 6 }]}>
-                  <BlockText item={item} tint={item.mine ? color.text : color.sub} />
+                <View key={item.reservationId} pointerEvents="none" style={[styles.block, styles.pending, item.mine && styles.myPending, { top: top + 1.5, height: height - 3 }]}>
+                  <BlockText item={item} height={height} tint={item.mine ? color.text : color.sub} />
                 </View>
               ))}
             </View>
@@ -138,20 +142,21 @@ export function WeekGrid({
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', paddingBottom: space.sm, borderBottomWidth: 1, borderBottomColor: color.line },
+  headRow: { flexDirection: 'row', paddingBottom: space.sm },
   head: { ...type.captionStrong, flex: 1, textAlign: 'center', color: color.sub },
   todayHead: { color: color.text, fontFamily: type.headerTitle.fontFamily },
-  hourCol: { width: 28 },
-  hour: { ...type.gridName, height: ROW, color: color.sub, paddingTop: 2 },
-  col: { flex: 1, borderLeftWidth: 1, borderLeftColor: color.lineStrong, position: 'relative' },
-  cell: { height: ROW, borderBottomWidth: 1, borderBottomColor: color.lineStrong },
-  dim: { backgroundColor: color.surface },
-  block: { position: 'absolute', left: 2, right: 2, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  hourCol: { width: 38 },
+  hour: { ...type.meta, height: ROW, color: color.sub, paddingTop: 4 },
+  col: { flex: 1, position: 'relative' },
+  cell: { height: ROW, padding: 1.5 },
+  cellFace: { flex: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: color.lineStrong },
+  dim: { backgroundColor: color.surface, borderColor: color.surface },
+  block: { position: 'absolute', left: 1.5, right: 1.5, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   taken: { backgroundColor: color.fillStrong },
   mine: { backgroundColor: color.primary },
-  blocked: { backgroundColor: color.fill },
+  blocked: { backgroundColor: color.photo },
   selected: { backgroundColor: color.bg, borderWidth: 1.5, borderColor: color.accent },
   blockName: { ...type.gridName, textAlign: 'center' },
-  pending: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.outline },
-  myPending: { borderColor: color.text },
+  pending: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.faint },
+  myPending: { borderWidth: 1.5, borderColor: color.text },
 });

@@ -103,10 +103,10 @@ public class RecurringReservationService {
                 : store.userIds(Set.of(input.ownerId())).get(input.ownerId());
         Set<Long> members = members(input.participantIds());
         members.remove(ownerId);
-        checkNotBlocked(userId, members);
         Set<Long> people = new HashSet<>(members);
-        people.add(userId);
         people.add(ownerId);
+        checkNotBlocked(userId, people);
+        people.add(userId);
         store.lockActiveMembers(club, people);
         store.recheck(club, userId, ClubPermission.RESERVATION_APPROVE);
         ReservationStore.ResourceRow resource = store.lockResource(club, input.resourceId());
@@ -170,7 +170,11 @@ public class RecurringReservationService {
         Set<Long> removed = new HashSet<>(before);
         removed.removeAll(members);
         // 이미 있던 사람은 그대로 둔다. 그 뒤에 나를 차단했어도 이번에 넣는 것이 아니다
-        checkNotBlocked(userId, added);
+        Set<Long> chosen = new HashSet<>(added);
+        if (newOwner != peek.ownerUserId()) {
+            chosen.add(newOwner);
+        }
+        checkNotBlocked(userId, chosen);
         Set<Long> people = new TreeSet<>(List.of(userId, peek.ownerUserId(), newOwner));
         people.addAll(before);
         people.addAll(added);
