@@ -12,7 +12,9 @@ import { PhotoCircle } from '../../PhotoCircle';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { positionLabel } from '../../position';
 import { monthDay, seoulDate } from '../../reservation/seoul';
-import { ErrorText, Field, Header, HeaderAction, Loading, Row, RowNote, Screen, Section, confirm } from '../../ui/kit';
+import { ErrorState, ErrorText, Button, Field, Header, Loading, Note, Screen, Section } from '../../ui/kit';
+import { ClubRow } from '../../club/ClubRow';
+import { IconRow, RetryLine } from '../../ui/blocks';
 import { useFormScroll } from '../../ui/keyboard';
 import { useConfirmLeave } from '../../ui/leave';
 import { space } from '../../ui/tokens';
@@ -21,18 +23,29 @@ import { space } from '../../ui/tokens';
 export default function EditProfile() {
   const me = useMe();
   if (me.isPending) return <Loading />;
-  if (!me.data) return <Redirect href="/login" />;
+  if (!me.data) {
+    // 회원 정보를 읽지 못한 것과 로그인하지 않은 것은 다르다
+    if (me.isError) {
+      return (
+        <Screen>
+          <Header title="프로필 수정" />
+          <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} />
+        </Screen>
+      );
+    }
+    return <Redirect href="/login" />;
+  }
   return <Form me={me.data} />;
 }
 
-type Errors = Partial<Record<'nickname' | 'bio' | 'realName' | 'form', string>>;
+type Errors = Partial<Record<'nickname' | 'bio' | 'form', string>>;
 
 function Form({ me }: { me: Me }) {
   const client = useQueryClient();
-  const clubs = useMyClubs(true).data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
+  const myClubs = useMyClubs(true);
+  const clubs = myClubs.data?.items?.filter((c) => c.status === 'ACTIVE') ?? [];
   const [nickname, setNickname] = useState(me.nickname);
   const [bio, setBio] = useState(me.bio ?? '');
-  const [realName, setRealName] = useState(me.realName ?? '');
   /** 없으면 그대로, null이면 뺌 */
   const [photo, setPhoto] = useState<PickedPhoto | null>();
   /** 올렸는데 저장이 실패하면 다시 누를 때 또 올리지 않는다 */
@@ -41,10 +54,12 @@ function Form({ me }: { me: Me }) {
   const check = useNicknameCheck(nickname, me.nickname);
   const scroll = useFormScroll();
 
-  const nameChanged = realName.trim() !== (me.realName ?? '');
-  const changed = nickname.trim() !== me.nickname || bio.trim() !== (me.bio ?? '') || nameChanged || photo !== undefined;
+  const changed = nickname.trim() !== me.nickname || bio.trim() !== (me.bio ?? '') || photo !== undefined;
   const leave = useConfirmLeave(changed);
-  const lockedUntil = me.nicknameChangeableAt;
+  // 읽어 둔 회원 정보가 오래됐어도 바꿀 수 있는 때가 지났으면 잠그지 않는다 (서버도 지난 때부터 받는다)
+  const lockedUntil = me.nicknameChangeableAt && Date.parse(me.nicknameChangeableAt) > Date.now() ? me.nicknameChangeableAt : undefined;
+  // 앞 서버의 회원 정보에는 이 칸이 없다
+  const realNameEditable: boolean | undefined = me.realNameEditable;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -53,34 +68,23 @@ function Form({ me }: { me: Me }) {
       }
       // photoId를 비우면 서버가 사진을 뺀다 → 그대로 둘 때도 지금 사진을 보낸다
       const photoId = photo ? uploaded.current?.photoId : photo === null ? undefined : me.profilePhoto?.photoId;
-      await unwrap(api.PUT('/me/profile', { body: { nickname: nickname.trim(), bio: bio.trim() || undefined, photoId } }));
-      if (nameChanged) {
-        await unwrap(api.PUT('/me/real-name', { body: { realName: realName.trim() } }));
-      }
+      // 소개는 비운 값을 그대로 보낸다. 서버가 빈 소개를 없음으로 바꿔 지운다
+      // 바꿀 수 없는 동안에는 닉네임을 보내지 않는다. 서버가 지금 닉네임을 그대로 둔다
+      await unwrap(api.PUT('/me/profile', { body: { nickname: lockedUntil ? undefined : nickname.trim(), bio: bio.trim(), photoId } }));
     },
-    // 실명만 실패했으면 나머지는 이미 바뀌었다
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ME_KEY }), client.invalidateQueries({ queryKey: ['club'] })]),
   });
 
   const submit = async () => {
     setErrors({});
-    if (nameChanged && !realName.trim()) {
-      setErrors({ realName: '실명은 지울 수 없어요' });
-      return;
-    }
-    if (nameChanged && me.realName && !(await confirm('실명을 고칠까요?', '실명은 한 번만 고칠 수 있어요.', '고치기', 'primary'))) {
-      return;
-    }
     try {
       await save.mutateAsync();
       leave(() => router.back());
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'NICKNAME_TAKEN' || e.code === 'NICKNAME_CHANGE_TOO_SOON')) {
         setErrors({ nickname: e.message });
-      } else if (e instanceof ApiError && e.code === 'REAL_NAME_LOCKED') {
-        setErrors({ realName: e.message });
       } else if (e instanceof ApiError && e.code === 'VALIDATION_FAILED' && e.problem.errors?.length) {
-        setErrors({ nickname: e.fieldError('nickname'), bio: e.fieldError('bio'), realName: e.fieldError('realName') });
+        setErrors({ nickname: e.fieldError('nickname'), bio: e.fieldError('bio') });
       } else {
         setErrors({ form: messageOf(e) });
       }
@@ -98,9 +102,17 @@ function Form({ me }: { me: Me }) {
 
   const uri = photo === undefined ? me.profilePhoto?.thumbUrl : photo?.uri;
   return (
-    <Screen>
-      <Header title="프로필 수정" right={<HeaderAction label="저장" onPress={submit} busy={save.isPending} disabled={!changed || nickname.trim().length < 2} />} />
-      <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+    <Screen
+      footer={
+        // 키보드가 떠 있어도 저장 버튼과 오류가 보여야 한다 (화면 틀이 키보드 위로 올린다)
+        <>
+          <ErrorText>{errors.form}</ErrorText>
+          <Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!changed || nickname.trim().length < 2 || !!check.error || !!check.checking} />
+        </>
+      }
+    >
+      <Header title="프로필 수정" />
+      <ScrollView {...scroll.scrollProps} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <PhotoCircle
           uri={uri}
           name={nickname}
@@ -108,46 +120,45 @@ function Form({ me }: { me: Me }) {
           onPress={choosePhoto}
           onRemove={uri ? () => setPhoto(me.profilePhoto ? null : undefined) : undefined}
         />
-        <ErrorText>{errors.form}</ErrorText>
-        <Field
-          label="닉네임"
-          value={nickname}
-          onChangeText={(v) => {
-            setNickname(v);
-            setErrors((e) => ({ ...e, nickname: undefined }));
-          }}
-          error={errors.nickname ?? check.error}
-          hint={lockedUntil ? `${monthDay(seoulDate(lockedUntil))}부터 바꿀 수 있어요` : check.hint}
-          editable={!lockedUntil}
-          maxLength={12}
-          autoCapitalize="none"
-          autoCorrect={false}
-          onFocus={scroll.onFocus}
-        />
+        <View style={lockedUntil ? { opacity: 0.55 } : undefined}>
+          <Field
+            label="닉네임"
+            value={nickname}
+            onChangeText={(v) => {
+              setNickname(v);
+              setErrors((e) => ({ ...e, nickname: undefined }));
+            }}
+            error={errors.nickname ?? check.error ?? (nickname.trim().length === 1 ? '닉네임은 두 글자부터 쓸 수 있어요' : undefined)}
+            hint={
+              lockedUntil
+                ? `${monthDay(seoulDate(lockedUntil))}부터 바꿀 수 있어요`
+                : check.checking
+                  ? '닉네임을 확인하고 있어요'
+                  : (check.hint ?? '바꾸면 30일 동안 다시 바꿀 수 없어요')
+            }
+            editable={!lockedUntil}
+            accessibilityState={{ disabled: !!lockedUntil }}
+            maxLength={12}
+            autoCapitalize="none"
+            autoCorrect={false}
+            onFocus={scroll.onFocus}
+          />
+        </View>
         <Field label="한 줄 소개" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
-        <Field
-          label="실명"
-          value={realName}
-          onChangeText={setRealName}
-          error={errors.realName}
-          hint={`동아리 운영진과 내가 신청한 행사의 주최자에게만 보여요.${me.realNameEditable ? ' 한 번만 고칠 수 있어요.' : ''}`}
-          editable={me.realNameEditable}
-          autoComplete="name"
-          onFocus={scroll.onFocus}
-        />
-        {/* 앞 서버의 회원 정보에는 없다 */}
-        {me.position ? (
-          <View>
-            <Section title="내 포지션" />
-            <Row title={positionLabel(me.position) ?? '아직 적지 않았어요'} sub="전공 여부, 입부 연도, 장르" lines={2} right={<RowNote>수정</RowNote>} onPress={() => router.push('/me/position')} />
-          </View>
-        ) : null}
-        {clubs.length ? (
+        <View>
+          {/* 앞 서버의 회원 정보에는 없다 */}
+          {me.position ? <IconRow icon="joined" title="내 포지션" value={positionLabel(me.position) ?? '적지 않음'} onPress={() => router.push('/me/position')} /> : null}
+          <IconRow icon="my" title="실명" value={me.realName ?? (realNameEditable === undefined ? '지금 버전에서는 고칠 수 없어요' : '적지 않음')} onPress={() => router.push('/me/real-name')} />
+        </View>
+        {/* 불러오는 동안과 못 불러왔을 때도 묶음은 남긴다. 동아리가 없는 것으로 보이면 안 된다 */}
+        {clubs.length || myClubs.isPending || myClubs.isError ? (
           <View>
             <Section title="동아리 프로필" />
             {clubs.map((c) => (
-              <Row key={c.clubId} title={c.name} sub={roleOf(c)} right={<RowNote>수정</RowNote>} onPress={() => router.push(`/clubs/${c.clubId}/me`)} />
+              <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[c.nickname && `닉네임 ${c.nickname}`, roleOf(c)].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${c.clubId}/me`)} />
             ))}
+            {myClubs.isPending && !clubs.length ? <Note>동아리 목록을 불러오고 있어요.</Note> : null}
+            {myClubs.isError ? <RetryLine what="동아리 목록을" onRetry={() => void myClubs.refetch()} /> : null}
           </View>
         ) : null}
       </ScrollView>

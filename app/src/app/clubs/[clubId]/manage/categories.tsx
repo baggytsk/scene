@@ -4,7 +4,7 @@ import { ApiError, messageOf } from '../../../../api/errors';
 import { usePostCategories, usePostCategoryActions, type PostCategory } from '../../../../board/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { ListLoading, MenuRow } from '../../../../ui/blocks';
-import { Badge, Button, ErrorText, Field, Note, Row, Section, Sheet, SheetMenuRow, afterSheet, confirm } from '../../../../ui/kit';
+import { Badge, Button, ErrorText, Field, IconButton, Note, Row, Section, Sheet, SheetMenuRow, afterSheet, confirm, useStacked } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
 
 const LIMIT = 5;
@@ -15,9 +15,18 @@ const BASIC = ['전체', '공지', '일반'];
 export default function ManageCategories() {
   const { clubId, club, perms } = useManaged();
   const list = usePostCategories(clubId, perms.has('CLUB_MANAGE'));
-  const { save, remove } = usePostCategoryActions(clubId);
+  const { save, remove, reorder } = usePostCategoryActions(clubId);
   const [editing, setEditing] = useState<PostCategory | 'new' | null>(null);
   const items = list.data?.items ?? [];
+  const stacked = useStacked();
+  // 앞 서버의 응답에는 없다
+  const canMove = list.data?.reorderable === true && items.length > 1;
+  const move = (at: number, to: number) => {
+    if (reorder.isPending) return;
+    const next = [...items];
+    [next[at], next[to]] = [next[to], next[at]];
+    reorder.mutate(next);
+  };
 
   const askRemove = (c: PostCategory) => {
     setEditing(null);
@@ -31,7 +40,7 @@ export default function ManageCategories() {
   return (
     <ManageScreen title="게시판 카테고리" club={club} need="CLUB_MANAGE">
       <Note>공지와 일반은 기본 카테고리예요. {LIMIT}개까지 더 만들 수 있어요.</Note>
-      <ErrorText>{list.error ? messageOf(list.error) : remove.error ? messageOf(remove.error) : undefined}</ErrorText>
+      <ErrorText>{list.error ? messageOf(list.error) : (remove.error ?? reorder.error) ? messageOf(remove.error ?? reorder.error) : undefined}</ErrorText>
       {list.data ? (
         <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           <View>
@@ -41,8 +50,19 @@ export default function ManageCategories() {
           </View>
           <View>
             <Section title="직접 만든 카테고리" />
-            {items.map((c) => (
-              <Row key={c.categoryId} title={c.name} onPress={() => setEditing(c)} />
+            {/* 버튼 안에 버튼을 넣지 않는다: 화면 읽기로 화살표를 누를 수 없다 */}
+            {items.map((c, i) => (
+              <View key={c.categoryId} style={stacked ? undefined : { flexDirection: 'row', alignItems: 'center' }}>
+                <View style={stacked ? undefined : { flex: 1 }}>
+                  <Row plain right={null} title={c.name} lines={2} onPress={() => setEditing(c)} />
+                </View>
+                {canMove ? (
+                  <View style={{ flexDirection: 'row', justifyContent: stacked ? 'flex-start' : 'flex-end', minWidth: 88 }}>
+                    {i > 0 ? <IconButton icon="up" name={`${c.name} 위로 옮기기`} onPress={() => move(i, i - 1)} /> : null}
+                    {i < items.length - 1 ? <IconButton icon="down" name={`${c.name} 아래로 옮기기`} onPress={() => move(i, i + 1)} /> : null}
+                  </View>
+                ) : null}
+              </View>
             ))}
             {items.length ? null : <Note>연습, 모집처럼 자주 올리는 글을 나눠 보세요.</Note>}
             {items.length < LIMIT ? <MenuRow last icon="plus" title="카테고리 추가하기" onPress={() => setEditing('new')} /> : null}

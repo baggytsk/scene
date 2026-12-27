@@ -43,7 +43,7 @@ class PermissionTableTest {
 
     enum Act {
         WRITE_POST, WRITE_NOTICE, DELETE_OTHERS_POST, DELETE_OTHERS_NOTICE, DELETE_OTHERS_COMMENT, RESERVE,
-        APPROVE_SPACE, APPROVE_ITEM, CREATE_SPACE, CREATE_ITEM, HANDLE_JOIN, EDIT_CLUB, CREATE_CATEGORY
+        APPROVE_SPACE, APPROVE_ITEM, CREATE_SPACE, CREATE_ITEM, HANDLE_JOIN, EDIT_CLUB, CREATE_CATEGORY, ORDER_CATEGORIES
     }
 
     private static final Map<ClubPermission, Set<Act>> ALLOWED = Map.of(
@@ -55,7 +55,7 @@ class PermissionTableTest {
             ClubPermission.RESOURCE_MANAGE, EnumSet.of(Act.CREATE_SPACE),
             ClubPermission.ITEM_MANAGE, EnumSet.of(Act.CREATE_ITEM),
             ClubPermission.MEMBER_MANAGE, EnumSet.of(Act.HANDLE_JOIN),
-            ClubPermission.CLUB_MANAGE, EnumSet.of(Act.EDIT_CLUB, Act.CREATE_CATEGORY));
+            ClubPermission.CLUB_MANAGE, EnumSet.of(Act.EDIT_CLUB, Act.CREATE_CATEGORY, Act.ORDER_CATEGORIES));
 
     @Autowired
     MockMvc mockMvc;
@@ -111,6 +111,8 @@ class PermissionTableTest {
                 status(post(path("/applications/" + applicant.userPublicId() + "/approve")), holder, null));
         result.put(Act.EDIT_CLUB, status(put(path("/profile")), holder, """
                 {"region":"SEOUL","genres":["HIPHOP"],"recruiting":true}"""));
+        // 만들기보다 먼저: 카테고리가 없는 동아리는 빈 목록이 맞는 순서다
+        result.put(Act.ORDER_CATEGORIES, status(put(path("/post-categories/order")), holder, "{\"categoryIds\":[]}"));
         result.put(Act.CREATE_CATEGORY, status(post(path("/post-categories")), holder, "{\"name\":\"후기\"}"));
 
         Set<Act> allowed = ALLOWED.get(permission);

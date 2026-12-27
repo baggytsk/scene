@@ -347,6 +347,45 @@ class BoardApiTest {
     }
 
     @Test
+    void 카테고리_순서를_통째로_정하고_새로_만든_것은_맨_뒤에_온다() throws Exception {
+        Club c = club();
+        String a = id(createCategory(c, c.owner, "하나"), "$.categoryId");
+        String b = id(createCategory(c, c.owner, "둘"), "$.categoryId");
+        String d = id(createCategory(c, c.owner, "셋"), "$.categoryId");
+
+        expectProblem(reorder(c, c.member, d, a, b), 403, "FORBIDDEN");
+        reorder(c, c.joinWithRole("관리", "CLUB_MANAGE"), d, a, b).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].name").value(org.hamcrest.Matchers.contains("셋", "하나", "둘")))
+                .andExpect(jsonPath("$.reorderable").value(true));
+
+        createCategory(c, c.owner, "넷").andExpect(status().isCreated());
+        // 순서를 모르는 앞 서버가 만든 행
+        jdbc.update("""
+                INSERT INTO post_categories (club_id, name)
+                SELECT id, '다섯' FROM clubs WHERE public_id = ?::uuid""", c.id);
+        expectNames(c, "셋", "하나", "둘", "넷", "다섯");
+    }
+
+    @Test
+    void 카테고리_순서는_지금_목록과_다르면_바꾸지_않는다() throws Exception {
+        Club c = club();
+        String a = id(createCategory(c, c.owner, "하나"), "$.categoryId");
+        String b = id(createCategory(c, c.owner, "둘"), "$.categoryId");
+        Club other = club();
+        String theirs = id(createCategory(other, other.owner, "남의 것"), "$.categoryId");
+
+        expectProblem(reorder(c, c.owner, b), 409, "POST_CATEGORIES_CHANGED");
+        expectProblem(reorder(c, c.owner, b, b), 409, "POST_CATEGORIES_CHANGED");
+        expectProblem(reorder(c, c.owner, b, theirs), 409, "POST_CATEGORIES_CHANGED");
+        expectProblem(reorder(c, c.owner, b, a, theirs), 409, "POST_CATEGORIES_CHANGED");
+        expectNames(c, "하나", "둘");
+
+        authed(delete(c.path("/post-categories/" + a)), c.owner).andExpect(status().isNoContent());
+        expectProblem(reorder(c, c.owner, b, a), 409, "POST_CATEGORIES_CHANGED");
+        reorder(c, c.owner, b).andExpect(status().isOk());
+    }
+
+    @Test
     void 글을_카테고리로_거르고_카테고리를_지우면_일반이_된다() throws Exception {
         Club c = club();
         String category = id(createCategory(c, c.owner, "연습"), "$.categoryId");
@@ -734,6 +773,16 @@ class BoardApiTest {
     private ResultActions createCategory(Club c, TestTokens.Login login, String name) throws Exception {
         return authed(post(c.path("/post-categories")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"" + name + "\"}"), login);
+    }
+
+    private ResultActions reorder(Club c, TestTokens.Login login, String... ids) throws Exception {
+        return authed(put(c.path("/post-categories/order")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"categoryIds\":[\"" + String.join("\",\"", ids) + "\"]}"), login);
+    }
+
+    private void expectNames(Club c, String... names) throws Exception {
+        authed(get(c.path("/post-categories")), c.member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].name").value(org.hamcrest.Matchers.contains(names)));
     }
 
     private static String categoryPost(String kind, String categoryId) {

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AdminScreen, useIsAdmin } from '../../admin/AdminScreen';
@@ -6,7 +7,7 @@ import { ApiError, messageOf } from '../../api/errors';
 import { useMe, useRefreshMe } from '../../auth/session';
 import { monthDay, seoulDate } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
-import { Avatar, Button, Empty, ErrorState, ErrorText, Note, Row, SearchField, Section, confirm, goBackOr } from '../../ui/kit';
+import { Avatar, Button, Empty, ErrorState, ErrorText, Note, Row, SearchField, Section, confirm } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 
 const day = (iso: string) => `${seoulDate(iso).slice(0, 4)}년 ${monthDay(seoulDate(iso))}`;
@@ -51,7 +52,7 @@ export default function Admins() {
     const mine = a.userId === me.data?.publicId;
     if (!(await confirm(mine ? '나를 관리자에서 뺄까요?' : '관리자에서 뺄까요?', mine ? '바로 관리 화면을 볼 수 없게 돼요. 다시 하려면 다른 관리자가 추가해야 해요.' : `${a.nickname}님은 바로 관리 화면을 볼 수 없게 돼요.`, '빼기', 'primary'))) return;
     if ((await run(() => revoke.mutateAsync(a.userId))) && mine) {
-      goBackOr('/my');
+      router.navigate('/my');
       void refreshMe();
     }
   };

@@ -51,12 +51,12 @@ public class MeService {
      * 사진은 다른 검증이 모두 끝난 뒤 마지막에 붙인다 (photos.md: 붙인 뒤 되돌려지는 경우를 커밋 실패로 좁힌다).
      */
     @Transactional
-    public Me updateProfile(SceneAuthentication me, String nickname, @Nullable String bio, @Nullable UUID photoId) {
+    public Me updateProfile(SceneAuthentication me, @Nullable String nickname, @Nullable String bio, @Nullable UUID photoId) {
         long userId = me.userId();
         User user = user(userId);
         Instant now = clock.instant();
 
-        if (!nickname.equals(user.getNickname())) {
+        if (nickname != null && !nickname.equals(user.getNickname())) {
             Instant changeableAt = nicknameChangeableAt(user, now);
             if (changeableAt != null) {
                 throw new SceneException(ErrorCode.NICKNAME_CHANGE_TOO_SOON);

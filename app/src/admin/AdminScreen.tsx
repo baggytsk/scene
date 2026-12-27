@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
-import { Empty, Header, Loading, Screen } from '../ui/kit';
+import { Empty, ErrorState, Header, Loading, Screen } from '../ui/kit';
 
 export function useIsAdmin(): boolean {
   return !!useMe().data?.serviceAdmin;
@@ -14,7 +15,7 @@ export function AdminScreen({ title, footer, children }: { title: string; footer
   return (
     <Screen footer={admin ? footer : undefined}>
       <Header title={title} />
-      {admin ? children : <Empty title="볼 수 없는 화면이에요" />}
+      {admin ? children : !me.data && me.isError ? <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} /> : <Empty title="볼 수 없는 화면이에요" />}
     </Screen>
   );
 }

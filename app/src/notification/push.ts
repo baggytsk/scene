@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Linking, Platform } from 'react-native';
 import { api } from '../api/client';
 import { isWeb } from '../auth/tokens';
-import { confirm } from '../ui/kit';
+import { confirm, notify } from '../ui/kit';
 
 /** 앱이 앞에 떠 있을 때도 배너를 보인다 */
 export function setUpForeground() {
@@ -34,20 +34,25 @@ async function granted(): Promise<boolean> {
   return status.granted || status.ios?.status === IosAuthorizationStatus.PROVISIONAL;
 }
 
-/** 폰 권한이 있으면 이 기기를 등록한다 (앱을 열 때마다, 토큰이 바뀌면 갱신). 실패는 조용히 넘긴다 */
-export async function registerIfPermitted(): Promise<void> {
+/** 폰 권한이 있으면 이 기기를 등록한다 (앱을 열 때마다, 토큰이 바뀌면 갱신). 등록됐는지를 돌려준다 */
+export async function registerIfPermitted(): Promise<boolean> {
   if (isWeb || !(await granted())) {
-    return;
+    return false;
   }
   try {
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await api.PUT('/me/push-device', {
+    const { response } = await api.PUT('/me/push-device', {
       body: { token, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' },
     });
+    if (!response.ok) {
+      throw new Error(`push-device ${response.status}`);
+    }
+    return true;
   } catch (e) {
     // 시뮬레이터 · 네트워크 문제 등. 알림함은 그대로 쓴다
     console.warn('푸시 등록 실패', e);
+    return false;
   }
 }
 
@@ -84,6 +89,10 @@ export async function enableOnDevice(): Promise<boolean> {
       return false;
     }
   }
-  await registerIfPermitted();
+  // 등록이 안 됐으면 켜진 것으로 보이지 않게 알리고, 서버 설정도 켜지 않는다
+  if (!(await registerIfPermitted())) {
+    notify('폰 알림을 켜지 못했어요', '이 기기를 등록하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    return false;
+  }
   return true;
 }

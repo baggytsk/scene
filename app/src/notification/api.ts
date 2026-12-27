@@ -67,20 +67,43 @@ export function useNotificationSettings() {
   return useQuery({ queryKey: SETTINGS_KEY, retry: false, queryFn: () => unwrap(api.GET('/me/notification-settings')) });
 }
 
+/** 종류마다 마지막으로 보낸 것만 반영한다. 응답 순서가 뒤집혀도 옛 값이 새 값을 덮지 않게 */
+const chooseSeq = new Map<NotificationCategory, number>();
+
 export function useChooseNotification() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ category, enabled }: { category: NotificationCategory; enabled: boolean }) =>
-      unwrap(api.PUT('/me/notification-settings/{category}', { params: { path: { category } }, body: { enabled } })),
-    onSuccess: (settings) => client.setQueryData(SETTINGS_KEY, settings),
+    mutationFn: async ({ category, enabled }: { category: NotificationCategory; enabled: boolean }) => {
+      const seq = (chooseSeq.get(category) ?? 0) + 1;
+      chooseSeq.set(category, seq);
+      const settings = await unwrap(api.PUT('/me/notification-settings/{category}', { params: { path: { category } }, body: { enabled } }));
+      return { settings, seq };
+    },
+    onSuccess: ({ settings, seq }, { category, enabled }) => {
+      if (chooseSeq.get(category) !== seq) return;
+      // 응답 전체로 덮으면 그 사이 다른 종류를 바꾼 값이 옛 값으로 돌아간다. 바꾼 종류만 옮긴다
+      const changed = settings.items.find((i) => i.category === category);
+      client.setQueryData<typeof settings>(SETTINGS_KEY, (now) =>
+        now ? { ...now, items: now.items.map((i) => (i.category === category ? { ...i, enabled: changed?.enabled ?? enabled } : i)) } : settings,
+      );
+    },
   });
 }
+
+/** 마지막으로 보낸 것만 반영한다 (응답 순서가 뒤집혀도 옛 값이 덮지 않게) */
+let pushSeq = 0;
 
 /** 알림 받기 (앱만). 모두 끄는 스위치 */
 export function usePushSetting() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (pushEnabled: boolean) => unwrap(api.PUT('/me/settings', { body: { pushEnabled } })),
-    onSuccess: (me) => client.setQueryData(ME_KEY, me),
+    mutationFn: async (pushEnabled: boolean) => {
+      const seq = ++pushSeq;
+      const me = await unwrap(api.PUT('/me/settings', { body: { pushEnabled } }));
+      return { me, seq };
+    },
+    onSuccess: ({ me, seq }) => {
+      if (seq === pushSeq) client.setQueryData(ME_KEY, me);
+    },
   });
 }

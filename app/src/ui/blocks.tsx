@@ -95,6 +95,23 @@ export function MenuRow({ icon, title, sub, badge, tone, right, last, danger, on
   );
 }
 
+/** 선 아이콘 + 이름 + 값 + ›. 선 없이 촘촘한 줄 (프로필 · 관리자). 글자를 많이 키우면 값은 이름 아래로 */
+export function IconRow({ icon, title, value, danger, onPress }: { icon: IconName; title: string; value?: string; danger?: boolean; onPress: () => void }) {
+  const under = useStacked();
+  const note = value ? <Text style={[type.label, { color: color.sub, flexShrink: 1 }, !under && { textAlign: 'right', maxWidth: '50%' }]}>{value}</Text> : null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={value ? `${title}, ${value}` : title} onPress={onPress} style={({ pressed }) => [styles.iconRow, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={size.iconSm} color={danger ? color.danger : color.subStrong} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.menu, danger && { color: color.danger }]}>{title}</Text>
+        {under ? note : null}
+      </View>
+      {under ? null : note}
+      <Icon name="next" size={size.iconSm} color={color.faint} />
+    </Pressable>
+  );
+}
+
 /** 회색 상자 안의 이름과 값 */
 export function InfoBox({ items }: { items: { label: string; value: string }[] }) {
   return (
@@ -345,6 +362,7 @@ const styles = StyleSheet.create({
   // 바탕이 흰 사진도 끝이 보이게
   cover: { height: 208, marginHorizontal: -space.page, backgroundColor: color.photo, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: color.lineStrong },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
+  iconRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: space.sm },
   menuIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
   infoBox: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: 18, paddingVertical: space.lg, gap: space.xl },
   keyValue: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },

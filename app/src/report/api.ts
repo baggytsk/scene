@@ -17,8 +17,8 @@ export function useReport() {
   });
 }
 
-export function useBlocks() {
-  return useQuery({ queryKey: keys.blocks, queryFn: () => unwrap(api.GET('/me/blocks')) });
+export function useBlocks(enabled = true) {
+  return useQuery({ queryKey: keys.blocks, queryFn: () => unwrap(api.GET('/me/blocks')), enabled });
 }
 
 /** 차단 · 풀기. 글 · 댓글 · 댓글 수 · 부원 고르기가 모두 달라져 다 다시 읽는다 */

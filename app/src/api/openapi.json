@@ -2515,6 +2515,43 @@
         "tags" : [ "board-controller" ]
       }
     },
+    "/clubs/{clubId}/post-categories/order" : {
+      "put" : {
+        "operationId" : "reorderPostCategories",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CategoryOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PostCategories"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "board-controller" ]
+      }
+    },
     "/clubs/{clubId}/post-categories/{categoryId}" : {
       "delete" : {
         "operationId" : "deletePostCategory",
@@ -6377,6 +6414,21 @@
         },
         "required" : [ "name" ]
       },
+      "CategoryOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "categoryIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 5,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "categoryIds" ]
+      },
       "CategoryRequest" : {
         "type" : "object",
         "properties" : {
@@ -9571,9 +9623,12 @@
             "items" : {
               "$ref" : "#/components/schemas/PostCategory"
             }
+          },
+          "reorderable" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "reorderable" ]
       },
       "PostCategory" : {
         "type" : "object",
@@ -9872,8 +9927,7 @@
             "type" : "string",
             "format" : "uuid"
           }
-        },
-        "required" : [ "nickname" ]
+        }
       },
       "PushDeviceRequest" : {
         "type" : "object",

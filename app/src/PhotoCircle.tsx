@@ -4,7 +4,7 @@ import { Avatar, Icon, Sheet, SheetMenuRow, Text, afterSheet } from './ui/kit';
 import { color, radius, size, space, type } from './ui/tokens';
 
 /** 프로필 사진 고르기: 동그란 사진 + 카메라 배지. onRemove가 있으면 시트(ST-03)에서 고르거나 뺀다 */
-export function PhotoCircle({ uri, name, label = uri ? '사진 바꾸기' : '사진 추가 (선택)', onPress, onRemove }: { uri?: string | null; name: string; label?: string; onPress: () => void; onRemove?: () => void }) {
+export function PhotoCircle({ uri, name, label = uri ? '사진 바꾸기' : '사진 추가 (선택)', onPress, onRemove, removeLabel = '기본 사진으로 바꾸기' }: { uri?: string | null; name: string; label?: string; onPress: () => void; onRemove?: () => void; removeLabel?: string }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -21,14 +21,14 @@ export function PhotoCircle({ uri, name, label = uri ? '사진 바꾸기' : '사
         <Sheet title="프로필 사진" onClose={() => setAsking(false)}>
           <View>
             <SheetMenuRow
-              label="앨범에서 선택"
+              label="앨범에서 고르기"
               onPress={() => {
                 setAsking(false);
                 afterSheet(onPress);
               }}
             />
             <SheetMenuRow
-              label="기본 이미지로 되돌리기"
+              label={removeLabel}
               onPress={() => {
                 setAsking(false);
                 onRemove();

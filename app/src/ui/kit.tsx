@@ -97,6 +97,13 @@ const ICONS = {
   report: 'flag',
   shield: 'shield',
   trash: 'trash-2',
+  block: 'slash',
+  chart: 'bar-chart-2',
+  logout: 'log-out',
+  joined: 'user-check',
+  mail: 'mail',
+  review: 'clipboard',
+  upload: 'upload',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
@@ -641,18 +648,23 @@ export function Section({ title, right, large }: { title: string; right?: ReactN
   );
 }
 
-/** 고르기 칩. icon은 앞 아이콘(필터 버튼, 테두리 모양), removable은 뒤 × */
-export function Chip({ label, name, on, icon, removable, onPress, disabled }: { icon?: IconName; removable?: boolean; label: string; /** 화면 낭독 이름 */ name?: string; on?: boolean; onPress?: () => void; disabled?: boolean }) {
+/** 고르기 칩. icon은 앞 아이콘(필터 버튼, 테두리 모양), removable은 뒤 ×, tag는 고른 칩 안의 표시('주 장르') */
+export function Chip({ label, name, on, icon, tag, removable, onPress, disabled }: { tag?: string; icon?: IconName; removable?: boolean; label: string; /** 화면 낭독 이름 */ name?: string; on?: boolean; onPress?: () => void; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name ?? label}
+      accessibilityLabel={name ?? (tag ? `${label}, ${tag}` : label)}
       accessibilityState={{ selected: on, disabled }}
       onPress={disabled ? undefined : onPress}
       style={[styles.chip, icon && styles.chipOutline, on && styles.chipOn, disabled && styles.off]}
     >
       {icon ? <Icon name={icon} size={18} /> : null}
       <Text style={[icon || on ? type.labelStrong : type.label, { color: on ? color.onPrimary : icon ? color.text : color.subStrong }]}>{label}</Text>
+      {tag ? (
+        <View style={styles.chipTag}>
+          <Text style={type.micro}>{tag}</Text>
+        </View>
+      ) : null}
       {removable ? <Icon name="close" size={14} color={on ? color.onPrimary : color.sub} /> : null}
     </Pressable>
   );
@@ -929,6 +941,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: size.chip, paddingVertical: space.xs, minWidth: size.touch, paddingHorizontal: 15, borderRadius: radius.pill, backgroundColor: color.fill },
   chipOutline: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.outline, paddingHorizontal: 12 },
   chipOn: { backgroundColor: color.primary },
+  chipTag: { borderRadius: radius.pill, backgroundColor: color.bg, paddingHorizontal: 7, paddingVertical: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 6 },
   half: { width: '50%', minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: space.sm },
   circleSm: { width: 22, height: 22 },

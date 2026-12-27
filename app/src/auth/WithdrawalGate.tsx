@@ -1,11 +1,11 @@
 import { useState, type ReactElement } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
-import { Button, ErrorState, ErrorText, Loading, Screen, Text } from '../ui/kit';
+import { Button, ErrorState, ErrorText, Icon, Loading, Screen, Text } from '../ui/kit';
 import { color, space, type } from '../ui/tokens';
 import { useMe, useMemberKnown } from './session';
 import { signOut } from './signOut';
-import { useCancelWithdrawal, withdrawalDay } from './withdrawal';
+import { WithdrawalCanceledError, useCancelWithdrawal, withdrawalDay } from './withdrawal';
 
 /**
  * 쌓인 화면마다 감싼다. 탈퇴 대기 회원이면 그리지 않는다: 덮기만 하면 뒤에서 막힌 조회가 계속 나간다.
@@ -31,34 +31,49 @@ export function MemberError({ me }: { me: ReturnType<typeof useMe> }) {
 
 /** 탈퇴를 신청한 회원이 로그인하면 앱 전체를 덮는다. 링크로 들어온 화면도 막아야 해서 탭이 아니라 루트에 둔다 */
 export function WithdrawalGate() {
-  const me = useMe().data;
+  const meQuery = useMe();
+  const me = meQuery.data;
   const cancel = useCancelWithdrawal();
   const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string>();
   if (me?.status !== 'WITHDRAWAL_PENDING') return null;
+  // 취소는 됐고 조회만 실패한 경우. 다시 취소하지 않고 내 정보만 다시 읽는다
+  const canceled = cancel.error instanceof WithdrawalCanceledError;
   const leave = async () => {
     setLeaving(true);
-    await signOut();
-    setLeaving(false);
+    setLeaveError(undefined);
+    try {
+      await signOut();
+    } catch (e) {
+      setLeaveError(messageOf(e));
+    } finally {
+      setLeaving(false);
+    }
   };
   return (
     <Modal visible animationType="none" onRequestClose={() => undefined}>
-      <View style={{ flex: 1, justifyContent: 'center', padding: space.xxl, backgroundColor: color.bg }}>
-        <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: space.xxl }}>
-          <View style={{ gap: space.sm }}>
-            <Text accessibilityRole="header" style={type.sheetTitle}>
+      <View style={{ flex: 1, backgroundColor: color.bg }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', gap: space.xxl, paddingHorizontal: space.page, paddingTop: 60, paddingBottom: 40 }}>
+          <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+            <Icon name="clock" size={32} color={color.subStrong} />
+            <Text accessibilityRole="header" style={[type.sheetTitle, { textAlign: 'center' }]}>
               탈퇴를 신청한 계정이에요
             </Text>
-            <Text style={[type.prose, { color: color.sub }]}>
+            <Text style={[type.prose, { color: color.sub, textAlign: 'center' }]}>
               {(me.withdrawalCompletesAt ? `${withdrawalDay(me.withdrawalCompletesAt)}에 정보가 지워져요. ` : '') +
                 '취소하면 계속 쓸 수 있어요. 이미 취소된 예약과 행사 신청은 돌아오지 않아요.'}
             </Text>
           </View>
           <View style={{ gap: space.sm }}>
-            <ErrorText>{cancel.isError ? messageOf(cancel.error) : undefined}</ErrorText>
-            <Button label="탈퇴 취소하기" onPress={() => cancel.mutate()} busy={cancel.isPending} disabled={leaving} />
+            <ErrorText>{leaveError ?? (cancel.isError ? messageOf(cancel.error) : undefined)}</ErrorText>
+            {canceled ? (
+              <Button label="내 정보 다시 읽기" onPress={() => void meQuery.refetch()} busy={meQuery.isFetching} disabled={leaving} />
+            ) : (
+              <Button label="탈퇴 취소하고 돌아오기" onPress={() => cancel.mutate()} busy={cancel.isPending} disabled={leaving} />
+            )}
             <Button variant="plain" label="로그아웃" onPress={leave} busy={leaving} disabled={cancel.isPending} />
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );

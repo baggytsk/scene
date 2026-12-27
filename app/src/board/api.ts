@@ -9,6 +9,7 @@ export type PostSchedule = components['schemas']['PostSchedule'];
 export type NewPost = components['schemas']['NewPostRequest'];
 export type PostEdit = components['schemas']['PostEditRequest'];
 export type PostCategory = components['schemas']['PostCategory'];
+type PostCategories = components['schemas']['PostCategories'];
 export type MyPostType = 'WRITTEN' | 'LIKED' | 'COMMENTED';
 
 /** 목록 거르기: 전체 · 공지 · 일반 · 동아리가 정한 카테고리의 ID */
@@ -45,7 +46,7 @@ export function usePosts(clubId: string, filter: BoardFilter = 'ALL', enabled = 
   });
 }
 
-/** 동아리가 정한 카테고리 (만든 순서). 공지와 일반은 늘 있어 오지 않는다 */
+/** 동아리가 정한 카테고리 (정한 순서). 공지와 일반은 늘 있어 오지 않는다 */
 export function usePostCategories(clubId: string, enabled = true) {
   return useQuery({
     queryKey: boardKeys.categories(clubId),
@@ -54,8 +55,9 @@ export function usePostCategories(clubId: string, enabled = true) {
   });
 }
 
-/** 카테고리 만들기 · 이름 바꾸기 · 지우기 (동아리 관리 권한). 글에도 이름이 붙어 있어 게시판을 모두 다시 읽는다 */
+/** 카테고리 만들기 · 이름 바꾸기 · 순서 · 지우기 (동아리 관리 권한). 글에도 이름이 붙어 있어 게시판을 모두 다시 읽는다 */
 export function usePostCategoryActions(clubId: string) {
+  const client = useQueryClient();
   const invalidate = useInvalidateBoard(clubId);
   const save = useMutation({
     mutationFn: ({ categoryId, name }: { categoryId?: string; name: string }) =>
@@ -70,7 +72,18 @@ export function usePostCategoryActions(clubId: string) {
     mutationFn: (categoryId: string) => unwrap<unknown>(api.DELETE('/clubs/{clubId}/post-categories/{categoryId}', { params: { path: { clubId, categoryId } } })),
     onSettled: () => invalidate(),
   });
-  return { save, remove };
+  /** 먼저 옮겨 보이고, 실패하면 서버의 순서를 다시 읽는다 */
+  const reorder = useMutation({
+    mutationFn: (items: PostCategory[]) =>
+      unwrap(api.PUT('/clubs/{clubId}/post-categories/order', { params: { path: { clubId } }, body: { categoryIds: items.map((c) => c.categoryId) } })),
+    onMutate: async (items) => {
+      const queryKey = boardKeys.categories(clubId);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<PostCategories>(queryKey, (old) => old && { ...old, items });
+    },
+    onSettled: () => invalidate(),
+  });
+  return { save, remove, reorder };
 }
 
 export function usePost(clubId: string, postId: string) {
