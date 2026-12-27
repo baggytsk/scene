@@ -3071,6 +3071,8 @@ export interface components {
             reservations: components["schemas"]["ItemReservationView"][];
         };
         ItemList: {
+            /** Format: int32 */
+            availableCount: number;
             items: components["schemas"]["ItemView"][];
             mine: components["schemas"]["ItemReservationView"][];
         };
@@ -3396,6 +3398,8 @@ export interface components {
             status: "PENDING" | "REJECTED";
         };
         MyMembership: {
+            /** Format: date-time */
+            appliedAt?: string;
             bio?: string;
             nickname?: string;
             owner: boolean;

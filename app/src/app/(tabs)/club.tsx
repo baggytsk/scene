@@ -1,40 +1,42 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
+import { BackHandler, RefreshControl, ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
-import { useClubActivity, useClubSchedule, usePosts } from '../../board/api';
-import { ClubFinder } from '../../club/ClubFinder';
-import { LeaveRow } from '../../club/LeaveRow';
-import { canManage, myPermissions, useApplicants, useClub, useMyClubs, type MyClub } from '../../club/api';
+import { useClubSchedule, usePosts } from '../../board/api';
+import { scheduleLabel } from '../../board/labels';
+import { PostLine } from '../../board/PostRow';
+import { ClubList } from '../../club/ClubList';
+import { canManage, myPermissions, useApplicants, useClub, useInvalidateClub, useMyClubs, type MyClub } from '../../club/api';
 import { newPostsText, roleOf } from '../../club/members';
 import { clubPlace } from '../../club/codes';
-import { UpcomingRow, upcomingOf } from '../../club/upcoming';
 import { useItems, useLoans } from '../../item/api';
 import { TodayCard } from '../../reservation/TodayCard';
-import { useMyReservations, usePendingReservations, useTodayReservations } from '../../reservation/api';
-import { seoulDate, todaySeoul } from '../../reservation/seoul';
-import { Band, ClubHead, Finished, More, RoundMenu } from '../../ui/blocks';
-import { Badge, Button, ErrorState, InfoRow, Loading, Row, Screen, Section, Text, TopBar } from '../../ui/kit';
-import { color, radius, size, space, type } from '../../ui/tokens';
+import { useMyReservations, usePendingReservations } from '../../reservation/api';
+import { isToday } from '../../reservation/seoul';
+import { ClubHead, Finished, MenuRow, More, RetryLine, RoundMenu, wide } from '../../ui/blocks';
+import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, TopBar } from '../../ui/kit';
+import { space } from '../../ui/tokens';
 
 /**
- * 내 동아리 탭. 비로그인은 찾기(S-30), 가입한 곳이 없으면 S-34E, 있으면 S-34.
- * 보는 동아리는 주소 ?clubId= 로 정하고, 없거나 목록에 없으면 첫 동아리.
+ * 동아리 탭. 손님 S-34M, 가입한 곳이 없으면 S-34E, 있으면 목록 S-34B.
+ * 동아리 홈(S-34)은 주소 ?clubId= 로 연다. 활동하는 동아리가 하나뿐이면 바로 그 홈을 열고, 뒤로를 누르면(?list=1) 목록
  */
 export default function ClubTab() {
   const me = useMe();
   const mine = useMyClubs(me.data?.status === 'ACTIVE');
-  const params = useLocalSearchParams<{ clubId?: string }>();
+  const params = useLocalSearchParams<{ clubId?: string; list?: string }>();
 
   if (me.isPending || (me.data && mine.isPending)) {
     return <Loading />;
   }
   if (!me.data) {
     return (
-      <Screen tab>
-        <ClubFinder header={<TopBar title="동아리 찾기" />} />
-      </Screen>
+      <Nothing
+        title="로그인하면 내 동아리를 볼 수 있어요"
+        first={{ label: '로그인하기', onPress: () => router.push('/login') }}
+        second={{ label: '동아리 둘러보기', onPress: () => router.push('/clubs') }}
+      />
     );
   }
   if (!mine.data) {
@@ -48,126 +50,126 @@ export default function ClubTab() {
 
   const items = mine.data.items ?? [];
   const active = items.filter((c) => c.status === 'ACTIVE');
-  if (active.length === 0) {
-    return <NoClub pending={items.filter((c) => c.status === 'PENDING')} />;
+  const current = params.clubId ? active.find((c) => c.clubId === params.clubId) : active.length === 1 && !params.list ? active[0] : undefined;
+  if (current) {
+    return <ClubHome key={current.clubId} current={current} />;
   }
-  return <ClubHome current={active.find((c) => c.clubId === params.clubId) ?? active[0]} />;
+  if (!items.some((c) => c.status !== 'INACTIVE')) {
+    return (
+      <Nothing
+        create
+        title="아직 가입한 동아리가 없어요"
+        first={{ label: '동아리 찾기', onPress: () => router.push('/clubs') }}
+        second={{ label: '동아리 만들기', onPress: () => router.push('/clubs/new') }}
+      />
+    );
+  }
+  return <ClubList items={items} onOpen={(clubId) => router.setParams({ clubId, list: undefined })} />;
 }
 
-/** S-34E 가입한 동아리 없음 */
-function NoClub({ pending }: { pending: MyClub[] }) {
+type Go = { label: string; onPress: () => void };
+
+/** S-34E 가입한 동아리 없음 · S-34M 손님 */
+function Nothing({ title, create, first, second }: { title: string; /** 위에 만들기 버튼 */ create?: boolean; first: Go; second: Go }) {
   return (
     <Screen tab>
-      <TopBar title="동아리" />
-      <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }}>
-        {pending.map((c) => (
-          <Row key={c.clubId} title={c.name} sub="운영진이 확인하고 있어요" right={<Badge label="승인 대기" />} onPress={() => router.push(`/clubs/${c.clubId}`)} />
-        ))}
+      <TopBar title="동아리" right={create ? <IconButton icon="plus" name="동아리 만들기" onPress={() => router.push('/clubs/new')} /> : undefined} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
         <Finished
-          icon="club"
-          title="아직 가입한 동아리가 없어요"
+          icon="landmark"
+          title={title}
           action={
             <>
-              <Button label="동아리 찾기" onPress={() => router.push('/clubs')} />
-              <Button variant="plain" label="동아리 만들기" onPress={() => router.push('/clubs/new')} />
+              <Button {...first} />
+              <Button variant="plain" {...second} />
             </>
           }
-        >
-          동아리를 찾아 가입하거나 직접 만들어 보세요.
-        </Finished>
+        />
       </ScrollView>
     </Screen>
   );
 }
 
-const MAX_UPCOMING = 3;
+const MAX_POSTS = 3;
 
-/** S-34 내 동아리 홈 */
+/** S-34 동아리 홈 */
 function ClubHome({ current }: { current: MyClub }) {
   const id = current.clubId;
   const club = useClub(id);
-  const top = useSafeAreaInsets().top;
+  const invalidate = useInvalidateClub();
   const perms = myPermissions(club.data);
-  const reservations = (useMyReservations(true).data?.items ?? []).filter((r) => r.club.clubId === id);
-  const today = todaySeoul();
-  const todays = reservations.filter((r) => seoulDate(r.reservation.startsAt) === today);
-  // 우리 동아리의 오늘 확정 예약 전부. 앞 서버에서는 내 것만 센다
-  const everyone = useTodayReservations(id).data?.items.length;
-  const activity = useClubActivity(true).data?.items.find((a) => a.clubId === id);
+  const reservations = useMyReservations(true).data?.items ?? [];
+  const next = reservations.find((r) => r.club.clubId === id && isToday(r.reservation));
   const applicants = useApplicants(id, perms.has('MEMBER_MANAGE')).data?.items?.length ?? 0;
-  const requests = usePendingReservations(id, perms.has('RESERVATION_APPROVE')).data?.items?.length ?? 0;
+  const approver = perms.has('RESERVATION_APPROVE');
+  const requests = usePendingReservations(id, approver).data?.items?.length ?? 0;
   const items = useItems(id).data;
   const borrowed = items?.mine.filter((l) => l.state === 'OUT' || l.state === 'OVERDUE').length ?? 0;
-  const loans = (useLoans(id, perms.has('RESERVATION_APPROVE') && !!items?.items.length).data?.items ?? []).filter((l) => l.state === 'PENDING').length;
-  const waiting = [
-    { count: applicants, label: '가입 신청', path: 'manage/applications' },
-    { count: requests, label: '예약 승인', path: 'reservations/requests' },
-    { count: loans, label: '물품 대여', path: 'manage/loans' },
-  ].filter((w) => w.count);
-  const pinned = usePosts(id).data?.pages[0]?.pinned ?? [];
-  const schedule = useClubSchedule(id).data?.items ?? [];
-  const upcoming = upcomingOf({ pinned, schedule }).slice(0, MAX_UPCOMING);
-  const members = club.data ? `부원 ${club.data.memberCount}명` : undefined;
-  const timetable = () => router.push(`/clubs/${id}/reservations`);
+  const loans = (useLoans(id, approver && !!items?.items.length).data?.items ?? []).filter((l) => l.state === 'PENDING').length;
+  const posts = usePosts(id);
+  const first = posts.data?.pages[0];
+  // 고정 공지는 목록에도 또 온다
+  const pinned = first?.pinned ?? [];
+  const recent = [...pinned, ...(first?.items ?? []).filter((p) => !pinned.some((x) => x.postId === p.postId))].slice(0, MAX_POSTS);
+  const soon = useClubSchedule(id).data?.items[0];
+  const reserve = perms.has('RESERVATION_CREATE');
+  const open = (path: string) => () => router.push(`/clubs/${id}/${path}` as '/clubs');
+  const timetable = open('reservations');
+
+  const toList = useCallback(() => router.setParams({ clubId: undefined, list: '1' }), []);
+  // Android의 뒤로도 목록으로
+  useFocusEffect(
+    useCallback(() => {
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        toList();
+        return true;
+      });
+      return () => back.remove();
+    }, [toList]),
+  );
 
   return (
-    <Screen bare tab>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingTop: top, paddingBottom: space.xxl }}>
-        <ClubHead
-          low
-          photo={club.data?.coverPhoto?.url}
-          preview={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
-          name={current.name}
-          sub={[clubPlace(current), members, roleOf(current) === '부원' ? undefined : roleOf(current)].filter(Boolean).join(', ')}
-          onName={() => router.push(`/clubs/switch?clubId=${id}`)}
-          right={
-            canManage(club.data) ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="동아리 관리"
-                onPress={() => router.push(`/clubs/${id}/manage`)}
-                style={{ minWidth: 64, height: size.touch, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Text style={[type.captionStrong, { color: color.onPrimary }]}>관리</Text>
-              </Pressable>
-            ) : undefined
-          }
-        />
-        <TodayCard next={todays[0]} onReserve={perms.has('RESERVATION_CREATE') ? timetable : undefined} />
-        <RoundMenu
-          items={[
-            { icon: 'events', label: perms.has('RESERVATION_CREATE') ? '연습실 예약' : '일정 보기', sub: (everyone ?? todays.length) ? `오늘 ${everyone ?? todays.length}건` : '오늘 없음', onPress: timetable },
-            { icon: 'schedule', label: '동아리 일정', sub: '다가오는 일정', onPress: () => router.push(`/clubs/${id}/upcoming`) },
-            { icon: 'megaphone', label: '공지, 게시판', sub: newPostsText(current) ?? (pinned.length ? `고정 ${pinned.length}개` : undefined), onPress: () => router.push(`/clubs/${id}/board`) },
-            { icon: 'club', label: '부원', sub: club.data ? `${club.data.memberCount}명` : undefined, onPress: () => router.push(`/clubs/${id}/members`) },
-            // 물품이 없는 동아리에는 보이지 않는다
-            ...(items?.items.length ? [{ icon: 'item' as const, label: '물품', sub: borrowed ? `대여 중 ${borrowed}건` : `${items.items.length}개`, onPress: () => router.push(`/clubs/${id}/items`) }] : []),
-          ]}
-        />
-        {waiting.length ? (
-          <Band
-            ink
-            title={`승인 대기 ${waiting.reduce((sum, w) => sum + w.count, 0)}건`}
-            sub={waiting.map((w) => `${w.label} ${w.count}건`).join(', ')}
-            onPress={() => router.push(waiting.length > 1 ? `/clubs/${id}/manage` : (`/clubs/${id}/${waiting[0].path}` as Href))}
+    <Screen tab>
+      <Header title="동아리" onBack={toList} right={canManage(club.data) ? <IconButton icon="filter" name="동아리 관리" onPress={open('manage')} /> : undefined} />
+      <View style={wide.frame}>
+        <ScrollView
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[wide.content, { gap: space.xl, paddingBottom: space.page }]}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={() => void invalidate(id)} />}
+        >
+          <ClubHead
+            photo={club.data?.coverPhoto?.url}
+            preview={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
+            name={current.name}
+            sub={[clubPlace(current), club.data && `부원 ${club.data.memberCount}명`].filter(Boolean).join(', ')}
+            right={<Badge label={roleOf(current)} />}
           />
-        ) : null}
-        {upcoming.length ? (
+          <TodayCard next={next} onReserve={reserve ? timetable : undefined} />
+          <RoundMenu
+            items={[
+              { icon: 'events', label: '연습실 예약', sub: requests ? `승인 대기 ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
+              { icon: 'post', label: '게시판', sub: newPostsText(current), onPress: open('board') },
+              { icon: 'club', label: '부원', sub: applicants ? `승인 대기 ${applicants}건` : undefined, onPress: open('members') },
+              { icon: 'my', label: '내 활동', onPress: open('activity') },
+            ]}
+          />
           <View>
-            <Section title="다가오는 것" right={<More onPress={() => router.push(`/clubs/${id}/upcoming`)} />} />
-            {upcoming.map((item) => (
-              <UpcomingRow key={item.key} clubId={id} item={item} />
+            <Section title="게시판" right={<More onPress={open('board')} />} />
+            {posts.isError && !posts.data ? <RetryLine what="글을" onRetry={() => void posts.refetch()} /> : null}
+            {posts.data && !recent.length ? <Note>아직 글이 없어요.</Note> : null}
+            {recent.map((p) => (
+              <PostLine key={p.postId} clubId={id} post={p} />
             ))}
           </View>
-        ) : null}
-        <View>
-          <Section title="내 정보" />
-          {activity ? <InfoRow label="내 활동" value={`예약 ${activity.upcomingReservations}, 글 ${activity.posts}, 댓글 ${activity.comments}`} onPress={() => router.push(`/clubs/${id}/activity`)} /> : null}
-          <InfoRow label="동아리 프로필" onPress={() => router.push(`/clubs/${id}/me`)} />
-          <InfoRow label="동아리 소개" onPress={() => router.push(`/clubs/${id}`)} />
-          {current.owner ? null : <LeaveRow clubId={id} />}
-        </View>
-      </ScrollView>
+          <View>
+            <MenuRow last={!items?.items.length} icon="schedule" title="다가오는 일정" sub={soon ? `${soon.title}, ${scheduleLabel(soon.schedule)}` : '공지 일정과 행사'} onPress={open('upcoming')} />
+            {items?.items.length ? (
+              <MenuRow last icon="item" title="물품 예약" sub={borrowed ? `대여 중 ${borrowed}건` : items.availableCount === undefined ? undefined : items.availableCount ? `빌릴 수 있는 물품 ${items.availableCount}개` : '지금 빌릴 수 있는 물품이 없어요'} badge={loans ? `승인 대기 ${loans}건` : undefined} tone="strong" onPress={open('items')} />
+            ) : null}
+          </View>
+        </ScrollView>
+      </View>
     </Screen>
   );
 }

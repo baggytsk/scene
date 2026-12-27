@@ -109,7 +109,7 @@ function MemberHome() {
             <SoonEvents applied={applied.map((e) => e.eventId)} />
           )}
         </Part>
-        <Part title="내 동아리" right={clubs.length ? <More onPress={() => router.push('/me/clubs')} /> : undefined}>
+        <Part title="내 동아리" right={clubs.length ? <More onPress={() => router.navigate('/club?list=1')} /> : undefined}>
           {myClubs.isPending && signedIn ? <ListLoading what="동아리를" left="round" /> : null}
           {myClubs.isError && !myClubs.data ? <RetryLine what="동아리를" onRetry={() => void myClubs.refetch()} /> : null}
           {clubs.map((c) => (

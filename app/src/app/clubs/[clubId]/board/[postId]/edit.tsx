@@ -2,13 +2,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { messageOf } from '../../../../../api/errors';
 import { useMe } from '../../../../../auth/session';
-import { usePost, usePostActions, type PostDetail } from '../../../../../board/api';
+import { usePost, usePostActions, usePosts, type PostDetail } from '../../../../../board/api';
 import { PostForm } from '../../../../../board/PostForm';
 import { useBoard } from '../../../../../board/useBoard';
 import { Empty, ErrorState, Header, Loading, Screen, goBackOr } from '../../../../../ui/kit';
 import { isGone } from '../../../../../board/labels';
 
-/** S-39 고치기. 작성자만, 종류와 고정은 바꾸지 못한다 */
+/** S-39 고치기. 작성자만, 종류는 바꾸지 못한다 */
 export default function EditPost() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
   const { clubId, blocked, canWrite, canNotice } = useBoard('글 수정');
@@ -31,15 +31,21 @@ export default function EditPost() {
 
 function Edit({ clubId, post }: { clubId: string; post: PostDetail }) {
   const [opened] = useState(post);
-  const { update } = usePostActions(clubId, post.postId);
+  const { update, pin } = usePostActions(clubId, post.postId);
+  const notice = opened.kind === 'NOTICE';
+  const posts = usePosts(clubId, 'ALL', notice);
+  if (notice && posts.isPending) return <Loading />;
   return (
     <PostForm
       clubId={clubId}
-      heading={opened.kind === 'NOTICE' ? '공지 수정' : '글 수정'}
+      heading={notice ? '공지 수정' : '글 수정'}
       submitLabel="저장하기"
       post={opened}
-      onSubmit={async ({ title, body, schedule, photoIds, category }) => {
+      pinnedCount={posts.data?.pages[0]?.pinned.length}
+      onSubmit={async ({ title, body, pinned, schedule, photoIds, category }) => {
         await update.mutateAsync({ title, body, schedule, photoIds, category });
+        // 고정은 주소가 따로라 바꿨을 때만 이어서 보낸다
+        if (notice && !!pinned !== opened.pinned) await pin.mutateAsync(!!pinned);
         return () => goBackOr(`/clubs/${clubId}/board/${post.postId}`);
       }}
     />

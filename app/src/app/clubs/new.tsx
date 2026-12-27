@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
@@ -9,7 +9,8 @@ import { useNameNotice } from '../../club/NameNotice';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { CoverField } from '../../CoverField';
-import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Note, PickRow, Screen, Section, SwitchRow } from '../../ui/kit';
+import { Finished } from '../../ui/blocks';
+import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Label, Note, Screen, SwitchRow } from '../../ui/kit';
 import { useFormScroll } from '../../ui/keyboard';
 import { space } from '../../ui/tokens';
 
@@ -34,6 +35,7 @@ export default function NewClub() {
   const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<{ clubId: string; name: string }>();
   const scroll = useFormScroll();
 
   // 크루는 학교가 없다
@@ -65,7 +67,7 @@ export default function NewClub() {
         recruiting,
         coverPhotoId,
       });
-      router.replace(`/club?clubId=${club.clubId}`);
+      setMade(club);
       void askAfterAction();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'CLUB_NAME_TAKEN') {
@@ -82,28 +84,55 @@ export default function NewClub() {
 
   const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
 
+  if (made) {
+    return (
+      <Screen>
+        <Finished
+          icon="check"
+          title={`${made.name}\n동아리를 만들었어요`}
+          action={
+            <>
+              <Button label="동아리 홈으로" onPress={() => router.dismissTo(`/club?clubId=${made.clubId}`)} />
+              <Button
+                variant="plain"
+                label="모집 설정하기"
+                onPress={() => {
+                  router.dismissTo(`/club?clubId=${made.clubId}`);
+                  router.push(`/clubs/${made.clubId}/manage/recruiting`);
+                }}
+              />
+            </>
+          }
+        >
+          {recruiting ? '이제 가입 신청을 받을 수 있어요.' : '가입 신청을 받으려면 모집을 켜 주세요.'}
+        </Finished>
+      </Screen>
+    );
+  }
+
   return (
     <Screen footer={<Button label="동아리 만들기" onPress={submit} busy={busy} disabled={!ready} />}>
       <Header title="동아리 만들기" />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         <Field label="이름" value={name} onChangeText={setName} error={errors.name} placeholder="2~30자" maxLength={30} onFocus={scroll.onFocus} />
         {notice}
-        <View>
-          <PickRow label="구분" options={TYPES} selected={[type]} onPick={setType} />
-          {type === 'CREW' ? null : (
-            <>
-              <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
-              <Note>학교는 나중에 바꿀 수 없어요.</Note>
-            </>
-          )}
-          <ErrorText>{errors.schoolId}</ErrorText>
-          <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
-          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
-        </View>
-        <View>
-          <Section title="장르, 여러 개 가능" />
+        <Choice label="구분">
+          <ChipGroup options={TYPES} selected={[type]} onPick={setType} />
+        </Choice>
+        {type === 'CREW' ? null : (
+          <View>
+            <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
+            <Note>학교는 나중에 바꿀 수 없어요. 학교 동아리가 아니면 크루를 골라 주세요.</Note>
+            <ErrorText>{errors.schoolId}</ErrorText>
+          </View>
+        )}
+        <Choice label="지역">
+          <ChipGroup options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
+        </Choice>
+        <Choice label="장르 (여러 개 선택)">
           <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
-        </View>
+        </Choice>
+        <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
         <CoverField uri={photo?.uri} onPress={choosePhoto} />
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
         <Note>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요.</Note>
@@ -119,5 +148,15 @@ export default function NewClub() {
         }}
       />
     </Screen>
+  );
+}
+
+/** 이름 아래에 칩을 모두 펼친 고르기 */
+function Choice({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <Label>{label}</Label>
+      {children}
+    </View>
   );
 }

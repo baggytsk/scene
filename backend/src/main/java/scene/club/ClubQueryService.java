@@ -191,7 +191,7 @@ public class ClubQueryService {
     private ClubPreview.@Nullable MyMembership myMembership(long clubId, long userId) {
         Instant cutoff = clock.instant().minus(APPLICATION_TTL);
         return jdbc.sql("""
-                        SELECT m.status, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
+                        SELECT m.status, m.applied_at, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
                                m.nickname, m.bio, ph.public_id AS photo_public_id,
                                r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
@@ -210,7 +210,9 @@ public class ClubQueryService {
                 .query((rs, n) -> {
                     MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
                     if (status != MembershipStatus.ACTIVE) {
-                        return new ClubPreview.MyMembership(status, false, null, null, null, null, null);
+                        Timestamp applied = rs.getTimestamp("applied_at");
+                        return new ClubPreview.MyMembership(status, false, null, null, null, null, null,
+                                applied == null ? null : applied.toInstant());
                     }
                     boolean owner = rs.getBoolean("owner");
                     UUID photo = rs.getObject("photo_public_id", UUID.class);
@@ -219,7 +221,7 @@ public class ClubQueryService {
                             owner ? List.copyOf(EnumSet.allOf(ClubPermission.class))
                                     : ClubRoleService.ordered(ClubRoleService.parse(rs.getString("permissions"))),
                             rs.getString("nickname"), rs.getString("bio"),
-                            photo == null ? null : photoUrls.internal(photo, PhotoKeys.Variant.THUMB));
+                            photo == null ? null : photoUrls.internal(photo, PhotoKeys.Variant.THUMB), null);
                 })
                 .optional()
                 .orElse(null);

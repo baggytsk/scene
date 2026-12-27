@@ -101,12 +101,9 @@ public class ReservationService {
         long ownerId = input.ownerId() == null ? userId : store.userIds(Set.of(input.ownerId())).get(input.ownerId());
         Set<Long> participants = new HashSet<>(store.userIds(input.participantIds()).values());
         participants.remove(ownerId);
-        if (!blocks.blockersOf(userId, participants).isEmpty()) {
-            // 고르는 목록에 나오지 않는 사람: 부원이 아닌 것과 같은 답
-            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
-        }
         Set<Long> people = new HashSet<>(participants);
         people.add(ownerId);
+        checkNotBlocked(userId, people);
         people.add(userId);
         // 멤버십 → 공간 순서 (나가기 · 강퇴와 같은 순서)
         store.lockActiveMembers(club, people);
@@ -279,6 +276,7 @@ public class ReservationService {
         if (target.ownerUserIdOrZero() == newOwner) {
             return store.view(target.id(), userId);
         }
+        checkNotBlocked(userId, Set.of(newOwner));
         if (resource != null
                 && store.ownerHasOverlappingPending(resource, newOwner, view.startsAt(), view.endsAt(), now)) {
             throw new SceneException(ErrorCode.RESERVATION_DUPLICATE_PENDING);
@@ -287,6 +285,13 @@ public class ReservationService {
         store.removeParticipant(target.id(), newOwner);
         store.notify(List.of(newOwner), NotificationType.RESERVATION_ASSIGNED, target.id(), newOwner, userId, now);
         return store.view(target.id(), userId);
+    }
+
+    /** 나를 차단한 사람은 고르는 목록에 나오지 않는다: 담당자로도 함께 쓰는 사람으로도 부원이 아닌 것과 같은 답 */
+    private void checkNotBlocked(long userId, Set<Long> people) {
+        if (!blocks.blockersOf(userId, people).isEmpty()) {
+            throw new SceneException(ErrorCode.MEMBER_NOT_FOUND);
+        }
     }
 
     /**

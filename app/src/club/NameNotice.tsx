@@ -9,5 +9,5 @@ export function useNameNotice(name: string, schoolId?: string, exceptClubId?: st
   if (!check || settled !== name.trim()) return { taken: false, notice: null };
   if (check.taken) return { taken: true, notice: <ErrorText>이 학교에 같은 이름이 있어요</ErrorText> };
   const similar = check.similar.map((c) => `${c.name} (${c.schoolName ?? REGIONS[c.region]})`).join(', ');
-  return { taken: false, notice: similar ? <Note>{`같은 이름의 동아리가 있어요: ${similar}`}</Note> : null };
+  return { taken: false, notice: similar ? <Note>{`같은 이름의 동아리가 있어요: ${similar}`}</Note> : exceptClubId ? null : <Note>사용할 수 있는 이름이에요.</Note> };
 }

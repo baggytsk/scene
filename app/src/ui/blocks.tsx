@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { addDays, monthDay, monthOf, todaySeoul, weekday, weekdayName } from '../reservation/seoul';
-import { Avatar, Badge, Icon, Text, type IconName } from './kit';
+import { Avatar, Badge, Icon, Text, useStacked, type IconName } from './kit';
 import { color, radius, size, space, type } from './tokens';
 
 /** kit의 부품을 엮은 화면 조각 (그레이스케일 화면 12/24) */
@@ -30,53 +30,92 @@ export function DateTile({ date }: { date: string }) {
   );
 }
 
-/**
- * 동아리의 머리: 커버 한 장과 그 아래 이름. 대표 사진이 자리를 채우고(없으면 이니셜만 있는 낮은 띠), 사진(로고일 때가 많다)을 가리는 것은 얹지 않는다.
- * 상태와 관리 버튼은 이름 오른쪽에 둔다
- */
-export function ClubHead({ photo, preview, name, sub, right, low, onPhoto, onName }: {
+/** 화면 폭을 채우는 그림이 있는 스크롤: frame은 바깥 View, content는 contentContainerStyle에. 웹은 새로고침이 있는 ScrollView의 style을 두 번 입혀 바깥 여백을 직접 줄 수 없다 */
+export const wide = { frame: { flex: 1, marginHorizontal: -space.page, marginTop: -space.lg }, content: { paddingHorizontal: space.page } } as const;
+
+/** 동아리의 머리: 화면 폭을 채운 대표 사진과 그 아래 이름, 오른쪽에 배지 하나. 사진이 없으면 이름 옆 동그라미. wide.frame 안의 스크롤에 놓는다 */
+export function ClubHead({ photo, preview, name, sub, right, onPhoto }: {
   photo?: string | null;
   /** 큰 사진이 오기 전에 깔아 두는 작은 사진 */
   preview?: string | null;
   name: string;
   sub: string;
-  /** 이름 오른쪽 (상태 배지 · 관리 버튼) */
   right?: ReactNode;
-  /** 낮은 커버 (내 동아리 홈) */
-  low?: boolean;
   /** 사진을 누르면 (크게 보기) */
   onPhoto?: () => void;
-  /** 이름을 누르면 (동아리 바꾸기). 있으면 이름 옆에 ⌄ */
-  onName?: () => void;
 }) {
-  const [failed, setFailed] = useState<string>();
-  const uris = [...new Set([preview, photo])].filter((uri): uri is string => !!uri && uri !== failed);
+  const [failed, setFailed] = useState<string[]>([]);
+  const under = useStacked();
+  const uris = [...new Set([preview, photo])].filter((uri): uri is string => !!uri && !failed.includes(uri));
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: space.xl }}>
       {uris.length ? (
-        <Pressable accessibilityRole={onPhoto ? 'imagebutton' : undefined} accessibilityLabel={onPhoto ? '대표 사진 크게 보기' : undefined} disabled={!onPhoto} onPress={onPhoto} style={[styles.cover, low && styles.coverLow, { overflow: 'hidden' }]}>
+        <Pressable accessibilityRole={onPhoto ? 'imagebutton' : undefined} accessibilityLabel={onPhoto ? '대표 사진 크게 보기' : undefined} disabled={!onPhoto} onPress={onPhoto} style={styles.cover}>
           {uris.map((uri) => (
-            <Image key={uri} source={{ uri }} onError={() => setFailed(uri)} style={StyleSheet.absoluteFill} />
+            <Image key={uri} source={{ uri }} onError={() => setFailed((list) => [...list, uri])} style={StyleSheet.absoluteFill} />
           ))}
-          <View style={[StyleSheet.absoluteFill, styles.photoEdge, { borderRadius: radius.sheet }]} />
         </Pressable>
-      ) : (
-        <View style={[styles.cover, styles.coverEmpty]}>
-          <Avatar name={name} size={52} />
-        </View>
-      )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Pressable accessibilityRole={onName ? 'button' : 'header'} accessibilityHint={onName && '다른 동아리로 바꾸기'} disabled={!onName} onPress={onName} style={{ flex: 1, gap: space.xs }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <Text style={[type.coverTitle, { flexShrink: 1 }]} numberOfLines={onName ? 2 : 3}>
-              {name}
-            </Text>
-            {onName ? <Icon name="down" size={size.iconMd} color={color.subStrong} /> : null}
-          </View>
+      ) : null}
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14 }, !uris.length && { paddingTop: space.xl }]}>
+        {uris.length ? null : <Avatar name={name} size={48} />}
+        <View style={{ flex: 1, gap: space.xs }}>
+          <Text accessibilityRole="header" style={type.title} numberOfLines={3}>
+            {name}
+          </Text>
           <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text>
-        </Pressable>
-        {right}
+          {under && right ? <View style={{ alignItems: 'flex-start' }}>{right}</View> : null}
+        </View>
+        {!under && right ? <View style={{ alignSelf: 'flex-start', maxWidth: '45%', paddingTop: 2 }}>{right}</View> : null}
       </View>
+    </View>
+  );
+}
+
+/** 아이콘 네모 + 이름 + 설명 + 배지나 ›. 관리 메뉴와 할 일 줄 */
+export function MenuRow({ icon, title, sub, badge, tone, right, last, onPress }: { icon: IconName; title: string; sub?: string; badge?: string; tone?: ComponentProps<typeof Badge>['tone']; /** › 대신 */ right?: ReactNode; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onPress?: () => void }) {
+  const under = useStacked();
+  const mark = badge ? (
+    <View>
+      <Badge label={badge} tone={tone} />
+    </View>
+  ) : null;
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.menuRow, last && { borderBottomWidth: 0 }, pressed && { opacity: 0.7 }]}>
+      <View style={styles.menuIcon}>
+        <Icon name={icon} size={size.iconSm} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={type.bodyStrong}>{title}</Text>
+        {sub ? <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text> : null}
+        {under && mark ? <View style={{ alignItems: 'flex-start', paddingTop: space.xs }}>{mark}</View> : null}
+      </View>
+      {under ? null : mark}
+      {right !== undefined ? right : onPress ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
+    </Pressable>
+  );
+}
+
+/** 회색 상자 안의 이름과 값 */
+export function InfoBox({ items }: { items: { label: string; value: string }[] }) {
+  return (
+    <View style={styles.infoBox}>
+      {items.map((i) => (
+        <View key={i.label} style={{ gap: space.xs }}>
+          <Text style={type.bodyStrong}>{i.label}</Text>
+          <Text style={[type.rowSub, { color: color.sub }]}>{i.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** 왼쪽 이름, 오른쪽 값. 아래에 선 */
+export function KeyValue({ label, value }: { label: string; value: string }) {
+  const under = useStacked();
+  return (
+    <View style={[styles.keyValue, under && { flexDirection: 'column', alignItems: 'flex-start', gap: space.xs }]}>
+      <Text style={[type.rowSub, { color: color.sub }, !under && { width: 108 }]}>{label}</Text>
+      <Text style={[type.bodyStrong, !under && { flex: 1 }]}>{value}</Text>
     </View>
   );
 }
@@ -128,25 +167,6 @@ export function FloatingBack({ onPress }: { onPress: () => void }) {
 
 const ratioOf = (s?: { width: number; height: number }) => (s?.width && s.height ? s.width / s.height : undefined);
 
-export type Info = { icon: IconName; label: string; value: string; onPress?: () => void; hint?: string };
-
-/** 정보 카드 (한 줄에 둘) */
-export function InfoCards({ items }: { items: Info[] }) {
-  return (
-    <View style={styles.cards}>
-      {items.map((i) => (
-        <Pressable key={i.label} accessibilityRole={i.onPress ? 'button' : undefined} accessibilityHint={i.hint} disabled={!i.onPress} onPress={i.onPress} style={({ pressed }) => [styles.infoCard, pressed && { opacity: 0.7 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-            <Icon name={i.icon} size={size.iconSm} color={color.subStrong} />
-            <Text style={[type.tiny, { color: color.sub }]}>{i.label}</Text>
-          </View>
-          <Text style={type.segmentOn}>{i.value}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 /** 하나만 고르는 큰 줄 (신청 종류 · 역할 · 새 소유자) */
 export function RadioCard({ title, sub, on, disabled, onPress }: { title: string; sub?: string; on: boolean; disabled?: boolean; onPress: () => void }) {
   return (
@@ -187,26 +207,17 @@ export function Band({ icon, title, sub, ink, onPress }: { icon?: IconName; titl
   );
 }
 
-/** 동그란 메뉴 (내 동아리 홈) */
+/** 동그란 메뉴 네 칸 (동아리 홈). 글자를 많이 키우면 두 칸씩 */
 export function RoundMenu({ items }: { items: { icon: IconName; label: string; sub?: string; onPress: () => void }[] }) {
-  const [width, setWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
-  // 다섯 칸이 좁아 이름이 끊기면(폭 360 이하 · 큰 글씨) 네 칸씩 나눈다. 남는 칸은 비워 줄을 맞춘다
-  const columns = items.length > 4 && width > 0 && width / items.length < 64 * fontScale ? 4 : items.length;
-  const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, r) => items.slice(r * columns, (r + 1) * columns));
+  const two = useStacked();
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: space.md }}>
-      {rows.map((row) => (
-        <View key={row[0].label} style={{ flexDirection: 'row' }}>
-          {row.map((i) => (
-            <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.roundItem, pressed && { opacity: 0.7 }]}>
-              <IconCircle icon={i.icon} size={52} />
-              <Text style={[type.captionStrong, { paddingTop: 6, textAlign: 'center' }]}>{i.label}</Text>
-              {i.sub ? <Text style={[type.tinySub, { color: color.sub, textAlign: 'center' }]}>{i.sub}</Text> : null}
-            </Pressable>
-          ))}
-          {row.length < columns ? <View style={{ flex: columns - row.length }} /> : null}
-        </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg }}>
+      {items.map((i) => (
+        <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.roundItem, { width: two ? '50%' : '25%' }, pressed && { opacity: 0.7 }]}>
+          <IconCircle icon={i.icon} size={52} />
+          <Text style={[type.captionStrong, { paddingTop: 6, textAlign: 'center' }]}>{i.label}</Text>
+          {i.sub ? <Text style={[type.tinySub, { color: color.sub, textAlign: 'center' }]}>{i.sub}</Text> : null}
+        </Pressable>
       ))}
     </View>
   );
@@ -296,25 +307,23 @@ const styles = StyleSheet.create({
   // '1월 일요일'이 칸보다 조금 넓다
   dateDay: { width: 64, textAlign: 'center', color: color.sub },
 
-  cover: { height: 128, borderRadius: radius.sheet, backgroundColor: color.photo, padding: space.lg },
-  coverLow: { height: 104 },
-  coverEmpty: { height: 76, paddingVertical: 0, justifyContent: 'center', backgroundColor: color.fill },
+  // 바탕이 흰 사진도 끝이 보이게
+  cover: { height: 208, marginHorizontal: -space.page, backgroundColor: color.photo, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: color.lineStrong },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
+  menuIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  infoBox: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: 18, paddingVertical: space.lg, gap: space.xl },
+  keyValue: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   posterFrame: { backgroundColor: color.fill, paddingVertical: space.lg, paddingHorizontal: space.explore },
   posterCredit: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10, paddingHorizontal: space.explore, borderBottomWidth: 1, borderBottomColor: color.lineStrong },
   floatingBack: { position: 'absolute', top: space.md, left: space.md, width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
   posterOrigin: { position: 'absolute', top: space.md, right: space.md, minHeight: size.touch, paddingVertical: space.xs, justifyContent: 'center', borderRadius: radius.pill, paddingHorizontal: 14, backgroundColor: color.bg },
-  // 바탕이 흰 사진도 끝이 보이게
-  photoEdge: { borderRadius: radius.lg, borderWidth: 1, borderColor: color.lineStrong },
-
-  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  infoCard: { flexGrow: 1, flexBasis: '45%', minHeight: 76, borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: space.lg, paddingVertical: 13, gap: 6 },
 
   radio: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg },
   radioCircle: { width: 24, height: 24, borderRadius: radius.pill, borderWidth: 1, borderColor: color.outline, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 14, height: 14, borderRadius: radius.pill, backgroundColor: color.primary },
 
   band: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58, borderRadius: 18, backgroundColor: color.fill, paddingHorizontal: space.xl, paddingVertical: 10 },
-  roundItem: { flex: 1, alignItems: 'center', gap: 2 },
+  roundItem: { alignItems: 'center', gap: 2 },
   countAction: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: space.sm },
 
   boneRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, borderBottomWidth: 1, borderBottomColor: color.line },

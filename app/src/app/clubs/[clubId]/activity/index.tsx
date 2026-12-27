@@ -1,23 +1,29 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { useClubActivity, useMyPosts } from '../../../../board/api';
-import { postSub } from '../../../../board/labels';
+import { PostRow } from '../../../../board/PostRow';
+import { useMyClubs } from '../../../../club/api';
+import { ClubRow } from '../../../../club/ClubRow';
+import { clubPlace } from '../../../../club/codes';
+import { LeaveRow } from '../../../../club/LeaveRow';
+import { roleOf } from '../../../../club/members';
 import { useMyRecords } from '../../../../reservation/api';
 import { STATUSES } from '../../../../reservation/codes';
-import { rangeLabel } from '../../../../reservation/seoul';
-import { ListLoading } from '../../../../ui/blocks';
-import { Badge, Empty, ErrorState, Header, InfoRow, Loading, MenuCard, Row, Screen, Section, goBackOr } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { soonLabel } from '../../../../reservation/seoul';
+import { Finished, ListLoading, MenuRow } from '../../../../ui/blocks';
+import { ErrorState, Header, Loading, Screen, Section, Text, goBackOr } from '../../../../ui/kit';
+import { color, radius, size, space, type } from '../../../../ui/tokens';
 
 const PREVIEW = 3;
 
-/** 이 동아리의 내 활동: 숫자 셋과 다가오는 예약, 최근 내 글. 본인만 본다 */
+/** S-34I 이 동아리의 내 활동: 숫자 셋, 다가오는 예약, 최근 내 글, 내 프로필과 나가기. 본인만 본다 */
 export default function MyClubActivity() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const me = useMe();
   const activity = useClubActivity(!!me.data);
+  const club = useMyClubs(!!me.data).data?.items?.find((c) => c.clubId === clubId && c.status === 'ACTIVE');
   const upcoming = (useMyRecords(clubId, 'UPCOMING', !!me.data).data?.items ?? []).slice(0, PREVIEW);
   const posts = (useMyPosts('WRITTEN', clubId, !!me.data).data?.pages[0]?.items ?? []).slice(0, PREVIEW);
   if (me.isPending) return <Loading />;
@@ -31,23 +37,30 @@ export default function MyClubActivity() {
       ) : !activity.data ? (
         <ErrorState message={messageOf(activity.error)} onRetry={() => void activity.refetch()} />
       ) : !mine ? (
-        <Empty title="부원만 볼 수 있어요">지금 활동하는 동아리의 기록만 보여요.</Empty>
+        <Finished icon="lock" title="부원만 볼 수 있어요">
+          지금 활동하는 동아리의 기록만 보여요.
+        </Finished>
       ) : (
-        <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
-          <MenuCard>
-            <InfoRow label="다가오는 예약" value={`${mine.upcomingReservations}건`} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />
-            <InfoRow label="내 글" value={`${mine.posts}개`} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
-            <InfoRow label="내 댓글" value={`${mine.comments}개`} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
-          </MenuCard>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+          {club ? <ClubRow name={club.name} photo={club.coverThumbUrl} sub={[clubPlace(club), roleOf(club), club.nickname].filter(Boolean).join(', ')} /> : null}
+          <View style={styles.counts}>
+            <Count label="내 예약" n={mine.upcomingReservations} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />
+            <Count label="내 글" n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
+            <Count label="내 댓글" n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
+          </View>
           {upcoming.length ? (
             <View>
               <Section title="다가오는 예약" />
-              {upcoming.map(({ reservation: r, resourceName }) => (
-                <Row
+              {upcoming.map(({ reservation: r, resourceName }, i) => (
+                <MenuRow
                   key={r.reservationId}
-                  title={[resourceName, r.memo].filter(Boolean).join(', ')}
-                  sub={rangeLabel(r.startsAt, r.endsAt)}
-                  right={r.status === 'PENDING' ? <Badge label={STATUSES.PENDING} /> : undefined}
+                  last={i === upcoming.length - 1}
+                  icon="events"
+                  title={[soonLabel(r.startsAt), r.memo].filter(Boolean).join(' ')}
+                  sub={resourceName}
+                  badge={r.status === 'PENDING' ? STATUSES.PENDING : '예약 확정'}
+                  tone={r.status === 'PENDING' ? undefined : 'applied'}
+                  right={null}
                   onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
                 />
               ))}
@@ -57,12 +70,32 @@ export default function MyClubActivity() {
             <View>
               <Section title="최근 내 글" />
               {posts.map(({ post }) => (
-                <Row key={post.postId} title={post.title} sub={postSub(post)} onPress={() => router.push(`/clubs/${clubId}/board/${post.postId}`)} />
+                <PostRow key={post.postId} clubId={clubId} post={post} />
               ))}
             </View>
           ) : null}
+          <View>
+            <Section title="이 동아리에서" />
+            <MenuRow icon="my" title="동아리 프로필" sub="닉네임, 기수, 한 줄 소개" onPress={() => router.push(`/clubs/${clubId}/me`)} />
+            <MenuRow last={!club || club.owner} icon="landmark" title="동아리 소개 보기" onPress={() => router.push(`/clubs/${clubId}`)} />
+            {club && !club.owner ? <LeaveRow clubId={clubId} /> : null}
+          </View>
         </ScrollView>
       )}
     </Screen>
   );
 }
+
+function Count({ label, n, onPress }: { label: string; n: number; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${n}개`} onPress={onPress} style={({ pressed }) => [styles.count, pressed && { opacity: 0.7 }]}>
+      <Text style={type.number}>{String(n)}</Text>
+      <Text style={[type.tinySub, { color: color.sub, textAlign: 'center' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  counts: { flexDirection: 'row', borderRadius: radius.xl, backgroundColor: color.surface, paddingVertical: space.sm },
+  count: { flex: 1, minHeight: size.touch, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: space.sm },
+});

@@ -65,7 +65,9 @@ public class ItemReservationService {
     @Transactional(readOnly = true)
     public ItemList items(UUID clubId, long userId) {
         ReservationStore.ClubRow club = store.findClub(clubId);
-        return new ItemList(items(club, null), open(club, userId, false, " AND r.owner_user_id = :me", Map.of("me", userId)));
+        List<ItemView> items = items(club, null);
+        return new ItemList(items, open(club, userId, false, " AND r.owner_user_id = :me", Map.of("me", userId)),
+                (int) items.stream().filter(i -> i.current() == null).count());
     }
 
     @RequiresClubMember

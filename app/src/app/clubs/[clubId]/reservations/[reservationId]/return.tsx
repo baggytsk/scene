@@ -6,7 +6,8 @@ import { messageOf } from '../../../../../api/errors';
 import { uploadPhoto, type PickedPhoto } from '../../../../../photo';
 import { useReservation, useWriteReturn, type ReservationDetail } from '../../../../../reservation/api';
 import { rangeLabel } from '../../../../../reservation/seoul';
-import { Button, Empty, ErrorState, ErrorText, Field, Header, Loading, Note, Row, Screen, goBackOr } from '../../../../../ui/kit';
+import { Finished } from '../../../../../ui/blocks';
+import { Button, ErrorState, ErrorText, Field, Header, Loading, Note, Row, Screen, goBackOr } from '../../../../../ui/kit';
 import { useFormScroll } from '../../../../../ui/keyboard';
 import { useConfirmLeave } from '../../../../../ui/leave';
 import { space } from '../../../../../ui/tokens';
@@ -25,7 +26,7 @@ export default function ReturnScreen() {
     <Screen>
       <Header title="사용 후 기록" onBack={() => goBackOr(`/clubs/${clubId}/reservations/${reservationId}`)} />
       {detail.data ? (
-        <Empty title="지금은 기록을 남길 수 없어요">담당자가 예약이 끝난 뒤 24시간 안에, 운영진이 확인하기 전까지 남길 수 있어요.</Empty>
+        <Finished icon="clock" title="지금은 기록을 남길 수 없어요">담당자가 예약이 끝난 뒤 24시간 안에, 운영진이 확인하기 전까지 남길 수 있어요.</Finished>
       ) : (
         <ErrorState message={messageOf(detail.error)} onRetry={() => void detail.refetch()} />
       )}
@@ -66,7 +67,7 @@ function Form({ clubId, detail }: { clubId: string; detail: ReservationDetail })
           <>
             <ErrorText>{error}</ErrorText>
             <Button
-              label={photos.pending ? '사진을 올리는 중이에요' : '저장하기'}
+              label={photos.pending ? '사진을 올리는 중이에요' : '기록 저장하기'}
               onPress={submit}
               busy={write.isPending}
               disabled={photos.pending || (!message.trim() && !photos.items.length)}

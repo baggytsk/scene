@@ -5,8 +5,6 @@ import { PostForm } from '../../../../board/PostForm';
 import { useBoard } from '../../../../board/useBoard';
 import { Empty, Header, Loading, Screen, notify } from '../../../../ui/kit';
 
-const MAX_PINNED = 3;
-
 /** S-39 글쓰기 */
 export default function NewPost() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('글쓰기');
@@ -29,7 +27,7 @@ export default function NewPost() {
       submitLabel="글 올리기"
       canPost={canWrite}
       canNotice={canNotice}
-      pinFull={(posts.data?.pages[0]?.pinned.length ?? 0) >= MAX_PINNED}
+      pinnedCount={posts.data?.pages[0]?.pinned.length}
       onSubmit={async (body) => {
         try {
           const created = await create.mutateAsync(body);

@@ -159,7 +159,7 @@ export function RecurrenceForm({
             )}
           </SheetRow>
           <InfoRow label="담당자" value={owner?.nickname ?? '나'} onPress={() => setPicking('owner')} />
-          {withPeople ? <InfoRow label="함께 쓰는 부원" value={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} /> : null}
+          {withPeople ? <InfoRow label="함께 쓰는 사람" value={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} /> : null}
         </View>
         <Note>
           {editing
@@ -167,7 +167,7 @@ export function RecurrenceForm({
               ? '시작 전 회차를 모두 새로 만들어요. 한 회차만 취소한 날, 한 회차만 바꾼 담당자는 이어지지 않아요.'
               : '시작 전 회차만 바뀌어요.'
             : `매주 ${weekdayName(day)}요일 ${count}회, 만들면 바로 확정돼요. 겹치는 회차는 빼고 만들어요.`}
-          {withPeople && people.length ? ' 함께 쓰는 부원의 내 예약에도 회차마다 보여요.' : ''}
+          {withPeople && people.length ? ' 함께 쓰는 사람의 내 예약에도 회차마다 보여요.' : ''}
         </Note>
         {children}
         {overlaps.length ? (
@@ -204,7 +204,7 @@ export function RecurrenceForm({
       <MemberPicker
         clubId={clubId}
         visible={picking === 'people'}
-        title="함께 쓰는 부원"
+        title="함께 쓰는 사람"
         multiple
         exclude={[owner?.userId ?? myId]}
         initial={people}

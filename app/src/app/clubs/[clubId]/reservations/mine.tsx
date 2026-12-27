@@ -6,8 +6,8 @@ import { useMe } from '../../../../auth/session';
 import { useMyRecords, useMyReservations, type MineType, type Reservation } from '../../../../reservation/api';
 import { END_REASONS, STATUSES } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
-import { ListLoading } from '../../../../ui/blocks';
-import { Badge, Button, Empty, ErrorState, Header, Loading, Note, Row, Screen, Section, Segmented, goBackOr } from '../../../../ui/kit';
+import { Finished, ListLoading } from '../../../../ui/blocks';
+import { Badge, Button, ChipGroup, ErrorState, Header, Loading, Note, Row, Screen, Section, goBackOr } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
 
 const TABS = [
@@ -43,9 +43,9 @@ export default function MyReservations() {
   };
 
   return (
-    <Screen>
+    <Screen footer={tab === 'ENDED' && items.length ? <Button label="시간표에서 다시 신청하기" onPress={back} /> : undefined}>
       <Header title="내 예약" onBack={back} />
-      {fallback && all.data ? null : <Segmented options={TABS} value={tab} onChange={setTab} />}
+      {fallback && all.data ? null : <ChipGroup options={TABS} selected={[tab]} onPick={setTab} />}
       {list.isPending ? (
         <ListLoading what="예약을" />
       ) : !list.data ? (
@@ -75,11 +75,11 @@ export default function MyReservations() {
           }
           ListEmptyComponent={
             tab === 'UPCOMING' ? (
-              <Empty title="다가오는 예약이 없어요" action={<Button label="연습실 예약하기" onPress={back} />}>
+              <Finished icon="events" title="다가오는 예약이 없어요" action={<Button label="연습실 예약하기" onPress={back} />}>
                 시간표에서 빈 시간을 골라 보세요.
-              </Empty>
+              </Finished>
             ) : (
-              <Empty title={tab === 'PAST' ? '지난 예약이 없어요' : '거절되거나 취소된 예약이 없어요'}>최근 90일의 예약이 여기에 보여요.</Empty>
+              <Finished icon="events" title={tab === 'PAST' ? '지난 예약이 없어요' : '거절되거나 취소된 예약이 없어요'}>최근 90일의 예약이 여기에 보여요.</Finished>
             )
           }
           ListFooterComponent={items.length ? <Note>{tab === 'UPCOMING' ? '예약을 누르면 취소할 수 있어요.' : '최근 90일의 예약만 보여요.'}</Note> : undefined}
@@ -96,10 +96,12 @@ function MineRow({ clubId, item: { reservation: r, resourceName } }: { clubId: s
   const why = r.rejectReason ? `거절 사유: ${r.rejectReason}` : r.endReason && END_REASONS[r.endReason];
   return (
     <Row
+      plain
+      lines={2}
       title={[resourceName, r.memo].filter(Boolean).join(', ')}
       subLines={4}
       sub={[rangeLabel(r.startsAt, r.endsAt), why].filter(Boolean).join('\n')}
-      right={r.status === 'CONFIRMED' ? <Badge label="예약 확정" tone="strong" /> : <Badge label={STATUSES[r.status]} />}
+      right={r.status === 'CONFIRMED' ? <Badge label="예약 확정" tone="applied" /> : <Badge label={STATUSES[r.status]} />}
       onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
     />
   );

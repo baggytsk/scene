@@ -5,8 +5,8 @@ import { messageOf } from '../api/errors';
 import { useMembers, type Member } from '../club/api';
 import { GENRES } from '../club/codes';
 import { cohortText, genresText, memberRole } from '../club/members';
-import { Button, Chip, Empty, ErrorText, Picked, Row, SearchField, Section, Sub, Title } from '../ui/kit';
-import { color, space } from '../ui/tokens';
+import { Avatar, Button, Chip, Empty, ErrorText, Header, Icon, Row, SearchField, Section, Text } from '../ui/kit';
+import { color, radius, size, space, type } from '../ui/tokens';
 import { useRecentPartners } from './api';
 import { personName } from './codes';
 
@@ -44,7 +44,7 @@ export function MemberPicker({
   onDone: (picked: Person[]) => void;
   onClose: () => void;
 }) {
-  const members = useMembers(clubId, multiple);
+  const members = useMembers(clubId, true);
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Person[]>(initial);
   const word = q.trim().toLowerCase();
@@ -71,9 +71,12 @@ export function MemberPicker({
   const row = (item: Member) => (
     <Row
       key={item.userId}
+      plain
+      subLines={2}
+      left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} size={44} />}
       title={item.nickname}
       sub={[cohortText(item.cohort), genresText({ genres: item.genres ?? [] }), memberRole(item)].filter(Boolean).join(', ')}
-      right={multiple ? <Picked on={isOn(item)} /> : undefined}
+      right={multiple ? <Mark on={isOn(item)} /> : undefined}
       onPress={() => toggle(item)}
     />
   );
@@ -82,14 +85,13 @@ export function MemberPicker({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} onShow={() => setPicked(initial)}>
       <SafeAreaView style={{ flex: 1, backgroundColor: color.bg }}>
         <View style={{ flex: 1, paddingHorizontal: space.page, paddingTop: space.lg, gap: space.md, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-          <Title>{title}</Title>
+          <Header title={title} onBack={onClose} right={multiple ? <Text style={[type.captionStrong, { color: color.sub }]}>{`${picked.length}명 선택`}</Text> : undefined} />
           <SearchField
             value={q}
             onChangeText={setQ}
             placeholder="닉네임, 기수, 장르"
             accessibilityLabel="닉네임, 기수, 장르로 찾기"
           />
-          {multiple ? <Sub>{`${picked.length}명 고름, 최대 ${max}명`}</Sub> : null}
           {multiple && picked.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: space.sm }}>
               {picked.map((p) => (
@@ -106,7 +108,7 @@ export function MemberPicker({
             ListHeaderComponent={
               recent.length ? (
                 <View>
-                  <Section title="최근 함께한 부원" />
+                  <Section title="최근 함께 연습한 부원" />
                   {recent.map(row)}
                   {list.length > recent.length ? <Section title="다른 부원" /> : null}
                 </View>
@@ -114,10 +116,22 @@ export function MemberPicker({
             }
             ListEmptyComponent={recent.length ? undefined : <Empty>{members.isPending ? '불러오는 중…' : '고를 부원이 없어요'}</Empty>}
           />
-          {multiple ? <Button label="고르기" onPress={() => onDone(picked)} /> : null}
-          <Button variant="plain" label="닫기" onPress={onClose} />
+          {multiple ? (
+            <View style={{ gap: space.sm, paddingTop: space.md, paddingBottom: space.sm, borderTopWidth: 1, borderTopColor: color.line }}>
+              <Text accessibilityLiveRegion="polite" style={[type.rowSub, { color: color.sub }]}>{picked.length >= max ? `최대 ${max}명까지 고를 수 있어요` : `${picked.length}명 선택했어요`}</Text>
+              <Button label="선택 완료" onPress={() => onDone(picked)} />
+            </View>
+          ) : null}
         </View>
       </SafeAreaView>
     </Modal>
+  );
+}
+
+function Mark({ on }: { on: boolean }) {
+  return (
+    <View accessible accessibilityLabel={on ? '선택함' : '선택 안 함'} style={{ width: size.check, height: size.check, borderRadius: radius.pill, borderWidth: on ? 0 : 1.5, borderColor: color.outline, backgroundColor: on ? color.primary : undefined, alignItems: 'center', justifyContent: 'center' }}>
+      {on ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}
+    </View>
   );
 }

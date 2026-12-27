@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { messageOf } from '../api/errors';
-import { InfoRow, confirm, notify } from '../ui/kit';
+import { MenuRow } from '../ui/blocks';
+import { confirm, notify } from '../ui/kit';
 import { useLeave } from './api';
 
 /** '동아리 나가기' 줄. 소유자에게는 보이지 않는다 (먼저 소유자를 넘겨야 한다) */
@@ -15,5 +16,5 @@ export function LeaveRow({ clubId }: { clubId: string }) {
       notify('나가지 못했어요', messageOf(e));
     }
   };
-  return <InfoRow label="동아리 나가기" onPress={() => !leave.isPending && void ask()} />;
+  return <MenuRow last icon="close" title="동아리 나가기" onPress={() => !leave.isPending && void ask()} />;
 }
