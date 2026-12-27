@@ -26,7 +26,7 @@ export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 
           {badges.length ? (
             <div className="badges">
               {badges.map((b) => (
-                <span key={b.label} className={b.strong ? 'badge strong' : 'badge'}>
+                <span key={b.label} className={`badge ${b.tone}`}>
                   {b.label}
                 </span>
               ))}

@@ -10,11 +10,14 @@ export const gridStart = (month: string) => sundayOf(monthOf(month));
 
 const DAY = 40;
 const CELL = 44;
+/** 목록과 함께 보는 달력은 조금 낮게 */
+const DAY_LOW = 36;
+const CELL_LOW = 40;
 
 /**
  * 월 달력 (서울 날짜, 일요일 시작). 탐색 탭과 날짜 고르기가 함께 쓴다.
  * 다른 달 날짜는 흐리게 보이고, 누르면 그 달로 넘어간다.
- * marked: 신청한 행사가 있는 날 (점 하나). count: 그날 행사 수 (화면 낭독으로만 알린다)
+ * marked: 신청했다고 표시한 날 (점 하나). count: 그날 행사 수 (화면 낭독으로만 알린다)
  */
 export function MonthGrid({
   month,
@@ -24,6 +27,8 @@ export function MonthGrid({
   count,
   marked,
   right,
+  low,
+  onToday,
   onMonth,
   onSelect,
 }: {
@@ -35,6 +40,9 @@ export function MonthGrid({
   marked?: (date: string) => boolean;
   /** 달 이름 줄 오른쪽 */
   right?: ReactNode;
+  low?: boolean;
+  /** 다른 달을 볼 때의 '오늘' */
+  onToday?: () => void;
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
 }) {
@@ -43,13 +51,19 @@ export function MonthGrid({
   const next = plusMonths(monthOf(month), 1);
   // 다음 달만 남은 줄은 그리지 않는다
   const weeks = Array.from({ length: GRID_DAYS / 7 }, (_, w) => addDays(first, w * 7)).filter((sunday) => sunday < next);
+  const day = low ? DAY_LOW : DAY;
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
         <Text style={type.section}>{`${year}년 ${m}월`}</Text>
-        <View style={{ flex: 1, flexDirection: 'row', paddingLeft: space.xs }}>
+        <View style={{ flexGrow: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: space.xs }}>
           <IconButton quiet icon="back" name="앞 달" onPress={() => onMonth(plusMonths(monthOf(month), -1))} />
           <IconButton quiet icon="next" name="다음 달" onPress={() => onMonth(next)} />
+          {onToday && monthOf(today) !== monthOf(month) ? (
+            <Pressable accessibilityRole="button" onPress={onToday} hitSlop={8} style={({ pressed }) => [{ minHeight: 28, paddingVertical: 2, justifyContent: 'center', borderWidth: 1, borderColor: color.outline, borderRadius: radius.pill, paddingHorizontal: 10, marginLeft: space.xs }, pressed && { opacity: 0.7 }]}>
+              <Text style={type.tiny}>오늘</Text>
+            </Pressable>
+          ) : null}
         </View>
         {right}
       </View>
@@ -79,12 +93,12 @@ export function MonthGrid({
                   if (other) onMonth(monthOf(date));
                   onSelect(date);
                 }}
-                style={{ flex: 1, height: CELL, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : other ? 0.4 : 1 }}
+                style={{ flex: 1, height: low ? CELL_LOW : CELL, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : other ? 0.4 : 1 }}
               >
                 <View
                   style={{
-                    width: DAY,
-                    height: DAY,
+                    width: day,
+                    height: day,
                     borderRadius: radius.pill,
                     alignItems: 'center',
                     justifyContent: 'center',

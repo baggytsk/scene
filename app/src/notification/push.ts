@@ -54,7 +54,7 @@ export async function registerIfPermitted(): Promise<void> {
 const ASKED_KEY = 'push-asked';
 
 /**
- * 처음 알림이 필요한 행동(가입 신청 · 동아리 만들기 · 예약) 뒤에 한 번만 묻는다 (FN-34).
+ * 처음 알림이 필요한 행동(가입 신청 · 동아리 만들기 · 예약 · '신청했어요' 표시) 뒤에 한 번만 묻는다 (FN-34).
  * 이유를 알고 받는 권한 요청이라 첫 실행 때 묻지 않는다.
  */
 export async function askAfterAction(): Promise<void> {

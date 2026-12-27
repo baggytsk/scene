@@ -157,9 +157,9 @@ export const type = {
   meta: t(font.medium, 11, 15),
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, /** 탐색 쪽 화면의 좌우 여백 */ explore: 20, page: 24, xxl: 32 } as const;
 
 export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, avatarLg: 96 } as const;
+export const size = { button: 56, /** 아래 바의 버튼 */ buttonBar: 52, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, avatarLg: 96 } as const;

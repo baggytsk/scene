@@ -55,7 +55,7 @@ function TimeSheet({ first, others, onSave, onRemove, onClose }: { first: Practi
     return <TimePicker hour={hour} minute={minute} choices={MINUTES} wrap onChange={(h, m) => setTime({ ...time, [key]: clock(h, m) })} />;
   };
   return (
-    <Sheet title={practiceLabel(time)} onClose={onClose}>
+    <Sheet pinned title={practiceLabel(time)} onClose={onClose}>
       <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space.lg }}>
         <ChipGroup options={DAY_OPTIONS} selected={[time.day]} onPick={(day) => setTime({ ...time, day })} />
         <View style={{ gap: space.sm }}>

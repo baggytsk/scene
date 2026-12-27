@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { REGIONS } from '../club/codes';
 import type { EventDetail } from '../event/api';
 import { isClass } from '../event/codes';
+import { applyWord } from '../event/detail';
 import { areaOf, blocksOf, closingOf, contactOf, feeNote, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from '../event/sections';
 import { detailWhen } from '../event/when';
 import { toast } from './dialog';
@@ -111,7 +112,7 @@ export function KeyBox({ event: e }: { event: EventDetail }) {
           {copied ? '복사됨' : '복사'}
         </span>
       </button>
-      {closing ? <KeyRow icon="clock" label="신청 마감" value={closing.main} more={closing.more.join(', ')} /> : null}
+      {closing ? <KeyRow icon="clock" label={`${applyWord(e)} 마감`} value={closing.main} more={closing.more.join(', ')} /> : null}
       {seats ? (
         <Go className="ev-key-row" href={`/events/${e.eventId}/applicants`}>
           <KeyText icon="club" label="신청 현황" value={seats} />

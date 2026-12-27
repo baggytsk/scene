@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMarkedEvents, useMyApplications, type EventCard, type MyApplication, type When } from '../../event/api';
+import { APPLIED } from '../../event/sections';
 import { cardWhen } from '../../event/when';
 import { monthDay, seoulDate } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
@@ -77,7 +78,7 @@ function ApplicationRow({ application: a }: { application: MyApplication }) {
     <Row
       title={a.event.title}
       sub={`${monthDay(seoulDate(a.event.startsAt))}, ${a.ticketName}`}
-      right={gone ? <Badge label={gone} /> : <Badge label="신청완료" tone="strong" />}
+      right={gone ? <Badge label={gone} /> : <Badge label={APPLIED.label} tone="applied" />}
       onPress={() => router.push(`/events/${a.event.eventId}`)}
     />
   );
@@ -89,7 +90,7 @@ function MarkedRow({ event: e }: { event: EventCard }) {
     <Row
       title={e.title}
       sub={cardWhen(e)}
-      right={e.status === 'CANCELED' ? <Badge label="행사 취소" /> : <Badge label="신청완료" tone="strong" />}
+      right={e.status === 'CANCELED' ? <Badge label="행사 취소" /> : <Badge label={APPLIED.label} tone="applied" />}
       onPress={() => router.push(`/events/${e.eventId}`)}
     />
   );

@@ -1,7 +1,7 @@
 import { monthDay, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
 import type { AppliedEvent, EventCard, EventDetail } from './api';
-import { isClass, isInstagram, priceLabel, seatsLabel } from './codes';
-import { externalClosed, feeOf, noApply } from './detail';
+import { isClass, isInstagram, isShow, priceLabel, seatsLabel } from './codes';
+import { applyStep, applyWord, canMark, externalClosed, feeOf, noApply } from './detail';
 
 /** 행사 카드와 상세를 어떻게 읽히게 나누나. 앱과 웹이 같이 쓴다. 시트와 회원이 쓴 글 모두 줄 글이라 여기서 모양을 읽는다 */
 
@@ -9,9 +9,11 @@ const daysTo = (date: string) => Math.round((Date.parse(date) - Date.parse(today
 /** 마감일. 0시 마감은 그 전날까지다 */
 const lastDay = (iso: string) => seoulDate(new Date(Date.parse(iso) - 1).toISOString());
 
-export type EventBadge = { label: string; /** 검은 바탕. 급하지 않으면 흐리게 */ strong: boolean; tone: 'applied' | 'urgent' | 'soon' | 'soft' };
+export type EventBadge = { label: string; tone: 'applied' | 'urgent' | 'soon' | 'soft' };
 
-/** 이만큼 남으면 급한 것으로 */
+export const APPLIED: EventBadge = { label: '신청했어요', tone: 'applied' };
+
+/** 클래스 묶음에서 마감 임박으로 보는 날 */
 const SOON_DAYS = 7;
 /** 이만큼 남으면 주황 */
 const SOON_TONE_DAYS = 5;
@@ -25,21 +27,18 @@ export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt
 
 const isClosed = (e: Pick<EventCard, 'applyClosed' | 'closesAt'>) => e.applyClosed || (!!e.closesAt && Date.parse(e.closesAt) <= Date.now());
 
-/** 카드의 배지, 두 개까지. 앞의 것이 더 급하다. 하루만 들을 수 있는 수업이면 '수시 신청' 대신 그것을 알린다 (앞 서버에는 oneDay가 없다) */
+/** 카드의 배지, 두 개까지: 신청함, 신청 마감, 얼리버드 마감, 원데이(없으면 수시 신청), 관람. 앞 서버에는 oneDay가 없다 */
 export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod' | 'oneDay'>, applied = false): EventBadge[] {
-  const soft = (label: string) => ({ label, strong: false, tone: 'soft' as const });
+  const soft = (label: string) => ({ label, tone: 'soft' as const });
   if (e.status === 'CANCELED') return [soft('취소됨')];
   const d = e.source?.details;
-  const until = (name: string, left: number) => (left <= 0 ? { label: `오늘 ${name} 마감`, strong: true, tone: 'urgent' as const } : { label: `${name} 마감 D-${left}`, strong: left <= SOON_DAYS, tone: left <= SOON_TONE_DAYS ? ('soon' as const) : ('soft' as const) });
+  const until = (name: string, left: number) => (left <= 0 ? { label: `오늘 ${name} 마감`, tone: 'urgent' as const } : { label: `${name} 마감 D-${left}`, tone: left <= SOON_TONE_DAYS ? ('soon' as const) : ('soft' as const) });
   // 읽어 둔 사이에 마감이 지났을 수 있다
   const closed = isClosed(e);
-  const closing = () => {
-    if (closed) return soft('신청 마감');
-    if (e.closesAt) return until('신청', daysTo(lastDay(e.closesAt)));
-    return isClass(e.kinds) && anytime(e) && !e.oneDay ? soft('수시 신청') : undefined;
-  };
+  const closing = closed ? soft('신청 마감') : e.closesAt ? until('신청', daysTo(lastDay(e.closesAt))) : undefined;
+  const open = closed ? undefined : e.oneDay === true ? soft('원데이 신청 가능') : !e.closesAt && isClass(e.kinds) && anytime(e) ? soft('수시 신청') : undefined;
   const early = !closed && d?.earlyBirdOn ? daysTo(d.earlyBirdOn) : -1;
-  return [applied ? { label: '신청완료', strong: true, tone: 'applied' as const } : closing(), early >= 0 ? until('얼리버드', early) : undefined, e.oneDay ? soft('원데이 신청 가능') : undefined, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
+  return [applied ? APPLIED : undefined, closing, early >= 0 ? until('얼리버드', early) : undefined, open, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
     .filter((b): b is EventBadge => !!b)
     .slice(0, 2);
 }
@@ -52,19 +51,19 @@ function dueOn(e: Pick<EventCard, 'closesAt' | 'source'>): { day: string; early:
   return close ? { day: close, early: false } : undefined;
 }
 
-/** 한 줄에 하나만 보일 때의 배지: 신청했으면 신청완료, 아니면 먼저 오는 마감 */
+/** 한 줄에 하나만 보일 때의 배지: 신청했으면 신청했어요, 아니면 먼저 오는 마감 */
 export function firstBadge(e: EventCard, applied = false): EventBadge | undefined {
   const badges = badgesOf(e, applied);
   return !applied && dueOn(e)?.early && !isClosed(e) ? (badges.find((b) => b.label.includes('얼리버드')) ?? badges[0]) : badges[0];
 }
 
+/** 이미 시작했나. 날짜만 아는 행사는 0시로 저장되어 있다 */
+const begun = (e: EventCard) => (e.source?.timeKnown === 'DATE_ONLY' ? seoulDate(e.startsAt) < todaySeoul() : Date.parse(e.startsAt) <= Date.now());
+
 /** 지금 신청할 수 있는 행사 몇 개, 이미 신청한 것은 뺀다. 마감(얼리버드 포함)이 가까운 것 → 곧 시작하는 것 → 진행 중인 것 */
 export function closingSoon(rows: EventCard[], applied: string[], count: number): EventCard[] {
   const now = Date.now();
-  const today = todaySeoul();
   const open = rows.filter((e) => e.status === 'PUBLISHED' && !isClosed(e) && !applied.includes(e.eventId) && Date.parse(e.endsAt) > now);
-  // 날짜만 아는 행사는 0시로 저장되어 있다
-  const begun = (e: EventCard) => (e.source?.timeKnown === 'DATE_ONLY' ? seoulDate(e.startsAt) < today : Date.parse(e.startsAt) <= now);
   const due = open
     .filter(dueOn)
     .sort((a, b) => dueOn(a)!.day.localeCompare(dueOn(b)!.day) || Date.parse(a.closesAt ?? a.startsAt) - Date.parse(b.closesAt ?? b.startsAt));
@@ -72,15 +71,17 @@ export function closingSoon(rows: EventCard[], applied: string[], count: number)
   return [...due, ...rest.filter((e) => !begun(e)), ...rest.filter(begun)].slice(0, count);
 }
 
-/** 클래스 목록의 묶음. 신청 마감이 있는 것을 가까운 순으로 먼저, 그다음 마감 없이 받는 것 */
+/** 클래스 목록의 묶음. 위에서부터 한 묶음에만 넣는다. 마감되거나 취소된 것은 맨 끝 */
 export function classGroups(rows: EventCard[]): { title: string; data: EventCard[] }[] {
-  const closing = rows.filter((e) => e.closesAt && !e.applyClosed && e.status !== 'CANCELED').sort((a, b) => Date.parse(a.closesAt!) - Date.parse(b.closesAt!));
-  const open = rows.filter((e) => !e.closesAt && !e.applyClosed && e.status !== 'CANCELED');
-  const rest = rows.filter((e) => e.applyClosed || e.status === 'CANCELED');
+  const done = (e: EventCard) => e.status === 'CANCELED' || isClosed(e);
+  const soon = (e: EventCard) => !!e.closesAt && daysTo(lastDay(e.closesAt)) <= SOON_DAYS;
+  const open = rows.filter((e) => !done(e));
+  const later = open.filter((e) => !soon(e));
   return [
-    { title: '신청 마감 임박', data: closing },
-    { title: '수시 신청 가능', data: open },
-    { title: '신청 마감', data: rest },
+    { title: '신청 마감 임박', data: open.filter(soon).sort((a, b) => Date.parse(a.closesAt!) - Date.parse(b.closesAt!)) },
+    { title: '진행 중', data: later.filter(begun) },
+    { title: '진행 예정', data: later.filter((e) => !begun(e)) },
+    { title: '신청 마감', data: rows.filter(done) },
   ].filter((g) => g.data.length);
 }
 
@@ -99,20 +100,22 @@ export function closingOf(e: EventDetail): { main: string; more: string[] } | un
   const closesAt = e.applyMethod === 'EXTERNAL' ? e.externalClosesAt : e.apply?.closesAt;
   if (Date.parse(e.lastEndsAt) <= Date.now()) return { main: '지난 행사', more: [] };
   const more: string[] = [];
-  if (d?.opensOn && daysTo(d.opensOn) > 0) more.push(`${monthDay(d.opensOn)}부터 신청`);
+  const word = applyWord(e);
+  const over = `${e.onsiteAlso ? '온라인 ' : ''}${word} 마감`;
+  if (d?.opensOn && daysTo(d.opensOn) > 0) more.push(`${monthDay(d.opensOn)}부터 ${word}`);
   if (d?.earlyBirdOn && daysTo(d.earlyBirdOn) >= 0) more.push(`얼리버드 ${monthDay(d.earlyBirdOn)}까지`);
-  if (e.onsiteAlso) more.push('현장 신청 가능');
+  if (e.onsiteAlso) more.push(`현장 ${word} 가능`);
   if (e.applyMethod === 'ONSITE') return { main: '현장에서 신청', more };
   if (closesAt) {
     const day = lastDay(closesAt);
     const time = ['23:59', '00:00'].includes(timeLabel(closesAt)) ? '' : ` ${timeLabel(closesAt)}`;
-    const line = `${e.onsiteAlso ? '온라인 신청 ' : ''}${monthDay(day)}${time} 마감`;
+    const line = `${e.onsiteAlso ? `온라인 ${word} ` : ''}${monthDay(day)}${time} 마감`;
     const left = daysTo(day);
-    return { main: Date.parse(closesAt) <= Date.now() ? '신청 마감' : left <= 0 ? '오늘 신청 마감' : `신청 마감 D-${left}`, more: [line, ...more] };
+    return { main: Date.parse(closesAt) <= Date.now() ? over : left <= 0 ? `오늘 ${word} 마감` : `${word} 마감 D-${left}`, more: [line, ...more] };
   }
-  if (externalClosed(e)) return { main: '신청 마감', more };
+  if (externalClosed(e)) return { main: over, more };
   if (d?.closesNote) return { main: d.closesNote, more };
-  if (isClass(e.kinds) && anytime(e) && (e.applyMethod === 'EXTERNAL' || e.apply?.state === 'OPEN')) return { main: '수시 신청 가능', more };
+  if (isClass(e.kinds) && anytime(e) && (e.applyMethod === 'EXTERNAL' || e.apply?.state === 'OPEN')) return { main: e.oneDay === true ? '원데이 신청 가능' : '수시 신청 가능', more };
   return more.length ? { main: more[0], more: more.slice(1) } : undefined;
 }
 
@@ -241,17 +244,66 @@ export function whereApplied(e: EventDetail): string | undefined {
   return (dm?.only ? dm.url : links.length === 1 ? links[0].url : undefined) ?? originOf(e) ?? e.externalUrl;
 }
 
-/** 신청 버튼 곁 한 줄 */
-export function applyNote(e: EventDetail): string {
-  const dm = dmOf(e);
-  if (dm) {
-    const others = dm.only ? [] : e.source!.details!.applyVia!.filter((v) => v !== VIA_DM && v !== '현장 신청');
-    return `${[...others, 'DM'].join(', ')}으로 신청해요${dm.account ? `\n@${dm.account}` : ''}`;
+/** 구글폼 · 네이버폼 주소 */
+const isForm = (url: string) => /^https?:\/\/(docs\.google\.com\/forms|forms\.gle|(m\.)?form\.naver\.com|form\.office\.naver\.com)([/?#]|$)/i.test(url);
+
+/** 상세 아래 바: 왼쪽 두 줄과 버튼. 앱과 웹이 같이 쓴다. 앱 안에서 신청하는 행사, 현장에서만 받는 행사, 공개 전이면 undefined */
+export type ApplyTarget = {
+  title: string;
+  note: string;
+  /** 내가 신청했다고 표시한 행사 (초록) */
+  applied?: boolean;
+  label: string;
+  /** notice: 원본 공지(인스타그램)라 나가기 전에 알린다 · link: 신청하는 곳 · pick: 여럿 가운데 고르기 · origin: 원본 공지를 보기만 · others: 다른 행사 목록 */
+  go: 'notice' | 'link' | 'pick' | 'origin' | 'others';
+  url?: string;
+};
+
+export function applyTarget(e: EventDetail): ApplyTarget | undefined {
+  const step = applyStep(e);
+  const noun = isClass(e.kinds) ? '클래스' : '행사';
+  const word = applyWord(e);
+  const topic = word === '예매' ? '예매는' : '신청은';
+  const origin = originOf(e) ?? e.externalUrl;
+  const others = (title: string): ApplyTarget => ({ title, note: `다른 ${noun}를 둘러보세요`, label: `다른 ${noun} 보기`, go: 'others' });
+  const marked = (t: ApplyTarget): ApplyTarget => (e.appliedMark ? { ...t, title: APPLIED.label, note: `직접 표시한 ${noun}예요`, applied: true } : t);
+
+  if (e.status === 'CANCELED') return others(`취소된 ${noun}`);
+  if (step === 'ENDED') return others(`지난 ${noun}`);
+  if (step === 'EXTERNAL_CLOSED') {
+    const title = closingOf(e)?.main ?? `${word} 마감`;
+    return marked(e.onsiteAlso && origin ? { title, note: `현장 ${topic} 원본 공지에서 확인해요`, label: '원본 공지 보기', go: 'origin', url: origin } : others(title));
   }
+  if (step !== 'EXTERNAL') return undefined;
+
   const links = applyLinks(e);
-  if (links.every((l) => isInstagram(l.url))) return '신청은 주최 인스타그램에서 진행';
-  const form = e.source?.details?.applyVia?.find((v) => v.endsWith('폼'));
-  return `신청은 주최 ${form ?? '신청 페이지'}에서 진행`;
+  const dm = dmOf(e);
+  // 구경만 하는 행사
+  const title = noApply(e) ? '신청 없이 볼 수 있어요' : (closingOf(e)?.main ?? `앱 밖에서 ${word}`);
+  if (!links.length && !dm?.url) {
+    if (origin) return marked({ title, note: '자세한 내용은 원본 공지에 있어요', label: '원본 공지 보기', go: 'origin', url: origin });
+    // 신청하는 곳도 원본도 적혀 있지 않다
+    return marked(noApply(e) ? others(title) : { ...others(title), note: `${topic} 주최에 문의해 주세요` });
+  }
+  if (dm?.only || links.every((l) => isInstagram(l.url))) {
+    const url = dm ? (originOf(e) ?? dm.url ?? links[0]?.url) : links[0].url;
+    return marked({ title, note: `${topic} 주최 인스타그램${dm ? ' DM으로' : '에서'} 해요`, label: '원본 공지 보기', ...(links.length > 1 && !dm ? { go: 'pick' } : { go: 'notice', url }) });
+  }
+  const form = links.every((l) => isForm(l.url));
+  const where = isShow(e.kinds)
+    ? { label: '예매하러 가기', note: `예매는 외부 ${form ? '예매 폼' : '예매처'}에서 해요` }
+    : form
+      ? { label: '신청 폼으로 이동하기', note: '신청은 외부 신청 폼에서 해요' }
+      : { label: '신청 사이트로 이동하기', note: '외부 사이트에서 신청해요' };
+  return marked({ title, ...where, ...(links.length > 1 ? { go: 'pick' } : { go: 'link', url: links[0].url }) });
+}
+
+/** 인스타그램으로 나가기 전에 알리는 말 */
+export function leaveNote(e: EventDetail): string {
+  const dm = dmOf(e);
+  const word = applyWord(e);
+  const how = dm ? `주최 인스타그램 DM${dm.account ? `(@${dm.account})` : ''}으로` : '주최 인스타그램에서';
+  return `${word === '예매' ? '예매는' : '신청은'} ${how} 해요. SCENE에서는 접수되지 않아요.${canMark(e) ? ` 행사 상세에서 ${word}했다고 표시할 수 있어요.` : ''}`;
 }
 
 /** 관리하는 사람에게만 보이는 신청 수 */

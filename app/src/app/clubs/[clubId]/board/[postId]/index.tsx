@@ -7,11 +7,11 @@ import type { components } from '../../../../../api/schema';
 import { useMe } from '../../../../../auth/session';
 import { usePost, usePostActions, usePostCommentActions, usePostComments, type PostDetail } from '../../../../../board/api';
 import { authorName, isGone, scheduleLabel } from '../../../../../board/labels';
-import { ReportRows, ReportSheet, type Reportable } from '../../../../../report/ReportMenu';
+import { ReportRows, type Reportable } from '../../../../../report/ReportMenu';
 import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
-import { CommentInput, CommentList, commentTarget, type CommentItem } from '../../../../../comment/CommentList';
-import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Row, Screen, Sheet, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
+import { CommentInput, CommentList, type CommentItem, type Sent } from '../../../../../comment/CommentList';
+import { Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Screen, Sheet, SheetMenuRow, Sub, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
 import { color, size, space, type } from '../../../../../ui/tokens';
 
 const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
@@ -25,10 +25,9 @@ export default function PostScreen() {
   const comments = usePostComments(clubId, postId);
   const { create, remove, like } = usePostCommentActions(clubId, postId);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
-  const [sent, setSent] = useState(0);
+  const [sent, setSent] = useState<Sent>();
   const failedPhotos = useRef(new Set<string>());
   const [menu, setMenu] = useState(false);
-  const [reporting, setReporting] = useState<CommentItem | null>(null);
   const board = `/clubs/${clubId}/board` as const;
 
   if (blocked) return blocked;
@@ -78,7 +77,7 @@ export default function PostScreen() {
   const send = async (body: string) => {
     try {
       await create.mutateAsync({ body, parentId: replyTo?.commentId });
-      if (!replyTo) setSent((n) => n + 1);
+      setSent({ parentId: replyTo?.commentId });
       setReplyTo(null);
       return true;
     } catch (e) {
@@ -98,7 +97,7 @@ export default function PostScreen() {
         sent={sent}
         header={<PostBody clubId={clubId} post={p} onPhotoError={reloadPhotos} />}
         items={(comments.data?.items ?? []).map(toItem)}
-        empty={comments.data ? '아직 댓글이 없어요' : '댓글을 불러오지 못했어요. 아래로 당겨 다시 불러와 주세요.'}
+        empty={<Empty>{comments.data ? '아직 댓글이 없어요' : '댓글을 불러오지 못했어요. 아래로 당겨 다시 불러와 주세요.'}</Empty>}
         refreshing={post.isRefetching || comments.isRefetching}
         onRefresh={() => void Promise.all([post.refetch(), comments.refetch()])}
         onReply={canWrite ? setReplyTo : undefined}
@@ -107,9 +106,8 @@ export default function PostScreen() {
           if (replyTo?.commentId === c.commentId) setReplyTo(null);
           remove.mutate(c.commentId, { onError: fail });
         }}
-        onReport={setReporting}
+        kind="POST_COMMENT"
       />
-      {reporting ? <ReportSheet title="댓글" target={commentTarget(reporting, 'POST_COMMENT')} onClose={() => setReporting(null)} /> : null}
       {menu ? <PostMenu clubId={clubId} post={p} mine={mine} actions={actions} onClose={() => setMenu(false)} /> : null}
     </Screen>
   );
@@ -172,19 +170,19 @@ function PostMenu({ clubId, post: p, mine, actions, onClose }: { clubId: string;
     <Sheet title={p.kind === 'NOTICE' ? '공지' : '글'} onClose={onClose}>
       <View>
         {actions.edit ? (
-          <Row
-            title="글 수정하기"
+          <SheetMenuRow
+            label="글 수정하기"
             onPress={() => {
               onClose();
               router.push(`/clubs/${clubId}/board/${p.postId}/edit`);
             }}
           />
         ) : null}
-        {actions.pin ? <Row title={p.pinned ? '공지 고정 해제하기' : '공지 고정하기'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
-        {actions.remove ? <Row title="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
+        {actions.pin ? <SheetMenuRow label={p.pinned ? '공지 고정 해제하기' : '공지 고정하기'} onPress={() => !pin.isPending && pin.mutate(!p.pinned, { onError: fail, onSuccess: onClose })} /> : null}
+        {actions.remove ? <SheetMenuRow label="글 삭제하기" onPress={() => !remove.isPending && void doRemove()} /> : null}
+        {mine ? null : <ReportRows target={target} onClose={onClose} onBlocked={blocked} />}
+        <SheetMenuRow last label="닫기" onPress={onClose} />
       </View>
-      {mine ? null : <ReportRows target={target} onClose={onClose} onBlocked={blocked} />}
-      <Button variant="plain" label="닫기" onPress={onClose} />
     </Sheet>
   );
 }

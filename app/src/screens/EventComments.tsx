@@ -3,11 +3,10 @@ import { useState } from 'react';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { CommentInput, CommentList, commentTarget, type CommentItem } from '../comment/CommentList';
+import { CommentInput, CommentList, type CommentItem, type Sent } from '../comment/CommentList';
 import { useEvent, useEventCommentActions, useEventComments } from '../event/api';
 import { eventCommentItem } from '../event/comment';
-import { ReportSheet } from '../report/ReportMenu';
-import { Button, ErrorState, Header, Loading, Note, Screen, goBackOr, notify } from '../ui/kit';
+import { Button, Empty, ErrorState, Header, Loading, Note, Screen, goBackOr, notify } from '../ui/kit';
 
 /** 행사 댓글 (FN-69). 읽기는 누구나, 취소된 행사는 보기만 */
 export default function EventComments() {
@@ -17,14 +16,13 @@ export default function EventComments() {
   const comments = useEventComments(eventId);
   const { create, remove, like } = useEventCommentActions(eventId);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
-  const [sent, setSent] = useState(0);
-  const [reporting, setReporting] = useState<CommentItem | null>(null);
+  const [sent, setSent] = useState<Sent>();
 
   if (comments.isPending || event.isPending) return <Loading />;
   const failed = comments.error ?? event.error;
   if (failed) {
     return (
-      <Screen>
+      <Screen explore>
         <Header title="댓글" />
         <ErrorState message={messageOf(failed)} onRetry={() => void Promise.all([comments.refetch(), event.refetch()])} />
       </Screen>
@@ -38,7 +36,7 @@ export default function EventComments() {
   const send = async (body: string) => {
     try {
       await create.mutateAsync({ body, parentId: replyTo?.commentId });
-      if (!replyTo) setSent((n) => n + 1);
+      setSent({ parentId: replyTo?.commentId });
       setReplyTo(null);
       return true;
     } catch (e) {
@@ -49,6 +47,8 @@ export default function EventComments() {
 
   return (
     <Screen
+      explore
+      bar
       footer={
         !open ? (
           <Note>{event.data?.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : '공개된 행사에만 댓글을 쓸 수 있어요'}</Note>
@@ -66,7 +66,7 @@ export default function EventComments() {
       <CommentList
         sent={sent}
         items={(comments.data?.items ?? []).map((c) => eventCommentItem(c, me.data?.publicId))}
-        empty={open ? '아직 댓글이 없어요. 첫 댓글을 남겨보세요.' : '아직 댓글이 없어요'}
+        empty={<Empty title="아직 댓글이 없어요">{open ? '첫 댓글을 남겨보세요' : undefined}</Empty>}
         refreshing={comments.isRefetching}
         onRefresh={() => void comments.refetch()}
         onReply={open ? (me.data ? setReplyTo : login) : undefined}
@@ -75,9 +75,9 @@ export default function EventComments() {
           if (replyTo?.commentId === c.commentId) setReplyTo(null);
           remove.mutate(c.commentId, { onError: fail });
         }}
-        onReport={(c) => (me.data ? setReporting(c) : login())}
+        kind="EVENT_COMMENT"
+        onLogin={me.data ? undefined : login}
       />
-      {reporting ? <ReportSheet title="댓글" target={commentTarget(reporting, 'EVENT_COMMENT')} onClose={() => setReporting(null)} /> : null}
     </Screen>
   );
 }

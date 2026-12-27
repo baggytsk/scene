@@ -3,24 +3,29 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { REGIONS } from '../club/codes';
+import { useMe } from '../auth/session';
+import { positionLabel } from '../position';
 import { Icon, Text, notify, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import type { EventDetail } from './api';
 import { isClass, openLink } from './codes';
+import { applyWord } from './detail';
 import { areaOf, blocksOf, cancelNote, closingOf, contactOf, feeNote, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from './sections';
 import { detailWhen } from './when';
 
 /** 행사 상세의 본문 (앱). 비어 있는 묶음은 그리지 않는다. 웹은 web/EventSections.tsx */
-export function EventSections({ event: e }: { event: EventDetail }) {
+export function EventSections({ event: e, position, poster }: { event: EventDetail; /** 참가 자격 아래에 내 포지션을 보인다 */ position?: boolean; /** 위에 포스터가 보이나 */ poster: boolean }) {
   const prices = pricesOf(e);
   const lineup = lineupOf(e.lineup);
   const viewing = [feeNote(e), viewingNote(e)].filter(Boolean).join(' ');
   const contact = contactOf(e);
-  // 포스터가 있으면 그 위의 '원본 공지'로 간다
-  const origin = e.source?.url && e.posters.length ? undefined : originOf(e);
+  const eligibility = blocksOf(e.eligibility);
+  // 포스터가 보이면 그 위의 '원본 공지'로 간다
+  const origin = e.source?.url && poster ? undefined : originOf(e);
   return (
     <>
-      <Blocks title="참가 자격" blocks={blocksOf(e.eligibility)} />
+      <Blocks title="참가 자격" blocks={eligibility} />
+      {position && eligibility.length ? <MyPosition /> : null}
       {prices.length ? (
         <Part title={isClass(e.kinds) ? '수강료' : '가격'} boxed>
           {prices.map((g, i) => (
@@ -65,6 +70,7 @@ export function EventSections({ event: e }: { event: EventDetail }) {
             {`문의: ${contact}`}
           </Text>
         ) : null}
+        {hostsOf(e).some((h) => h.account) ? <Text style={[type.note, styles.line, { color: color.subStrong, paddingVertical: 14 }]}>DM은 인스타그램 프로필에서 보낼 수 있어요.</Text> : null}
       </Part>
       {origin ? (
         <Pressable accessibilityRole="link" onPress={() => openLink(origin)} style={({ pressed }) => [styles.origin, pressed && { opacity: 0.7 }]}>
@@ -73,6 +79,25 @@ export function EventSections({ event: e }: { event: EventDetail }) {
         </Pressable>
       ) : null}
     </>
+  );
+}
+
+/** 자격과 견줘 볼 내 포지션. 나만 본다. 로그인 전이거나 앞 서버면 없다 */
+function MyPosition() {
+  const position = useMe().data?.position;
+  if (!position) return null;
+  const mine = positionLabel(position);
+  const edit = () => router.push('/me/position');
+  return (
+    <View style={styles.position}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={[type.tiny, { color: color.sub }]}>내 포지션</Text>
+        <Text style={type.bodyStrong}>{mine ?? '아직 적지 않았어요'}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={mine ? '내 포지션 수정' : '내 포지션 추가'} onPress={edit} hitSlop={6} style={({ pressed }) => [styles.edit, pressed && { opacity: 0.7 }]}>
+        <Text style={type.captionStrong}>{mine ? '수정' : '추가'}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -92,8 +117,9 @@ function Host({ name, url, account, clubId, line }: { name: string; url?: string
         {account ? <Text style={[type.caption, { color: color.subStrong }]}>{`@${account}`}</Text> : null}
       </Pressable>
       {account ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={`${name}에 DM으로 문의`} onPress={() => openLink(url)} hitSlop={4} style={({ pressed }) => [styles.dm, pressed && { opacity: 0.7 }]}>
-          <Text style={[type.captionStrong, { color: color.onPrimary }]}>DM으로 문의</Text>
+        <Pressable accessibilityRole="link" accessibilityLabel={`${name} 인스타 프로필`} onPress={() => openLink(url)} hitSlop={4} style={({ pressed }) => [styles.dm, pressed && { opacity: 0.7 }]}>
+          <Text style={[type.captionStrong, { color: color.onPrimary }]}>인스타 프로필</Text>
+          <Icon name="external" size={14} color={color.onPrimary} />
         </Pressable>
       ) : clubId ? (
         <Icon name="next" size={size.iconXs} color={color.sub} />
@@ -102,7 +128,7 @@ function Host({ name, url, account, clubId, line }: { name: string; url?: string
   );
 }
 
-/** 핵심 상자: 일시, 장소(누르면 주소 복사), 신청 마감 */
+/** 핵심 상자: 일시, 장소(주소 복사), 신청 마감 */
 export function KeyBox({ event: e }: { event: EventDetail }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -128,26 +154,21 @@ export function KeyBox({ event: e }: { event: EventDetail }) {
         label="장소"
         value={`${areaOf(e, REGIONS[e.region])}, ${e.placeName}`}
         more={e.address}
-        hint="주소 복사"
-        onPress={() => void copy()}
         right={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            <Icon name={copied ? 'check' : 'copy'} size={15} color={copied ? color.text : color.sub} />
-            <Text accessibilityLiveRegion="polite" style={[type.tiny, { color: copied ? color.text : color.sub }]}>
-              {copied ? '복사됨' : '복사'}
-            </Text>
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={copied ? '주소를 복사했어요' : '주소 복사'} accessibilityLiveRegion="polite" onPress={() => void copy()} style={({ pressed }) => [styles.copy, pressed && { opacity: 0.7 }]}>
+            <Icon name={copied ? 'check' : 'copy'} size={18} color={copied ? color.text : color.sub} />
+          </Pressable>
         }
       />
-      {closing ? <KeyRow icon="clock" label="신청 마감" value={closing.main} more={closing.more.join(', ')} /> : null}
+      {closing ? <KeyRow icon="clock" label={`${applyWord(e)} 마감`} value={closing.main} more={closing.more.join(', ')} /> : null}
       {seats ? <KeyRow icon="club" label="신청 현황" value={seats} onPress={() => router.push(`/events/${e.eventId}/applicants`)} right={<Icon name="next" size={size.iconXs} color={color.sub} />} /> : null}
     </View>
   );
 }
 
-function KeyRow({ icon, label, value, more, hint, right, onPress }: { icon: IconName; label: string; value: string; more?: string; hint?: string; right?: ReactNode; onPress?: () => void }) {
+function KeyRow({ icon, label, value, more, right, onPress }: { icon: IconName; label: string; value: string; more?: string; right?: ReactNode; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityHint={hint} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.keyRow, label !== '날짜와 시간' && styles.line, pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.keyRow, label !== '날짜와 시간' && styles.line, pressed && { opacity: 0.7 }]}>
       <Icon name={icon} size={size.iconSm} color={color.subStrong} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={[type.tiny, { color: color.sub }]}>{label}</Text>
@@ -217,6 +238,9 @@ const styles = StyleSheet.create({
   bullet: { width: 4, height: 4, borderRadius: radius.pill, marginTop: 9, backgroundColor: color.sub },
   box: { backgroundColor: color.surface, borderRadius: radius.lg, paddingHorizontal: 18, paddingVertical: space.xs },
   host: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14 },
-  dm: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: color.primary },
+  position: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: 18, paddingRight: 14, paddingVertical: space.md, borderRadius: radius.lg, backgroundColor: color.surface },
+  edit: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderWidth: 1, borderColor: color.outline, borderRadius: radius.pill, backgroundColor: color.bg },
+  copy: { width: size.touch, height: size.touch, marginTop: -10, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  dm: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: 14, borderRadius: 12, backgroundColor: color.primary },
   origin: { minHeight: 54, marginTop: space.lg, paddingHorizontal: 18, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

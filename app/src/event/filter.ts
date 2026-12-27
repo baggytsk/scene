@@ -1,10 +1,13 @@
-import { areaCodes, genreCodes } from '../club/codes';
+import { areaCodes, genreCodes, type Genre } from '../club/codes';
 import type { EventFilter } from './api';
 import { TAB_KINDS, type EventTab } from './codes';
 
 export const NO_FILTER: EventFilter = { kinds: [], genres: [], areas: [] };
 
 export const toggled = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+
+/** 내 장르를 뺀 나머지 */
+export const withoutMine = (genres: Genre[], mine: Genre[]) => genres.filter((g) => !mine.includes(g));
 
 export type FilterParams = { tab?: string; kinds?: string; genres?: string; areas?: string };
 

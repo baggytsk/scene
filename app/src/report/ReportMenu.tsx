@@ -1,20 +1,23 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { messageOf } from '../api/errors';
-import { Button, Row, Sheet, afterSheet, confirm, notify } from '../ui/kit';
+import { InfoRow, Sheet, SheetMenuRow, afterSheet, confirm, notify } from '../ui/kit';
 import { useSetBlock } from './api';
 import { TARGETS, type ReportTarget } from './labels';
 
 /** 신고할 것. clubId는 부원 목록에서 회원을 신고할 때만, author는 탈퇴하지 않았고 내가 아닐 때만 */
 export type Reportable = { type: ReportTarget; id: string; clubId?: string; author?: { userId: string; name?: string } };
 
-/** 시트 안의 신고 · 차단 줄 */
-export function ReportRows({ target, onClose, onBlocked }: { target: Reportable; onClose: () => void; onBlocked?: () => void }) {
+/** 신고 · 차단 줄. 시트 안이면 onClose로 시트를 닫고, 화면에 바로 놓이면 onClose 없이 바로 연다 */
+export function ReportRows({ target, onClose, onBlocked }: { target: Reportable; onClose?: () => void; onBlocked?: () => void }) {
+  const Line = onClose ? SheetMenuRow : InfoRow;
   const block = useSetBlock();
   const { author } = target;
   const report = (type: ReportTarget, id: string) => {
+    const open = () => router.push({ pathname: '/report', params: { type, id, userId: author?.userId, clubId: target.clubId } });
+    if (!onClose) return open();
     onClose();
-    afterSheet(() => router.push({ pathname: '/report', params: { type, id, userId: author?.userId, clubId: target.clubId } }));
+    afterSheet(open);
   };
   const doBlock = async () => {
     if (!author || !(await confirmBlock(author.name))) return;
@@ -23,18 +26,18 @@ export function ReportRows({ target, onClose, onBlocked }: { target: Reportable;
       {
         onError: (e) => notify('차단하지 못했어요', messageOf(e)),
         onSuccess: () => {
-          onClose();
+          onClose?.();
           onBlocked?.();
         },
       },
     );
   };
   return (
-    <View>
-      <Row title={`${TARGETS[target.type]} 신고하기`} onPress={() => report(target.type, target.id)} />
-      {author && target.type !== 'USER' ? <Row title="작성자 신고하기" onPress={() => report('USER', author.userId)} /> : null}
-      {author ? <Row title={target.type === 'USER' ? '이 회원 차단하기' : '작성자 차단하기'} onPress={() => !block.isPending && void doBlock()} /> : null}
-    </View>
+    <>
+      <Line label={`${TARGETS[target.type]} 신고하기`} onPress={() => report(target.type, target.id)} />
+      {author && target.type !== 'USER' ? <Line label="작성자 신고하기" onPress={() => report('USER', author.userId)} /> : null}
+      {author ? <Line label={target.type === 'USER' ? '이 회원 차단하기' : '작성자 차단하기'} onPress={() => !block.isPending && void doBlock()} /> : null}
+    </>
   );
 }
 
@@ -42,8 +45,10 @@ export function ReportRows({ target, onClose, onBlocked }: { target: Reportable;
 export function ReportSheet({ title, ...rows }: { title: string; target: Reportable; onClose: () => void; onBlocked?: () => void }) {
   return (
     <Sheet title={title} onClose={rows.onClose}>
-      <ReportRows {...rows} />
-      <Button variant="plain" label="닫기" onPress={rows.onClose} />
+      <View>
+        <ReportRows {...rows} />
+        <SheetMenuRow last label="닫기" onPress={rows.onClose} />
+      </View>
     </Sheet>
   );
 }
