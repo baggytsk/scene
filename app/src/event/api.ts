@@ -288,7 +288,7 @@ export function useMyApplications(scope: When, enabled = true) {
 /** 앱에서 신청한 행사에는 지역 · 출처가 없다 */
 export type AppliedEvent = EventCard | MyApplication['event'];
 
-/** 신청완료로 보이는 행사: 앱에서 신청 중인 것(첫 30개)과 앱 밖에서 신청했다고 직접 표시한 것, 시작순 */
+/** '신청했어요'로 보이는 행사: 앱에서 신청 중인 것(첫 30개)과 앱 밖에서 신청했다고 직접 표시한 것, 시작순 */
 export function useAppliedEvents(enabled: boolean, when: When = 'UPCOMING'): AppliedEvent[] {
   const mine = useMyApplications(when, enabled).data?.pages[0]?.items;
   const marked = useMarkedEvents(when, enabled).data?.items;

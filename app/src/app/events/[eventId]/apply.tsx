@@ -182,7 +182,7 @@ function ApplyForm({ event, form, savedName, onBack, onDone }: Props) {
           <>
             <ErrorText>{errors.form ?? (problems ? '확인할 곳이 있어요' : undefined)}</ErrorText>
             <CancelNote closesAt={event.apply?.closesAt} />
-            <Button label={waiting ? `${waiting} 후 신청하기` : '신청하기'} disabled={!!waiting} onPress={submit} busy={apply.isPending} />
+            <Button label={waiting ? `${waiting} 후 신청하기` : errors.form ? '다시 시도' : '신청하기'} disabled={!!waiting} onPress={submit} busy={apply.isPending} />
           </>
         )
       }

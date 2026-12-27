@@ -8,7 +8,7 @@ import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
 import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
 import { GRID_DAYS, gridStart } from '../event/MonthGrid';
-import { classGroups, closedAhead, closedLast } from '../event/sections';
+import { APPLIED, classGroups, closedAhead, closedLast } from '../event/sections';
 import { daysOf } from '../event/when';
 import { addDays, dayLabel, isDate, monthOf, plusMonths, todaySeoul, weekdayName } from '../reservation/seoul';
 import type { IconName } from '../ui/kit';
@@ -326,7 +326,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
               className={monthOf(d) === month ? 'cal-day' : 'cal-day out'}
               aria-pressed={d === day}
               aria-current={d === today ? 'date' : undefined}
-              aria-label={`${fullDay(d)}, 행사 ${list.length}개${dotted ? ', 신청완료한 행사 있음' : ''}`}
+              aria-label={`${fullDay(d)}, 행사 ${list.length}개${dotted ? ', 신청한 행사 있음' : ''}`}
               tabIndex={d === day ? 0 : -1}
               onClick={() => pick(d)}
             >
@@ -357,7 +357,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
               </span>
               <div className="row-main">
                 <b>{e.title}</b>
-                <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? '신청완료' : closedAhead(e) ? '신청 마감' : undefined].filter(Boolean).join(', ')}</span>
+                <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? APPLIED.label : closedAhead(e) ? '신청 마감' : undefined].filter(Boolean).join(', ')}</span>
               </div>
               <Go className="smallbtn" href={`/events/${e.eventId}`} aria-label={`${e.title} 자세히 보기`}>
                 자세히

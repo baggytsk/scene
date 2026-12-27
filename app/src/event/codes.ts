@@ -31,6 +31,9 @@ export const kindCodes = Object.keys(EVENT_KINDS) as EventKind[];
 export type EventTab = 'event' | 'class';
 export const CLASS_KINDS: EventKind[] = ['CLASS', 'WORKSHOP'];
 export const TAB_KINDS: Record<EventTab, EventKind[]> = { event: kindCodes.filter((k) => !CLASS_KINDS.includes(k)), class: CLASS_KINDS };
+/** 공연만인가 (신청이 아니라 예매라고 읽는다) */
+const SHOW_KINDS: EventKind[] = ['REGULAR_SHOW', 'SHOWCASE'];
+export const isShow = (kinds: EventKind[]) => kinds.length > 0 && kinds.every((k) => SHOW_KINDS.includes(k));
 /** 수업만인가 (이름표와 문구를 수업에 맞춘다) */
 export const isClass = (kinds: EventKind[]) => kinds.length > 0 && kinds.every((k) => CLASS_KINDS.includes(k));
 export const applyMethods = Object.keys(APPLY_METHODS) as ApplyMethod[];

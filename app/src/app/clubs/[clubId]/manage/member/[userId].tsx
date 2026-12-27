@@ -52,6 +52,11 @@ export default function ManageMember() {
     }
   };
 
+  const blocked = () => {
+    back();
+    notify('차단했어요', '프로필의 차단 목록에서 풀 수 있어요.');
+  };
+
   const saveCohort = async () => {
     try {
       await setCohort.mutateAsync({ userId, cohort: cohort ? Number(cohort) : undefined });
@@ -92,7 +97,11 @@ export default function ManageMember() {
               <Note>실명은 부원을 관리하는 사람에게만 보여요.</Note>
             </View>
           )}
-          {locked === '나' ? null : <ReportRows target={{ type: 'USER', id: m.userId, clubId, author: { userId: m.userId, name: m.nickname } }} onClose={() => undefined} />}
+          {locked === '나' ? null : (
+            <View>
+              <ReportRows target={{ type: 'USER', id: m.userId, clubId, author: { userId: m.userId, name: m.nickname } }} onBlocked={blocked} />
+            </View>
+          )}
         </ScrollView>
       )}
       {m && cohort !== undefined ? (

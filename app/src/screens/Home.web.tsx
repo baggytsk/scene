@@ -120,7 +120,7 @@ function usePlans(signedIn: boolean) {
       title: e.title,
       when: clock(e) ?? '시간 미정',
       place: e.placeName,
-      state: '신청완료',
+      state: '신청했어요',
       href: `/events/${e.eventId}`,
       event: true,
     })),
@@ -168,7 +168,7 @@ function MemberHome({ me }: { me: Me }) {
               <p>
                 {`${today.when}, ${today.place}`}
                 <br />
-                {today.event ? '신청완료한 행사예요.' : today.state}
+                {today.event ? '신청한 행사예요.' : today.state}
               </p>
               <div className="guest-actions">
                 <Go className="primary" href={today.href}>

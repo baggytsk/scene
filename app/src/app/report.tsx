@@ -1,13 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
 import { confirmBlock } from '../report/ReportMenu';
 import { useReport, useSetBlock } from '../report/api';
 import { REASONS, TARGETS, type ReportReason, type ReportTarget } from '../report/labels';
-import { Finished, RadioCard } from '../ui/blocks';
-import { Button, Empty, ErrorText, Field, Header, Note, Screen, Section, goBack, notify } from '../ui/kit';
-import { space } from '../ui/tokens';
+import { Finished } from '../ui/blocks';
+import { Button, Empty, ErrorText, Field, Header, Icon, Note, Screen, Text, goBack, notify } from '../ui/kit';
+import { color, size, space, type as font } from '../ui/tokens';
+
+const REASON_CODES = Object.keys(REASONS) as ReportReason[];
 
 /** 신고하기: 사유 → 설명 → 접수 (FN-7) */
 export default function Report() {
@@ -31,7 +33,7 @@ export default function Report() {
       block.mutate({ userId, on: true }, { onError: (e) => notify('차단하지 못했어요', messageOf(e)) });
     };
     return (
-      <Screen footer={<Button label="확인" onPress={goBack} />}>
+      <Screen explore footer={<Button bar label="확인" onPress={goBack} />}>
         <Header title="신고하기" />
         <Finished
           title="신고가 접수됐어요"
@@ -47,14 +49,22 @@ export default function Report() {
   const submit = () => reason && report.mutate({ targetType: type, targetId: id, clubId: type === 'USER' ? clubId : undefined, reason, detail: detail.trim() || undefined });
   const fieldError = report.error instanceof ApiError ? report.error.fieldError('detail') : undefined;
   return (
-    <Screen footer={<Button label="신고하기" onPress={submit} busy={report.isPending} disabled={!reason || (needsDetail && !detail.trim())} />}>
+    <Screen explore footer={<Button bar label="신고하기" onPress={submit} busy={report.isPending} disabled={!reason || (needsDetail && !detail.trim())} />}>
       <Header title={`${TARGETS[type]} 신고`} />
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
-        <View style={{ gap: space.sm }}>
-          <Section title="신고 사유를 골라주세요" />
-          <Note>신고한 사람은 상대에게 알려지지 않아요</Note>
-          {(Object.keys(REASONS) as ReportReason[]).map((r) => (
-            <RadioCard key={r} title={REASONS[r]} on={reason === r} onPress={() => setReason(r)} />
+        <View>
+          <Note>신고 사유를 골라 주세요. 신고한 사람은 상대에게 알려지지 않아요.</Note>
+          {REASON_CODES.map((r, i) => (
+            <Pressable
+              key={r}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: reason === r }}
+              onPress={() => setReason(r)}
+              style={({ pressed }) => [{ minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: i < REASON_CODES.length - 1 ? 1 : 0, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={font.bodyStrong}>{REASONS[r]}</Text>
+              {reason === r ? <Icon name="check" size={size.iconSm} /> : null}
+            </Pressable>
           ))}
         </View>
         <Field label={needsDetail ? '설명' : '설명 (선택)'} placeholder="어떤 점이 문제인지 적어 주세요" value={detail} onChangeText={setDetail} maxLength={500} multiline error={fieldError} />

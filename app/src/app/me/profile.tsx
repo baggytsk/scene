@@ -7,12 +7,12 @@ import { ApiError, messageOf } from '../../api/errors';
 import { useNicknameCheck } from '../../auth/nicknameCheck';
 import { ME_KEY, useMe, type Me } from '../../auth/session';
 import { unwrap, useMyClubs } from '../../club/api';
-import { GENRE_OPTIONS, type Genre } from '../../club/codes';
 import { roleOf } from '../../club/members';
 import { PhotoCircle } from '../../PhotoCircle';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
-import { monthDay, seoulDate, todaySeoul } from '../../reservation/seoul';
-import { ChipGroup, ErrorText, Field, Header, HeaderAction, Loading, Note, PickRow, Row, RowNote, Screen, Section, confirm } from '../../ui/kit';
+import { positionLabel } from '../../position';
+import { monthDay, seoulDate } from '../../reservation/seoul';
+import { ErrorText, Field, Header, HeaderAction, Loading, Row, RowNote, Screen, Section, confirm } from '../../ui/kit';
 import { useFormScroll } from '../../ui/keyboard';
 import { useConfirmLeave } from '../../ui/leave';
 import { space } from '../../ui/tokens';
@@ -24,14 +24,6 @@ export default function EditProfile() {
   if (!me.data) return <Redirect href="/login" />;
   return <Form me={me.data} />;
 }
-
-const MAJORS = [
-  { value: 'yes', label: '전공' },
-  { value: 'no', label: '비전공' },
-  { value: 'none', label: '안 적음' },
-] as const;
-const NO_YEAR = 0;
-const FIRST_YEAR = 1980;
 
 type Errors = Partial<Record<'nickname' | 'bio' | 'realName' | 'form', string>>;
 
@@ -45,19 +37,13 @@ function Form({ me }: { me: Me }) {
   const [photo, setPhoto] = useState<PickedPhoto | null>();
   /** 올렸는데 저장이 실패하면 다시 누를 때 또 올리지 않는다 */
   const uploaded = useRef<{ uri: string; photoId: string }>(undefined);
-  const [major, setMajor] = useState(me.position.danceMajor);
-  const [year, setYear] = useState(me.position.joinedYear);
-  const [genres, setGenres] = useState<Genre[]>(me.position.genres);
   const [errors, setErrors] = useState<Errors>({});
   const check = useNicknameCheck(nickname, me.nickname);
   const scroll = useFormScroll();
 
   const nameChanged = realName.trim() !== (me.realName ?? '');
-  const positionChanged = major !== me.position.danceMajor || year !== me.position.joinedYear || genres.join() !== me.position.genres.join();
-  const changed = positionChanged || nickname.trim() !== me.nickname || bio.trim() !== (me.bio ?? '') || nameChanged || photo !== undefined;
+  const changed = nickname.trim() !== me.nickname || bio.trim() !== (me.bio ?? '') || nameChanged || photo !== undefined;
   const leave = useConfirmLeave(changed);
-  const thisYear = Number(todaySeoul().slice(0, 4));
-  const years = [{ value: NO_YEAR, label: '안 적음' }, ...Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => ({ value: thisYear - i, label: `${thisYear - i}년` }))];
   const lockedUntil = me.nicknameChangeableAt;
 
   const save = useMutation({
@@ -68,9 +54,6 @@ function Form({ me }: { me: Me }) {
       // photoId를 비우면 서버가 사진을 뺀다 → 그대로 둘 때도 지금 사진을 보낸다
       const photoId = photo ? uploaded.current?.photoId : photo === null ? undefined : me.profilePhoto?.photoId;
       await unwrap(api.PUT('/me/profile', { body: { nickname: nickname.trim(), bio: bio.trim() || undefined, photoId } }));
-      if (positionChanged) {
-        await unwrap(api.PUT('/me/position', { body: { danceMajor: major, joinedYear: year, genres } }));
-      }
       if (nameChanged) {
         await unwrap(api.PUT('/me/real-name', { body: { realName: realName.trim() } }));
       }
@@ -152,17 +135,13 @@ function Form({ me }: { me: Me }) {
           autoComplete="name"
           onFocus={scroll.onFocus}
         />
-        <View>
-          <Section title="내 포지션" />
-          <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={(g) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]))} />
-          <View style={{ paddingTop: space.sm, paddingBottom: space.md }}>
-            <Note>처음 고른 장르가 주 장르예요. 공개되는 건 주 장르만이에요.</Note>
+        {/* 앞 서버의 회원 정보에는 없다 */}
+        {me.position ? (
+          <View>
+            <Section title="내 포지션" />
+            <Row title={positionLabel(me.position) ?? '아직 적지 않았어요'} sub="전공 여부, 입부 연도, 장르" lines={2} right={<RowNote>수정</RowNote>} onPress={() => router.push('/me/position')} />
           </View>
-          <PickRow label="춤 전공" options={MAJORS} selected={[major === undefined ? 'none' : major ? 'yes' : 'no']} onPick={(v) => setMajor(v === 'none' ? undefined : v === 'yes')} />
-          <Note>고등학교나 대학에서 춤, 무용을 전공했거나 전공하고 있으면 전공이에요. 나만 볼 수 있어요.</Note>
-          <PickRow label="동아리 입부 연도" options={years} selected={[year ?? NO_YEAR]} onPick={(v) => setYear(v || undefined)} />
-          <Note>춤 동아리나 크루에 처음 들어간 해예요. 고등학교 동아리도 포함하고, 학원과 레슨은 빼요. 여러 곳이면 가장 이른 해를 골라 주세요. 나만 볼 수 있어요.</Note>
-        </View>
+        ) : null}
         {clubs.length ? (
           <View>
             <Section title="동아리 프로필" />

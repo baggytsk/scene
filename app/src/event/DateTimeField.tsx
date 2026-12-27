@@ -26,7 +26,7 @@ export function DateTimeField({ label, value, minDate, dateOnly, error, onChange
       />
       <ErrorText>{error}</ErrorText>
       {open ? (
-        <Sheet title={`${label}, ${shown}`} onClose={() => setOpen(false)}>
+        <Sheet pinned title={`${label}, ${shown}`} onClose={() => setOpen(false)}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
             <MonthGrid month={month} selected={date} today={today} minDate={minDate ?? today} onMonth={setMonth} onSelect={(d) => onChange(toIso(d, hour, minute))} />
             {dateOnly ? null : <TimePicker hour={hour} minute={minute} onChange={(h, m) => onChange(toIso(date, h, m))} />}

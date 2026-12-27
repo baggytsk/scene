@@ -82,38 +82,47 @@ export function ClubHead({ photo, preview, name, sub, right, low, onPhoto, onNam
 }
 
 /**
- * 행사 상세의 포스터. 원본 비율 그대로 전체를 담고, 원본 링크는 틀 오른쪽 위에, 출처와 장수는 그 아래에 둔다.
- * 여러 장이면 첫 장만 보이고 나머지는 눌러서 본다. 포스터가 없으면 아무것도 그리지 않는다
+ * 행사 상세의 포스터. 화면 폭을 채운 회색 바탕 가운데에 원본 비율 그대로 담고, 원본 링크는 오른쪽 위에, 출처와 장수는 그 아래에 둔다.
+ * 여러 장이면 첫 장만 보이고 나머지는 눌러서 본다. 불러오지 못하면 onFail (화면이 일반 머리로 바꾼다)
  */
-export function EventPoster({ photo, count = 1, credit, onOrigin, onPhoto }: { photo?: string; count?: number; /** '포스터 출처 @계정' */ credit?: string; onOrigin?: () => void; onPhoto: () => void }) {
-  const [failed, setFailed] = useState<string>();
+export function EventPoster({ photo, count = 1, credit, onOrigin, onPhoto, onFail }: { photo: string; count?: number; /** '포스터 출처 @계정' */ credit?: string; onOrigin?: () => void; onPhoto: () => void; onFail: () => void }) {
   const [room, setRoom] = useState(0);
   const [ratio, setRatio] = useState<number>();
-  const tallest = Math.min(useWindowDimensions().height * 0.68, 500);
-  if (!photo || photo === failed) return null;
+  const tallest = Math.min(useWindowDimensions().height * 0.42, 380);
   const width = ratio ? Math.min(room, tallest * ratio) : room;
   return (
-    <View style={{ gap: space.sm }}>
+    <View style={{ marginHorizontal: -space.explore }}>
       <View style={styles.posterFrame}>
         <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ alignItems: 'center' }}>
           <Pressable accessibilityRole="imagebutton" accessibilityLabel="포스터 크게 보기" onPress={onPhoto}>
-            <Image source={{ uri: photo }} resizeMode="contain" onLoad={(e) => setRatio(ratioOf(e.nativeEvent.source))} onError={() => setFailed(photo)} style={{ width, height: ratio ? width / ratio : tallest }} />
+            <Image source={{ uri: photo }} resizeMode="contain" onLoad={(e) => setRatio(ratioOf(e.nativeEvent.source))} onError={onFail} style={{ width, height: ratio ? width / ratio : tallest }} />
           </Pressable>
         </View>
         {onOrigin ? (
-          <Pressable accessibilityRole="link" onPress={onOrigin} hitSlop={8} style={({ pressed }) => [styles.posterOrigin, pressed && { opacity: 0.7 }]}>
+          <Pressable accessibilityRole="link" onPress={onOrigin} style={({ pressed }) => [styles.posterOrigin, floating, pressed && { opacity: 0.7 }]}>
             <Text style={type.captionStrong}>원본 공지</Text>
-            <Icon name="external" size={14} color={color.subStrong} />
           </Pressable>
         ) : null}
       </View>
       {credit || count > 1 ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+        <View style={styles.posterCredit}>
           <Text style={[type.tinySub, { color: color.sub, flex: 1 }]}>{credit}</Text>
           {count > 1 ? <Text style={[type.tinySub, { color: color.sub }]}>{`포스터 ${count}장`}</Text> : null}
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** 사진 위에 떠 있는 버튼의 그림자 */
+const floating = { shadowColor: color.text, shadowOpacity: 0.14, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 };
+
+/** 포스터 위에 떠 있는 뒤로 */
+export function FloatingBack({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onPress} style={({ pressed }) => [styles.floatingBack, floating, pressed && { opacity: 0.7 }]}>
+      <Icon name="back" />
+    </Pressable>
   );
 }
 
@@ -290,8 +299,10 @@ const styles = StyleSheet.create({
   cover: { height: 128, borderRadius: radius.sheet, backgroundColor: color.photo, padding: space.lg },
   coverLow: { height: 104 },
   coverEmpty: { height: 76, paddingVertical: 0, justifyContent: 'center', backgroundColor: color.fill },
-  posterFrame: { backgroundColor: color.surface, borderRadius: radius.xl, padding: space.xl },
-  posterOrigin: { position: 'absolute', top: space.md, right: space.md, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: color.bg, borderWidth: 1, borderColor: color.lineStrong },
+  posterFrame: { backgroundColor: color.fill, paddingVertical: space.lg, paddingHorizontal: space.explore },
+  posterCredit: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10, paddingHorizontal: space.explore, borderBottomWidth: 1, borderBottomColor: color.lineStrong },
+  floatingBack: { position: 'absolute', top: space.md, left: space.md, width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
+  posterOrigin: { position: 'absolute', top: space.md, right: space.md, minHeight: size.touch, paddingVertical: space.xs, justifyContent: 'center', borderRadius: radius.pill, paddingHorizontal: 14, backgroundColor: color.bg },
   // 바탕이 흰 사진도 끝이 보이게
   photoEdge: { borderRadius: radius.lg, borderWidth: 1, borderColor: color.lineStrong },
 

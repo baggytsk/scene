@@ -43,7 +43,7 @@ function Scraps() {
           ListEmptyComponent={
             when === 'UPCOMING' ? (
               <Empty title="스크랩한 행사가 없어요" action={<Button label="행사 둘러보기" onPress={() => router.navigate('/events')} />}>
-                목록이나 상세에서 스크랩하면 여기에 모여요
+                행사 상세에서 스크랩하면 여기에 모여요
               </Empty>
             ) : (
               <Empty title="지난 행사가 없어요" />

@@ -1,6 +1,6 @@
 import { deviceIsNotSeoul, monthDay } from '../reservation/seoul';
 import type { EventDetail } from './api';
-import { isClass, manageStatus, priceLabel, priceNoteLabel } from './codes';
+import { isClass, isShow, manageStatus, priceLabel, priceNoteLabel } from './codes';
 
 /** 행사 상세의 규칙. 앱 화면(screens/EventScreen.tsx)과 웹 화면(EventScreen.web.tsx)이 같이 쓴다 */
 
@@ -31,16 +31,22 @@ export function applyStep(e: EventDetail): ApplyStep {
 /** 구경만 하는 행사 (모은 행사에 '신청 없음'으로 적힌 것) */
 export const noApply = (e: Pick<EventDetail, 'source'>) => e.source?.details?.applyVia?.join() === '신청 없음';
 
-/** '내가 신청했어요'를 켜고 끌 수 있나: 앱 밖에서 신청하는, 안 끝난 행사. 취소됐거나 신청이 없어진 행사는 켜 둔 것을 끌 수만 있다 */
+/** 지금 원데이로 신청할 수 있나. 서버가 마감 뒤에는 거짓을 주지만, 화면을 열어 둔 사이에 마감됐을 수 있다 */
+export const oneDayOpen = (e: EventDetail) => e.oneDay === true && !badgeOf(e) && !['EXTERNAL_CLOSED', 'CLOSED', 'FULL'].includes(applyStep(e));
+
+/** '내가 신청했어요'를 켜고 끌 수 있나: 앱 밖에서 신청하는, 안 끝난 행사. 취소됐거나 신청이 없어진 행사는 켜 둔 것을 끌 수만 있다. 앞 서버의 응답에는 appliedMark가 없고, 그때는 켤 수 없다 */
 export const canMark = (e: EventDetail) =>
-  e.applyMethod === 'EXTERNAL' && Date.parse(e.lastEndsAt) > Date.now() && (e.appliedMark || (e.status === 'PUBLISHED' && !noApply(e)));
+  typeof e.appliedMark === 'boolean' && e.applyMethod === 'EXTERNAL' && Date.parse(e.lastEndsAt) > Date.now() && (e.appliedMark || (e.status === 'PUBLISHED' && !noApply(e)));
+
+/** 신청이라고 읽나, 예매라고 읽나 */
+export const applyWord = (e: Pick<EventDetail, 'kinds'>) => (isShow(e.kinds) ? '예매' : '신청');
 
 export const MARK = {
-  label: '내가 신청했어요',
-  sub: '신청했다면 표시해 주세요. 나만 볼 수 있어요',
+  label: (e: EventDetail) => `내가 ${applyWord(e)}했어요`,
+  sub: (e: EventDetail) => `${applyWord(e)}했다면 표시해 주세요. 나만 볼 수 있어요`,
   /** 켠 뒤에 */
-  edit: '신청 정보 고치기',
-  editWhere: '신청한 곳에서',
+  edit: (e: EventDetail) => `${applyWord(e)} 정보 고치기`,
+  editWhere: (e: EventDetail) => `${applyWord(e)}한 곳에서`,
 } as const;
 
 /** 앱 안 신청을 받지 않는 까닭 */
