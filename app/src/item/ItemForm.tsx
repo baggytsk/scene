@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../api/errors';
 import { useKnowsNewFields } from '../club/api';
-import { Button, ErrorText, Field, Note, PickRow } from '../ui/kit';
+import { Button, ChipGroup, ErrorText, Field, Label, Note } from '../ui/kit';
 import { space } from '../ui/tokens';
 import { PUBLIC_HINT } from '../reservation/codes';
 import type { Item, ItemRequest } from './api';
@@ -43,8 +43,11 @@ export function ItemForm({ clubId, current, busy, onSubmit, children }: {
   return (
     <View style={{ flex: 1, gap: space.md }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
-        <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder="블루투스 스피커" error={field('name')} />
-        <PickRow label="승인 방식" options={MODES} selected={[mode]} onPick={setMode} />
+        <Field label="물품 이름" value={name} onChangeText={setName} maxLength={30} placeholder="블루투스 스피커" error={field('name')} />
+        <View style={{ gap: space.sm }}>
+          <Label>승인 방식</Label>
+          <ChipGroup options={MODES} selected={[mode]} onPick={setMode} />
+        </View>
         <Field label="설명 (선택)" value={notice} onChangeText={setNotice} placeholder="쓸 때 주의할 점" maxLength={500} multiline error={field('notice')} />
         {withPlaces ? (
           <>

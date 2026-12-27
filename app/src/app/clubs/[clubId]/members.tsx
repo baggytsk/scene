@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { SectionList } from 'react-native';
 import { messageOf } from '../../../api/errors';
-import { useApplicants, useMembers, type Member } from '../../../club/api';
+import { useApplicants, useKnowsNewFields, useMembers, type Member } from '../../../club/api';
 import { useManaged } from '../../../club/manage';
 import { GENRES } from '../../../club/codes';
 import { cohortText, genresText, memberName, memberRole, roleName } from '../../../club/members';
@@ -16,6 +16,7 @@ export default function Members() {
   const members = useMembers(clubId);
   const manager = perms.has('MEMBER_MANAGE');
   const applicants = useApplicants(clubId, manager).data?.items?.length ?? 0;
+  const knowsPast = useKnowsNewFields(clubId, manager);
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
   const toggleSearch = () => {
@@ -28,15 +29,18 @@ export default function Members() {
     const list = (members.data?.items ?? []).filter((m) => !word || [m.nickname, m.realName, memberRole(m), cohortText(m.cohort), ...m.genres.map((g) => GENRES[g])].some((v) => v?.toLowerCase().includes(word)));
     const groups = new Map<string, { title: string; data: Member[] }>();
     for (const m of list) {
-      // 소유자와 매니저도 운영진 묶음에. 매니저는 뒤에 온다
+      // 소유자는 운영진 묶음에. 매니저는 이름이 저마다라 한 묶음으로 따로 센다
       const key = m.owner || m.role.staff ? 'staff' : m.role.manager ? 'manager' : m.role.roleId;
       const group = groups.get(key) ?? { title: roleName(m.role), data: [] };
       group.data.push(m);
       groups.set(key, group);
     }
-    const staff = [...(groups.get('staff')?.data ?? []), ...(groups.get('manager')?.data ?? [])];
+    const staff = groups.get('staff');
+    const managers = groups.get('manager');
+    // 묶음 이름은 동아리가 정한 운영진 역할의 이름
+    const staffRole = list.find((m) => m.role.staff)?.role;
     const rest = [...groups].filter(([key]) => key !== 'staff' && key !== 'manager').map(([, g]) => g);
-    return [...(staff.length ? [{ title: '운영진', data: staff }] : []), ...rest].map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
+    return [...(staff ? [{ ...staff, title: staffRole ? roleName(staffRole) : '운영진' }] : []), ...(managers ? [{ ...managers, title: '매니저' }] : []), ...rest].map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
   }, [members.data, q]);
 
   return (
@@ -68,7 +72,7 @@ export default function Members() {
               닉네임, 역할, 기수, 장르를 다시 확인해 보세요.
             </Finished>
           }
-          ListFooterComponent={manager && !q ? <MenuRow last icon="club" title="지난 부원" sub="운영진만 볼 수 있어요" onPress={() => router.push(`/clubs/${clubId}/manage/past`)} /> : undefined}
+          ListFooterComponent={manager && knowsPast ? <MenuRow last icon="club" title="지난 부원" sub="운영진과 부원 관리 권한자만 볼 수 있어요" onPress={() => router.push(`/clubs/${clubId}/manage/past`)} /> : undefined}
           contentContainerStyle={{ paddingBottom: space.xxl }}
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"

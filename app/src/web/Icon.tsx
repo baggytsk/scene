@@ -7,6 +7,7 @@ import Check from 'lucide-react/icons/check';
 import ChevronDown from 'lucide-react/icons/chevron-down';
 import ChevronLeft from 'lucide-react/icons/chevron-left';
 import ChevronRight from 'lucide-react/icons/chevron-right';
+import ChevronUp from 'lucide-react/icons/chevron-up';
 import CircleAlert from 'lucide-react/icons/circle-alert';
 import Clock from 'lucide-react/icons/clock';
 import Compass from 'lucide-react/icons/compass';
@@ -67,6 +68,7 @@ const APP: Record<IconName, LucideIcon> = {
   clock: Clock,
   place: MapPin,
   filter: SlidersHorizontal,
+  up: ChevronUp,
   down: ChevronDown,
   comment: MessageSquare,
   send: Send,

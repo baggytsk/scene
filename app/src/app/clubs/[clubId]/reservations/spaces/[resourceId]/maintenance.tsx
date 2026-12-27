@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf, overlapsOf } from '../../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../../club/manage';
-import { useResources, useSaveMaintenance, type Reservation, type Resource } from '../../../../../../reservation/api';
+import { useResources, useSaveMaintenance, type Resource } from '../../../../../../reservation/api';
 import { PUBLIC_HINT } from '../../../../../../reservation/codes';
 import { DateHourPicker } from '../../../../../../reservation/DateHourPicker';
-import { Overlaps } from '../../../../../../reservation/Overlaps';
-import { addDays, dayLabel, todaySeoul } from '../../../../../../reservation/seoul';
+import { Overlaps, PendingOverlaps, useOverlapConfirm, usePendingOverlaps } from '../../../../../../reservation/Overlaps';
+import { addDays, dayLabel, hourNow, toIso, todaySeoul } from '../../../../../../reservation/seoul';
 import { Button, Empty, ErrorText, Field, Loading, SheetRow, Sub, Title, notify } from '../../../../../../ui/kit';
 import { space } from '../../../../../../ui/tokens';
 
@@ -37,15 +37,17 @@ function MaintenanceForm({ clubId, resource }: { clubId: string; resource: Resou
   const save = useSaveMaintenance(clubId, resource.resourceId);
   const [reason, setReason] = useState(current?.reason ?? '');
   const [endsOn, setEndsOn] = useState(current?.endsOn ?? today);
-  const [overlaps, setOverlaps] = useState<Reservation[]>([]);
+  const overlaps = useOverlapConfirm();
+  // 켜면 다음 정시부터, 이미 켰으면 켠 때부터 끝나는 날 밤 12시까지
+  const pending = usePendingOverlaps(clubId, true, resource.resourceId, current?.startsAt ?? toIso(today, hourNow() + 1), toIso(addDays(endsOn, 1), 0));
 
-  const submit = async (cancelReservationIds: string[]) => {
+  const submit = async (ids: string[]) => {
     try {
-      await save.mutateAsync({ reason: reason.trim(), endsOn, cancelReservationIds });
+      await save.mutateAsync({ reason: reason.trim(), endsOn, cancelReservationIds: overlaps.confirm(ids) });
       notify(current ? '점검을 고쳤어요' : '점검을 켰어요', `${dayLabel(endsOn)}까지`);
       router.back();
     } catch (e) {
-      setOverlaps(overlapsOf(e));
+      overlaps.show(overlapsOf(e));
     }
   };
 
@@ -64,13 +66,14 @@ function MaintenanceForm({ clubId, resource }: { clubId: string; resource: Resou
           maxDate={addDays(today, MAX_DAYS)}
           onChange={(date) => {
             setEndsOn(date);
-            setOverlaps([]);
+            overlaps.reset();
             save.reset();
           }}
         />
       </SheetRow>
-      {overlaps.length ? (
-        <Overlaps items={overlaps} what={current ? '저장하기' : '점검 켜기'} busy={save.isPending} onConfirm={submit} />
+      <PendingOverlaps pending={pending} />
+      {overlaps.items.length ? (
+        <Overlaps items={overlaps.items} what={current ? '저장하기' : '점검 켜기'} busy={save.isPending} onConfirm={submit} />
       ) : (
         <>
           <ErrorText>{save.error ? messageOf(save.error) : undefined}</ErrorText>

@@ -20,6 +20,7 @@ export type JoinQuestion = components['schemas']['JoinQuestion'];
 export type PracticeTime = components['schemas']['PracticeTime'];
 export type JoinSettingsRequest = components['schemas']['JoinSettingsRequest'];
 export type RoleRequest = components['schemas']['RoleRequest'];
+type ManagerRequest = components['schemas']['ManagerRequest'];
 
 /**
  * 질의 키. 동아리 한 곳의 쓰기는 ['club', clubId] 앞머리 전체와 내 동아리 목록을 무효화한다
@@ -37,7 +38,7 @@ export const keys = {
   questions: (clubId: string) => ['club', clubId, 'questions'] as const,
   myApplication: (clubId: string) => ['club', clubId, 'myApplication'] as const,
   past: (clubId: string) => ['club', clubId, 'past'] as const,
-  history: (clubId: string, kind: 'members' | 'roles') => ['club', clubId, 'history', kind] as const,
+  history: (clubId: string, kind: 'members' | 'roles', userId?: string) => ['club', clubId, 'history', kind, userId ?? ''] as const,
 };
 
 export type SearchFilter = { q: string; school?: School; region?: Region };
@@ -101,8 +102,8 @@ export function useMyClubs(enabled: boolean) {
 }
 
 /**
- * 이 서버가 거절 사유, 정기 예약의 부원, 예약 가능 시간, 물품 장소를 아는가. 새 글 수가 함께 생겨 그것으로 안다.
- * 앞 서버로 되돌린 동안 만들기 화면의 새 칸을 숨긴다 (보이면 적은 것이 말없이 사라진다)
+ * 이 서버가 거절 사유, 정기 예약의 부원, 예약 가능 시간, 물품 장소, 가입 질문, 카테고리, 지난 부원, 이름 바꾸기, 매니저를 아는가.
+ * 새 글 수가 함께 생겨 그것으로 안다. 앞 서버로 되돌린 동안 새 칸과 들어가는 줄을 숨긴다 (보이면 적은 것이 말없이 사라진다)
  */
 export function useKnowsNewFields(clubId: string, enabled = true) {
   return useMyClubs(enabled).data?.items?.find((c) => c.clubId === clubId)?.newPostCount !== undefined;
@@ -243,10 +244,12 @@ export function covers(mine: Set<Permission>, wanted: readonly Permission[] | un
   return (wanted ?? []).every((p) => mine.has(p));
 }
 
-export function useRoles(clubId: string) {
+/** 관리 화면은 권한이 있을 때만 읽는다 (enabled) */
+export function useRoles(clubId: string, enabled = true) {
   return useQuery({
     queryKey: keys.roles(clubId),
     queryFn: () => unwrap(api.GET('/clubs/{clubId}/roles', { params: { path: { clubId } } })),
+    enabled,
   });
 }
 
@@ -258,12 +261,14 @@ export function useApplicants(clubId: string, enabled = true) {
   });
 }
 
-export function useMemberHistory(clubId: string) {
+/** userId가 있으면 그 사람의 기록만 */
+export function useMemberHistory(clubId: string, enabled: boolean, userId?: string) {
   return useInfiniteQuery({
-    queryKey: keys.history(clubId, 'members'),
+    enabled,
+    queryKey: keys.history(clubId, 'members', userId),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/clubs/{clubId}/history/members', { params: { path: { clubId }, query: { cursor: pageParam } } })),
+      unwrap(api.GET('/clubs/{clubId}/history/members', { params: { path: { clubId }, query: { cursor: pageParam, userId } } })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
@@ -280,8 +285,9 @@ export function usePastMembers(clubId: string, enabled: boolean) {
   });
 }
 
-export function useRoleHistory(clubId: string) {
+export function useRoleHistory(clubId: string, enabled: boolean) {
   return useInfiniteQuery({
+    enabled,
     queryKey: keys.history(clubId, 'roles'),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
@@ -354,11 +360,12 @@ export function useSaveRole(clubId: string) {
   });
 }
 
-/** 매니저로 정하거나, 이미 매니저면 이름과 권한을 고친다 */
+/** 매니저로 정하거나, 이미 매니저면 이름과 권한을 고친다. permissionsVersion은 역할 저장과 같다 */
 export function useSetManager(clubId: string) {
-  return useClubWrite(clubId, ({ userId, ...body }: { userId: string; name: string; permissions: Permission[] }) =>
-    unwrap(api.PUT('/clubs/{clubId}/members/{userId}/manager', { params: { path: { clubId, userId } }, body })),
-  );
+  return useClubWrite(clubId, ({ userId, ...manager }: { userId: string } & Omit<ManagerRequest, 'permissionsVersion'>) => {
+    const body: Required<ManagerRequest> = { ...manager, permissionsVersion: 2 };
+    return unwrap(api.PUT('/clubs/{clubId}/members/{userId}/manager', { params: { path: { clubId, userId } }, body }));
+  });
 }
 
 export function useDeleteRole(clubId: string) {
@@ -372,6 +379,16 @@ export function useJoinSettings(clubId: string) {
     unwrap(api.PUT('/clubs/{clubId}/join-settings', { params: { path: { clubId } }, body })),
   );
 }
+
+/** 지금 동아리 정보를 저장할 모양으로. 통째로 저장하므로 바꾸지 않은 칸은 이것으로 채운다. 앞 서버는 정기 연습을 주지 않아 빠지고, 빠지면 서버가 그대로 둔다 */
+export const profileOf = (c: ClubPreview): UpdateProfileRequest => ({
+  intro: c.intro,
+  recruiting: c.recruiting,
+  genres: c.genres,
+  region: c.region,
+  coverPhotoId: c.coverPhoto?.photoId,
+  practiceTimes: c.practiceTimes,
+});
 
 export function useUpdateClubProfile(clubId: string) {
   const client = useQueryClient();

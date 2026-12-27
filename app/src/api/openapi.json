@@ -8470,6 +8470,12 @@
               "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
             },
             "uniqueItems" : true
+          },
+          "permissionsVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2,
+            "minimum" : 2
           }
         },
         "required" : [ "name", "permissions" ]

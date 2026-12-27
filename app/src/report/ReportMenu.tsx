@@ -7,7 +7,7 @@ import { useSetBlock } from './api';
 import { TARGETS, type ReportTarget } from './labels';
 
 /** 신고할 것. clubId는 부원 목록에서 회원을 신고할 때만, author는 탈퇴하지 않았고 내가 아닐 때만 */
-export type Reportable = { type: ReportTarget; id: string; clubId?: string; author?: { userId: string; name?: string } };
+export type Reportable = { type: ReportTarget; id: string; clubId?: string; author?: { userId: string; name?: string; /** 차단을 물을 때 앞에 덧붙일 말 */ blockNote?: string } };
 
 /** 신고 · 차단 줄. 시트 안이면 onClose로 시트를 닫고, 화면에 바로 놓이면 onClose 없이 바로 연다. icons는 아이콘이 있는 줄 (부원 프로필) */
 export function ReportRows({ target, icons, onClose, onBlocked }: { icons?: boolean; target: Reportable; onClose?: () => void; onBlocked?: () => void }) {
@@ -21,7 +21,7 @@ export function ReportRows({ target, icons, onClose, onBlocked }: { icons?: bool
     afterSheet(open);
   };
   const doBlock = async () => {
-    if (!author || !(await confirmBlock(author.name))) return;
+    if (!author || !(await confirmBlock(author.name, author.blockNote))) return;
     block.mutate(
       { userId: author.userId, on: true },
       {
@@ -63,7 +63,7 @@ export function ReportSheet({ title, ...rows }: { title: string; target: Reporta
 }
 
 /** 차단하기 전에 묻는 말 (confirm에 그대로 넘긴다) */
-export const blockQuestion = (name?: string) =>
-  [name ? `${name}님을 차단할까요?` : '이 회원을 차단할까요?', '이 회원의 글과 댓글이 보이지 않고, 이 회원은 내 글에 댓글을 쓸 수 없어요. 상대에게 알리지 않아요. 프로필의 차단 목록에서 풀 수 있어요.', '차단하기'] as const;
+export const blockQuestion = (name?: string, note?: string) =>
+  [name ? `${name}님을 차단할까요?` : '이 회원을 차단할까요?', `${note ? `${note} ` : ''}이 회원의 글과 댓글이 보이지 않고, 이 회원은 내 글에 댓글을 쓸 수 없어요. 상대에게 알리지 않아요. 프로필의 차단 목록에서 풀 수 있어요.`, '차단하기'] as const;
 
-export const confirmBlock = (name?: string) => confirm(...blockQuestion(name));
+export const confirmBlock = (name?: string, note?: string) => confirm(...blockQuestion(name, note));

@@ -1,91 +1,117 @@
 import { router } from 'expo-router';
+import type { ComponentProps } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
-import { canManage, useApplicants } from '../../../../club/api';
+import { usePostCategories } from '../../../../board/api';
+import { canManage, useApplicants, useJoinQuestions, useKnowsNewFields } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
-import { useManaged } from '../../../../club/manage';
+import { NoAccess, useManaged } from '../../../../club/manage';
 import { useManagedRows } from '../../../../event/creation';
 import { useItems, useLoans } from '../../../../item/api';
 import { usePendingReservations, useReturns } from '../../../../reservation/api';
-import { Finished } from '../../../../ui/blocks';
-import { ErrorText, Header, InfoRow, Loading, Screen, Section } from '../../../../ui/kit';
+import { MenuRow } from '../../../../ui/blocks';
+import { ErrorState, Header, Loading, Screen, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
+
+type Line = ComponentProps<typeof MenuRow>;
+const count = (n: number) => (n ? String(n) : undefined);
 
 /** S-42 동아리 관리. 내 권한에 맞는 항목만 보인다 */
 export default function Manage() {
   const { clubId, club, perms, owner } = useManaged();
   const members = perms.has('MEMBER_MANAGE');
-  const applicants = useApplicants(clubId, members);
   const approver = perms.has('RESERVATION_APPROVE');
+  const itemManager = perms.has('ITEM_MANAGE');
+  const editor = perms.has('CLUB_MANAGE');
+  const applicants = useApplicants(clubId, members);
+  // 앞 서버에 없는 화면은 들어가는 줄도 숨긴다. 기록과 소유자 이전은 앞 서버에도 있다
+  const knowsNew = useKnowsNewFields(clubId);
+  const questions = useJoinQuestions(clubId, members && knowsNew).data;
   const pending = usePendingReservations(clubId, approver);
   const returns = useReturns(clubId, approver);
-  const items = useItems(clubId, approver).data?.items.length ?? 0;
+  const itemList = useItems(clubId, approver || itemManager).data;
+  const items = itemList?.items.length ?? 0;
   // 승인할 것 + 늦은 것. 잘 쓰고 있는 대여는 할 일이 아니다
   const loans = (useLoans(clubId, approver && items > 0).data?.items ?? []).filter((l) => l.state !== 'OUT').length;
-  const events = useManagedRows(perms.has('CLUB_MANAGE'));
+  const categories = usePostCategories(clubId, editor && knowsNew).data;
+  const events = useManagedRows(editor);
   const go = (path: string) => () => router.push(`/clubs/${clubId}/manage/${path}`);
+  const reservations = (path: string) => () => router.push(`/clubs/${clubId}/reservations/${path}`);
 
   if (club.isPending) return <Loading />;
-  const waiting = applicants.data?.items?.length ?? 0;
-  const requests = pending.data?.items?.length ?? 0;
+  const data = club.data;
+  if (!data || !canManage(data)) {
+    return (
+      <Screen>
+        <Header title="동아리 관리" />
+        {data ? <NoAccess clubId={clubId} /> : <ErrorState message={messageOf(club.error)} onRetry={() => void club.refetch()} />}
+      </Screen>
+    );
+  }
 
-  const written = returns.data?.items.filter((i) => i.state === 'WRITTEN').length ?? 0;
+  const people: Line[] = [];
+  if (members) {
+    people.push(
+      { icon: 'check', title: '가입 승인', badge: count(applicants.data?.items?.length ?? 0), tone: 'strong', onPress: go('applications') },
+      { icon: 'shield', title: '역할, 권한 설정', onPress: go('roles') },
+      { icon: 'club', title: '부원 목록', sub: `${data.memberCount}명`, onPress: () => router.push(`/clubs/${clubId}/members`) },
+      { icon: 'my', title: '여러 명 역할 바꾸기', onPress: go('members') },
+      { icon: 'lock', title: '가입 방식', sub: data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요', onPress: go('join') },
+    );
+    if (knowsNew) people.push({ icon: 'comment', title: '가입 질문 설정', sub: questions ? (questions.items?.length ? `질문 ${questions.items.length}개` : '더한 질문 없음') : undefined, onPress: go('questions') });
+    people.push(
+      { icon: 'clock', title: '기록', onPress: go('history') },
+    );
+  }
+  const work: Line[] = [];
+  if (perms.has('RESOURCE_MANAGE')) work.push({ icon: 'place', title: '연습실 관리', onPress: go('spaces') });
+  if (itemManager) work.push({ icon: 'item', title: '물품 관리', sub: itemList ? (items ? `물품 ${items}개` : '등록된 물품 없음') : undefined, onPress: go('items') });
+  if (approver) {
+    work.push(
+      { icon: 'check', title: '예약 승인 대기', badge: count(pending.data?.items?.length ?? 0), tone: 'strong', onPress: reservations('requests') },
+      { icon: 'camera', title: '사용 후 기록', badge: count(returns.data?.items.filter((i) => i.state === 'WRITTEN').length ?? 0), tone: 'strong', onPress: reservations('returns') },
+      { icon: 'schedule', title: '정기 예약', onPress: reservations('recurring') },
+    );
+    if (items) work.push({ icon: 'item', title: '물품 대여', badge: count(loans), tone: 'strong', onPress: go('loans') });
+  }
+  if (editor) {
+    if (knowsNew) work.push({ icon: 'list', title: '게시판 카테고리', sub: categories ? ['기본 2개', categories.items?.length ? `직접 만든 ${categories.items.length}개` : ''].filter(Boolean).join(', ') : undefined, onPress: go('categories') });
+    if (events.ofClub(clubId)) work.push({ icon: 'events', title: '동아리 행사', onPress: go('events') });
+  }
+  const settings: Line[] = [];
+  if (editor) {
+    settings.push({ icon: 'landmark', title: '동아리 정보', onPress: go('profile') }, { icon: 'megaphone', title: '모집 상태', sub: data.recruiting ? '모집 중' : '모집 마감', onPress: go('recruiting') });
+  }
+  if (owner) {
+    settings.push({ icon: 'my', title: '소유자 이전', onPress: go('transfer') }, { icon: 'trash', title: '동아리 삭제', danger: true, last: true, onPress: go('delete') });
+  }
 
   return (
     <Screen>
       <Header title="동아리 관리" />
-      <ErrorText>{club.error ? messageOf(club.error) : undefined}</ErrorText>
-      {club.data && !canManage(club.data) ? <Finished icon="lock" title="운영진만 볼 수 있어요">동아리를 관리하는 역할이 있어야 해요.</Finished> : null}
-      {club.data && canManage(club.data) ? (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
-          {members ? (
-            <View>
-              <Section title="부원" />
-              <InfoRow label="가입 승인" badge={waiting ? String(waiting) : undefined} onPress={go('applications')} />
-              <InfoRow label="역할, 권한 설정" onPress={go('roles')} />
-              <InfoRow label="부원 목록" badge={`${club.data.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/members`)} />
-              <InfoRow label="여러 명 역할 바꾸기" onPress={go('members')} />
-              <InfoRow label="가입 방식" value={club.data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요'} onPress={go('join')} />
-              <InfoRow label="가입 질문" onPress={go('questions')} />
-              <InfoRow label="기록" onPress={go('history')} />
-            </View>
-          ) : null}
-          {approver || perms.has('RESOURCE_MANAGE') || perms.has('ITEM_MANAGE') || perms.has('CLUB_MANAGE') ? (
-            <View>
-              <Section title="운영" />
-              {perms.has('RESOURCE_MANAGE') ? <InfoRow label="연습실, 사용 규칙" onPress={go('spaces')} /> : null}
-              {perms.has('ITEM_MANAGE') ? <InfoRow label="물품" onPress={go('items')} /> : null}
-              {approver ? (
-                <>
-                  <InfoRow label="예약 승인 대기" badge={requests ? String(requests) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} />
-                  <InfoRow label="사용 후 기록" badge={written ? String(written) : undefined} onPress={() => router.push(`/clubs/${clubId}/reservations/returns`)} />
-                  <InfoRow label="정기 예약" onPress={() => router.push(`/clubs/${clubId}/reservations/recurring`)} />
-                  {items ? <InfoRow label="물품 대여" badge={loans ? String(loans) : undefined} onPress={go('loans')} /> : null}
-                </>
-              ) : null}
-              {perms.has('CLUB_MANAGE') ? (
-                <>
-                  <InfoRow label="게시판 카테고리" onPress={go('categories')} />
-                  <InfoRow label="동아리 정보" onPress={go('profile')} />
-                  {events.ofClub(clubId) ? <InfoRow label="동아리 행사" onPress={go('events')} /> : null}
-                </>
-              ) : null}
-            </View>
-          ) : null}
-          <View>
-            <Section title="동아리 설정" />
-            {perms.has('CLUB_MANAGE') ? <InfoRow label="모집 상태" value={club.data.recruiting ? '모집 중' : '모집 마감'} onPress={go('recruiting')} /> : null}
-            {owner ? (
-              <>
-                <InfoRow label="소유자 이전" onPress={go('transfer')} />
-                <InfoRow danger label="동아리 삭제" onPress={go('delete')} />
-              </>
-            ) : (
-              <LeaveRow clubId={clubId} />
-            )}
-          </View>
-        </ScrollView>
-      ) : null}
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
+        <Group title="부원" lines={people} />
+        <Group title="운영" lines={work} />
+        <View>
+          <Section title="동아리" />
+          {settings.map((l) => (
+            <MenuRow key={l.title} {...l} />
+          ))}
+          {owner ? null : <LeaveRow clubId={clubId} />}
+        </View>
+      </ScrollView>
     </Screen>
+  );
+}
+
+function Group({ title, lines }: { title: string; lines: Line[] }) {
+  if (!lines.length) return null;
+  return (
+    <View>
+      <Section title={title} />
+      {lines.map((l, i) => (
+        <MenuRow key={l.title} last={i === lines.length - 1} {...l} />
+      ))}
+    </View>
   );
 }

@@ -1,20 +1,40 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
-import { useItems } from '../../../../item/api';
-import { LOAN_STATES, currentOf, periodOf } from '../../../../item/codes';
-import { ListLoading } from '../../../../ui/blocks';
-import { Badge, Empty, ErrorState, Header, Row, Screen, Section } from '../../../../ui/kit';
+import { useEndedLoans, useItems, type Loan } from '../../../../item/api';
+import { LOAN_STATES, currentOf, periodOf, placesOf } from '../../../../item/codes';
+import { Finished, ListLoading, MenuRow } from '../../../../ui/blocks';
+import { Badge, ChipGroup, ErrorState, Header, Row, Note, Screen, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
+
+type Tab = 'now' | 'pending' | 'ended';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'now', label: '대여 중, 예정' },
+  { value: 'pending', label: '승인 대기' },
+  { value: 'ended', label: '끝난 대여' },
+];
 
 /** 물품 목록. 위에 내가 신청했거나 빌린 것 */
 export default function Items() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const list = useItems(clubId);
+  // 앞 서버는 끝난 대여를 모른다: 실패하면 칩을 숨기고 지금 것만 보인다
+  const past = useEndedLoans(clubId);
+  const [picked, setTab] = useState<Tab>();
+  const current = list.data?.mine ?? [];
+  const loans: Record<Tab, Loan[]> = {
+    now: current.filter((l) => l.state !== 'PENDING'),
+    pending: current.filter((l) => l.state === 'PENDING'),
+    ended: past.data?.items ?? [],
+  };
+  // 비어 있는 칩은 숨긴다. 고른 칩이 비면 남은 첫 칩으로
+  const tabs = TABS.filter((t) => loans[t.value].length);
+  const tab = tabs.find((t) => t.value === picked)?.value ?? tabs[0]?.value;
 
   return (
     <Screen>
-      <Header title="물품" />
+      <Header title="물품 예약" />
       {list.isPending ? (
         <ListLoading what="물품을" />
       ) : !list.data ? (
@@ -22,31 +42,36 @@ export default function Items() {
       ) : (
         <ScrollView
           contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          refreshControl={<RefreshControl refreshing={list.isRefetching || past.isRefetching} onRefresh={() => void Promise.all([list.refetch(), past.refetch()])} />}
         >
-          {list.data.mine.length ? (
+          {tab ? (
             <View>
               <Section title="내 대여" />
-              {list.data.mine.map((loan) => (
+              <ChipGroup options={tabs} selected={[tab]} onPick={setTab} />
+              {loans[tab].map((loan) => (
                 <Row
+                  plain
+                  lines={2}
+                  subLines={2}
                   key={loan.reservationId}
                   title={loan.itemName}
                   sub={periodOf(loan)}
-                  right={<Badge label={LOAN_STATES[loan.state]} />}
+                  right={<Badge label={LOAN_STATES[loan.state]} tone={loan.state === 'OVERDUE' ? 'urgent' : loan.state === 'RESERVED' ? 'applied' : 'default'} />}
                   onPress={() => router.push(`/clubs/${clubId}/items/loans/${loan.reservationId}`)}
                 />
               ))}
+              {tab === 'ended' ? <Note>끝난 대여는 90일 동안 보여요.</Note> : null}
             </View>
           ) : null}
           {list.data.items.length ? (
             <View>
-              {list.data.mine.length ? <Section title="모든 물품" /> : null}
-              {list.data.items.map((item) => (
-                <Row key={item.itemId} title={item.name} sub={currentOf(item)} onPress={() => router.push(`/clubs/${clubId}/items/${item.itemId}`)} />
+              <Section title="빌릴 수 있는 물품" />
+              {list.data.items.map((item, i, all) => (
+                <MenuRow key={item.itemId} last={i === all.length - 1} icon="item" title={item.name} sub={[placesOf(item), currentOf(item)].filter(Boolean).join('\n')} onPress={() => router.push(`/clubs/${clubId}/items/${item.itemId}`)} />
               ))}
             </View>
           ) : (
-            <Empty title="아직 물품이 없어요">운영진이 물품을 추가하면 여기서 빌릴 수 있어요.</Empty>
+            <Finished icon="item" title="아직 물품이 없어요">운영진이 물품을 추가하면 여기서 빌릴 수 있어요.</Finished>
           )}
         </ScrollView>
       )}

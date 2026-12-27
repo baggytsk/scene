@@ -5,7 +5,8 @@ import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { useDeleteResource, useResources, useSaveResource } from '../../../../../reservation/api';
 import { maintenanceState } from '../../../../../reservation/codes';
 import { ResourceForm } from '../../../../../reservation/ResourceForm';
-import { Empty, ErrorText, InfoRow, Loading, confirm } from '../../../../../ui/kit';
+import { MenuRow } from '../../../../../ui/blocks';
+import { Empty, ErrorText, Loading, Section, confirm } from '../../../../../ui/kit';
 
 /** 공간 고치기 · 지우기 */
 export default function EditSpace() {
@@ -38,8 +39,9 @@ export default function EditSpace() {
           }}
         >
           <View>
-            {perms.has('RESERVATION_APPROVE') ? <InfoRow label="점검, 차단 관리" badge={current.maintenance && maintenanceState(current.maintenance)} onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
-            <InfoRow danger label="공간 삭제하기" onPress={() => !remove.isPending && void doDelete()} />
+            {perms.has('RESERVATION_APPROVE') ? <Section title="점검, 차단" /> : null}
+            {perms.has('RESERVATION_APPROVE') ? <MenuRow icon="lock" title="점검, 차단 관리" sub="점검 중에는 부원이 예약할 수 없어요" badge={current.maintenance && maintenanceState(current.maintenance)} onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
+            <MenuRow last danger icon="trash" title="공간 삭제하기" onPress={() => !remove.isPending && void doDelete()} />
           </View>
           <ErrorText>{remove.error ? messageOf(remove.error) : undefined}</ErrorText>
         </ResourceForm>

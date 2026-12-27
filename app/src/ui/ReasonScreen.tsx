@@ -35,7 +35,7 @@ export function ReasonScreen({ heading, title, sub, reasons, placeholder, hint, 
   const over = text.trim().length > room;
   const reason = [picked === OTHER ? '' : picked, text.trim()].filter(Boolean).join(': ');
   return (
-    <Screen footer={<Button variant="secondary" label={submitLabel} onPress={() => onSubmit(reason, leave)} disabled={over || (!reason && !optional)} busy={busy} />}>
+    <Screen footer={<Button label={submitLabel} onPress={() => onSubmit(reason, leave)} disabled={over || (!reason && !optional)} busy={busy} />}>
       <Header title={heading} onBack={onBack} />
       <ScrollView {...scroll.scrollProps} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
         <View style={{ gap: space.sm }}>

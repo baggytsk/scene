@@ -1,6 +1,6 @@
 import type { Member, MyClub, RoleItem } from './api';
 import { covers } from './api';
-import { GENRES, type Permission } from './codes';
+import { GENRES, MEMBER_PERMISSIONS, OPERATION_PERMISSIONS, type Permission } from './codes';
 
 /** 역할을 바꾸거나 내보낼 수 없는 까닭. 없으면 할 수 있다 (판정은 서버가 다시 한다) */
 export function lockedReason(m: Member, my: { userId?: string; owner: boolean; perms: Set<Permission> }, roles: readonly RoleItem[] | undefined): string | undefined {
@@ -8,9 +8,21 @@ export function lockedReason(m: Member, my: { userId?: string; owner: boolean; p
   if (m.owner) return '소유자';
   // 매니저의 권한이 응답에 없으면 바꿀 수 있는지 모른다: 모르고 저장하면 있던 권한이 사라진다
   if (m.role.manager && !m.managerPermissions) return '내게 없는 권한을 가진 역할';
-  if (!my.owner && !covers(my.perms, m.managerPermissions ?? roles?.find((r) => r.roleId === m.role.roleId)?.permissions)) return '내게 없는 권한을 가진 역할';
-  return undefined;
+  if (my.owner) return undefined;
+  const permissions = m.managerPermissions ?? roles?.find((r) => r.roleId === m.role.roleId)?.permissions;
+  // 역할 목록을 읽지 못했으면 권한을 모른다: 잠가 둔다
+  if (!permissions) return UNKNOWN_ROLE;
+  return covers(my.perms, permissions) ? undefined : '내게 없는 권한을 가진 역할';
 }
+export const UNKNOWN_ROLE = '역할을 확인하지 못했어요';
+
+/** 부원 권한(글쓰기, 예약하기)만 있는 역할. 가입하면 받는 역할로는 이것만 고른다 */
+export const memberOnly = (r: Pick<RoleItem, 'staff' | 'permissions'>) => !r.staff && r.permissions.every((p) => MEMBER_PERMISSIONS.includes(p));
+export const operating = (permissions: readonly Permission[]) => permissions.some((p) => OPERATION_PERMISSIONS.includes(p));
+
+/** 진짜 소유자 · 운영진으로 보이는 이름. 매니저는 서버도 막는다 (띄어쓰기는 보지 않는다) */
+const RESERVED = ['소유자', '회장', '운영진'];
+export const reservedName = (name: string) => RESERVED.includes(name.replace(/[\s\p{Z}\p{Cf}]/gu, ''));
 
 export const memberName = (m: Member) => (m.realName ? `${m.nickname} (${m.realName})` : m.nickname);
 

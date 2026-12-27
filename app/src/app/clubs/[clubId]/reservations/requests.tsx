@@ -5,8 +5,8 @@ import { ManageScreen, useManaged } from '../../../../club/manage';
 import { usePendingReservations, useRecentDecisions, useResources } from '../../../../reservation/api';
 import { personName } from '../../../../reservation/codes';
 import { monthDay, rangeLabel, seoulDate } from '../../../../reservation/seoul';
-import { ListLoading } from '../../../../ui/blocks';
-import { Badge, Empty, ErrorState, Note, Row, Section } from '../../../../ui/kit';
+import { Finished, ListLoading } from '../../../../ui/blocks';
+import { Badge, Button, ErrorState, Note, Row, Section } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
 
 /** S-48 예약 승인 대기 (시작 순). 승인 · 거절은 예약 상세에서. 승인하면 겹치는 다른 대기는 서버가 거절한다 */
@@ -31,14 +31,15 @@ export default function ReservationRequests() {
           keyExtractor={(r) => r.reservationId}
           renderItem={({ item: r }) => (
             <Row
-              title={rangeLabel(r.startsAt, r.endsAt)}
-              sub={[nameOf(r.resourceId), r.owner && personName(r.owner), r.participants.length ? `함께 ${r.participants.length}명` : undefined, r.memo].filter(Boolean).join(', ')}
-              right={<Badge label="상세 보기" />}
+              lines={2}
+              subLines={3}
+              title={[nameOf(r.resourceId), r.memo].filter(Boolean).join(', ') || '예약 신청'}
+              sub={[rangeLabel(r.startsAt, r.endsAt), r.owner && personName(r.owner), r.participants.length ? `함께 ${r.participants.length}명` : undefined].filter(Boolean).join(', ')}
               onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
             />
           )}
           ListHeaderComponent={items.length ? <Section title={`승인 대기 ${items.length}건`} /> : undefined}
-          ListEmptyComponent={<Empty title="기다리는 예약이 없어요">새 신청이 오면 알림으로 알려드려요.</Empty>}
+          ListEmptyComponent={<Finished icon="schedule" title="승인 대기 중인 예약이 없어요" action={<Button variant="secondary" label="동아리 관리로 돌아가기" onPress={() => router.dismissTo(`/clubs/${clubId}/manage`)} />} />}
           ListFooterComponent={
             <View style={{ gap: space.lg }}>
               {items.length ? <Note>시작할 때까지 승인하지 않으면 저절로 거절돼요.</Note> : null}
@@ -50,9 +51,9 @@ export default function ReservationRequests() {
                     return (
                       <Row
                         key={r.reservationId}
-                        title={rangeLabel(r.startsAt, r.endsAt)}
-                        subLines={2}
-                        sub={[resourceName, r.owner && personName(r.owner), decidedAt && `${monthDay(seoulDate(decidedAt))} ${ok ? '승인' : '거절'}`, r.rejectReason].filter(Boolean).join(', ')}
+                        title={resourceName}
+                        subLines={3}
+                        sub={[rangeLabel(r.startsAt, r.endsAt), r.owner && personName(r.owner), decidedAt && `${monthDay(seoulDate(decidedAt))} ${ok ? '승인' : '거절'}`, r.rejectReason].filter(Boolean).join(', ')}
                         right={<Badge label={ok ? '승인됨' : '거절됨'} tone={ok ? 'strong' : 'default'} />}
                         onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)}
                       />

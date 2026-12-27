@@ -72,7 +72,7 @@ export function ClubHead({ photo, preview, name, sub, right, onPhoto }: {
 }
 
 /** 아이콘 네모 + 이름 + 설명 + 배지나 ›. 관리 메뉴와 할 일 줄 */
-export function MenuRow({ icon, title, sub, badge, tone, right, last, onPress }: { icon: IconName; title: string; sub?: string; badge?: string; tone?: ComponentProps<typeof Badge>['tone']; /** › 대신 */ right?: ReactNode; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onPress?: () => void }) {
+export function MenuRow({ icon, title, sub, badge, tone, right, last, danger, onPress }: { icon: IconName; title: string; sub?: string; badge?: string; tone?: ComponentProps<typeof Badge>['tone']; /** › 대신 */ right?: ReactNode; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; /** 지우기 */ danger?: boolean; onPress?: () => void }) {
   const under = useStacked();
   const mark = badge ? (
     <View>
@@ -82,10 +82,10 @@ export function MenuRow({ icon, title, sub, badge, tone, right, last, onPress }:
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.menuRow, last && { borderBottomWidth: 0 }, pressed && { opacity: 0.7 }]}>
       <View style={styles.menuIcon}>
-        <Icon name={icon} size={size.iconSm} />
+        <Icon name={icon} size={size.iconSm} color={danger ? color.danger : color.text} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={type.bodyStrong}>{title}</Text>
+        <Text style={[type.bodyStrong, danger && { color: color.danger }]}>{title}</Text>
         {sub ? <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text> : null}
         {under && mark ? <View style={{ alignItems: 'flex-start', paddingTop: space.xs }}>{mark}</View> : null}
       </View>
@@ -167,8 +167,14 @@ export function FloatingBack({ onPress }: { onPress: () => void }) {
 
 const ratioOf = (s?: { width: number; height: number }) => (s?.width && s.height ? s.width / s.height : undefined);
 
-/** 하나만 고르는 큰 줄 (신청 종류 · 역할 · 새 소유자) */
-export function RadioCard({ title, sub, on, disabled, onPress }: { title: string; sub?: string; on: boolean; disabled?: boolean; onPress: () => void }) {
+/** 하나만 고르는 큰 줄 (신청 종류 · 역할 · 새 소유자). outline은 고른 것에 테두리와 체크 (동아리 관리) */
+export function RadioCard({ title, sub, on, outline, disabled, onPress }: { title: string; sub?: string; on: boolean; outline?: boolean; disabled?: boolean; onPress: () => void }) {
+  const texts = (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={[type.bodyStrong, disabled && { color: color.sub }]}>{title}</Text>
+      {sub ? <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text> : null}
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="radio"
@@ -176,14 +182,43 @@ export function RadioCard({ title, sub, on, disabled, onPress }: { title: string
       accessibilityLabel={[title, sub].filter(Boolean).join(', ')}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.radio, on && { backgroundColor: color.fill }]}
+      style={[styles.radio, outline ? [styles.radioOutline, on && { borderColor: color.primary }] : on && { backgroundColor: color.fill }]}
     >
-      <View style={[styles.radioCircle, on && { backgroundColor: color.bg }]}>{on ? <View style={styles.radioDot} /> : null}</View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.bodyStrong, disabled && { color: color.sub }]}>{title}</Text>
-        {sub ? <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text> : null}
-      </View>
+      {outline ? null : <View style={[styles.radioCircle, on && { backgroundColor: color.bg }]}>{on ? <View style={styles.radioDot} /> : null}</View>}
+      {texts}
+      {outline ? <View style={{ width: size.iconSm }}>{on ? <Icon name="check" size={size.iconSm} /> : null}</View> : null}
     </Pressable>
+  );
+}
+
+/** 아래에 나란한 두 버튼 (거절 · 승인). 오른쪽이 조금 넓고, 글자를 많이 키우면 위아래로 */
+export function Pair({ left, right }: { left: ReactNode; right: ReactNode }) {
+  if (useStacked()) {
+    return (
+      <>
+        {right}
+        {left}
+      </>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', gap: space.sm }}>
+      <View style={{ flex: 1 }}>{left}</View>
+      <View style={{ flex: 1.4 }}>{right}</View>
+    </View>
+  );
+}
+
+/** 사람 한 명의 머리: 가운데 동그라미와 이름 */
+export function PersonHead({ uri, name, sub }: { uri?: string | null; name: string; sub?: string }) {
+  return (
+    <View style={{ alignItems: 'center', gap: space.xs, paddingVertical: space.sm }}>
+      <Avatar uri={uri} name={name} size={80} />
+      <Text accessibilityRole="header" style={[type.title, { textAlign: 'center', paddingTop: space.sm }]}>
+        {name}
+      </Text>
+      {sub ? <Text style={[type.rowSub, { color: color.sub, textAlign: 'center' }]}>{sub}</Text> : null}
+    </View>
   );
 }
 
@@ -319,6 +354,7 @@ const styles = StyleSheet.create({
   posterOrigin: { position: 'absolute', top: space.md, right: space.md, minHeight: size.touch, paddingVertical: space.xs, justifyContent: 'center', borderRadius: radius.pill, paddingHorizontal: 14, backgroundColor: color.bg },
 
   radio: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg },
+  radioOutline: { borderWidth: 1.5, borderColor: 'transparent', backgroundColor: color.surface },
   radioCircle: { width: 24, height: 24, borderRadius: radius.pill, borderWidth: 1, borderColor: color.outline, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 14, height: 14, borderRadius: radius.pill, backgroundColor: color.primary },
 

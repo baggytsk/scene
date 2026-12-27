@@ -7,7 +7,7 @@ export default function NewSpace() {
   const { clubId, club } = useManaged();
   const save = useSaveResource(clubId);
   return (
-    <ManageScreen title="공간 만들기" club={club} need="RESOURCE_MANAGE">
+    <ManageScreen title="공간 추가" club={club} need="RESOURCE_MANAGE">
       <ResourceForm
         clubId={clubId}
         busy={save.isPending}

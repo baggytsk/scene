@@ -22,7 +22,7 @@ import { END_REASONS, STATUSES, maintenanceState, personName, takenBy } from '..
 import { RejectScreen } from '../../../../reservation/RejectScreen';
 import { deviceIsNotSeoul, rangeLabel } from '../../../../reservation/seoul';
 import { TimeCard } from '../../../../reservation/TimeCard';
-import { Finished, KeyValue, MenuRow } from '../../../../ui/blocks';
+import { Finished, KeyValue, MenuRow, Pair } from '../../../../ui/blocks';
 import { Button, ErrorState, ErrorText, Header, Loading, Note, Row, Screen, Section, Text, confirm } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
 
@@ -127,10 +127,10 @@ export default function ReservationScreen() {
     <Screen
       footer={
         decide ? (
-          <>
-            <Button variant="plain" label="거절하기" onPress={doReject} busy={reject.isPending} />
-            <Button label="승인하기" onPress={() => approve.mutate(r.reservationId)} busy={approve.isPending} />
-          </>
+          <Pair
+            left={<Button variant="secondary" label="거절하기" onPress={doReject} busy={reject.isPending} />}
+            right={<Button label="승인하기" onPress={() => approve.mutate(r.reservationId)} busy={approve.isPending} />}
+          />
         ) : confirmable || returnWritable ? (
           <>
             {returnWritable ? (

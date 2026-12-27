@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
-import { useUpdateClubProfile, type PracticeTime } from '../../../../club/api';
-import { clubType, GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../../../../club/codes';
+import { profileOf, useKnowsNewFields, useUpdateClubProfile, type UpdateProfileRequest } from '../../../../club/api';
+import { clubType, GENRE_OPTIONS, REGION_OPTIONS, type Genre } from '../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { PracticeTimes } from '../../../../club/PracticeTimes';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../../photo';
 import { CoverField } from '../../../../CoverField';
+import { MenuRow } from '../../../../ui/blocks';
 import { Button, ChipGroup, ErrorText, Field, InfoRow, Note, PickRow, Section, SwitchRow } from '../../../../ui/kit';
 import { useFormScroll } from '../../../../ui/keyboard';
 import { space } from '../../../../ui/tokens';
@@ -19,26 +20,22 @@ type Cover = { kind: 'keep' } | { kind: 'new'; photo: PickedPhoto } | { kind: 'n
 export default function EditClubProfile() {
   const { clubId, club, owner } = useManaged();
   const update = useUpdateClubProfile(clubId);
-  const [intro, setIntro] = useState('');
-  const [recruiting, setRecruiting] = useState(true);
-  const [genres, setGenres] = useState<Genre[]>([]);
-  const [region, setRegion] = useState<Region>('SEOUL');
-  const [times, setTimes] = useState<PracticeTime[]>([]);
+  /** 내가 고친 칸만. 나머지는 다시 읽혀도 서버 값을 따라간다 */
+  const [draft, setDraft] = useState<Partial<Omit<UpdateProfileRequest, 'coverPhotoId'>>>({});
   const [cover, setCover] = useState<Cover>({ kind: 'keep' });
   const [errors, setErrors] = useState<{ intro?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const data = club.data;
+  const knowsNew = useKnowsNewFields(clubId, owner);
   const scroll = useFormScroll();
 
-  useEffect(() => {
-    if (data) {
-      setIntro(data.intro ?? '');
-      setRecruiting(data.recruiting);
-      setGenres(data.genres);
-      setRegion(data.region);
-      setTimes(data.practiceTimes);
-    }
-  }, [data]);
+  const edit = (next: typeof draft) => setDraft((d) => ({ ...d, ...next }));
+  const saved = data && profileOf(data);
+  const form = { ...saved, ...draft };
+  const genres = form.genres ?? [];
+  const keys = Object.keys(draft) as (keyof typeof draft)[];
+  const plain = (v: unknown) => JSON.stringify(Array.isArray(v) && typeof v[0] === 'string' ? [...v].sort() : v || '');
+  const dirty = cover.kind === 'new' || (cover.kind === 'none' && !!data?.coverPhoto) || keys.some((k) => plain(draft[k]) !== plain(saved?.[k]));
 
   const choosePhoto = async () => {
     try {
@@ -50,12 +47,15 @@ export default function EditClubProfile() {
   };
 
   const submit = async () => {
+    if (!data) return;
     setBusy(true);
     setErrors({});
     try {
-      const coverPhotoId =
-        cover.kind === 'new' ? await uploadPhoto(cover.photo, 'CLUB_COVER') : cover.kind === 'keep' ? data?.coverPhoto?.photoId : undefined;
-      await update.mutateAsync({ intro: intro || undefined, recruiting, genres, region, coverPhotoId, practiceTimes: times });
+      const photo = cover.kind === 'new' ? await uploadPhoto(cover.photo, 'CLUB_COVER') : undefined;
+      // 통째로 저장된다: 그사이 다른 운영진이 고친 칸을 덮지 않게 방금 읽은 값에 내가 고친 칸만 얹는다
+      const { data: latest = data } = await club.refetch({ throwOnError: true });
+      const now = profileOf(latest);
+      await update.mutateAsync({ ...now, ...draft, intro: ('intro' in draft ? draft.intro : now.intro) || undefined, coverPhotoId: cover.kind === 'keep' ? now.coverPhotoId : photo });
       router.back();
     } catch (e) {
       const field = e instanceof ApiError ? e.fieldError('intro') : undefined;
@@ -65,31 +65,41 @@ export default function EditClubProfile() {
     }
   };
 
-  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
+  const toggleGenre = (g: Genre) => edit({ genres: genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g] });
   const shown = cover.kind === 'new' ? cover.photo.uri : cover.kind === 'keep' ? data?.coverPhoto?.url : undefined;
 
   return (
-    <ManageScreen title="동아리 정보" club={club} need="CLUB_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={busy} />}>
+    <ManageScreen title="동아리 정보" club={club} need="CLUB_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={busy} disabled={!dirty} />}>
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
         <View>
           <CoverField uri={shown} onPress={choosePhoto} />
-          {shown ? <Button variant="plain" label="사진 빼기" onPress={() => setCover({ kind: 'none' })} /> : null}
+          {shown ? (
+            <>
+              <MenuRow icon="image" title="대표 사진 바꾸기" onPress={choosePhoto} />
+              <MenuRow last danger icon="trash" title="대표 사진 삭제하기" onPress={() => setCover({ kind: 'none' })} />
+            </>
+          ) : (
+            <View style={{ paddingTop: space.sm }}>
+              <Note>사진이 없으면 동아리 이름부터 보여요.</Note>
+            </View>
+          )}
         </View>
         <View>
-          <InfoRow label="이름" value={data?.name} onPress={owner ? () => router.push(`/clubs/${clubId}/manage/name`) : undefined} />
+          <InfoRow label="이름" value={data?.name} onPress={owner && knowsNew ? () => router.push(`/clubs/${clubId}/manage/name`) : undefined} />
           {data?.school ? <InfoRow label="학교" value={data.school.name} /> : null}
           {data ? <InfoRow label="구분" value={clubType(data)} /> : null}
         </View>
-        <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
+        <Field label="소개 (선택)" value={form.intro ?? ''} onChangeText={(intro) => edit({ intro })} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
         <View>
           <Section title="장르, 여러 개 가능" />
           <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
         </View>
         <View>
-          <PickRow label="지역" options={REGION_OPTIONS} selected={[region]} onPick={setRegion} />
-          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+          <PickRow label="지역" options={REGION_OPTIONS} selected={form.region ? [form.region] : []} onPick={(region) => edit({ region })} />
+          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={!!form.recruiting} onChange={(recruiting) => edit({ recruiting })} />
         </View>
-        <PracticeTimes value={times} onChange={setTimes} />
+        {/* 앞 서버는 정기 연습을 모른다 */}
+        {form.practiceTimes ? <PracticeTimes value={form.practiceTimes} onChange={(practiceTimes) => edit({ practiceTimes })} /> : null}
         <Note>{`${owner ? '' : '이름은 소유자만 바꿀 수 있어요. '}학교, 그리고 동아리와 크루 사이는 바꿀 수 없어요. 바꿔야 하면 문의해 주세요.`}</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>

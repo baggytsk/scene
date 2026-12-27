@@ -19,6 +19,15 @@ export function endsOnOf(startsOn: string, weeks: number): string {
   return addDays(startsOn, (weeks - 1) * 7);
 }
 
+/** 아직 시작하지 않은 회차의 날짜 (시작일부터 끝일까지 그 요일) */
+export function upcomingDates(isoWeekday: number, startHour: number, startsOn: string, endsOn: string): string[] {
+  const dates: string[] = [];
+  for (let d = firstOccurrence(isoWeekday, startHour); d <= endsOn; d = addDays(d, 7)) {
+    if (d >= startsOn) dates.push(d);
+  }
+  return dates;
+}
+
 /** 끝일이 시작일 + 6개월을 넘지 않는 가장 큰 주 수 (26~27) */
 export function maxWeeks(startsOn: string): number {
   const limit = plusMonths(startsOn, MAX_MONTHS);

@@ -3,7 +3,7 @@ import { notify } from '../ui/kit';
 import { ReasonScreen } from '../ui/ReasonScreen';
 import { useRejectReservation } from './api';
 
-const REASONS = ['동아리 행사', '점검, 공사', '시간 조정 필요'];
+const REASONS = ['동아리 일정', '점검, 공사', '시간 조정 필요'];
 
 /** 예약 · 물품 대여 거절 (사유는 신청자에게 전달). 상세 화면이 자기 대신 그린다 */
 export function RejectScreen({ clubId, reservationId, onClose, onStale }: {
@@ -17,7 +17,7 @@ export function RejectScreen({ clubId, reservationId, onClose, onStale }: {
   return (
     <ReasonScreen
       heading="신청 거절"
-      title="거절 사유를 골라주세요"
+      title="거절 사유"
       sub="사유 없이 거절해도 돼요."
       reasons={REASONS}
       placeholder="신청자에게 남길 말을 적어주세요"

@@ -3239,6 +3239,8 @@ export interface components {
         ManagerRequest: {
             name: string;
             permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
+            /** Format: int32 */
+            permissionsVersion?: number;
         };
         Me: {
             bio?: string;
