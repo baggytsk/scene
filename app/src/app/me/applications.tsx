@@ -1,14 +1,13 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
-import { messageOf } from '../../api/errors';
+import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
-import { useMarkedEvents, useMyApplications, type EventCard, type MyApplication, type When } from '../../event/api';
-import { APPLIED } from '../../event/sections';
-import { cardWhen } from '../../event/when';
-import { monthDay, seoulDate } from '../../reservation/seoul';
-import { ListLoading } from '../../ui/blocks';
-import { Badge, Button, Empty, ErrorState, Header, Loading, Note, Row, Screen, Section, Segmented } from '../../ui/kit';
+import { useMarkedEvents, useMyApplications, type AppliedEvent, type MyApplication, type When } from '../../event/api';
+import { EventLine } from '../../event/ExploreRow';
+import { APPLIED, type EventBadge } from '../../event/sections';
+import { ListLoading, RetryLine } from '../../ui/blocks';
+import { Button, Empty, ErrorState, Header, Loading, Note, Screen, Segmented } from '../../ui/kit';
 
 const WHENS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -19,52 +18,108 @@ const WHENS = [
 export default function MyApplicationsScreen() {
   const me = useMe();
   if (me.isPending) return <Loading />;
+  if (!me.data && me.isError)
+    return (
+      <Screen>
+        <Header title="내가 신청한 행사" />
+        <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
+      </Screen>
+    );
   if (!me.data) return <Redirect href="/login" />;
   return <Applications />;
 }
+
+type RowItem = { key: string; event: AppliedEvent; application?: MyApplication };
 
 function Applications() {
   const [when, setWhen] = useState<When>('UPCOMING');
   const mine = useMyApplications(when);
   const marked = useMarkedEvents(when);
+  const { hasNextPage, isFetchingNextPage, isError: mineError, fetchNextPage } = mine;
+  // 직접 표시한 행사와 날짜순으로 섞으려면 앱 신청을 끝까지 받아야 한다
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !mineError) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, mineError, fetchNextPage]);
+  const rows = useMemo<RowItem[]>(() => {
+    const byEvent = new Map<string, RowItem>();
+    for (const a of mine.data?.pages.flatMap((p) => p.items) ?? []) {
+      if (!byEvent.has(a.event.eventId)) byEvent.set(a.event.eventId, { key: a.applicationId, event: a.event, application: a });
+    }
+    for (const e of marked.data?.items ?? []) {
+      if (!byEvent.has(e.eventId)) byEvent.set(e.eventId, { key: `marked-${e.eventId}`, event: e });
+    }
+    const direction = when === 'UPCOMING' ? 1 : -1;
+    return [...byEvent.values()].sort((a, b) => direction * (Date.parse(a.event.startsAt) - Date.parse(b.event.startsAt)));
+  }, [mine.data, marked.data, when]);
+  const mineFailed = mine.isError && !mine.data;
+  const markedFailed = marked.isError && !marked.data;
+  const loading = (mine.isPending && !mine.data) || (marked.isPending && !marked.data);
   const refresh = () => Promise.all([mine.refetch(), marked.refetch()]);
+  const failure = (what: string, error: unknown, onRetry: () => void) =>
+    unsupported(error) ? <Note>{`서버가 아직 ${what} 지원하지 않아 보여 주지 못해요.`}</Note> : <RetryLine what={what} onRetry={onRetry} />;
+  const header = (
+    <View>
+      {mineFailed ? failure('앱에서 신청한 행사를', mine.error, () => void mine.refetch()) : null}
+      {markedFailed ? failure('직접 표시한 행사를', marked.error, () => void marked.refetch()) : null}
+      {!mineFailed && mine.isError && !unsupported(mine.error) ? (
+        <RetryLine what="앱에서 신청한 행사를" onRetry={() => void (mine.hasNextPage ? mine.fetchNextPage() : mine.refetch())} />
+      ) : null}
+      {!markedFailed && marked.isError && !unsupported(marked.error) ? <RetryLine what="직접 표시한 행사를" onRetry={() => void marked.refetch()} /> : null}
+    </View>
+  );
+  const bothFailed = mineFailed && markedFailed;
+  const emptyBlocked = !rows.length && (mineFailed || markedFailed);
   return (
     <Screen>
       <Header title="내가 신청한 행사" />
+      <Note>앱 밖에서 신청하고 '신청했어요'로 표시한 행사도 여기에 모여요.</Note>
       <Segmented options={WHENS} value={when} onChange={setWhen} />
-      {mine.isPending || marked.isPending ? (
-        <ListLoading what="신청을" />
-      ) : !mine.data || !marked.data ? (
-        <ErrorState message={messageOf(mine.error ?? marked.error)} onRetry={refresh} />
+      {loading && !rows.length ? (
+        <ListLoading what="신청을" left="poster" />
+      ) : bothFailed || emptyBlocked ? (
+        unsupported(mine.error) && unsupported(marked.error) ? (
+          <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 신청한 행사를 지원하지 않아요." />
+        ) : mineFailed && !markedFailed && unsupported(mine.error) ? (
+          <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 앱에서 신청한 행사를 지원하지 않아요." />
+        ) : markedFailed && !mineFailed && unsupported(marked.error) ? (
+          <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 직접 표시한 행사를 지원하지 않아요." />
+        ) : (
+          <ErrorState
+            message={messageOf(mineFailed && !unsupported(mine.error) ? mine.error : marked.error)}
+            onRetry={() => {
+              if (mineFailed && !unsupported(mine.error)) void mine.refetch();
+              if (markedFailed && !unsupported(marked.error)) void marked.refetch();
+            }}
+          />
+        )
       ) : (
         <FlatList
-          data={mine.data.pages.flatMap((p) => p.items)}
-          keyExtractor={(a) => a.applicationId}
-          renderItem={({ item }) => <ApplicationRow application={item} />}
+          data={rows}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyExtractor={(r) => r.key}
+          renderItem={({ item }) => (item.application ? <ApplicationRow application={item.application} /> : <EventLine event={item.event} place mark={markOf(item.event)} />)}
           onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
+          ListHeaderComponent={header}
           ListEmptyComponent={
-            marked.data.items.length ? undefined : when === 'UPCOMING' ? (
-              <Empty title="아직 신청한 행사가 없어요" action={<Button label="행사 둘러보기" onPress={() => router.navigate('/events')} />}>
-                마음에 드는 배틀이나 공연을 찾아보세요.
+            when === 'UPCOMING' ? (
+              <Empty icon="events" title="아직 신청한 행사가 없어요" action={<Button label="행사 둘러보기" onPress={() => router.navigate('/events')} />}>
+                앱 밖에서 신청한 뒤 행사 상세에서 표시하면 여기에 모여요.
               </Empty>
             ) : (
-              <Empty title="지난 행사가 없어요" />
+              <Empty icon="events" title="지난 행사가 없어요" action={<Button label="행사 둘러보기" onPress={() => router.navigate('/events')} />}>
+                지난 신청은 여기에 모여요.
+              </Empty>
             )
           }
           ListFooterComponent={
-            mine.isFetchingNextPage ? (
-              <ActivityIndicator />
-            ) : !mine.hasNextPage && marked.data.items.length ? (
-              <View>
-                <Section title="직접 표시한 행사" />
-                {marked.data.items.map((e) => (
-                  <MarkedRow key={e.eventId} event={e} />
-                ))}
-                {marked.data.truncated ? <Note>표시한 행사가 많아 일부만 보여요.</Note> : null}
-              </View>
-            ) : undefined
+            <View>
+              {rows.some((r) => r.event.status === 'CANCELED') ? <Note>취소된 행사는 주최자 안내를 확인해 주세요.</Note> : null}
+              {rows.some((r) => r.application?.status === 'CANCELED' && r.event.status !== 'CANCELED') ? <Note>신청을 취소한 행사도 여기에 남아 있어요.</Note> : null}
+              {marked.data?.truncated ? <Note>표시한 행사가 많아 일부만 보여요.</Note> : null}
+              {loading || mine.isFetchingNextPage ? <ActivityIndicator /> : null}
+            </View>
           }
-          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
+          refreshing={(mine.isRefetching && !mine.isFetchingNextPage) || marked.isRefetching}
           onRefresh={refresh}
         />
       )}
@@ -72,26 +127,11 @@ function Applications() {
   );
 }
 
+/** 앞 서버에는 이 주소가 없다 */
+const unsupported = (error: unknown) => error instanceof ApiError && error.problem.status === 404;
+
 function ApplicationRow({ application: a }: { application: MyApplication }) {
-  const gone = a.event.status === 'CANCELED' ? '행사 취소' : a.status === 'CANCELED' ? '신청 취소' : undefined;
-  return (
-    <Row
-      title={a.event.title}
-      sub={`${monthDay(seoulDate(a.event.startsAt))}, ${a.ticketName}`}
-      right={gone ? <Badge label={gone} /> : <Badge label={APPLIED.label} tone="applied" />}
-      onPress={() => router.push(`/events/${a.event.eventId}`)}
-    />
-  );
+  return <EventLine event={a.event} place mark={a.status === 'CANCELED' && a.event.status !== 'CANCELED' ? { label: '신청 취소', tone: 'soft' } : markOf(a.event)} />;
 }
 
-/** 앱 밖에서 신청했다고 내가 표시한 행사 */
-function MarkedRow({ event: e }: { event: EventCard }) {
-  return (
-    <Row
-      title={e.title}
-      sub={cardWhen(e)}
-      right={e.status === 'CANCELED' ? <Badge label="행사 취소" /> : <Badge label={APPLIED.label} tone="applied" />}
-      onPress={() => router.push(`/events/${e.eventId}`)}
-    />
-  );
-}
+const markOf = (e: AppliedEvent): EventBadge => (e.status === 'CANCELED' ? { label: '행사 취소', tone: 'soft' } : APPLIED);

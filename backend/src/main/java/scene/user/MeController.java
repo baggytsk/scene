@@ -72,7 +72,8 @@ class MeController {
     record MeSettingsRequest(@NotNull Boolean pushEnabled) {
     }
 
-    record ProfileRequest(@NotNull @Nickname @CleanText String nickname, @Nullable @Size(max = 30) @CleanText String bio,
+    /** 닉네임을 비우면 지금 닉네임을 그대로 둔다 (바꿀 수 없는 동안 소개 · 사진만 고칠 때) */
+    record ProfileRequest(@Nullable @Nickname @CleanText String nickname, @Nullable @Size(max = 30) @CleanText String bio,
             @Nullable UUID photoId) {
 
         ProfileRequest {

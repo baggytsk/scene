@@ -1,17 +1,27 @@
+import { useState } from 'react';
 import { FlatList } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useBlocks, useSetBlock } from '../../report/api';
 import { monthDay, seoulDate } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
-import { Avatar, Button, Empty, ErrorState, Header, Row, Screen, confirm, notify } from '../../ui/kit';
+import { Avatar, Chip, Empty, ErrorState, Header, Note, Row, Screen, confirm, notify } from '../../ui/kit';
 
 /** S-58 차단 목록 */
 export default function Blocks() {
   const blocks = useBlocks();
   const set = useSetBlock();
+  const [busyId, setBusyId] = useState<string>();
   const unblock = async (userId: string, name: string) => {
-    if (!(await confirm(`${name}님의 차단을 풀까요?`, '이 회원의 글과 댓글이 다시 보여요.', '풀기', 'primary'))) return;
-    set.mutate({ userId, on: false }, { onError: (e) => notify('차단을 풀지 못했어요', messageOf(e)) });
+    if (busyId) return;
+    setBusyId(userId);
+    try {
+      if (!(await confirm(`${name}님의 차단을 풀까요?`, '이 회원의 글과 댓글이 다시 보여요.', '차단 해제', 'primary', '계속 차단하기'))) return;
+      await set.mutateAsync({ userId, on: false });
+    } catch (e) {
+      notify('차단을 풀지 못했어요', messageOf(e));
+    } finally {
+      setBusyId(undefined);
+    }
   };
   return (
     <Screen>
@@ -28,14 +38,17 @@ export default function Blocks() {
             const name = item.nickname ?? '(탈퇴한 회원)';
             return (
               <Row
-                left={<Avatar uri={item.photoUrl} name={name} />}
+                plain
+                left={<Avatar uri={item.photoUrl} name={name} size={44} />}
                 title={name}
                 sub={`${monthDay(seoulDate(item.blockedAt))} 차단`}
-                right={<Button variant="plain" label="풀기" onPress={() => void unblock(item.userId, name)} />}
+                right={<Chip label={busyId === item.userId ? '해제 중' : '해제'} name={`${name} 차단 해제`} disabled={!!busyId} onPress={() => void unblock(item.userId, name)} />}
               />
             );
           }}
-          ListEmptyComponent={<Empty title="차단한 회원이 없어요">글이나 댓글의 더 보기에서 차단할 수 있어요.</Empty>}
+          ListEmptyComponent={<Empty icon="block" title="차단한 사람이 없어요">글이나 댓글의 더 보기에서 차단할 수 있어요.</Empty>}
+          ListFooterComponent={blocks.data.items.length ? <Note>상대에게 알리지 않고 글과 댓글을 숨겨요.</Note> : undefined}
+          contentContainerStyle={{ flexGrow: 1 }}
           refreshing={blocks.isRefetching}
           onRefresh={() => void blocks.refetch()}
         />

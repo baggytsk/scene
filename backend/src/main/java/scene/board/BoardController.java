@@ -45,7 +45,7 @@ class BoardController {
 
     // ── 카테고리 ──
 
-    /** 동아리가 정한 카테고리, 만든 순서. 공지와 일반은 늘 있어 넣지 않는다 */
+    /** 동아리가 정한 카테고리, 정한 순서. 공지와 일반은 늘 있어 넣지 않는다 */
     @GetMapping("/clubs/{clubId}/post-categories")
     PostCategory.PostCategories listPostCategories(@PathVariable UUID clubId) {
         return categories.list(clubId);
@@ -64,6 +64,13 @@ class BoardController {
     PostCategory renamePostCategory(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID categoryId,
             @Valid @RequestBody CategoryNameRequest body) {
         return categories.rename(clubId, user.userId(), categoryId, body.name());
+    }
+
+    /** 순서를 통째로 정한다. 지금 있는 카테고리와 다르면 409 */
+    @PutMapping("/clubs/{clubId}/post-categories/order")
+    PostCategory.PostCategories reorderPostCategories(SceneAuthentication user, @PathVariable UUID clubId,
+            @Valid @RequestBody CategoryOrderRequest body) {
+        return categories.reorder(clubId, user.userId(), body.categoryIds());
     }
 
     /** 그 카테고리의 글은 일반이 된다 */
@@ -236,6 +243,9 @@ class BoardController {
         CategoryNameRequest {
             name = ProfileText.clean(name);
         }
+    }
+
+    record CategoryOrderRequest(@NotNull @Size(max = PostCategoryService.LIMIT) List<@NotNull UUID> categoryIds) {
     }
 
     /** 제목 1~100자 · 본문 1~5000자 (앞뒤 공백을 지운 뒤). 제목에 줄바꿈 같은 제어 문자는 안 됨 */

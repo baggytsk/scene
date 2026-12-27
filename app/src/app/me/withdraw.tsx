@@ -1,14 +1,14 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { ApiError, ShownError, messageOf } from '../../api/errors';
 import { appleWithdrawalCode } from '../../auth/AppleLogin';
 import { PROOF_FAILED, startKakaoWithdrawal, webDeletePosts, withdrawWithKakao } from '../../auth/kakaoWithdrawal';
 import { useMe } from '../../auth/session';
 import { APPLE_USER_KEY, isWeb } from '../../auth/tokens';
 import { useWithdrawalPreview, withdraw, withdrawalDay } from '../../auth/withdrawal';
-import { RadioCard } from '../../ui/blocks';
+import { InfoBox, RadioCard } from '../../ui/blocks';
 import { Button, Check, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, afterSheet, confirm } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 
@@ -53,6 +53,28 @@ export default function Withdraw() {
     }
   }, [code, run]);
 
+  // 화면이 떠 있는 채로 딥링크가 다시 오면 그 결과도 반영한다
+  const { error: linkError, confirmed: linkConfirmed } = params;
+  useEffect(() => {
+    if (linkError) setError(PROOF_FAILED);
+  }, [linkError]);
+  useEffect(() => {
+    if (isWeb && linkConfirmed === '1') {
+      setConfirmed(true);
+      setAgreed(true);
+    }
+  }, [linkConfirmed]);
+
+  // 웹 본인 확인 쿠키는 5분짜리다. 지나면 화면도 확인 전으로 돌린다
+  useEffect(() => {
+    if (!isWeb || !confirmed) return;
+    const timer = setTimeout(() => {
+      setConfirmed(false);
+      setError('본인 확인이 만료됐어요. 다시 해 주세요.');
+    }, 5 * 60 * 1000);
+    return () => clearTimeout(timer);
+  }, [confirmed]);
+
   if (!preview.data) {
     return (
       <Screen>
@@ -62,13 +84,15 @@ export default function Withdraw() {
     );
   }
   const { ownedClubs, events, reservations, applications, paidApplications, apple, completesAt } = preview.data;
+  // Apple 본인 확인은 iOS 앱에서만 받는다. 웹과 Android에서는 Apple로 가입했어도 카카오로 확인한다
+  const appleHere = apple && Platform.OS === 'ios';
 
   const submit = async () => {
     if (isWeb && !confirmed) {
       return run(() => startKakaoWithdrawal(deletePosts));
     }
     if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${withdrawalDay(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소할 수 있어요.`, '탈퇴하기', 'danger'))) return;
-    await run(() => (isWeb ? withdraw({ deletePosts }) : apple ? withApple() : startKakaoWithdrawal(deletePosts)));
+    await run(() => (isWeb ? withdraw({ deletePosts }) : appleHere ? withApple() : startKakaoWithdrawal(deletePosts)));
   };
 
   const withApple = async () => {
@@ -120,6 +144,12 @@ export default function Withdraw() {
           <Title>{`${withdrawalDay(completesAt)}에 계정이 지워져요`}</Title>
           <Sub>그 전에 다시 로그인하면 취소할 수 있어요. 지워진 뒤에는 되돌릴 수 없어요.</Sub>
         </View>
+        <InfoBox
+          items={[
+            { label: '지워지는 정보', value: `닉네임, 실명, 소개, 사진, 내 포지션, 스크랩과 신청했어요로 표시한 행사${deletePosts ? ', 글과 댓글' : ''}` },
+            { label: '남는 정보', value: deletePosts ? '누구인지 알 수 없는 예약 시간' : '작성자 이름이 없는 글과 댓글, 누구인지 알 수 없는 예약 시간' },
+          ]}
+        />
         {reservations || applications || events.length ? (
           <View style={{ gap: space.sm }}>
             <View>
@@ -147,9 +177,11 @@ export default function Withdraw() {
         <Note>
           {confirmed
             ? '본인 확인을 마쳤어요. 5분 안에 탈퇴하기를 눌러 주세요.'
-            : apple
+            : appleHere
               ? '탈퇴하기를 누르면 Apple 확인 창이 떠요. 본인인지 확인하고 SCENE과 Apple 계정의 연결을 끊는 데 써요.'
-              : '본인인지 확인하려고 카카오에서 한 번 더 로그인해요.'}
+              : apple
+                ? '본인인지 확인하려고 카카오에서 한 번 더 로그인해요. Apple 계정 연결은 탈퇴한 뒤 직접 끊어 주세요.'
+                : '본인인지 확인하려고 카카오에서 한 번 더 로그인해요.'}
         </Note>
         <ErrorText>{error}</ErrorText>
       </ScrollView>

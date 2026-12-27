@@ -2,7 +2,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { ScrollView } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { hasPage, useTerms } from '../../auth/terms';
-import { Empty, ErrorState, Header, InfoRow, Loading, Screen } from '../../ui/kit';
+import { IconRow } from '../../ui/blocks';
+import { Empty, ErrorState, Header, Loading, Screen } from '../../ui/kit';
 
 /** 약관, 정책 전문 보기 */
 export default function Policies() {
@@ -10,7 +11,7 @@ export default function Policies() {
   const items = terms.data?.filter((t) => hasPage(t.url)) ?? [];
   return (
     <Screen>
-      <Header title="약관, 정책" />
+      <Header title="약관과 정책" />
       {terms.isPending ? (
         <Loading />
       ) : terms.isError ? (
@@ -18,7 +19,7 @@ export default function Policies() {
       ) : (
         <ScrollView>
           {items.map((t) => (
-            <InfoRow key={t.type} label={t.title} onPress={() => void WebBrowser.openBrowserAsync(t.url)} />
+            <IconRow key={t.type} icon={t.type === 'PRIVACY_POLICY' ? 'lock' : 'post'} title={t.title} onPress={() => void WebBrowser.openBrowserAsync(t.url)} />
           ))}
           {items.length ? null : <Empty title="아직 올라온 약관이 없어요" />}
         </ScrollView>

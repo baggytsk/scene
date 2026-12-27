@@ -47,6 +47,13 @@ export async function withdraw(body: WithdrawalBody): Promise<void> {
   );
 }
 
+/** 취소는 저장됐는데 내 정보를 다시 읽지 못했다. 다시 취소하라고 하면 안 된다 */
+export class WithdrawalCanceledError extends ShownError {
+  constructor() {
+    super('탈퇴 취소는 됐어요. 내 정보를 다시 읽지 못했어요. 다시 읽어 주세요.');
+  }
+}
+
 /** 탈퇴를 신청한 회원이 취소한다. 활동으로 돌아왔는지 정지로 돌아왔는지는 내 정보를 다시 읽어 안다 */
 export function useCancelWithdrawal() {
   return useMutation({
@@ -55,7 +62,9 @@ export function useCancelWithdrawal() {
       if (response.ok) {
         // 대기 중에 거절된 조회를 비우고 내 정보만 다시 읽는다. 활동으로 돌아왔으면 화면이 그려지며 나머지를 읽는다
         queryClient.removeQueries(exceptMe);
-        const me = await readMe();
+        const me = await readMe().catch(() => {
+          throw new WithdrawalCanceledError();
+        });
         if (me?.status === 'SUSPENDED') {
           // 정지로 돌아왔으면 정지 화면만 보인다
           closeStacked();

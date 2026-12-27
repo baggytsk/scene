@@ -161,7 +161,7 @@ public final class SecurityRules {
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(PUT, "/clubs/{clubId}/board-seen", "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/posts/{postId}/pin",
                         "/clubs/{clubId}/posts/{postId}/like", "/clubs/{clubId}/posts/{postId}/comments/{commentId}/like",
-                        "/clubs/{clubId}/post-categories/{categoryId}")
+                        "/clubs/{clubId}/post-categories/order", "/clubs/{clubId}/post-categories/{categoryId}")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/posts/{postId}", "/clubs/{clubId}/post-categories/{categoryId}",
                         "/clubs/{clubId}/posts/{postId}/pin",
