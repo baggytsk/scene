@@ -20,6 +20,13 @@ export const palette = {
   red: '#D92D20',
   redDeep: '#B42318',
   redSoft: '#FDECEC',
+  green: '#137333',
+  greenSoft: '#E6F4EA',
+  rust: '#C4320A',
+  rustSoft: '#FDECEA',
+  amber: '#B54708',
+  amberSoft: '#FFF4E5',
+  greyBlue: '#EEF1F4',
   kakao: '#FEE500',
 } as const;
 
@@ -51,7 +58,7 @@ export const color = {
   onPrimary: palette.white,
   /** 잉크 바탕 위 보조 글 */
   subOnPrimary: palette.grey300,
-  /** 잉크 바탕 위 장식 (시작 화면) */
+  /** 잉크 바탕 위 장식 (웹) */
   primarySoft: palette.grey800,
   /** 포인트 색 자리. 확정 전까지 잉크 */
   accent: palette.grey900,
@@ -60,6 +67,14 @@ export const color = {
   /** 연한 빨강 바탕 위 글자 (대비 4.5 이상) */
   onDangerSoft: palette.redDeep,
   dangerSoft: palette.redSoft,
+  /** 상태 색은 배지에만: 신청함 · 오늘 마감 · 마감 가까움 · 보통 */
+  applied: palette.green,
+  appliedSoft: palette.greenSoft,
+  urgent: palette.rust,
+  urgentSoft: palette.rustSoft,
+  soon: palette.amber,
+  soonSoft: palette.amberSoft,
+  badgeSoft: palette.greyBlue,
   kakao: palette.kakao,
   onKakao: palette.grey900,
   /** 시트 · 확인 창 뒤 */
@@ -87,19 +102,21 @@ const t = (fontFamily: string, fontSize: number, lineHeight: number) => ({ fontF
 /** 글자 단계 (Figma 값 그대로) */
 export const type = {
   title: t(font.bold, 24, 32),
-  splash: t(font.bold, 30, 40),
+  splash: t(font.bold, 40, 48),
   /** 로그인 화면 'SCENE.' · 문구 */
-  logo: t(font.bold, 40, 48),
-  slogan: t(font.bold, 28, 36),
+  logo: t(font.bold, 32, 40),
+  slogan: t(font.bold, 26, 35),
   /** 탭 화면 위 이름 ('SCENE.' · 동아리 이름) */
-  brand: t(font.bold, 23, 32),
+  brand: t(font.bold, 25, 32),
   pageTitle: t(font.bold, 21, 26),
   /** 커버 아래 이름 (동아리) */
   coverTitle: t(font.bold, 22, 30),
   /** 행사 상세의 이름 */
   eventTitle: t(font.bold, 26, 33),
   section: t(font.semibold, 17, 22),
-  headerTitle: t(font.bold, 17, 22),
+  /** 홈과 검색 결과의 묶음 제목 */
+  sectionLarge: t(font.bold, 19, 24),
+  headerTitle: t(font.bold, 18, 24),
   /** 시트 · 확인 창 제목 */
   sheetTitle: t(font.bold, 18, 24),
   /** 날짜 칸 · 오늘 카드의 숫자 */
@@ -145,4 +162,4 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, page: 24, xxl: 32 }
 export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, avatarLg: 96 } as const;
+export const size = { button: 56, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, avatarLg: 96 } as const;

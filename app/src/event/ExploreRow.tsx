@@ -9,7 +9,7 @@ import { timeLabel } from '../reservation/seoul';
 import { Badge, Icon, Text, notify, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import { useScrapEvent, type AppliedEvent, type EventCard } from './api';
-import { areaOf, badgesOf, closedAhead } from './sections';
+import { areaOf, badgesOf, closedAhead, firstBadge } from './sections';
 import { cardWhen } from './when';
 
 /** 세로 포스터 조각. 없거나 못 불러오면 그림 아이콘 */
@@ -27,38 +27,65 @@ function Poster({ uri, width, height, round }: { uri?: string | null; width: num
 
 const placeOf = (e: AppliedEvent) => ('region' in e ? `${areaOf(e, REGIONS[e.region])} ${e.placeName}` : e.placeName);
 
-/** 탐색 목록의 한 줄: 포스터, 배지, 행사명, 일시, 장소, 스크랩. 가격은 상세에서 본다. card면 테두리가 있는 얇은 카드 (홈). onOpen은 열기 직전에 */
-export function ExploreRow({ event: e, applied, scrapped, card, last, onOpen }: { event: AppliedEvent; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; card?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void }) {
-  const badges = 'region' in e ? badgesOf(e, applied) : [{ label: e.status === 'CANCELED' ? '취소됨' : '신청완료', strong: e.status !== 'CANCELED' }];
+/** 탐색 목록의 한 줄: 포스터, 배지, 행사명, 일시, 장소, 스크랩. 가격은 상세에서 본다. 홈과 검색은 EventLine. onOpen은 열기 직전에 */
+export function ExploreRow({ event: e, applied, scrapped, last, onOpen }: { event: AppliedEvent; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void }) {
+  const badges = 'region' in e ? badgesOf(e, applied) : [{ label: e.status === 'CANCELED' ? '취소됨' : '신청완료', tone: e.status === 'CANCELED' ? ('soft' as const) : ('applied' as const) }];
   const open = () => {
     onOpen?.();
     router.push(`/events/${e.eventId}`);
   };
   return (
-    <View style={card ? styles.card : [styles.row, last && styles.last]}>
-      <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.open, card && { gap: 18 }, pressed && { opacity: 0.7 }]}>
-        <Poster uri={e.posterThumbnailUrl} width={card ? 63 : 57} height={card ? 84 : 76} round={10} />
+    <View style={[styles.row, last && styles.last]}>
+      <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.open, pressed && { opacity: 0.7 }]}>
+        <Poster uri={e.posterThumbnailUrl} width={57} height={76} round={10} />
         <View style={{ flex: 1, gap: 2 }}>
           {badges.length ? (
             <View style={{ flexDirection: 'row', gap: space.xs, paddingBottom: 3 }}>
               {badges.map((b) => (
-                <Badge key={b.label} small label={b.label} tone={b.strong ? 'strong' : 'default'} />
+                <Badge key={b.label} small label={b.label} tone={b.tone} />
               ))}
             </View>
           ) : null}
-          <Text style={card ? type.rowTitle : type.eventRow} numberOfLines={1}>
+          <Text style={type.eventRow} numberOfLines={1}>
             {e.title}
           </Text>
-          <Text style={card ? type.caption : type.tinySub} numberOfLines={1}>
+          <Text style={type.tinySub} numberOfLines={1}>
             {cardWhen(e)}
           </Text>
-          <Text style={[card ? type.caption : type.tinySub, { color: color.subStrong }]} numberOfLines={1}>
+          <Text style={[type.tinySub, { color: color.subStrong }]} numberOfLines={1}>
             {placeOf(e)}
           </Text>
         </View>
       </Pressable>
       {scrapped === undefined || !('region' in e) ? null : <ScrapButton event={e} on={scrapped} />}
     </View>
+  );
+}
+
+/** 홈과 검색 결과의 얇은 줄: 포스터, 행사명, 일시(와 장소), 오른쪽에 가장 급한 배지 하나 (plain이면 없음) */
+export function EventLine({ event: e, applied, place, plain, onOpen }: { event: EventCard; applied?: boolean; place?: boolean; plain?: boolean; onOpen?: () => void }) {
+  const badge = plain ? undefined : firstBadge(e, applied);
+  const open = () => {
+    onOpen?.();
+    router.push(`/events/${e.eventId}`);
+  };
+  return (
+    <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.line, pressed && { opacity: 0.7 }]}>
+      <Poster uri={e.posterThumbnailUrl} width={size.poster} height={size.posterTall} round={10} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={type.eventRow} numberOfLines={1}>
+          {e.title}
+        </Text>
+        <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={1}>
+          {place ? `${cardWhen(e)}, ${placeOf(e)}` : cardWhen(e)}
+        </Text>
+      </View>
+      {badge ? (
+        <View>
+          <Badge small label={badge.label} tone={badge.tone} />
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -96,7 +123,7 @@ export function DayRow({ event: e, applied }: { event: AppliedEvent; applied?: b
           <Meta icon="place" text={place} shrink />
         </View>
       </View>
-      {e.status === 'CANCELED' ? <Badge small label="취소됨" /> : applied ? <Badge small label="신청완료" tone="strong" /> : closedAhead(e) ? <Badge small label="신청 마감" /> : null}
+      {e.status === 'CANCELED' ? <Badge small tone="soft" label="취소됨" /> : applied ? <Badge small label="신청완료" tone="applied" /> : closedAhead(e) ? <Badge small tone="soft" label="신청 마감" /> : null}
     </Pressable>
   );
 }
@@ -133,7 +160,7 @@ export function RowsLoading() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   last: { borderBottomWidth: 0 },
-  card: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 18, marginBottom: space.md, borderRadius: 18, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.bg },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: 10 },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.lg },
   scrap: { width: size.filter, height: size.filter, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
 });

@@ -39,11 +39,14 @@ export function OfflineBanner() {
   if (!lost) return null;
   return (
     // 시계가 있는 자리는 흰 바탕으로 둔다 (시계 글자가 검어서 검은 줄 위에서는 안 보인다)
-    <View accessibilityRole="alert" style={{ paddingTop: top, backgroundColor: color.bg }}>
+    <View accessibilityRole="alert" style={{ paddingTop: top + space.xs, paddingHorizontal: space.page, backgroundColor: color.bg }}>
       <View style={styles.bar}>
-        <Text style={[type.rowSub, styles.text]}>{`연결이 끊겼어요${lastAt ? `, ${clockLabel(new Date(lastAt).toISOString())} 기준 내용` : ''}`}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.labelStrong, { color: color.onPrimary }]}>연결이 끊겼어요</Text>
+          {lastAt ? <Text style={[type.tinySub, { color: color.subOnPrimary }]}>{`${clockLabel(new Date(lastAt).toISOString())} 기준 내용`}</Text> : null}
+        </View>
         <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} hitSlop={10} onPress={retry}>
-          {busy ? <ActivityIndicator color={color.onPrimary} /> : <Text style={[type.bodyStrong, { color: color.onPrimary }]}>다시 연결하기</Text>}
+          {busy ? <ActivityIndicator color={color.onPrimary} /> : <Text style={[type.labelStrong, { color: color.onPrimary }]}>다시 연결하기</Text>}
         </Pressable>
       </View>
     </View>
@@ -51,6 +54,5 @@ export function OfflineBanner() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.page, paddingVertical: space.sm, backgroundColor: color.primary },
-  text: { flex: 1, color: color.onPrimary },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, maxWidth: 432, width: '100%', alignSelf: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: 14, backgroundColor: color.primary },
 });

@@ -45,11 +45,12 @@ public class MembershipQueryService {
      * @param newPostCount 게시판에서 마지막으로 본 글보다 새 글 (내 글 · 차단한 사람의 자유 글 빼고, 100까지). 활동일 때만
      * @param lastActiveAt 동아리의 마지막 활동. {@code nickname}과 같은 까닭으로 선택
      * @param pendingApprovals 가입 신청 · 예약 승인 · 물품 대여 가운데 내 권한으로 처리할 수 있는 대기의 합. 그런 권한이 없으면 비움
+     * @param joinedAt     내가 가입한 때. 활동일 때만 (나갔다가 다시 신청한 대기에는 전에 가입한 때가 남아 있다)
      */
     public record MyClub(UUID clubId, String name, ClubType type, ClubView.@Nullable SchoolRef school,
             @Nullable String coverThumbUrl, MembershipStatus status, @Nullable RoleRef role, boolean owner,
             @Nullable Instant appliedAt, @Nullable Integer newPostCount, @Nullable String nickname,
-            @Nullable Instant lastActiveAt, @Nullable Integer pendingApprovals) {
+            @Nullable Instant lastActiveAt, @Nullable Integer pendingApprovals, @Nullable Instant joinedAt) {
     }
 
     /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
@@ -117,7 +118,7 @@ public class MembershipQueryService {
                         SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
                                r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
-                               c.owner_user_id = m.user_id AS owner, m.applied_at,
+                               c.owner_user_id = m.user_id AS owner, m.applied_at, m.joined_at,
                                coalesce(m.nickname, u.nickname) AS nickname,
                                (SELECT count(*) FROM (
                                     SELECT 1 FROM posts po
@@ -171,6 +172,7 @@ public class MembershipQueryService {
                     UUID role = rs.getObject("role_public_id", UUID.class);
                     MembershipStatus status = MembershipStatus.valueOf(rs.getString("status"));
                     Timestamp applied = rs.getTimestamp("applied_at");
+                    Timestamp joined = rs.getTimestamp("joined_at");
                     return new MyClub(rs.getObject("public_id", UUID.class), rs.getString("name"),
                             ClubType.valueOf(rs.getString("type")),
                             school == null ? null : new ClubView.SchoolRef(school, rs.getString("school_name")),
@@ -181,7 +183,8 @@ public class MembershipQueryService {
                             status == MembershipStatus.ACTIVE ? rs.getInt("new_posts") : null,
                             rs.getString("nickname"), rs.getTimestamp("last_active_at").toInstant(),
                             sum(rs.getObject("pending_members", Long.class),
-                                    rs.getObject("pending_reservations", Long.class)));
+                                    rs.getObject("pending_reservations", Long.class)),
+                            status == MembershipStatus.ACTIVE && joined != null ? joined.toInstant() : null);
                 })
                 .list();
         return new Items<>(items);

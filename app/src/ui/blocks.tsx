@@ -210,12 +210,12 @@ const BONES = [
 ] as const;
 
 /** 목록을 불러오는 동안의 뼈대. left: 왼쪽 그림 모양 */
-export function ListLoading({ what = '목록을', left }: { what?: string; left?: 'round' | 'square' }) {
+export function ListLoading({ what = '목록을', left }: { what?: string; left?: 'round' | 'square' | 'poster' }) {
   return (
     <View accessibilityLabel={`${what} 불러오고 있어요`} accessibilityState={{ busy: true }}>
       {BONES.map(([title, sub]) => (
         <View key={title} style={styles.boneRow}>
-          {left ? <View style={[styles.bonePic, left === 'round' && { borderRadius: radius.pill }]} /> : null}
+          {left ? <View style={[styles.bonePic, left === 'round' && { borderRadius: radius.pill }, left === 'poster' && { width: size.poster, height: size.posterTall, borderRadius: 10 }]} /> : null}
           <View style={{ gap: 10 }}>
             <View style={{ width: title, height: 18, borderRadius: radius.sm, backgroundColor: color.fillStrong }} />
             <View style={{ width: sub, height: 14, borderRadius: radius.sm, backgroundColor: color.fill }} />
@@ -258,7 +258,7 @@ export function CountAction({ icon, label, name, on, onPress }: { icon: IconName
 /** 묶음 제목 오른쪽 '모두 보기' */
 export function More({ onPress, label = '모두 보기' }: { onPress: () => void; label?: string }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12}>
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={14}>
       <Text style={[type.caption, { color: color.sub }]}>{label}</Text>
     </Pressable>
   );
@@ -268,6 +268,16 @@ export function More({ onPress, label = '모두 보기' }: { onPress: () => void
 export function nearDay(date: string): string {
   const today = todaySeoul();
   return date === today ? '오늘' : date === addDays(today, 1) ? '내일' : monthDay(date);
+}
+
+/** 한 묶음만 못 불러왔을 때 그 자리에 */
+export function RetryLine({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 }}>
+      <Text style={[type.label, { flex: 1, color: color.sub }]}>{`${what} 불러오지 못했어요`}</Text>
+      <More label="다시 시도" onPress={onRetry} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

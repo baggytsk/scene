@@ -55,12 +55,13 @@ export function UpdateGate() {
   };
   return (
     <Modal visible animationType="none" onRequestClose={() => undefined}>
-      <View style={{ flex: 1, justifyContent: 'center', gap: space.xxl, padding: space.xxl, backgroundColor: color.bg }}>
-        <View style={{ gap: space.sm }}>
-          <Text accessibilityRole="header" style={type.sheetTitle}>
+      <View style={{ flex: 1, paddingHorizontal: space.page, paddingBottom: space.xxl, backgroundColor: color.bg }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+          <Text style={[type.logo, { paddingBottom: space.lg }]}>SCENE.</Text>
+          <Text accessibilityRole="header" style={type.title}>
             업데이트가 필요해요
           </Text>
-          <Text style={[type.prose, { color: color.sub }]}>지금 버전은 더 이상 쓸 수 없어요. 새 버전으로 업데이트해 주세요.</Text>
+          <Text style={[type.prose, { color: color.sub, textAlign: 'center' }]}>새 버전이 나왔어요. 업데이트하면 이어서 쓸 수 있어요.</Text>
         </View>
         <View style={{ gap: space.sm }}>
           <Button label="업데이트하기" onPress={() => void Linking.openURL(url).catch(() => notify('링크를 열지 못했어요', url))} />

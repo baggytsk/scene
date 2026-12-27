@@ -34,7 +34,6 @@ function Splash() {
   return (
     <View style={styles.splash}>
       <StatusBar style="light" />
-      <View style={styles.circle} />
       <Text style={styles.brand}>SCENE.</Text>
       <Text style={styles.line}>대학 댄스씬을 한 곳에서</Text>
     </View>
@@ -42,8 +41,7 @@ function Splash() {
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, justifyContent: 'flex-end', gap: space.sm, paddingHorizontal: 30, paddingBottom: 107, overflow: 'hidden', backgroundColor: color.primary },
-  circle: { position: 'absolute', top: -66, right: -100, width: 250, height: 250, borderRadius: 125, backgroundColor: color.primarySoft },
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.page, backgroundColor: color.primary },
   brand: { ...type.splash, color: color.onPrimary },
   line: { ...type.label, color: color.fillStrong },
 });

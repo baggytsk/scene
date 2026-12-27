@@ -30,7 +30,7 @@ export function LoginHost() {
     })());
   };
   return (
-    <Sheet title="로그인이 필요해요" message="로그인하면 보던 화면으로 바로 돌아와요." onClose={close}>
+    <Sheet title="로그인이 필요해요" message="동아리 가입과 연습실 예약은 로그인 뒤에 할 수 있어요." onClose={close}>
       <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} />
       <AppleButton onPress={apple} />
       <Button variant="plain" label="계속 둘러보기" onPress={close} />

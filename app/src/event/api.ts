@@ -299,6 +299,16 @@ export function useAppliedEvents(enabled: boolean, when: When = 'UPCOMING'): App
   }, [enabled, mine, marked]);
 }
 
+/** 신청한 행사를 다 아는지. 하나라도 모르면 '없다'고 말하지 않는다. failed는 읽어 둔 것도 없을 때만 */
+export function useAppliedStatus(enabled: boolean, when: When = 'UPCOMING') {
+  const both = [useMyApplications(when, enabled), useMarkedEvents(when, enabled)];
+  return {
+    loading: enabled && both.some((q) => q.isPending),
+    failed: both.some((q) => q.isError && !q.data),
+    retry: () => both.forEach((q) => void q.refetch()),
+  };
+}
+
 // ── 내가 신청했어요 (앱 밖에서 신청하는 행사, 나만 본다) ──
 
 export function useMarkedEvents(when: When, enabled = true) {
