@@ -80,7 +80,7 @@ export default function MyApplication() {
         <ClubRow name={c.name} photo={c.coverPhoto?.thumbUrl} sub={clubPlace(c)} onPress={() => router.push(`/clubs/${clubId}`)} />
         <View>
           <Section title="가입 현황" />
-          <Row plain title="가입 신청" sub={when || undefined} right={<Badge label={rejected ? '거절됨' : '승인 대기'} />} />
+          <Row plain title="가입 신청" sub={when || undefined} right={<Badge label={rejected ? '거절됨' : '승인 대기 중'} />} />
           {rejected ? null : <Note>운영진 확인을 기다리고 있어요. 30일 안에 처리되지 않으면 저절로 취소돼요.</Note>}
         </View>
         {rejected && a.rejectReason ? <InfoBox items={[{ label: '거절 사유', value: a.rejectReason }]} /> : null}

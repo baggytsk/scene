@@ -37,7 +37,7 @@ function Applications() {
             <View>
               <Section title="신청 중" />
               {pending.map((c) => (
-                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[clubPlace(c), c.appliedAt && `${monthDay(seoulDate(c.appliedAt))} 신청`].filter(Boolean).join(', ')} badge="승인 대기" onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
+                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[clubPlace(c), c.appliedAt && `${monthDay(seoulDate(c.appliedAt))} 신청`].filter(Boolean).join(', ')} badge="승인 대기 중" onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
               ))}
               <Note>승인 결과는 알림으로 알려드려요.</Note>
             </View>

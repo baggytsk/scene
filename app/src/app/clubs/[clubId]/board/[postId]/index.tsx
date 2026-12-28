@@ -92,7 +92,7 @@ export default function PostScreen() {
       <Header
         title="게시판"
         onBack={() => goBackOr(board)}
-        right={<IconButton icon="more" name="더 보기" onPress={() => setMenu(true)} />}
+        right={<IconButton icon="more" name="더보기" onPress={() => setMenu(true)} />}
       />
       <CommentList
         sent={sent}

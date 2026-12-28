@@ -2,8 +2,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
-import { AREA_OPTIONS, EVENT_GENRE_OPTIONS } from '../club/codes';
-import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
+import { AREA_OPTIONS, AREAS, EVENT_GENRE_OPTIONS, GENRES } from '../club/codes';
+import { useAppliedEvents, useEventList, useEventSearch, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
 import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
 import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
@@ -18,15 +18,19 @@ import { Icon } from '../web/Icon';
 import { Page } from '../web/Page';
 import { CardsLoading, Empty, EventCard, EventGrid, Failed, SectionHead } from '../web/parts';
 
-const PAGE = 24;
+const PAGE = 20;
 /** 캘린더 칸 하나에 이름을 보이는 행사 수 */
 const CELL_EVENTS = 2;
 
 /** 갈래 · 보기 · 달 · 날짜 · 내 행사 · 필터를 모두 주소에 둔다 (새로고침 · 공유 · 뒤로 가기에 남는다) */
-type Params = FilterParams & { view?: string; scope?: string; day?: string };
+type Params = FilterParams & { view?: string; scope?: string; day?: string; q?: string };
+
+/** 장르 칩 순서 */
+const GENRE_ORDER = ['ALL', 'HIPHOP', 'BREAKING', 'LOCKING', 'WAACKING', 'HOUSE', 'POPPING', 'KRUMP', 'VOGUING', 'CHOREOGRAPHY', 'GIRLS_HIPHOP', 'DANCEHALL', 'SOUL', 'TUTTING', 'AFRO'];
+const GENRE_OPTIONS = [...EVENT_GENRE_OPTIONS].sort((a, b) => GENRE_ORDER.indexOf(a.value) - GENRE_ORDER.indexOf(b.value));
 const setParams = (params: Params) => router.setParams(params);
 
-/** 웹 탐색: 행사(목록 · 캘린더)와 클래스(목록). 로그인하지 않아도 본다 */
+/** 웹 탐색: 행사와 클래스를 목록과 달력으로 본다. 로그인하지 않아도 본다 */
 export default function Events() {
   const me = useMe();
   const params = useLocalSearchParams<Params>();
@@ -37,7 +41,8 @@ export default function Events() {
   const setFilter = (next: EventFilter) => setParams({ kinds: next.kinds.join(), genres: next.genres.join(), areas: next.areas.join() });
   const lesson = tab === 'class';
   const what = lesson ? '클래스' : '행사';
-  const view = !lesson && params.view === 'calendar' ? 'calendar' : 'list';
+  const view = params.view === 'calendar' ? 'calendar' : 'list';
+  const q = (params.q ?? '').trim();
   const creation = useEventCreation();
   const [filtering, setFiltering] = useState(false);
   const [today, setToday] = useState(todaySeoul());
@@ -46,9 +51,9 @@ export default function Events() {
   const applied = useMemo(() => new Set(mine.map((e) => e.eventId)), [mine]);
   const scrapped = useScrapped(me.data?.status === 'ACTIVE');
   const total = useEventList(today, wanted, true);
-  const count = total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
-  const filtered = filter.kinds.length + filter.genres.length + filter.areas.length > 0;
-  const reset = () => setFilter(NO_FILTER);
+  const count = q || total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
+  const filtered = filter.kinds.length + filter.genres.length + filter.areas.length > 0 || !!q;
+  const reset = () => setParams({ kinds: '', genres: '', areas: '', q: '' });
   const none = filtered ? (
     <Empty
       title={`조건에 맞는 ${what}가 없어요`}
@@ -79,22 +84,21 @@ export default function Events() {
           value={tab}
           onPick={(v) => setParams({ tab: v, kinds: '' })}
         />
-        {lesson ? null : (
-          <Segment
-            className="view-pick"
-            label="행사 보기 방식"
-            options={[
-              { value: 'list', label: '목록', icon: 'list' },
-              { value: 'calendar', label: '캘린더', icon: 'events' },
-            ]}
-            value={view}
-            onPick={(v) => setParams({ view: v })}
-          />
-        )}
+        <Segment
+          className="view-pick"
+          label={`${what} 보기 방식`}
+          options={[
+            { value: 'list', label: '목록', icon: 'list' },
+            { value: 'calendar', label: '달력', icon: 'events' },
+          ]}
+          value={view}
+          onPick={(v) => setParams({ view: v })}
+        />
         {/* 휴대폰 너비에서만: 필터를 접어 두고 목록부터 보인다 */}
         <button className="iconbtn filter-toggle" type="button" aria-label="필터" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
           <Icon name="filter" size={18} />
         </button>
+        {/* 서버가 행사 만들기를 켰을 때만 (파일럿에서는 꺼짐). 못 읽으면 그리지 않는다 */}
         {creation.on ? (
           <button className="primary register" type="button" aria-label="행사나 클래스 등록" onClick={() => (me.data ? router.push('/events/new') : loginThenReturn('/events/new'))}>
             <Icon name="plus" />
@@ -102,19 +106,20 @@ export default function Events() {
           </button>
         ) : null}
       </div>
-      <section className={filtering || filtered ? 'filter open' : 'filter'} aria-label="필터">
+      <div className="explore-layout">
+      <section className={filtering || filtered ? 'filter filterside open' : 'filter filterside'} aria-label="필터">
         <FilterRow label={lesson ? '구분' : '형태'}>
           <Chip on={!filter.kinds.length} onPick={() => setFilter({ ...filter, kinds: [] })}>
             전체
           </Chip>
           {TAB_KINDS[tab].map((k) => (
-            <Chip key={k} on={filter.kinds.includes(k)} onPick={() => setFilter({ ...filter, kinds: filter.kinds.includes(k) ? [] : [k] })}>
+            <Chip key={k} on={filter.kinds.includes(k)} onPick={() => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}>
               {EVENT_KINDS[k]}
             </Chip>
           ))}
         </FilterRow>
         <FilterRow label="장르">
-          {EVENT_GENRE_OPTIONS.map((g) => (
+          {GENRE_OPTIONS.map((g) => (
             <Chip key={g.value} on={filter.genres.includes(g.value)} onPick={() => setFilter({ ...filter, genres: toggled(filter.genres, g.value) })}>
               {g.label}
             </Chip>
@@ -144,11 +149,42 @@ export default function Events() {
           </p>
         ) : null}
       </section>
-      {view === 'list' ? (
-        <List key={`${tab}/${kinds}/${genres}/${areas}`} today={today} tab={tab} filter={wanted} applied={applied} scrapped={scrapped} none={none} />
-      ) : (
-        <Calendar today={today} filter={wanted} applied={applied} mine={mine} loggedIn={!!me.data} day={isDate(params.day) ? params.day : today} mineOnly={params.scope === 'mine' && !!me.data} />
-      )}
+      <div className="explore-main">
+        {filtered ? (
+          <div className="chips selected-chips" aria-label="선택한 필터">
+            {q ? (
+              <button className="chip" type="button" aria-pressed={true} aria-label={`검색어 ${q} 지우기`} onClick={() => setParams({ q: '' })}>
+                {q}
+                <Icon name="close" size={16} />
+              </button>
+            ) : null}
+            {filter.kinds.map((k) => (
+              <button key={k} className="chip" type="button" aria-pressed={true} aria-label={`${EVENT_KINDS[k]} 필터 해제`} onClick={() => setFilter({ ...filter, kinds: toggled(filter.kinds, k) })}>
+                {EVENT_KINDS[k]}
+                <Icon name="close" size={16} />
+              </button>
+            ))}
+            {filter.genres.map((g) => (
+              <button key={g} className="chip" type="button" aria-pressed={true} aria-label={`${GENRES[g]} 필터 해제`} onClick={() => setFilter({ ...filter, genres: toggled(filter.genres, g) })}>
+                {GENRES[g]}
+                <Icon name="close" size={16} />
+              </button>
+            ))}
+            {filter.areas.map((a) => (
+              <button key={a} className="chip" type="button" aria-pressed={true} aria-label={`${AREAS[a].label} 필터 해제`} onClick={() => setFilter({ ...filter, areas: toggled(filter.areas, a) })}>
+                {AREAS[a].label}
+                <Icon name="close" size={16} />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {view === 'list' ? (
+          <List key={`${tab}/${kinds}/${genres}/${areas}/${q}`} today={today} tab={tab} filter={wanted} applied={applied} scrapped={scrapped} none={none} q={q} />
+        ) : (
+          <Calendar today={today} tab={tab} filter={wanted} applied={applied} mine={mine} loggedIn={!!me.data} day={isDate(params.day) ? params.day : today} mineOnly={params.scope === 'mine' && !!me.data} q={q} />
+        )}
+      </div>
+      </div>
     </Page>
   );
 }
@@ -195,52 +231,84 @@ function Segment<T extends string>({ label, className = '', options, value, onPi
 
 type Part = { today: string; filter: EventFilter; applied: Set<string> };
 
-function List({ today, tab, filter, applied, scrapped, none }: Part & { tab: EventTab; scrapped: Set<string>; none: ReactNode }) {
-  // 클래스는 마감 순으로 묶으므로 끝까지 불러온다
-  const [shown, setShown] = useState(tab === 'class' ? Number.MAX_SAFE_INTEGER : PAGE);
-  const list = useEventList(today, filter, true);
+function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: EventTab; scrapped: Set<string>; none: ReactNode; q: string }) {
+  const [shown, setShown] = useState(PAGE);
+  const list = useEventList(today, filter, !q);
+  const search = useEventSearch(q);
   // 창 경계를 걸친 행사는 두 창에 모두 온다
-  const items = useMemo(() => [...new Map((list.data?.pages.flatMap((p) => p.items) ?? []).map((e) => [e.eventId, e])).values()], [list.data]);
+  const listed = useMemo(() => [...new Map((list.data?.pages.flatMap((p) => p.items) ?? []).map((e) => [e.eventId, e])).values()], [list.data]);
+  const items = useMemo(() => {
+    if (!q) return listed;
+    const genreOk = (e: Event) => !filter.genres.length || e.genres.some((g) => filter.genres.includes(g)) || (!filter.genres.includes('ALL') && e.genres.includes('ALL'));
+    const areaOk = (e: Event) => !filter.areas.length || filter.areas.some((a) => (AREAS[a].regions as readonly string[]).includes(e.region));
+    return (search.data?.items ?? [])
+      .filter((e) => e.kinds.some((k) => filter.kinds.includes(k)) && genreOk(e) && areaOk(e))
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  }, [q, listed, search.data, filter]);
   const { hasNextPage, isFetching, isError, fetchNextPage } = list;
-  // 서버는 한 달씩 주므로 24개가 찰 때까지 이어 부른다
-  const short = items.length < shown && hasNextPage && !isFetching && !isError;
+  // 서버는 한 달씩 주므로 보여줄 만큼 찰 때까지 이어 부른다. 클래스는 묶음 순서 때문에 끝까지 불러온다
+  const short = !q && (tab === 'class' || items.length < shown) && hasNextPage && !isFetching && !isError;
   useEffect(() => {
     if (short) void fetchNextPage();
   }, [short, fetchNextPage]);
 
-  if (list.isPending) return <CardsLoading />;
-  if (isError && !items.length) return <Failed title="행사를 불러오지 못했어요" error={list.error} onRetry={() => void list.refetch()} />;
-  if (!items.length) return hasNextPage ? <CardsLoading /> : none;
-  const card = (e: Event, i: number, as: 'h2' | 'h3' = 'h2') => <EventCard key={e.eventId} as={as} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} eager={i < 3} />;
-  if (tab === 'class') {
-    return classGroups(items).map((g) => (
-      <section key={g.title} className="class-group">
-        <SectionHead title={g.title} />
-        <EventGrid busy={list.isPlaceholderData}>{g.data.map((e, i) => card(e, i, 'h3'))}</EventGrid>
-      </section>
-    ));
-  }
-  const total = Math.max(list.data?.pages[0]?.total ?? 0, items.length);
+  const what = tab === 'class' ? '클래스' : '행사';
+  if (q ? search.isPending : list.isPending) return <CardsLoading />;
+  if (q && search.isError && !search.data) return <Failed title={`${what}를 불러오지 못했어요`} error={search.error} onRetry={() => void search.refetch()} />;
+  if (!q && isError && !items.length) return <Failed title={`${what}를 불러오지 못했어요`} error={list.error} onRetry={() => void list.refetch()} />;
+  if (!items.length) return !q && hasNextPage ? <CardsLoading /> : none;
+  // 목록 스크랩은 한 것만 표시하고 켜고 끄기는 상세에서만 (parts의 EventCard)
+  const card = (e: Event, i: number, as: 'h2' | 'h3' = 'h2') => (
+    <EventCard key={e.eventId} as={as} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} eager={i < 3} />
+  );
+  const total = q || tab === 'class' ? items.length : Math.max(list.data?.pages[0]?.total ?? 0, items.length);
   const seen = Math.min(shown, items.length);
+  const more = items.length > shown || (!q && hasNextPage);
+  const loadMore = (
+    <div className="loadmore">
+      <span aria-live="polite">{more ? `${what} ${total}개 중 ${seen}개를 보여줘요` : `마지막 ${what}예요`}</span>
+      {more ? (
+        <button className="secondary" type="button" disabled={isFetching} onClick={() => (!q && isError ? void fetchNextPage() : setShown((n) => n + PAGE))}>
+          {!q && isError ? '다시 불러오기' : '더보기'}
+        </button>
+      ) : null}
+    </div>
+  );
+  if (tab === 'class') {
+    let left = shown;
+    const groups = classGroups(items)
+      .map((g) => {
+        const data = g.data.slice(0, Math.max(left, 0));
+        left -= data.length;
+        return { ...g, data };
+      })
+      .filter((g) => g.data.length);
+    return (
+      <>
+        {groups.map((g) => (
+          <section key={g.title} className="class-group">
+            <SectionHead title={g.title} />
+            <EventGrid busy={list.isPlaceholderData}>{g.data.map((e, i) => card(e, i, 'h3'))}</EventGrid>
+          </section>
+        ))}
+        {loadMore}
+      </>
+    );
+  }
   return (
     <>
-      <EventGrid busy={list.isPlaceholderData}>
-        {items.slice(0, shown).map((e, i) => card(e, i))}
-      </EventGrid>
-      <div className="loadmore">
-        <span aria-live="polite">{seen < total ? `행사 ${total}개 중 ${seen}개를 보여줘요` : `행사 ${total}개를 모두 보여줘요`}</span>
-        {items.length > shown || hasNextPage ? (
-          <button className="secondary" type="button" disabled={isFetching} onClick={() => (isError ? void fetchNextPage() : setShown((n) => n + PAGE))}>
-            {isError ? '다시 불러오기' : '행사 더 보기'}
-          </button>
-        ) : null}
-      </div>
+      <EventGrid busy={list.isPlaceholderData}>{items.slice(0, shown).map((e, i) => card(e, i))}</EventGrid>
+      {loadMore}
     </>
   );
 }
 
 /** 달력. '내 일정만 보기'는 신청한 행사와 클래스만 (매주 하는 수업은 요일마다) */
-function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Part & { mine: AppliedEvent[]; loggedIn: boolean; day: string; mineOnly: boolean }) {
+function Calendar({ today, tab, filter, applied, mine, loggedIn, day, mineOnly, q }: Part & { tab: EventTab; mine: AppliedEvent[]; loggedIn: boolean; day: string; mineOnly: boolean; q: string }) {
+  const what = tab === 'class' ? '클래스' : '행사';
+  // 내 일정에는 행사와 클래스가 함께 있다
+  const noun = mineOnly ? '일정' : what;
+  const search = useEventSearch(q);
   const month = monthOf(day);
   const from = gridStart(month);
   const events = useEventWindow(from, GRID_DAYS, filter);
@@ -252,13 +320,14 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
 
   const byDay = useMemo(() => {
     const map = new Map<string, AppliedEvent[]>();
-    const shown = mineOnly ? [...mine, ...past] : (events.data?.items ?? []);
+    const found = q ? new Set((search.data?.items ?? []).map((e) => e.eventId)) : undefined;
+    const shown = (mineOnly ? [...mine, ...past] : (events.data?.items ?? [])).filter((e) => !found || found.has(e.eventId));
     for (const event of shown) {
       for (const d of daysOf(event, from, addDays(from, GRID_DAYS))) map.set(d, [...(map.get(d) ?? []), event]);
     }
     for (const list of map.values()) list.sort((a, b) => closedLast(a, b) || byClock(a, b));
     return map;
-  }, [events.data, from, mine, mineOnly, past]);
+  }, [events.data, from, mine, mineOnly, past, q, search.data]);
 
   const pick = (to: string) => setParams({ day: to });
   const goMonth = (to: string) => pick(monthOf(today) === to ? today : to);
@@ -276,11 +345,10 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
     pick(addDays(day, step));
   };
 
-  if (events.isError && !events.data) {
-    return <Failed title="행사를 불러오지 못했어요" error={events.error} onRetry={() => void events.refetch()} />;
-  }
+  const broken = events.isError && !events.data ? events : q && search.isError && !search.data ? search : undefined;
+  if (broken) return <Failed title={`${what}를 불러오지 못했어요`} error={broken.error} onRetry={() => void broken.refetch()} />;
   const isMine = (e: { eventId: string }) => mineOnly || applied.has(e.eventId);
-  const settled = mineOnly || !!events.data && !events.isPlaceholderData;
+  const settled = (mineOnly || (!!events.data && !events.isPlaceholderData)) && (!q || (!!search.data && !search.isPlaceholderData));
   const here = byDay.get(day) ?? [];
   const [year, m] = month.split('-').map(Number);
   return (
@@ -298,18 +366,14 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
             오늘로 돌아오기
           </button>
         )}
-        <button
-          className="mine-only"
-          type="button"
-          role="switch"
-          aria-checked={mineOnly}
-          onClick={() => (loggedIn ? setParams({ scope: mineOnly ? 'all' : 'mine' }) : loginThenReturn('/events?view=calendar&scope=mine'))}
-        >
-          내 일정만 보기
-          <span aria-hidden />
-        </button>
+        {loggedIn ? (
+          <button className="mine-only" type="button" role="switch" aria-checked={mineOnly} onClick={() => setParams({ scope: mineOnly ? 'all' : 'mine' })}>
+            내 일정만 보기
+            <span aria-hidden />
+          </button>
+        ) : null}
       </div>
-      <div ref={grid} className="cal-grid" role="group" aria-label={`${year}년 ${m}월 행사 캘린더`} aria-busy={!settled} onKeyDown={move}>
+      <div ref={grid} className="cal-grid" role="group" aria-label={`${year}년 ${m}월 ${noun} 달력`} aria-busy={!settled} onKeyDown={move}>
         {[7, 1, 2, 3, 4, 5, 6].map((d) => (
           <div key={d} className="cal-dow" aria-hidden>
             {weekdayName(d)}
@@ -326,7 +390,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
               className={monthOf(d) === month ? 'cal-day' : 'cal-day out'}
               aria-pressed={d === day}
               aria-current={d === today ? 'date' : undefined}
-              aria-label={`${fullDay(d)}, 행사 ${list.length}개${dotted ? ', 신청한 행사 있음' : ''}`}
+              aria-label={`${fullDay(d)}, ${noun} ${list.length}개${dotted ? `, 신청한 ${noun} 있음` : ''}`}
               tabIndex={d === day ? 0 : -1}
               onClick={() => pick(d)}
             >
@@ -346,7 +410,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
           );
         })}
       </div>
-      {events.data?.truncated ? <p className="notice">행사가 많아 일부만 보여요. 필터로 좁혀 주세요.</p> : null}
+      {events.data?.truncated ? <p className="notice">{`${what}가 많아 일부만 보여요. 필터로 좁혀 주세요.`}</p> : null}
       <section className="panel day-list">
         <h2>{dayLabel(day)}</h2>
         <div aria-live="polite">
@@ -364,7 +428,7 @@ function Calendar({ today, filter, applied, mine, loggedIn, day, mineOnly }: Par
               </Go>
             </div>
           ))}
-          {here.length || !settled ? null : <p className="meta">{mineOnly ? '신청한 일정이 없어요' : '등록된 행사가 없어요'}</p>}
+          {here.length || !settled ? null : <p className="meta">{mineOnly ? '신청한 일정이 없어요' : `등록된 ${what}가 없어요`}</p>}
         </div>
       </section>
     </>

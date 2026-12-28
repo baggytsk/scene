@@ -124,13 +124,13 @@ export const iconFonts = { ...AntDesign.font, ...Feather.font, ...Ionicons.font 
 const FOOTER_GAP = 28;
 
 /** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
-export function Screen({ children, footer, bar, bare, tab, explore }: { /** 탐색 쪽 화면: 좌우 여백이 조금 좁다 */ explore?: boolean; children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean; /** 탭 화면: 목록이 탭 바에 붙는다 (안전 영역은 탭 바가 맡음) */ tab?: boolean }) {
+export function Screen({ children, footer, bar, bare, tab, explore, wide }: { /** 표가 있는 웹의 넓은 화면 */ wide?: boolean; /** 탐색 쪽 화면: 좌우 여백이 조금 좁다 */ explore?: boolean; children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean; /** 탭 화면: 목록이 탭 바에 붙는다 (안전 영역은 탭 바가 맡음) */ tab?: boolean }) {
   const side = explore && { paddingHorizontal: space.explore };
   const bottom = Math.max(FOOTER_GAP - useSafeAreaInsets().bottom, space.sm);
   return (
     <SafeAreaView style={styles.screen} edges={[...(bare ? [] : (['top'] as const)), 'left', 'right', ...(tab ? [] : (['bottom'] as const))]}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
-        <View style={[styles.body, side, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
+        <View style={[styles.body, side, wide && { maxWidth: 720 }, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
         {footer ? <View style={[styles.footer, side, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>

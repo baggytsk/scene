@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
@@ -37,9 +37,19 @@ export default function Search() {
     void recentSearches().then(setRecent);
   }, []);
   // 주소는 웹에서만 쓸모가 있다. 앱에서 바꾸면 그사이 열린 다른 화면의 값을 건드릴 수 있다
+  const written = useRef(params.q ?? '');
   useEffect(() => {
-    if (isWeb) router.setParams({ q: q || undefined });
+    if (!isWeb) return;
+    written.current = q;
+    router.setParams({ q: q || undefined });
   }, [q]);
+  // 웹 헤더의 검색 칸은 주소만 바꾼다. 여기서 쓴 값이 아니면 입력 칸에 옮긴다
+  useEffect(() => {
+    const now = params.q ?? '';
+    if (!isWeb || now === written.current) return;
+    written.current = now;
+    setText(now);
+  }, [params.q]);
 
   const clubs = useClubSearch({ q }, !onlyEvents && q !== '');
   const events = useEventSearch(q);
@@ -128,7 +138,7 @@ export default function Search() {
                 <Section
                   large
                   title="동아리"
-                  right={foundClubs.length > MAX_CLUBS ? <More label="더 보기" onPress={() => open(() => router.push(`/clubs?q=${encodeURIComponent(q)}`))} /> : undefined}
+                  right={foundClubs.length > MAX_CLUBS ? <More label="더보기" onPress={() => open(() => router.push(`/clubs?q=${encodeURIComponent(q)}`))} /> : undefined}
                 />
                 {foundClubs.slice(0, MAX_CLUBS).map((c) => (
                   <Row

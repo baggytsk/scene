@@ -5,14 +5,23 @@ import { color, palette } from '../ui/tokens';
  * scene.css에는 색 코드를 쓰지 않는다. 포인트 색은 tokens.ts의 accent 한 곳만 바꾸면 앱과 웹이 같이 바뀐다.
  */
 
-/** 앱과 다른 웹 색은 이 셋뿐이다. 포인트 색을 확정할 때 하나로 맞추고 지운다 */
+/** 웹 목업 확정값. 상태 색은 배지에만 쓴다 */
 const WEB_ONLY = {
-  /** 앱 #CD2B31 */
-  danger: '#D92D20',
-  /** 입력 · 버튼 테두리 (앱 #7A8494) */
+  /** 오늘 마감 · 탈퇴 · 삭제 · 입력 오류만 */
+  danger: '#C81E1E',
+  'danger-soft': '#FDECEA',
+  /** 입력 · 버튼 테두리 */
   control: '#8B95A1',
   /** 사진이 없는 자리의 그라데이션 */
   shade: '#6B7684',
+  green: palette.green,
+  'green-soft': palette.greenSoft,
+  /** 승인 대기 중 · 검수 대기 · 반납 확인 대기 */
+  yellow: '#7A5C00',
+  'yellow-soft': '#FFF4CC',
+  /** 마감 D-1부터 D-3까지 */
+  orange: palette.amber,
+  'orange-soft': '#FFF1E5',
 };
 
 const VARS = {

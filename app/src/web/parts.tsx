@@ -2,21 +2,26 @@ import type { ReactNode } from 'react';
 import { messageOf } from '../api/errors';
 import type { ClubSummary } from '../club/api';
 import { GENRES, REGIONS } from '../club/codes';
-import { loginThenReturn } from '../auth/returnTo';
-import { useMe } from '../auth/session';
-import { useScrapEvent, type EventCard as Event } from '../event/api';
+import type { EventCard as Event } from '../event/api';
 import { kindsLabel } from '../event/codes';
 import { areaOf, badgesOf } from '../event/sections';
 import { cardWhen } from '../event/when';
 import { dayLabel } from '../reservation/seoul';
-import { toast } from './dialog';
 import { Go } from './Go';
 import { Icon } from './Icon';
 
 type Heading = 'h2' | 'h3';
 
-/** 목록 카드: 포스터, 배지 둘까지, 행사명, 형식, 일시, 장소. 가격은 상세에서 본다. 휴대폰 너비에서는 앱처럼 얇은 줄이 된다. 포스터가 없으면 배지부터 시작한다 */
-export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 'h3' }: { event: Event; applied?: boolean; /** 없으면 스크랩 버튼을 그리지 않는다 */ scrapped?: boolean; eager?: boolean; as?: Heading }) {
+/** 상태 색: 초록은 신청 가능, 주황은 마감 D-1부터 D-3까지, 빨강은 오늘 마감만 */
+function badgeTone(label: string, tone: string): string {
+  if (['신청했어요', '원데이 신청 가능', '신청 가능', '수시 신청'].includes(label)) return 'applied';
+  const left = /D-(\d+)/.exec(label)?.[1];
+  if (left) return Number(left) <= 3 ? 'soon' : 'soft';
+  return tone;
+}
+
+/** 목록 카드: 포스터, 배지 둘까지, 행사명, 형식, 일시, 장소. 가격은 상세에서 본다. 스크랩은 한 것만 표시하고 켜고 끄기는 상세에서 한다 */
+export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 'h3' }: { event: Event; applied?: boolean; scrapped?: boolean; eager?: boolean; as?: Heading }) {
   const badges = badgesOf(e, applied);
   return (
     <article className="card">
@@ -26,7 +31,7 @@ export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 
           {badges.length ? (
             <div className="badges">
               {badges.map((b) => (
-                <span key={b.label} className={`badge ${b.tone}`}>
+                <span key={b.label} className={`badge ${badgeTone(b.label, b.tone)}`}>
                   {b.label}
                 </span>
               ))}
@@ -44,23 +49,14 @@ export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 
               {areaOf(e, REGIONS[e.region])} <span className="venue">{e.placeName}</span>
             </span>
           </p>
+          {scrapped ? (
+            <span className="card-scrap-mark" role="img" aria-label="스크랩했어요">
+              <Icon name="scrap" filled />
+            </span>
+          ) : null}
         </div>
       </Go>
-      {scrapped === undefined ? null : <ScrapButton event={e} on={scrapped} />}
     </article>
-  );
-}
-
-/** 로그인하지 않았으면 로그인하고 돌아온다. 취소된 행사는 빼기만 한다 */
-function ScrapButton({ event: e, on }: { event: Event; on: boolean }) {
-  const me = useMe();
-  const scrap = useScrapEvent();
-  if (e.status === 'CANCELED' && !on) return null;
-  const toggle = () => (me.data ? scrap.mutate({ eventId: e.eventId, on: !on, card: e }, { onError: (error) => toast(messageOf(error)) }) : loginThenReturn(window.location.pathname + window.location.search));
-  return (
-    <button className="iconbtn card-scrap" type="button" aria-pressed={on} aria-label={`${e.title} 스크랩`} onClick={toggle}>
-      <Icon name="scrap" filled={on} />
-    </button>
   );
 }
 
@@ -83,7 +79,11 @@ export function ClubCard({ club: c, as: H = 'h3' }: { club: ClubSummary; as?: He
           <p>{`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount.toLocaleString('ko-KR')}명`}</p>
         </div>
       </div>
-      {c.recruiting ? <p className="status">모집 중</p> : null}
+      {c.recruiting ? (
+        <p className="status recruiting">
+          <span className="badge applied">모집 중</span>
+        </p>
+      ) : null}
       {c.intro ? <p className="desc">{c.intro}</p> : null}
       {c.genres.length ? (
         <div className="tags">

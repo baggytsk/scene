@@ -3,7 +3,7 @@ import { daysLabel, monthDay } from '../reservation/seoul';
 import type { Item, Loan } from './api';
 
 export const LOAN_STATES: Record<Loan['state'], string> = {
-  PENDING: '승인 대기',
+  PENDING: '승인 대기 중',
   RESERVED: '확정',
   OUT: '대여 중',
   OVERDUE: '반납 늦음',

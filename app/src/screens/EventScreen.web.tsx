@@ -1,5 +1,5 @@
 import { useLocalSearchParams, usePathname } from 'expo-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
@@ -7,6 +7,7 @@ import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
 import { isClass, isInstagram, kindsLabel, manageStatus } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
+import { useEventCreation } from '../event/creation';
 import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, fieldsOf, oneDayOpen } from '../event/detail';
 import { APPLIED, applyLinks, applyTarget, cancelNote, leaveNote, whereApplied, type ApplyTarget } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
@@ -132,7 +133,7 @@ function Detail({ event: e, loggedIn, reviewing }: { event: EventDetail; loggedI
           {!isPublic && review?.status === 'REJECTED' && review.rejectReason ? <p className="notice">{`반려 사유: ${review.rejectReason}`}</p> : null}
           {reviewing || !isPublic ? null : <Actions event={e} loggedIn={loggedIn} />}
           <KeyBox event={e} />
-          {isPublic && !reviewing && canMark(e) ? <AppliedMark event={e} loggedIn={loggedIn} /> : null}
+          {isPublic && !reviewing && loggedIn && canMark(e) ? <AppliedMark event={e} loggedIn={loggedIn} /> : null}
           <EventSections event={e} />
           {e.source ? (
             <p className="where">
@@ -215,10 +216,17 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
   return (
     <div className="ev-acts">
       {e.status === 'PUBLISHED' ? (
-        <button type="button" aria-pressed={e.likedByMe} aria-label={`좋아요 ${e.likeCount}`} onClick={toggle}>
-          <Icon name="heart" size={18} filled={e.likedByMe} />
-          {e.likeCount}
-        </button>
+        loggedIn ? (
+          <button type="button" aria-pressed={e.likedByMe} aria-label={`좋아요 ${e.likeCount}`} onClick={toggle}>
+            <Icon name="heart" size={18} filled={e.likedByMe} />
+            {e.likeCount}
+          </button>
+        ) : (
+          <span className="ev-like-count" aria-label={`좋아요 ${e.likeCount}`}>
+            <Icon name="heart" size={18} />
+            {e.likeCount}
+          </span>
+        )
       ) : null}
       <button type="button" aria-label={`댓글 ${e.commentCount}`} onClick={() => document.querySelector('.social')?.scrollIntoView({ behavior: 'smooth' })}>
         <Icon name="comment" size={18} />
@@ -230,8 +238,8 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
           공유
         </button>
       ) : null}
-      {/* 취소된 행사는 스크랩을 빼기만 할 수 있다 */}
-      {e.status === 'PUBLISHED' || e.scrappedByMe ? (
+      {/* 스크랩 켜고 끄기는 상세에서만. 게스트에게는 숨기고, 취소된 행사는 빼기만 할 수 있다 */}
+      {loggedIn && (e.status === 'PUBLISHED' || e.scrappedByMe) ? (
         <button className="scrap" type="button" aria-pressed={e.scrappedByMe} onClick={toggleScrap}>
           <Icon name="scrap" size={18} filled={e.scrappedByMe} />
           스크랩
@@ -277,72 +285,114 @@ function Report({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean 
   );
 }
 
-/** 신청 버튼. 관리하는 사람에게는 관리가 먼저다 */
+/** 신청 버튼. SCENE 안에서 받는 신청은 서버가 행사 만들기를 켰을 때만 (파일럿에서는 꺼짐) */
 function ApplyButton({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean }) {
-  const cancel = useCancelApplication(e.eventId);
-  const step = applyStep(e);
-  const applyHref = `/events/${e.eventId}/apply`;
+  const mark = useMarkApplied(e.eventId);
+  const creation = useEventCreation();
+  const [asking, setAsking] = useState(false);
+  const pendingKey = `scene.externalApply.${e.eventId}`;
   const manage = e.manage?.manageable ? (
     <Go className={e.source ? 'textbtn apply-manage' : 'primary'} href={`/events/${e.eventId}/manage`}>
       행사 관리하기
     </Go>
   ) : null;
-  if (manage && !e.source) {
-    return (
-      <>
-        {manage}
-        {step === 'OPEN' ? (
-          <Go className="secondary" href={applyHref}>
-            나도 신청하기
-          </Go>
-        ) : step === 'MINE' ? (
-          <Mine event={e} cancel={cancel} />
-        ) : null}
-      </>
-    );
-  }
-  const target = applyTarget(e);
-  const button = () => {
-    if (target) return <OutsideApply event={e} target={target} />;
-    switch (step) {
-      case 'ENDED':
-      case 'EXTERNAL':
-      case 'EXTERNAL_CLOSED':
-      case 'NONE':
-        return null;
-      case 'MINE':
-        return <Mine event={e} cancel={cancel} />;
-      case 'OPEN':
-        return loggedIn ? (
-          <Go className="primary" href={applyHref}>
-            신청하기
-          </Go>
-        ) : (
-          <button className="primary" type="button" onClick={() => loginThenReturn(`/events/${e.eventId}`)}>
-            로그인하고 신청하기
-          </button>
-        );
-      default:
-        return (
-          <button className="primary" type="button" disabled>
-            {CLOSED_LABELS[step]}
-          </button>
-        );
+
+  // 외부 신청으로 나갔다가 돌아오면 신청을 마쳤는지 한 번만 묻는다
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== 'visible' || e.appliedMark || !canMark(e)) return;
+      try {
+        if (window.sessionStorage.getItem(pendingKey)) setAsking(true);
+      } catch {
+        // 저장소를 못 쓰면 복귀 확인만 빠진다
+      }
+    };
+    // 로그인하고 돌아오면 화면이 새로 열려 위 신호가 오지 않는다
+    if (loggedIn) check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [e, loggedIn, pendingKey]);
+
+  const arm = () => {
+    try {
+      window.sessionStorage.setItem(pendingKey, String(Date.now()));
+    } catch {
+      // 저장소를 못 쓰면 복귀 확인만 빠진다
     }
   };
+  const disarm = () => {
+    try {
+      window.sessionStorage.removeItem(pendingKey);
+    } catch {
+      // 저장소를 못 쓰면 복귀 확인만 빠진다
+    }
+    setAsking(false);
+  };
+  const confirmApplied = () => {
+    if (!loggedIn) {
+      // 로그인 뒤 같은 상세로 돌아와 다시 묻는다
+      setAsking(false);
+      loginThenReturn(`/events/${e.eventId}`);
+      return;
+    }
+    disarm();
+    mark.mutate(true, { onError: (error) => toast(messageOf(error)) });
+  };
+
+  const target = applyTarget(e);
   return (
     <>
-      {button()}
+      {target ? <OutsideApply event={e} target={target} onLeave={arm} /> : creation.on ? <InAppApply event={e} loggedIn={loggedIn} managing={!!manage} /> : null}
       {manage}
+      {asking ? (
+        <Dialog title={applyWord(e) === '예매' ? '예매를 마쳤나요?' : '신청을 마쳤나요?'} message="신청했어요로 표시하면 목록과 달력에서 볼 수 있어요." onClose={disarm}>
+          <button className="secondary" type="button" onClick={disarm}>
+            아직이에요
+          </button>
+          <button className="primary" type="button" onClick={confirmApplied}>
+            신청했어요
+          </button>
+        </Dialog>
+      ) : null}
     </>
   );
 }
 
+/** SCENE 안에서 받는 신청. 관리하는 사람에게는 관리가 먼저라 보조 버튼이다 */
+function InAppApply({ event: e, loggedIn, managing }: { event: EventDetail; loggedIn: boolean; managing: boolean }) {
+  const cancel = useCancelApplication(e.eventId);
+  const step = applyStep(e);
+  if (step === 'ENDED' || step === 'EXTERNAL' || step === 'EXTERNAL_CLOSED' || step === 'NONE') return null;
+  if (step === 'MINE') return <Mine event={e} cancel={cancel} />;
+  if (step === 'OPEN') {
+    return loggedIn ? (
+      <Go className={managing ? 'secondary' : 'primary'} href={`/events/${e.eventId}/apply`}>
+        {managing ? '나도 신청하기' : '신청하기'}
+      </Go>
+    ) : (
+      <button className="primary" type="button" onClick={() => loginThenReturn(`/events/${e.eventId}`)}>
+        로그인하고 신청하기
+      </button>
+    );
+  }
+  return managing ? null : (
+    <button className="primary" type="button" disabled>
+      {CLOSED_LABELS[step]}
+    </button>
+  );
+}
+
 /** 앱 밖에서 신청하는 행사와, 신청할 수 없게 된 행사. 신청할 곳이 여럿이면(종목마다 폼이 다름) 고르게 한다 */
-function OutsideApply({ event: e, target }: { event: EventDetail; target: ApplyTarget }) {
+function OutsideApply({ event: e, target, onLeave }: { event: EventDetail; target: ApplyTarget; onLeave: () => void }) {
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState<string>();
   const links = applyLinks(e);
+  // 이미 신청했다고 표시했으면 다시 보기로 읽는다
+  const label = e.appliedMark && target.label === '신청 폼으로 이동하기' ? '신청 폼 다시 보기' : e.appliedMark && target.label === '신청 사이트로 이동하기' ? '신청 사이트 다시 보기' : target.label;
   // 인스타 게시물은 신청 화면이 아니라 원본 공지라, 나가기 전에 알린다
   const button = (l: { label: string; url: string }, className: string, text: string) =>
     isInstagram(l.url) ? (
@@ -358,7 +408,15 @@ function OutsideApply({ event: e, target }: { event: EventDetail; target: ApplyT
         {text}
       </button>
     ) : (
-      <Out key={l.label + l.url} className={className} href={l.url} onClick={() => countLinkOpen(e.eventId)}>
+      <Out
+        key={l.label + l.url}
+        className={className}
+        href={l.url}
+        onClick={() => {
+          countLinkOpen(e.eventId);
+          onLeave();
+        }}
+      >
         {text}
       </Out>
     );
@@ -371,18 +429,18 @@ function OutsideApply({ event: e, target }: { event: EventDetail; target: ApplyT
         </p>
         {target.go === 'others' ? (
           <Go className="secondary" href={isClass(e.kinds) ? '/events?tab=class' : '/events'} how="navigate">
-            {target.label}
+            {label}
           </Go>
         ) : target.go === 'pick' ? (
           <button className="primary" type="button" onClick={() => setPicking(true)}>
-            {target.label}
+            {label}
           </button>
         ) : target.go === 'origin' ? (
           <Out className="primary" href={target.url}>
-            {target.label}
+            {label}
           </Out>
         ) : (
-          button({ label: target.label, url: target.url ?? '' }, 'primary', target.label)
+          button({ label, url: target.url ?? '' }, 'primary', label)
         )}
       </div>
       {picking ? (
@@ -403,6 +461,7 @@ function OutsideApply({ event: e, target }: { event: EventDetail; target: ApplyT
             href={leaving}
             onClick={() => {
               countLinkOpen(e.eventId);
+              onLeave();
               setLeaving(undefined);
             }}
           >

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { REGIONS } from '../club/codes';
 import type { EventDetail } from '../event/api';
-import { isClass } from '../event/codes';
+import { isClass, priceNoteLabel } from '../event/codes';
+import { useEventCreation } from '../event/creation';
 import { applyWord } from '../event/detail';
 import { areaOf, blocksOf, closingOf, contactOf, feeNote, hostsOf, lineupOf, originOf, pricesOf, seatsOf, viewingNote, type Block } from '../event/sections';
 import { detailWhen } from '../event/when';
@@ -13,6 +14,8 @@ import type { IconName } from '../ui/kit';
 /** 행사 상세의 본문 (웹). 비어 있는 묶음은 그리지 않는다. 앱은 event/EventSections.tsx */
 export function EventSections({ event: e }: { event: EventDetail }) {
   const prices = pricesOf(e);
+  // 칸으로 나눈 가격이 없으면 원본에 적힌 글을 보인다. '만원'은 앱과 같게 원 단위로
+  const priceNote = !prices.length && e.source?.priceNote ? priceNoteLabel(e.source.priceNote) : undefined;
   const lineup = lineupOf(e.lineup);
   const viewing = [feeNote(e), viewingNote(e)].filter(Boolean).join(' ');
   const contact = contactOf(e);
@@ -21,8 +24,9 @@ export function EventSections({ event: e }: { event: EventDetail }) {
   return (
     <>
       <Blocks title="참가 자격" blocks={blocksOf(e.eligibility)} />
-      {prices.length ? (
+      {prices.length || priceNote ? (
         <Part title={isClass(e.kinds) ? '수강료' : '가격'} boxed>
+          {priceNote ? <p className="prose">{priceNote}</p> : null}
           {prices.map((g, i) => (
             <div key={i} className="ev-group">
               {g.title ? <h3>{g.title}</h3> : null}
@@ -101,7 +105,8 @@ export function KeyBox({ event: e }: { event: EventDetail }) {
     }
   };
   const closing = closingOf(e);
-  const seats = seatsOf(e);
+  // SCENE 안에서 받는 신청은 행사 만들기를 켰을 때만 (파일럿에서는 꺼짐)
+  const seats = useEventCreation().on ? seatsOf(e) : undefined;
   return (
     <div className="ev-key">
       <KeyRow icon="events" label="날짜와 시간" value={detailWhen(e)} />

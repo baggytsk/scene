@@ -84,7 +84,7 @@ export default function ClubPreviewScreen() {
         right={
           <View style={{ flexDirection: 'row' }}>
             {c.shareUrl ? <IconButton icon="share" name="공유" onPress={() => setSharing(true)} /> : null}
-            {c.myMembership?.owner ? null : <IconButton icon="more" name="더 보기" onPress={() => (me.data ? setReporting(true) : loginThenReturn(`/clubs/${clubId}`))} />}
+            {c.myMembership?.owner ? null : <IconButton icon="more" name="더보기" onPress={() => (me.data ? setReporting(true) : loginThenReturn(`/clubs/${clubId}`))} />}
           </View>
         }
       />
@@ -93,7 +93,7 @@ export default function ClubPreviewScreen() {
           <ClubHead
             name={c.name}
             sub={`${clubPlace(c)}, 부원 ${c.memberCount}명`}
-            right={pending ? <Badge label="승인 대기" /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
+            right={pending ? <Badge label="승인 대기 중" /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
             photo={c.coverPhoto?.url}
             preview={c.coverPhoto?.thumbUrl}
             onPhoto={() => setViewing(true)}
