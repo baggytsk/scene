@@ -1,18 +1,15 @@
 import { Tabs } from 'expo-router';
 import { Suspended } from '../auth/Suspended';
 import { useMe } from '../auth/session';
-import type { IconName } from '../ui/kit';
-import { Go } from '../web/Go';
-import { Icon } from '../web/Icon';
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'home', title: '홈', icon: 'home' },
-  { name: 'events', title: '탐색', icon: 'explore' },
-  { name: 'club', title: '동아리', icon: 'landmark' },
-  { name: 'my', title: '프로필', icon: 'my' },
+const TABS = [
+  { name: 'home', title: '홈' },
+  { name: 'events', title: '탐색' },
+  { name: 'club', title: '동아리' },
+  { name: 'my', title: '프로필' },
 ];
 
-/** 웹의 탭 네 화면. 아래 탭은 휴대폰 너비(680 이하)에서만 보이고, 그보다 넓으면 헤더 메뉴를 쓴다 */
+/** 웹의 탭 네 화면. 메뉴와 휴대폰 너비의 하단 탭은 모든 화면에 함께 있어 틀(web/Frame.web.tsx)이 그린다 */
 export default function TabsLayout() {
   const me = useMe();
   if (me.data?.status === 'WITHDRAWAL_PENDING') {
@@ -25,16 +22,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={({ state }) => (
-        <nav className="sw tabbar" aria-label="아래 메뉴">
-          {TABS.map((tab) => (
-            <Go key={tab.name} href={`/${tab.name}`} how="navigate" aria-current={state.routes[state.index]?.name === tab.name ? 'page' : undefined}>
-              <Icon name={tab.icon} size={22} />
-              {tab.title}
-            </Go>
-          ))}
-        </nav>
-      )}
+      tabBar={() => null}
     >
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />

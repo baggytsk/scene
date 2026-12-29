@@ -58,7 +58,7 @@ export function ClubList({ items, onOpen }: { items: MyClub[]; onOpen: (clubId: 
                   name={c.name}
                   photo={c.coverThumbUrl}
                   sub={[clubPlace(c), roleOf(c), c.lastActiveAt && ago(c.lastActiveAt)].filter(Boolean).join(', ')}
-                  {...(c.pendingApprovals ? { badge: `승인 대기 ${c.pendingApprovals}건`, tone: 'strong' as const } : { badge: newPostsText(c) })}
+                  {...(c.pendingApprovals ? { badge: `승인 대기 중 ${c.pendingApprovals}건`, tone: 'strong' as const } : { badge: newPostsText(c) })}
                   onPress={() => onOpen(c.clubId)}
                 />
               ),

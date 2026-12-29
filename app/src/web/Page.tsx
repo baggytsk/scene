@@ -50,21 +50,28 @@ const mail = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURICo
 
 export function Footer() {
   const terms = useTerms();
+  const page = (word: string) => terms.data?.find((t) => hasPage(t.url) && t.title.includes(word));
+  const service = page('이용약관');
+  const privacy = page('개인정보');
   return (
     <footer className="footer">
-      <div className="wrap">
-        SCENE, 대학 댄스씬을 한 곳에서
-        <nav className="footer-links" aria-label="정책과 문의">
-          {terms.data
-            ?.filter((t) => hasPage(t.url))
-            .map((t) => (
-              <a key={t.type} href={t.url} target="_blank" rel="noopener">
-                {t.title}
-              </a>
-            ))}
+      <div className="wrap footer-in">
+        <span className="logo">SCENE.</span>
+        <nav className="footer-links" aria-label="약관과 문의">
+          {service ? (
+            <a href={service.url} target="_blank" rel="noopener">
+              이용약관
+            </a>
+          ) : null}
+          {privacy ? (
+            <a href={privacy.url} target="_blank" rel="noopener">
+              개인정보 처리방침
+            </a>
+          ) : null}
           <a href={mail('SCENE 행사 삭제 요청')}>행사 삭제 요청</a>
-          <a href={mail('SCENE 문의')}>문의</a>
+          <a href={mail('SCENE 문의')}>문의하기</a>
         </nav>
+        <p className="footer-tagline">대학 스트릿댄스 행사와 동아리를 한곳에서</p>
       </div>
     </footer>
   );

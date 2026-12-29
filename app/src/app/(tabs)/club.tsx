@@ -148,9 +148,9 @@ function ClubHome({ current }: { current: MyClub }) {
           <TodayCard next={next} onReserve={reserve ? timetable : undefined} />
           <RoundMenu
             items={[
-              { icon: 'events', label: '연습실 예약', sub: requests ? `승인 대기 ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
+              { icon: 'events', label: '연습실 예약', sub: requests ? `승인 대기 중 ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
               { icon: 'post', label: '게시판', sub: newPostsText(current), onPress: open('board') },
-              { icon: 'club', label: '부원', sub: applicants ? `승인 대기 ${applicants}건` : undefined, onPress: open('members') },
+              { icon: 'club', label: '부원', sub: applicants ? `승인 대기 중 ${applicants}건` : undefined, onPress: open('members') },
               { icon: 'my', label: '내 활동', onPress: open('activity') },
             ]}
           />
@@ -165,7 +165,7 @@ function ClubHome({ current }: { current: MyClub }) {
           <View>
             <MenuRow last={!items?.items.length} icon="schedule" title="다가오는 일정" sub={soon ? `${soon.title}, ${scheduleLabel(soon.schedule)}` : '공지 일정과 행사'} onPress={open('upcoming')} />
             {items?.items.length ? (
-              <MenuRow last icon="item" title="물품 예약" sub={borrowed ? `대여 중 ${borrowed}건` : items.availableCount === undefined ? undefined : items.availableCount ? `빌릴 수 있는 물품 ${items.availableCount}개` : '지금 빌릴 수 있는 물품이 없어요'} badge={loans ? `승인 대기 ${loans}건` : undefined} tone="strong" onPress={open('items')} />
+              <MenuRow last icon="item" title="물품 예약" sub={borrowed ? `대여 중 ${borrowed}건` : items.availableCount === undefined ? undefined : items.availableCount ? `빌릴 수 있는 물품 ${items.availableCount}개` : '지금 빌릴 수 있는 물품이 없어요'} badge={loans ? `승인 대기 중 ${loans}건` : undefined} tone="strong" onPress={open('items')} />
             ) : null}
           </View>
         </ScrollView>

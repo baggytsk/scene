@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
+import { isWeb } from '../../../../auth/tokens';
 import { useClubActivity, useMyPosts } from '../../../../board/api';
 import { PostRow } from '../../../../board/PostRow';
 import { useMyClubs } from '../../../../club/api';
@@ -45,8 +46,8 @@ export default function MyClubActivity() {
           {club ? <ClubRow name={club.name} photo={club.coverThumbUrl} sub={[clubPlace(club), roleOf(club), club.nickname].filter(Boolean).join(', ')} /> : null}
           <View style={styles.counts}>
             <Count label="내 예약" n={mine.upcomingReservations} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />
-            <Count label="내 글" n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
-            <Count label="내 댓글" n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
+            <Count label="쓴 글" n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
+            <Count label="쓴 댓글" n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
           </View>
           {upcoming.length ? (
             <View>
@@ -72,6 +73,11 @@ export default function MyClubActivity() {
               {posts.map(({ post }) => (
                 <PostRow key={post.postId} clubId={clubId} post={post} />
               ))}
+            </View>
+          ) : null}
+          {isWeb ? (
+            <View>
+              <MenuRow last icon="heart" title="좋아요한 게시글" onPress={() => router.push(`/clubs/${clubId}/activity/liked`)} />
             </View>
           ) : null}
           <View>

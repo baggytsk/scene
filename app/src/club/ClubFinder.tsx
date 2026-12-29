@@ -1,18 +1,30 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
+import { isWeb } from '../auth/tokens';
 import { Finished, ListLoading } from '../ui/blocks';
-import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, SearchField, useDebounced } from '../ui/kit';
+import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, Note, SearchField, useDebounced } from '../ui/kit';
 import { space } from '../ui/tokens';
-import { useClubSearch, type School } from './api';
+import { useClubSearch, useMyClubs, type ClubSummary, type School } from './api';
 import { ClubRow, recruitBadge } from './ClubRow';
 import { REGIONS, regionCodes, type Region } from './codes';
 import { SchoolPicker } from './SchoolPicker';
 
-/** S-30 동아리 찾기 */
+/** 웹에서 한 번에 보여 주는 수 */
+const PAGE = 20;
+
+const SORTS = [
+  { value: 'default', label: '기본순' },
+  { value: 'name', label: '이름순' },
+  { value: 'members', label: '부원 많은 순' },
+] as const;
+
+type Sort = (typeof SORTS)[number]['value'];
+
+/** S-30 동아리 찾기. 웹은 가입한 동아리, 모집 중인 동아리, 나머지 순서의 한 목록이다 */
 export function ClubFinder({ initial = '' }: { initial?: string }) {
   const me = useMe();
   const [q, setQ] = useState(initial);
@@ -20,8 +32,24 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
   const [region, setRegion] = useState<Region | undefined>();
   const [picking, setPicking] = useState(false);
   const [showRegions, setShowRegions] = useState(false);
-  const search = useClubSearch({ q: useDebounced(q.trim()), school, region });
-  const clubs = search.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const [sort, setSort] = useState<Sort>('default');
+  const [shown, setShown] = useState(PAGE);
+  const word = useDebounced(q.trim());
+  const search = useClubSearch({ q: word, school, region });
+  const { hasNextPage, isFetching, isError, fetchNextPage } = search;
+  // 웹은 받은 목록을 여기서 줄 세우므로 끝까지 받은 뒤에 그린다 (서버는 최근 활동 순으로 20개씩 준다)
+  const reading = isWeb && hasNextPage && !isError;
+  useEffect(() => {
+    if (reading && !isFetching) void fetchNextPage();
+  }, [reading, isFetching, fetchNextPage]);
+  const mine = useMyClubs(isWeb && me.data?.status === 'ACTIVE');
+  const joined = new Set((mine.data?.items ?? []).filter((c) => c.status === 'ACTIVE').map((c) => c.clubId));
+  const found = search.data?.pages.flatMap((p) => p.items ?? []) ?? [];
+  const clubs = isWeb ? sortClubs(found, sort, joined) : found;
+  const visible = isWeb ? clubs.slice(0, shown) : clubs;
+  useEffect(() => {
+    setShown(PAGE);
+  }, [word, school, region, sort]);
 
   const create = () => (me.data ? router.push('/clubs/new') : loginThenReturn('/clubs/new'));
 
@@ -50,6 +78,13 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
           onPress={() => (region ? setRegion(undefined) : setShowRegions((v) => !v))}
         />
       </View>
+      {isWeb ? (
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {SORTS.map((s) => (
+            <Chip key={s.value} label={s.label} on={sort === s.value} onPress={() => setSort(s.value)} />
+          ))}
+        </View>
+      ) : null}
       {showRegions && !region ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ flexGrow: 0 }}>
           {regionCodes.map((code) => (
@@ -64,7 +99,7 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
           ))}
         </ScrollView>
       ) : null}
-      {search.isPending ? (
+      {search.isPending || reading ? (
         <ListLoading what="동아리를" left="round" />
       ) : search.isError ? (
         <ErrorState title="동아리를 불러오지 못했어요" message={messageOf(search.error)} onRetry={() => void search.refetch()} />
@@ -72,12 +107,27 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
       <FlatList
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: FAB_SPACE }}
-        data={clubs}
+        data={visible}
         keyExtractor={(c) => c.clubId}
         renderItem={({ item: c }) => (
-          <ClubRow name={c.name} photo={c.coverPhoto?.thumbUrl} sub={`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount}명`} {...recruitBadge(c)} onPress={() => router.push(`/clubs/${c.clubId}`)} />
+          <ClubRow
+            name={c.name}
+            photo={c.coverPhoto?.thumbUrl}
+            sub={`${c.school?.name ?? REGIONS[c.region]}, 부원 ${c.memberCount}명`}
+            {...(isWeb && joined.has(c.clubId) ? { badge: '가입됨' } : recruitBadge(c))}
+            onPress={() => router.push(`/clubs/${c.clubId}`)}
+          />
         )}
-        onEndReached={() => search.hasNextPage && !search.isFetchingNextPage && search.fetchNextPage()}
+        onEndReached={isWeb ? undefined : () => hasNextPage && !search.isFetchingNextPage && fetchNextPage()}
+        ListFooterComponent={
+          isWeb ? (
+            visible.length < clubs.length ? (
+              <Button variant="secondary" label="더보기" onPress={() => setShown((n) => n + PAGE)} />
+            ) : visible.length ? (
+              <Note>마지막 동아리예요.</Note>
+            ) : undefined
+          ) : undefined
+        }
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <Finished
@@ -107,4 +157,17 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
       />
     </View>
   );
+}
+
+/** 기본순은 가입한 동아리, 모집 중인 동아리, 나머지 순서이고 그 안에서는 서버 순서. 다른 정렬은 가입 우선을 풀고 동점이면 이름순이다 */
+function sortClubs(clubs: ClubSummary[], sort: Sort, joined: Set<string>): ClubSummary[] {
+  const rank = (c: ClubSummary) => (joined.has(c.clubId) ? 0 : c.recruiting ? 1 : 2);
+  return clubs
+    .map((club, index) => ({ club, index }))
+    .sort((a, b) => {
+      if (sort === 'name') return a.club.name.localeCompare(b.club.name, 'ko') || a.index - b.index;
+      if (sort === 'members') return b.club.memberCount - a.club.memberCount || a.club.name.localeCompare(b.club.name, 'ko') || a.index - b.index;
+      return rank(a.club) - rank(b.club) || a.index - b.index;
+    })
+    .map(({ club }) => club);
 }

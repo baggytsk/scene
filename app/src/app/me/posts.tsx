@@ -3,14 +3,16 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
+import { isWeb } from '../../auth/tokens';
 import { useMyPosts, type PostSummary } from '../../board/api';
 import { ago } from '../../reservation/seoul';
 import { ListLoading, RetryLine } from '../../ui/blocks';
-import { Badge, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
+import { Badge, Button, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
 
 const TYPES = [
   { value: 'WRITTEN', label: '쓴 글' },
   { value: 'COMMENTED', label: '댓글 단 글' },
+  { value: 'LIKED', label: '좋아요한 게시글' },
 ] as const;
 
 type Kind = (typeof TYPES)[number]['value'];
@@ -18,6 +20,7 @@ type Kind = (typeof TYPES)[number]['value'];
 const EMPTY: Record<Kind, string> = {
   WRITTEN: '아직 쓴 글이 없어요',
   COMMENTED: '아직 댓글을 단 글이 없어요',
+  LIKED: '아직 좋아요한 게시글이 없어요',
 };
 
 /** S-52 내 글 활동. 지금 부원인 동아리의 글만 */
@@ -27,7 +30,7 @@ export default function MyPostsScreen() {
   if (!me.data && me.isError)
     return (
       <Screen>
-        <Header title="내 글 활동" />
+        <Header title="내 활동" />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
       </Screen>
     );
@@ -40,8 +43,8 @@ function MyPosts() {
   const mine = useMyPosts(kind);
   return (
     <Screen>
-      <Header title="내 글 활동" />
-      <ChipGroup options={TYPES} selected={[kind]} onPick={setKind} />
+      <Header title="내 활동" />
+      <ChipGroup options={isWeb ? TYPES : TYPES.filter((t) => t.value !== 'LIKED')} selected={[kind]} onPick={setKind} />
       {mine.isPending ? (
         <ListLoading what="글을" />
       ) : !mine.data ? (
@@ -58,10 +61,12 @@ function MyPosts() {
             <Row lines={2} subLines={2} title={post.title} sub={[club.name, boardOf(post), ago(post.createdAt), post.commentCount ? `댓글 ${post.commentCount}개` : undefined].filter(Boolean).join(', ')} right={post.kind === 'NOTICE' ? <Badge label="공지" /> : undefined} onPress={() => router.push(`/clubs/${club.clubId}/board/${post.postId}`)} />
           )}
           contentContainerStyle={{ flexGrow: 1 }}
-          onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
+          onEndReached={isWeb ? undefined : () => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
           ListEmptyComponent={<Empty icon="post" title={EMPTY[kind]}>동아리 게시판의 글이 여기에 모여요.</Empty>}
           ListFooterComponent={
-            mine.isFetchingNextPage ? (
+            isWeb && mine.hasNextPage ? (
+              <Button variant="secondary" label="더보기" busy={mine.isFetchingNextPage} onPress={() => void mine.fetchNextPage()} />
+            ) : mine.isFetchingNextPage ? (
               <ActivityIndicator />
             ) : mine.isError && !unsupported(mine.error) ? (
               <RetryLine what="글을" onRetry={() => void (mine.hasNextPage ? mine.fetchNextPage() : mine.refetch())} />

@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../../../../api/errors';
+import { isWeb } from '../../../../auth/tokens';
 import { useMarkBoardSeen, usePostCategories, usePosts, type BoardFilter } from '../../../../board/api';
-import { PinnedPost, PostRow } from '../../../../board/PostRow';
+import { PinnedPost, PostRow, PostTableHead, PostTableRow } from '../../../../board/PostRow';
 import { useBoard } from '../../../../board/useBoard';
 import { useKnowsNewFields } from '../../../../club/api';
 import { Finished, ListLoading } from '../../../../ui/blocks';
@@ -22,6 +23,8 @@ const MIN_SEARCH = 2;
 /** S-37 동아리 게시판. 고정 공지가 맨 위, 나머지는 최신순. 카테고리는 칩으로 거른다 */
 export default function BoardScreen() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('게시판');
+  // 표는 웹의 넓은 화면에서만. 좁으면 제목이 들어갈 자리가 없다
+  const table = useWindowDimensions().width >= 768 && isWeb;
   const [picked, setPicked] = useState<BoardFilter>('ALL');
   const categories = usePostCategories(clubId, active).data?.items ?? [];
   const filters: { value: BoardFilter; label: string }[] = [...KINDS, ...categories.map((c) => ({ value: c.categoryId, label: c.name }))];
@@ -45,8 +48,8 @@ export default function BoardScreen() {
   );
   if (blocked) return blocked;
 
-  // 전체 목록에서만 맨 위에 둔다. 찾거나 거르는 중에는 결과를 가리지 않게 다른 글과 같은 줄
-  const pinned = kind === 'ALL' && !word ? (posts.data?.pages[0]?.pinned ?? []) : [];
+  // 전체와 공지 목록에서만 고정 띠에 둔다. 고정 공지는 아래 목록에서 빼서 한 번만 보인다. 찾을 때는 결과를 가리지 않게 다른 글과 같은 줄
+  const pinned = (kind === 'ALL' || kind === 'NOTICE') && !word ? (posts.data?.pages[0]?.pinned ?? []) : [];
   const onTop = new Set(pinned.map((p) => p.postId));
   // 고정 공지는 목록에도 또 온다
   const rows = (posts.data?.pages.flatMap((p) => p.items) ?? []).filter((p) => !onTop.has(p.postId));
@@ -54,7 +57,7 @@ export default function BoardScreen() {
   const compose = () => router.push(`/clubs/${clubId}/board/new`);
 
   return (
-    <Screen>
+    <Screen wide={table}>
       <Header title="게시판" onBack={() => goBackOr('/club')} right={searchable ? <IconButton icon={q === undefined ? 'search' : 'close'} name={q === undefined ? '글 찾기' : '찾기 닫기'} onPress={() => setQ(q === undefined ? '' : undefined)} /> : undefined} />
       {q === undefined ? null : <SearchField autoFocus value={q} onChangeText={setQ} placeholder="제목, 본문" accessibilityLabel="제목, 본문으로 찾기" maxLength={50} />}
       {typed.length === 1 ? <Note>두 글자부터 찾을 수 있어요.</Note> : null}
@@ -71,20 +74,39 @@ export default function BoardScreen() {
         <FlatList
           data={rows}
           keyExtractor={(p) => p.postId}
-          ListHeaderComponent={pinned.length ? <View>{pinned.map((p) => <PinnedPost key={p.postId} clubId={clubId} post={p} />)}</View> : undefined}
-          renderItem={({ item }) => <PostRow clubId={clubId} post={item} />}
-          onEndReached={() => posts.hasNextPage && !posts.isFetchingNextPage && posts.fetchNextPage()}
+          ListHeaderComponent={
+            pinned.length || (table && rows.length) ? (
+              <View>
+                {pinned.map((p) => (
+                  <PinnedPost key={p.postId} clubId={clubId} post={p} />
+                ))}
+                {table && rows.length ? <PostTableHead /> : null}
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item }) => (table ? <PostTableRow clubId={clubId} post={item} /> : <PostRow clubId={clubId} post={item} />)}
+          onEndReached={isWeb ? undefined : () => posts.hasNextPage && !posts.isFetchingNextPage && posts.fetchNextPage()}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             pinned.length ? undefined : word ? (
-              <Finished icon="search" title="검색 결과가 없어요" action={<Button variant="secondary" label="검색 초기화하기" onPress={() => setQ('')} />} />
+              <Finished icon="search" title="검색 결과가 없어요" action={<Button variant="secondary" label="검색어 지우기" onPress={() => setQ('')} />} />
             ) : (
               <Finished icon="post" title={kind === 'NOTICE' ? '아직 공지가 없어요' : '아직 글이 없어요'} action={write ? <Button label="글쓰기" onPress={compose} /> : undefined}>
                 {write ? '첫 글을 남겨보세요.' : '새 글이 올라오면 여기에 보여요.'}
               </Finished>
             )
           }
-          ListFooterComponent={posts.isFetchingNextPage ? <ActivityIndicator /> : undefined}
+          ListFooterComponent={
+            isWeb ? (
+              posts.hasNextPage ? (
+                <Button variant="secondary" label="더보기" busy={posts.isFetchingNextPage} onPress={() => void posts.fetchNextPage()} />
+              ) : rows.length ? (
+                <Note>마지막 글이에요.</Note>
+              ) : undefined
+            ) : posts.isFetchingNextPage ? (
+              <ActivityIndicator />
+            ) : undefined
+          }
           // 마지막 줄이 글쓰기 버튼에 가리지 않게
           contentContainerStyle={write ? { paddingBottom: FAB_SPACE } : undefined}
           refreshing={posts.isRefetching && !posts.isFetchingNextPage}

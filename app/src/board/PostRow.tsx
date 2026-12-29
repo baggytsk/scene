@@ -40,6 +40,47 @@ function Count({ icon, name, n }: { icon: 'heart' | 'comment'; name: string; n: 
   );
 }
 
+/** 웹 게시판 표의 머리줄: 분류, 제목, 작성자, 시간, 좋아요, 댓글 */
+export function PostTableHead() {
+  return (
+    <View style={[styles.tableRow, styles.tableHead]}>
+      <Text style={[styles.cell, styles.kindCell, styles.headText]}>분류</Text>
+      <Text style={[styles.cell, styles.titleCell, styles.headText]}>제목</Text>
+      <Text style={[styles.cell, styles.authorCell, styles.headText]}>작성자</Text>
+      <Text style={[styles.cell, styles.timeCell, styles.headText]}>시간</Text>
+      <Text style={[styles.cell, styles.countCell, styles.headText]}>좋아요</Text>
+      <Text style={[styles.cell, styles.countCell, styles.headText]}>댓글</Text>
+    </View>
+  );
+}
+
+/** 웹 게시판 표의 글 한 줄 */
+export function PostTableRow({ clubId, post: p }: { clubId: string; post: PostSummary }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${kindOf(p)}, ${p.title}, ${authorName(p.author)}, 좋아요 ${p.likeCount}개, 댓글 ${p.commentCount}개`}
+      onPress={open(clubId, p)}
+      style={({ pressed }) => [styles.tableRow, pressed && { opacity: 0.7 }]}
+    >
+      <Text style={[styles.cell, styles.kindCell, { color: color.sub }]} numberOfLines={1}>
+        {kindOf(p)}
+      </Text>
+      <Text style={[styles.cell, styles.titleCell, type.bodyStrong]} numberOfLines={1}>
+        {p.title}
+      </Text>
+      <Text style={[styles.cell, styles.authorCell, { color: color.sub }]} numberOfLines={1}>
+        {authorName(p.author)}
+      </Text>
+      <Text style={[styles.cell, styles.timeCell, { color: color.sub }]} numberOfLines={1}>
+        {ago(p.createdAt)}
+      </Text>
+      <Text style={[styles.cell, styles.countCell, { color: color.subStrong }]}>{String(p.likeCount)}</Text>
+      <Text style={[styles.cell, styles.countCell, { color: color.subStrong }]}>{String(p.commentCount)}</Text>
+    </Pressable>
+  );
+}
+
 /** 맨 위의 고정 공지 */
 export function PinnedPost({ clubId, post: p }: { clubId: string; post: PostSummary }) {
   const stacked = useStacked();
@@ -77,4 +118,13 @@ export function PostLine({ clubId, post: p }: { clubId: string; post: PostSummar
 const styles = StyleSheet.create({
   row: { gap: 3, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   pinned: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, borderRadius: radius.lg, backgroundColor: color.surface, paddingHorizontal: space.lg, paddingVertical: 14, marginBottom: space.sm },
+  tableRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line },
+  tableHead: { minHeight: 40, borderBottomColor: color.lineStrong },
+  cell: { ...type.caption, flexShrink: 1 },
+  headText: { ...type.captionStrong, color: color.sub },
+  kindCell: { width: 48 },
+  titleCell: { flex: 1, minWidth: 0 },
+  authorCell: { width: 72 },
+  timeCell: { width: 64 },
+  countCell: { width: 40, textAlign: 'right' },
 });

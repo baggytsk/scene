@@ -66,9 +66,9 @@ export default function Members() {
               onPress={() => router.push(manager ? `/clubs/${clubId}/manage/member/${item.userId}` : `/clubs/${clubId}/member/${item.userId}`)}
             />
           )}
-          ListHeaderComponent={applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`승인 대기 ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : undefined}
+          ListHeaderComponent={applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`승인 대기 중 ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : undefined}
           ListEmptyComponent={
-            <Finished icon="club" title="찾는 부원이 없어요" action={<Button variant="secondary" label="검색 초기화하기" onPress={() => setQ('')} />}>
+            <Finished icon="club" title="찾는 부원이 없어요" action={<Button variant="secondary" label="검색어 지우기" onPress={() => setQ('')} />}>
               닉네임, 역할, 기수, 장르를 다시 확인해 보세요.
             </Finished>
           }

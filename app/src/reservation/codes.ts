@@ -6,8 +6,8 @@ export type ReservationStatus = View['status'];
 export type EndReason = NonNullable<View['endReason']>;
 
 export const STATUSES: Record<ReservationStatus, string> = {
-  PENDING: '승인 대기',
-  CONFIRMED: '확정',
+  PENDING: '승인 대기 중',
+  CONFIRMED: '예약 확정',
   REJECTED: '거절됨',
   CANCELED: '취소됨',
   RETURNED: '반납함',

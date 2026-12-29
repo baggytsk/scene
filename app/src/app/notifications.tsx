@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
+import { isWeb } from '../auth/tokens';
 import { NoticeList } from '../notice/NoticeList';
 import { readOne, useNotifications, useReadUpTo, type NotificationItem } from '../notification/api';
 import { hrefOf } from '../notification/links';
@@ -31,7 +32,7 @@ export default function Notifications() {
   const shown = onlyNotice ? 'notice' : (picked ?? (me.data ? 'mine' : 'notice'));
   return (
     <Screen>
-      <Header title={onlyNotice ? '서비스 공지' : '알림'} right={shown === 'mine' && me.data ? <ReadAll /> : undefined} />
+      <Header title={onlyNotice ? '서비스 공지' : '알림'} right={!isWeb && shown === 'mine' && me.data ? <ReadAll /> : undefined} />
       {onlyNotice ? null : <Segmented ink options={TABS} value={shown} onChange={setPicked} />}
       {shown === 'notice' ? (
         <NoticeList />
@@ -46,13 +47,14 @@ export default function Notifications() {
   );
 }
 
-/** 보고 있는 맨 위 알림까지 읽음으로. 안 읽은 것이 있을 때만 보인다 */
-function ReadAll() {
+/** 보고 있는 맨 위 알림까지 읽음으로. 안 읽은 것이 있을 때만 보인다. 웹은 목록 맨 아래 버튼이다 */
+function ReadAll({ bottom }: { bottom?: boolean }) {
   const first = useNotifications().data?.pages[0];
   const read = useReadUpTo();
   const top = first?.items[0];
   if (!top || !first.unreadCount) return null;
-  return <HeaderAction label="모두 읽음으로 표시" busy={read.isPending} onPress={() => read.mutate(top.id, { onError: (e) => notify('읽음으로 바꾸지 못했어요', messageOf(e)) })} />;
+  const mark = () => read.mutate(top.id, { onError: (e) => notify('읽음으로 바꾸지 못했어요', messageOf(e)) });
+  return bottom ? <Button variant="secondary" label="모두 읽음으로 표시" busy={read.isPending} onPress={mark} /> : <HeaderAction label="모두 읽음으로 표시" busy={read.isPending} onPress={mark} />;
 }
 
 /** 내 알림. 누른 것만 읽음이 된다 */
@@ -61,8 +63,10 @@ function Mine() {
   const client = useQueryClient();
   const items = list.data?.pages.flatMap((page) => page.items ?? []) ?? [];
 
-  const open = (item: NotificationItem) => {
-    if (!item.read) void readOne(client, item.id);
+  const open = async (item: NotificationItem) => {
+    // 웹은 누른 한 건만 읽음으로 바꾼 뒤 이동한다
+    if (!item.read && isWeb) await readOne(client, item.id);
+    else if (!item.read) void readOne(client, item.id);
     if (!item.target || item.target.kind === 'NOTIFICATIONS') {
       notify('삭제된 내용입니다');
       return;
@@ -71,7 +75,7 @@ function Mine() {
   };
 
   const renderItem = ({ item }: { item: NotificationItem }) => (
-    <Pressable accessibilityRole="button" onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" onPress={() => void open(item)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
       <View style={[styles.dot, !item.read && { backgroundColor: color.primary }]} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={type.bodyStrong} numberOfLines={3}>
@@ -95,9 +99,23 @@ function Mine() {
           data={items}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
+          onEndReached={isWeb ? undefined : () => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
           ListEmptyComponent={<Empty icon="bell" title="새 알림이 없어요" action={<Button variant="secondary" label="프로필에서 알림 설정하기" onPress={() => router.push('/me/notifications')} />} />}
-          ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : items.length && !list.hasNextPage ? <View style={{ paddingVertical: space.lg }}><Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note></View> : undefined}
+          ListFooterComponent={
+            isWeb ? (
+              <View style={{ gap: space.md, paddingVertical: space.lg }}>
+                {list.hasNextPage ? <Button variant="secondary" label="더보기" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} /> : null}
+                {items.length && !list.hasNextPage ? <Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note> : null}
+                <ReadAll bottom />
+              </View>
+            ) : list.isFetchingNextPage ? (
+              <ActivityIndicator />
+            ) : items.length && !list.hasNextPage ? (
+              <View style={{ paddingVertical: space.lg }}>
+                <Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note>
+              </View>
+            ) : undefined
+          }
           refreshing={list.isRefetching}
           onRefresh={() => list.refetch()}
         />

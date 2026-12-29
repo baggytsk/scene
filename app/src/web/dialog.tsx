@@ -14,6 +14,7 @@ export function Dialog({ title, message, stack, onClose, children }: { title: st
     <dialog
       ref={ref}
       className="sw dialog"
+      aria-modal="true"
       aria-labelledby={`${id}-title`}
       aria-describedby={message ? `${id}-message` : undefined}
       onCancel={(e) => {
@@ -48,14 +49,14 @@ export function toast(message: string) {
 /** 루트에 하나만 둔다 (Frame.web.tsx) */
 export function DialogHost() {
   const [question, setQuestion] = useState<Question | null>(null);
-  const [message, setMessage] = useState<{ text: string } | null>(null);
+  const [message, setMessage] = useState<{ text: string; seq: number } | null>(null);
   useEffect(() => {
     openQuestion = (q) =>
       setQuestion((now) => {
         now?.answer(false);
         return q;
       });
-    openToast = (text) => setMessage({ text });
+    openToast = (text) => setMessage((now) => ({ text, seq: (now?.seq ?? 0) + 1 }));
     return () => {
       openQuestion = undefined;
       openToast = undefined;
@@ -82,8 +83,12 @@ export function DialogHost() {
           </button>
         </Dialog>
       ) : null}
-      <div className="sw toast-area" role="status">
-        {message ? <span className="toast">{message.text}</span> : null}
+      <div className="sw toast-area" role="status" aria-live="polite" aria-atomic="true">
+        {message ? (
+          <span key={message.seq} className="toast">
+            {message.text}
+          </span>
+        ) : null}
       </div>
     </>
   );
