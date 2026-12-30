@@ -18,6 +18,9 @@ import { IconRow, RetryLine } from '../../ui/blocks';
 import { useFormScroll } from '../../ui/keyboard';
 import { useConfirmLeave } from '../../ui/leave';
 import { space } from '../../ui/tokens';
+import { ProfileShell, useWebWide } from '../../me/ProfileShell';
+import { ClubProfileInline } from '../../me/ClubProfileInline';
+import { isWeb } from '../../auth/tokens';
 
 /** S-51 프로필 수정. 동아리 안에서 따로 쓰는 프로필은 아래 줄에서 */
 export default function EditProfile() {
@@ -27,10 +30,10 @@ export default function EditProfile() {
     // 회원 정보를 읽지 못한 것과 로그인하지 않은 것은 다르다
     if (me.isError) {
       return (
-        <Screen>
+        <ProfileShell><Screen wide={isWeb}>
           <Header title="프로필 수정" />
           <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} />
-        </Screen>
+        </Screen></ProfileShell>
       );
     }
     return <Redirect href="/login" />;
@@ -53,6 +56,7 @@ function Form({ me }: { me: Me }) {
   const [errors, setErrors] = useState<Errors>({});
   const check = useNicknameCheck(nickname, me.nickname);
   const scroll = useFormScroll();
+  const wide = useWebWide();
 
   const changed = nickname.trim() !== me.nickname || bio.trim() !== (me.bio ?? '') || photo !== undefined;
   const leave = useConfirmLeave(changed);
@@ -102,17 +106,19 @@ function Form({ me }: { me: Me }) {
 
   const uri = photo === undefined ? me.profilePhoto?.thumbUrl : photo?.uri;
   return (
-    <Screen
+    <ProfileShell><Screen wide={isWeb}
       footer={
         // 키보드가 떠 있어도 저장 버튼과 오류가 보여야 한다 (화면 틀이 키보드 위로 올린다)
         <>
           <ErrorText>{errors.form}</ErrorText>
-          <Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!changed || nickname.trim().length < 2 || !!check.error || !!check.checking} />
+          <Button label={isWeb ? '기본 프로필 저장하기' : '저장하기'} onPress={submit} busy={save.isPending} disabled={!changed || nickname.trim().length < 2 || !!check.error || !!check.checking} />
         </>
       }
     >
       <Header title="프로필 수정" />
       <ScrollView {...scroll.scrollProps} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+        <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : undefined}>
+          <View style={wide ? { flex: 1.1, gap: space.lg } : { gap: space.lg }}>
         <PhotoCircle
           uri={uri}
           name={nickname}
@@ -145,6 +151,8 @@ function Form({ me }: { me: Me }) {
           />
         </View>
         <Field label="한 줄 소개" value={bio} onChangeText={setBio} error={errors.bio} placeholder="30자까지" maxLength={30} onFocus={scroll.onFocus} />
+          </View>
+          <View style={wide ? { flex: 1, gap: space.lg } : { gap: space.lg }}>
         <View>
           {/* 앞 서버의 회원 정보에는 없다 */}
           {me.position ? <IconRow icon="joined" title="내 포지션" value={positionLabel(me.position) ?? '적지 않음'} onPress={() => router.push('/me/position')} /> : null}
@@ -152,16 +160,22 @@ function Form({ me }: { me: Me }) {
         </View>
         {/* 불러오는 동안과 못 불러왔을 때도 묶음은 남긴다. 동아리가 없는 것으로 보이면 안 된다 */}
         {clubs.length || myClubs.isPending || myClubs.isError ? (
-          <View>
-            <Section title="동아리 프로필" />
-            {clubs.map((c) => (
-              <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[c.nickname && `닉네임 ${c.nickname}`, roleOf(c)].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${c.clubId}/me`)} />
-            ))}
-            {myClubs.isPending && !clubs.length ? <Note>동아리 목록을 불러오고 있어요.</Note> : null}
-            {myClubs.isError ? <RetryLine what="동아리 목록을" onRetry={() => void myClubs.refetch()} /> : null}
-          </View>
+          isWeb && clubs.length ? (
+            <ClubProfileInline clubs={clubs} me={me} />
+          ) : (
+            <View>
+              <Section title="동아리 프로필" />
+              {clubs.map((c) => (
+                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[c.nickname && `닉네임 ${c.nickname}`, roleOf(c)].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${c.clubId}/me`)} />
+              ))}
+              {myClubs.isPending && !clubs.length ? <Note>동아리 목록을 불러오고 있어요.</Note> : null}
+              {myClubs.isError ? <RetryLine what="동아리 목록을" onRetry={() => void myClubs.refetch()} /> : null}
+            </View>
+          )
         ) : null}
+          </View>
+        </View>
       </ScrollView>
-    </Screen>
+    </Screen></ProfileShell>
   );
 }

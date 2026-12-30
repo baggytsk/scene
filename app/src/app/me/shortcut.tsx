@@ -8,6 +8,8 @@ import { messageOf } from '../../api/errors';
 import { ListLoading, RetryLine } from '../../ui/blocks';
 import { ErrorState, Header, Loading, Note, Picked, Row, Screen, Section } from '../../ui/kit';
 import { space } from '../../ui/tokens';
+import { ProfileShell } from '../../me/ProfileShell';
+import { isWeb } from '../../auth/tokens';
 
 /** 홈의 '동방 예약'이 여는 공간 고르기. 이 폰에만 저장한다 */
 export default function Shortcut() {
@@ -19,15 +21,15 @@ export default function Shortcut() {
   if (!clubs.data) {
     // 고를 곳을 모르는 채로 정해 둔 것을 지우지 않게
     return (
-      <Screen>
+      <ProfileShell><Screen wide={isWeb}>
         <Header title="홈 바로가기 설정" />
         <ErrorState title="동아리를 불러오지 못했어요" message={messageOf(clubs.error)} onRetry={() => void clubs.refetch()} />
-      </Screen>
+      </Screen></ProfileShell>
     );
   }
   const active = clubs.data.items?.filter((c) => c.status === 'ACTIVE') ?? [];
   return (
-    <Screen>
+    <ProfileShell><Screen wide={isWeb}>
       <Header title="홈 바로가기 설정" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <Note>홈에서 '동방 예약'을 누르면 고른 공간이 열려요. 고르지 않으면 마지막으로 예약한 곳이 열려요.</Note>
@@ -35,9 +37,9 @@ export default function Shortcut() {
         {active.map((c) => (
           <Spaces key={c.clubId} club={c} saved={saved.data ?? null} />
         ))}
-        <Note>이 폰에만 저장돼요. 로그아웃하면 처음으로 돌아가요.</Note>
+        <Note>{isWeb ? '이 브라우저에만 저장돼요. 로그아웃하면 처음으로 돌아가요.' : '이 폰에만 저장돼요. 로그아웃하면 처음으로 돌아가요.'}</Note>
       </ScrollView>
-    </Screen>
+    </Screen></ProfileShell>
   );
 }
 

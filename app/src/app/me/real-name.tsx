@@ -10,6 +10,8 @@ import { Button, ErrorState, Field, Header, Loading, Note, Screen, confirm, goBa
 import { useFormScroll } from '../../ui/keyboard';
 import { useConfirmLeave } from '../../ui/leave';
 import { space } from '../../ui/tokens';
+import { ProfileShell } from '../../me/ProfileShell';
+import { isWeb } from '../../auth/tokens';
 
 /** S-51C 실명. 한 번만 고칠 수 있어 다른 칸과 따로 저장한다 */
 export default function RealName() {
@@ -19,10 +21,10 @@ export default function RealName() {
     // 회원 정보를 읽지 못한 것과 로그인하지 않은 것은 다르다
     if (me.isError) {
       return (
-        <Screen>
+        <ProfileShell><Screen wide={isWeb}>
           <Header title="실명" onBack={back} />
           <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} />
-        </Screen>
+        </Screen></ProfileShell>
       );
     }
     return <Redirect href="/login" />;
@@ -55,7 +57,7 @@ function Form({ me }: { me: Me }) {
   };
   const error = save.error ? ((save.error instanceof ApiError ? save.error.fieldError('realName') : undefined) ?? messageOf(save.error)) : undefined;
   return (
-    <Screen footer={editable ? <Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!changed || !next} /> : undefined}>
+    <ProfileShell><Screen wide={isWeb} footer={editable ? <Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!changed || !next} /> : undefined}>
       <Header title="실명" onBack={back} />
       <ScrollView {...scroll.scrollProps} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         {/* 받는 사람은 개인정보처리방침 3절과 같은 범위다 */}
@@ -77,6 +79,6 @@ function Form({ me }: { me: Me }) {
           />
         </View>
       </ScrollView>
-    </Screen>
+    </Screen></ProfileShell>
   );
 }

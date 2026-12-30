@@ -12,6 +12,8 @@ import { todaySeoul } from '../../reservation/seoul';
 import { Button, Chip, ChipGroup, Empty, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Text, goBackOr } from '../../ui/kit';
 import { useConfirmLeave } from '../../ui/leave';
 import { color, space, type } from '../../ui/tokens';
+import { ProfileShell, useWebWide } from '../../me/ProfileShell';
+import { isWeb } from '../../auth/tokens';
 
 /** 내 포지션: 전공 여부, 입부 연도, 장르. 프로필 수정과 행사 상세에서 온다 */
 export default function MyPosition() {
@@ -21,10 +23,10 @@ export default function MyPosition() {
     // 회원 정보를 읽지 못한 것과 로그인하지 않은 것은 다르다
     if (me.isError) {
       return (
-        <Screen explore>
+        <ProfileShell><Screen wide={isWeb} explore>
           <Header title="내 포지션" onBack={back} />
           <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} />
-        </Screen>
+        </Screen></ProfileShell>
       );
     }
     return <Redirect href="/login" />;
@@ -32,12 +34,12 @@ export default function MyPosition() {
   // 앞 서버의 회원 정보에는 없다
   if (!me.data.position) {
     return (
-      <Screen explore>
+      <ProfileShell><Screen wide={isWeb} explore>
         <Header title="내 포지션" onBack={back} />
         <Empty title="지금은 고칠 수 없어요" action={<Button label="다시 시도" onPress={() => void me.refetch()} />}>
           잠시 뒤 다시 시도해 주세요.
         </Empty>
-      </Screen>
+      </Screen></ProfileShell>
     );
   }
   return <Form saved={me.data.position} />;
@@ -59,6 +61,7 @@ function Form({ saved }: { saved: Me['position'] }) {
   const [year, setYear] = useState(saved.joinedYear);
   const [genres, setGenres] = useState<Genre[]>(saved.genres);
   const [yearOpen, setYearOpen] = useState(false);
+  const wide = useWebWide();
   const changed = major !== saved.danceMajor || year !== saved.joinedYear || genres.join() !== saved.genres.join();
   const leave = useConfirmLeave(changed);
   const thisYear = Number(todaySeoul().slice(0, 4));
@@ -68,6 +71,8 @@ function Form({ saved }: { saved: Me['position'] }) {
   // 안 고른 장르는 뒤에 붙고, 고른 장르를 다시 누르면 주 장르(맨 앞)가 된다. 주 장르를 누르면 빼고 다음 장르가 올라간다
   const pickGenre = (genre: Genre) =>
     setGenres((list) => (list[0] === genre ? list.slice(1) : list.includes(genre) ? [genre, ...list.filter((g) => g !== genre)] : [...list, genre]));
+  // 주 장르는 내 장르 목록의 맨 앞이다. 웹에서는 따로 골라 맨 앞으로 옮긴다
+  const pickPrimary = (genre: Genre) => setGenres((list) => (list.includes(genre) ? [genre, ...list.filter((g) => g !== genre)] : list));
 
   const save = useMutation({
     mutationFn: () => unwrap(api.PUT('/me/position', { body: { danceMajor: major, joinedYear: year, genres } })),
@@ -76,17 +81,19 @@ function Form({ saved }: { saved: Me['position'] }) {
   const submit = () => (changed ? save.mutate(undefined, { onSuccess: () => leave(back) }) : back());
 
   return (
-    <Screen
+    <ProfileShell><Screen wide={isWeb}
       explore
       footer={
         <>
           <ErrorText>{save.error ? messageOf(save.error) : undefined}</ErrorText>
-          <Button bar label="저장하고 돌아가기" onPress={submit} busy={save.isPending} />
+          <Button bar label={isWeb ? '내 포지션 저장하기' : '저장하고 돌아가기'} onPress={submit} busy={save.isPending} />
         </>
       }
     >
       <Header title="내 포지션" onBack={back} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxl }}>
+        <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : undefined}>
+          <View style={wide ? { flex: 1 } : undefined}>
         <Section title="전공 여부" />
         <View style={{ gap: space.md, paddingBottom: space.md }}>
           <Note>고등학교나 대학에서 춤, 무용을 전공했거나 전공하고 있으면 전공이에요. 나만 볼 수 있어요.</Note>
@@ -111,6 +118,8 @@ function Form({ saved }: { saved: Me['position'] }) {
             </Sheet>
           ) : null}
         </View>
+          </View>
+          <View style={wide ? { flex: 1 } : undefined}>
         <Section title="내 장르" right={<Text style={[type.caption, { color: color.sub }]}>여러 개 고를 수 있어요</Text>} />
         <Note>고른 장르를 다시 누르면 주 장르로 바꿀 수 있어요. 주 장르를 빼면 다음 장르가 주 장르가 돼요. 다른 장르를 빼려면 주 장르로 바꾼 뒤 다시 눌러 주세요. 동아리 부원에게는 주 장르만 보여요.</Note>
         <View style={{ paddingTop: space.md, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
@@ -125,7 +134,26 @@ function Form({ saved }: { saved: Me['position'] }) {
             />
           ))}
         </View>
+        {isWeb ? (
+          <>
+            <Section title="주 장르" right={<Text style={[type.caption, { color: color.sub }]}>내 장르 중에서 하나만 골라요</Text>} />
+            {genres.length ? (
+              <>
+                <Note>동아리 부원에게는 주 장르만 보여요. 다른 장르를 주 장르로 하려면 내 장르에 먼저 추가해 주세요.</Note>
+                <View style={{ paddingTop: space.md, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
+                  {GENRE_OPTIONS.filter((g) => genres.includes(g.value)).map((g) => (
+                    <Chip key={g.value} label={g.label} name={`${g.label}, 주 장르로 고르기`} tag={g.value === genres[0] ? '주 장르' : undefined} on={g.value === genres[0]} onPress={() => pickPrimary(g.value)} />
+                  ))}
+                </View>
+              </>
+            ) : (
+              <Note>내 장르를 먼저 고르면 그중에서 주 장르를 고를 수 있어요.</Note>
+            )}
+          </>
+        ) : null}
+          </View>
+        </View>
       </ScrollView>
-    </Screen>
+    </Screen></ProfileShell>
   );
 }

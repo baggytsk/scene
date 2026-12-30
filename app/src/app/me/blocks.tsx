@@ -5,6 +5,8 @@ import { useBlocks, useSetBlock } from '../../report/api';
 import { monthDay, seoulDate } from '../../reservation/seoul';
 import { ListLoading } from '../../ui/blocks';
 import { Avatar, Chip, Empty, ErrorState, Header, Note, Row, Screen, confirm, notify } from '../../ui/kit';
+import { ProfileShell } from '../../me/ProfileShell';
+import { isWeb } from '../../auth/tokens';
 
 /** S-58 차단 목록 */
 export default function Blocks() {
@@ -24,7 +26,7 @@ export default function Blocks() {
     }
   };
   return (
-    <Screen>
+    <ProfileShell><Screen wide={isWeb}>
       <Header title="차단 목록" />
       {blocks.isPending ? (
         <ListLoading what="차단 목록을" left="round" />
@@ -53,6 +55,6 @@ export default function Blocks() {
           onRefresh={() => void blocks.refetch()}
         />
       )}
-    </Screen>
+    </Screen></ProfileShell>
   );
 }
