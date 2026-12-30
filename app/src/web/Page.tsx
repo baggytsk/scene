@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { CONTACT_EMAIL } from '../contact';
-import { hasPage, useTerms } from '../auth/terms';
+import { useTerms } from '../auth/terms';
 
 /** 지금 보이는 화면의 본문으로 포커스를 옮긴다 (건너뛰기 링크 · 화면 이동 뒤) */
 export function focusMain() {
@@ -50,7 +50,8 @@ const mail = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURICo
 
 export function Footer() {
   const terms = useTerms();
-  const page = (word: string) => terms.data?.find((t) => hasPage(t.url) && t.title.includes(word));
+  // 전문 주소는 절대 주소일 수도, 같은 도메인 경로(/terms/…)일 수도 있다
+  const page = (word: string) => terms.data?.find((t) => (/^https?:\/\//.test(t.url) || t.url.startsWith('/terms/')) && t.title.includes(word));
   const service = page('이용약관');
   const privacy = page('개인정보');
   return (
