@@ -3,19 +3,21 @@ import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { commentTarget, type CommentItem } from '../comment/CommentList';
 import { useEventCommentActions, useEventComments, type EventDetail } from '../event/api';
+import { isClass } from '../event/codes';
+import { ended } from '../event/detail';
 import { eventCommentItem } from '../event/comment';
 import { toggled } from '../event/filter';
 import { ago } from '../reservation/seoul';
 import { ask, toast } from './dialog';
 import { Icon } from './Icon';
-import { Failed, Loading } from './parts';
+import { Avatar, Failed, Loading } from './parts';
 import { ReportDialog } from './ReportDialog';
 
 const FIRST = 2;
 const PAGE = 20;
 const MAX = 1000;
 
-/** 행사 상세 아래의 좋아요 수와 댓글. 취소된 행사는 읽기만 한다 */
+/** 행사 상세 아래의 좋아요 수와 댓글. 취소 · 끝난 행사는 읽기만 한다 (내 댓글 지우기 · 신고는 그대로) */
 export function EventSocial({ event: e, myId, focus }: { event: EventDetail; myId?: string; focus?: boolean }) {
   const comments = useEventComments(e.eventId);
   const { create, remove, like } = useEventCommentActions(e.eventId);
@@ -28,7 +30,8 @@ export function EventSocial({ event: e, myId, focus }: { event: EventDetail; myI
   const section = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const items = (comments.data?.items ?? []).map((c) => eventCommentItem(c, myId));
-  const open = e.status === 'PUBLISHED';
+  const open = e.status === 'PUBLISHED' && !ended(e);
+  const closedNote = e.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : isClass(e.kinds) ? '종료된 클래스라 댓글을 쓸 수 없어요' : '지난 행사라 댓글을 쓸 수 없어요';
   const login = () => loginThenReturn(`/events/${e.eventId}/comments`);
   const fail = (error: unknown) => toast(messageOf(error));
 
@@ -144,7 +147,7 @@ export function EventSocial({ event: e, myId, focus }: { event: EventDetail; myI
       ) : null}
       <div className="comment-form">
         {!open ? (
-          <p className="comment-note">취소된 행사라 댓글을 쓸 수 없어요</p>
+          <p className="comment-note">{closedNote}</p>
         ) : (
           <form
             onSubmit={(event) => {
@@ -206,15 +209,20 @@ function Comment({ comment: c, ...acts }: Acts & { comment: CommentItem }) {
   return (
     <div className="comment">
       {hidden ? (
-        <p className="comment-body">{hidden}</p>
+        <p className="comment-body blocked-note">{hidden}</p>
       ) : (
         <>
-          <p className="comment-name">
-            {c.name ?? '(탈퇴한 회원)'}
-            {c.tag ? <span className="tag">{c.tag}</span> : null}
-            <time dateTime={c.createdAt}>{ago(c.createdAt)}</time>
-          </p>
-          <p className="comment-body prose">{c.body}</p>
+          <div className="comment-head">
+            <Avatar name={c.name ?? '탈'} />
+            <div className="comment-main">
+              <p className="comment-name">
+                {c.name ?? '(탈퇴한 회원)'}
+                {c.tag ? <span className="tag">{c.tag}</span> : null}
+                <time dateTime={c.createdAt}>{ago(c.createdAt)}</time>
+              </p>
+              <p className="comment-body prose">{c.body}</p>
+            </div>
+          </div>
           <div className="comment-acts">
             {onLike ? (
               <button className="textbtn" type="button" aria-pressed={c.likedByMe} onClick={() => onLike(c)}>

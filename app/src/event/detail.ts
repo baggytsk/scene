@@ -7,6 +7,9 @@ import { isClass, isShow, manageStatus, priceLabel, priceNoteLabel } from './cod
 /** 화면 제목 */
 export const detailTitle = (e: EventDetail) => (isClass(e.kinds) ? '클래스 상세' : '행사 상세');
 
+/** 마지막 회차까지 끝났나. 끝난 행사는 댓글 · 좋아요를 새로 달 수 없고 읽기와 거두기만 된다 */
+export const ended = (e: Pick<EventDetail, 'lastEndsAt'>) => Date.parse(e.lastEndsAt) <= Date.now();
+
 /** 외부 신청이 끝났나. 날짜 없이 마감됐다고만 적힌 행사도 있다. 신청 방식이 검수 중이면 마감만 먼저 와 있을 수 있어 방식도 본다 */
 export const externalClosed = (e: EventDetail) => e.applyMethod === 'EXTERNAL' && (!!e.source?.details?.closed || (!!e.externalClosesAt && Date.parse(e.externalClosesAt) <= Date.now()));
 

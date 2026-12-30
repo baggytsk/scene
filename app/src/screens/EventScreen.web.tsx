@@ -8,7 +8,7 @@ import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapE
 import { isClass, isInstagram, kindsLabel, manageStatus } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
 import { useEventCreation } from '../event/creation';
-import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, fieldsOf, oneDayOpen } from '../event/detail';
+import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, ended, fieldsOf, oneDayOpen } from '../event/detail';
 import { APPLIED, applyLinks, applyTarget, cancelNote, leaveNote, whereApplied, type ApplyTarget } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { monthDay } from '../reservation/seoul';
@@ -216,7 +216,7 @@ function Actions({ event: e, loggedIn }: { event: EventDetail; loggedIn: boolean
   return (
     <div className="ev-acts">
       {e.status === 'PUBLISHED' ? (
-        loggedIn ? (
+        loggedIn && (!ended(e) || e.likedByMe) ? (
           <button type="button" aria-pressed={e.likedByMe} aria-label={`좋아요 ${e.likeCount}`} onClick={toggle}>
             <Icon name="heart" size={18} filled={e.likedByMe} />
             {e.likeCount}

@@ -562,6 +562,27 @@ class EventBrowseApiTest {
     }
 
     @Test
+    void 끝난_행사는_댓글과_좋아요를_새로_못_달고_읽기와_거두기는_된다() throws Exception {
+        TestTokens.Login admin = admin();
+        TestTokens.Login fan = login();
+        String eventId = publish(admin, event("BATTLE", "행사", at(1, 19), at(1, 22)));
+        String mine = commentId(comment(fan, eventId, "질문", null));
+        authed(put("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
+
+        jdbc.update("UPDATE events SET starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days' "
+                + "WHERE public_id = ?", UUID.fromString(eventId));
+
+        mockMvc.perform(get("/events/" + eventId + "/comments")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+        expectProblem(comment(fan, eventId, "또 질문", null), 409, "EVENT_ENDED");
+        expectProblem(authed(put("/events/" + eventId + "/like"), login()), 409, "EVENT_ENDED");
+        expectProblem(authed(put("/events/" + eventId + "/comments/" + mine + "/like"), login()), 409, "EVENT_ENDED");
+        // 이미 단 것은 거둘 수 있다
+        authed(delete("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
+        authed(delete("/events/" + eventId + "/comments/" + mine), fan).andExpect(status().isNoContent());
+    }
+
+    @Test
     void 주최_표시는_쓸_때_정해져_권한을_잃어도_남는다() throws Exception {
         TestTokens.Login owner = admin();
         Club c = club(owner);
