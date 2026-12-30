@@ -6,7 +6,7 @@ import { Screen } from '../../ui/kit';
 export default function FindClubs() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   return (
-    <Screen>
+    <Screen full>
       <ClubFinder initial={q} />
     </Screen>
   );

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../auth/tokens';
 import { PhotoViewer } from '../../../PhotoPager';
 import { messageOf } from '../../../api/errors';
 import { loginThenReturn } from '../../../auth/returnTo';
@@ -16,7 +17,7 @@ import { ReportSheet } from '../../../report/ReportMenu';
 import { ShareSheet } from '../../../share/ShareSheet';
 import { ClubHead, Finished, InfoBox, MenuRow, wide } from '../../../ui/blocks';
 import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Text } from '../../../ui/kit';
-import { color, space, type } from '../../../ui/tokens';
+import { color, radius, space, type } from '../../../ui/tokens';
 
 /** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다. '공유'는 부원 초대 링크 겸용 (FN-63) */
 export default function ClubPreviewScreen() {
@@ -29,6 +30,8 @@ export default function ClubPreviewScreen() {
   const [viewing, setViewing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const windowWidth = useWindowDimensions().width;
+  const columns = isWeb && windowWidth > 1023;
 
   if (club.isPending) {
     return <Loading />;
@@ -62,9 +65,7 @@ export default function ClubPreviewScreen() {
     }
   };
 
-  return (
-    <Screen
-      footer={
+  const action =
         status === 'ACTIVE' ? (
           <Button label="동아리 홈으로 가기" onPress={() => router.dismissTo(`/club?clubId=${clubId}`)} />
         ) : pending ? (
@@ -76,9 +77,10 @@ export default function ClubPreviewScreen() {
           <Button label={me.data ? (rejected ? '다시 신청하기' : c.joinPolicy === 'AUTO' ? '바로 가입하기' : '가입 신청하기') : '로그인하고 가입 신청하기'} onPress={apply} />
         ) : (
           <Button label="다른 동아리 찾기" onPress={() => router.push('/clubs')} />
-        )
-      }
-    >
+        );
+
+  return (
+    <Screen full footer={columns ? undefined : action}>
       <Header
         title="동아리"
         right={
@@ -90,6 +92,8 @@ export default function ClubPreviewScreen() {
       />
       <View style={wide.frame}>
         <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={[wide.content, { gap: space.lg, paddingBottom: space.xxl }]}>
+          <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>
+          <View style={columns ? { flex: 1, minWidth: 0, gap: space.lg } : { gap: space.lg }}>
           <ClubHead
             name={c.name}
             sub={`${clubPlace(c)}, 부원 ${c.memberCount}명`}
@@ -122,6 +126,16 @@ export default function ClubPreviewScreen() {
               ))}
             </View>
           ) : null}
+          </View>
+          {columns ? (
+            <View style={{ width: 320, flexShrink: 0, alignSelf: 'flex-start', position: 'sticky' as 'absolute', top: space.lg, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.xl, padding: space.xl, gap: space.md }}>
+              <Section title={status === 'ACTIVE' ? '가입됨' : pending ? '승인 대기 중' : c.recruiting ? '가입 신청' : '지금은 모집하지 않아요'} />
+              <Note>{status === 'ACTIVE' ? '이미 가입한 동아리예요.' : pending ? '운영진이 확인하고 있어요.' : c.recruiting ? (c.joinPolicy === 'AUTO' ? '바로 가입할 수 있어요.' : '신청하면 운영진이 확인한 뒤 알려드려요.') : '소개와 공개 행사만 볼 수 있어요.'}</Note>
+              {action}
+              {c.shareUrl ? <Button variant="secondary" label="공유하기" onPress={() => setSharing(true)} /> : null}
+            </View>
+          ) : null}
+          </View>
         </ScrollView>
       </View>
       {sharing && c.shareUrl ? <ShareSheet what="CLUB" title={c.name} url={c.shareUrl} onClose={() => setSharing(false)} /> : null}

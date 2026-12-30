@@ -122,12 +122,17 @@ export function SectionHead({ title, children }: { title: string; children?: Rea
   );
 }
 
-export function Empty({ title, children, action, as: H = 'h2' }: { title: string; children?: ReactNode; action?: ReactNode; as?: Heading }) {
+export function Empty({ title, children, action, icon, as: H = 'h2' }: { title: string; children?: ReactNode; action?: ReactNode; /** 제목 위 아이콘 이름 (web/Icon) */ icon?: Parameters<typeof Icon>[0]['name']; as?: Heading }) {
   return (
-    <div className="empty">
+    <div className="state">
+      {icon ? (
+        <span className="state-ic" aria-hidden>
+          <Icon name={icon} size={24} />
+        </span>
+      ) : null}
       <H>{title}</H>
       {children ? <p>{children}</p> : null}
-      {action}
+      {action ? <div className="btnrow">{action}</div> : null}
     </div>
   );
 }
@@ -171,6 +176,23 @@ export function Loading({ what = '화면을' }: { what?: string }) {
       <div className="skeleton line" />
       <div className="skeleton line short" />
       <div className="skeleton line" />
+    </div>
+  );
+}
+
+/** 목록 자리: 동그란 그림과 두 줄 */
+export function ListLoading({ what = '목록을', count = 4 }: { what?: string; count?: number }) {
+  return (
+    <div role="status" aria-label={`${what} 불러오고 있어요`}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="skeleton-row">
+          <div className="skeleton circle" />
+          <div style={{ flex: 1 }}>
+            <div className="skeleton line" style={{ marginTop: 0 }} />
+            <div className="skeleton line short" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

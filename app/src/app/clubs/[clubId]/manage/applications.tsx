@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { useApplicants, useApprove, useKnowsNewFields, useMemberHistory, useReject, type Applicant, type MemberRecord } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
@@ -9,7 +10,7 @@ import { Finished, InfoBox, ListLoading, Pair, PersonHead } from '../../../../ui
 import { Avatar, Badge, Button, ErrorState, Header, Note, Row, Screen, Section, Text, notify } from '../../../../ui/kit';
 import { useConfirmLeave } from '../../../../ui/leave';
 import { ReasonScreen } from '../../../../ui/ReasonScreen';
-import { space, type } from '../../../../ui/tokens';
+import { color, space, type } from '../../../../ui/tokens'; 
 
 const WITHOUT = {
   OLD_APP: '질문을 받지 못한 신청이에요. 예전 버전의 앱으로 신청했거나 질문을 정하기 전에 신청했어요.',
@@ -22,7 +23,9 @@ const OUTCOMES: Partial<Record<MemberRecord['action'], string>> = { APPROVED: '�
 
 /** S-43 가입 신청. 실명은 이 권한자에게만 온다 */
 export default function Applications() {
-  const { clubId, club, perms } = useManaged();
+  const windowWidth = useWindowDimensions().width;
+  const table = isWeb && windowWidth > 1023;
+  const { clubId, club, perms } = useManaged(); 
   const allowed = perms.has('MEMBER_MANAGE');
   const list = useApplicants(clubId, allowed);
   const [open, setOpen] = useState<Applicant | null>(null);
@@ -41,8 +44,41 @@ export default function Applications() {
         <FlatList
           data={items}
           keyExtractor={(a) => a.userId}
-          renderItem={({ item }) => <Row plain subLines={2} left={<Avatar uri={item.profilePhotoUrl} name={item.nickname} size={44} />} title={item.nickname} sub={[`${monthDay(seoulDate(item.appliedAt))} 신청`, item.reason].filter(Boolean).join(', ')} onPress={() => { setOpen(item); void list.refetch(); }} />}
-          ListHeaderComponent={items.length ? <Section title={`승인 대기 ${items.length}명`} /> : undefined}
+          renderItem={({ item }) =>
+            table ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${item.nickname}, 승인 대기 중`} onPress={() => { setOpen(item); void list.refetch(); }} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+                <View style={{ flex: 1.2, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <Avatar uri={item.profilePhotoUrl} name={item.nickname} size={40} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={type.bodyStrong} numberOfLines={1}>{item.nickname}</Text>
+                    <Text style={[type.tinySub, { color: color.sub }]} numberOfLines={1}>아직 부원이 아니에요</Text>
+                  </View>
+                </View>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={1}>{item.reason ?? ''}</Text>
+                <Text style={[type.caption, { width: 96, color: color.sub }]}>{monthDay(seoulDate(item.appliedAt))}</Text>
+                <View style={{ width: 110, alignItems: 'flex-start' }}><Badge label="승인 대기 중" tone="soon" /></View>
+                <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.subStrong }]}>상세 보기</Text>
+              </Pressable>
+            ) : (
+              <Row plain subLines={2} left={<Avatar uri={item.profilePhotoUrl} name={item.nickname} size={44} />} title={item.nickname} sub={[`${monthDay(seoulDate(item.appliedAt))} 신청`, item.reason].filter(Boolean).join(', ')} onPress={() => { setOpen(item); void list.refetch(); }} />
+            )
+          }
+          ListHeaderComponent={
+            items.length ? (
+              <View>
+                <Section title={`승인 대기 ${items.length}명`} />
+                {table ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+                    <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>신청자</Text>
+                    <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>가입 이유</Text>
+                    <Text style={[type.captionStrong, { width: 96, color: color.sub }]}>신청일</Text>
+                    <Text style={[type.captionStrong, { width: 110, color: color.sub }]}>상태</Text>
+                    <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.sub }]}>상세</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : undefined
+          } 
           ListEmptyComponent={<Finished icon="club" title="새 가입 신청이 없어요" action={<Button variant="secondary" label="동아리 관리로 돌아가기" onPress={() => router.dismissTo(`/clubs/${clubId}/manage`)} />} />}
           ListFooterComponent={<Recent clubId={clubId} />}
           contentContainerStyle={{ paddingBottom: space.xxl }}
@@ -113,6 +149,7 @@ function Detail({ clubId, applicant: a, gone, onBack }: { clubId: string; applic
   const answers = a.answers ?? [];
   return (
     <Screen
+      narrow
       footer={
         <Pair
           left={<Button variant="secondary" label="거절하기" onPress={() => setRejecting(true)} disabled={sent} />}

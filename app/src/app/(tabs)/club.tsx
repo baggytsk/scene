@@ -1,12 +1,15 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { BackHandler, RefreshControl, ScrollView, View } from 'react-native';
+import { BackHandler, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useClubSchedule, usePosts } from '../../board/api';
 import { scheduleLabel } from '../../board/labels';
 import { PostLine } from '../../board/PostRow';
 import { ClubList } from '../../club/ClubList';
+import { ClubShell } from '../../club/ClubShell';
+import { isWeb } from '../../auth/tokens';
+import { WideProvider } from '../../ui/wide';
 import { canManage, myPermissions, useApplicants, useClub, useInvalidateClub, useMyClubs, type MyClub } from '../../club/api';
 import { newPostsText, roleOf } from '../../club/members';
 import { clubPlace } from '../../club/codes';
@@ -95,6 +98,9 @@ const MAX_POSTS = 3;
 /** S-34 동아리 홈 */
 function ClubHome({ current }: { current: MyClub }) {
   const id = current.clubId;
+  // 웹 넓은 화면에서는 게시판과 일정, 물품을 두 열로 나눈다. 메뉴는 서브 사이드바가 맡는다
+  const windowWidth = useWindowDimensions().width;
+  const columns = isWeb && windowWidth >= 1024;
   const club = useClub(id);
   const invalidate = useInvalidateClub();
   const perms = myPermissions(club.data);
@@ -129,6 +135,8 @@ function ClubHome({ current }: { current: MyClub }) {
   );
 
   return (
+    <ClubShell clubId={id} active="home">
+      <WideProvider>
     <Screen tab>
       <Header title="동아리" onBack={toList} right={canManage(club.data) ? <IconButton icon="filter" name="동아리 관리" onPress={open('manage')} /> : undefined} />
       <View style={wide.frame}>
@@ -146,15 +154,18 @@ function ClubHome({ current }: { current: MyClub }) {
             right={<Badge label={roleOf(current)} />}
           />
           <TodayCard next={next} onReserve={reserve ? timetable : undefined} />
-          <RoundMenu
-            items={[
-              { icon: 'events', label: '연습실 예약', sub: requests ? `승인 대기 중 ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
-              { icon: 'post', label: '게시판', sub: newPostsText(current), onPress: open('board') },
-              { icon: 'club', label: '부원', sub: applicants ? `승인 대기 중 ${applicants}건` : undefined, onPress: open('members') },
-              { icon: 'my', label: '내 활동', onPress: open('activity') },
-            ]}
-          />
-          <View>
+          {isWeb ? null : (
+            <RoundMenu
+              items={[
+                { icon: 'events', label: '연습실 예약', sub: requests ? `승인 대기 중 ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
+                { icon: 'post', label: '게시판', sub: newPostsText(current), onPress: open('board') },
+                { icon: 'club', label: '부원', sub: applicants ? `승인 대기 중 ${applicants}건` : undefined, onPress: open('members') },
+                { icon: 'my', label: '내 활동', onPress: open('activity') },
+              ]}
+            />
+          )}
+          <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : undefined}>
+          <View style={columns ? { flex: 1.4, minWidth: 0 } : undefined}>
             <Section title="게시판" right={<More onPress={open('board')} />} />
             {posts.isError && !posts.data ? <RetryLine what="글을" onRetry={() => void posts.refetch()} /> : null}
             {posts.data && !recent.length ? <Note>아직 글이 없어요.</Note> : null}
@@ -162,14 +173,20 @@ function ClubHome({ current }: { current: MyClub }) {
               <PostLine key={p.postId} clubId={id} post={p} />
             ))}
           </View>
-          <View>
+          <View style={columns ? { flex: 1, minWidth: 0 } : undefined}>
+            {isWeb && canManage(club.data) && applicants + requests + loans ? (
+              <MenuRow icon="shield" title="승인 대기 중" sub={[applicants && `가입 신청 ${applicants}건`, requests && `예약 승인 ${requests}건`, loans && `물품 대여 ${loans}건`].filter(Boolean).join(', ')} badge="관리에서 확인" onPress={open('manage')} />
+            ) : null}
             <MenuRow last={!items?.items.length} icon="schedule" title="다가오는 일정" sub={soon ? `${soon.title}, ${scheduleLabel(soon.schedule)}` : '공지 일정과 행사'} onPress={open('upcoming')} />
             {items?.items.length ? (
               <MenuRow last icon="item" title="물품 예약" sub={borrowed ? `대여 중 ${borrowed}건` : items.availableCount === undefined ? undefined : items.availableCount ? `빌릴 수 있는 물품 ${items.availableCount}개` : '지금 빌릴 수 있는 물품이 없어요'} badge={loans ? `승인 대기 중 ${loans}건` : undefined} tone="strong" onPress={open('items')} />
             ) : null}
           </View>
+          </View>
         </ScrollView>
       </View>
     </Screen>
+      </WideProvider>
+    </ClubShell>
   );
 }

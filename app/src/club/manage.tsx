@@ -32,6 +32,7 @@ export function ManageScreen({
   need,
   right,
   footer,
+  form,
   children,
 }: {
   title: string;
@@ -40,12 +41,14 @@ export function ManageScreen({
   /** 헤더 오른쪽 · 아래 고정 버튼 (권한이 있을 때만 보인다) */
   right?: ReactNode;
   footer?: ReactNode;
+  /** 폼과 상세는 넓은 본문에서도 720까지만 (표 목록은 넓게) */
+  form?: boolean;
   children: ReactNode;
 }) {
   if (club.isPending) return <Loading />;
   const allowed = need === 'owner' ? isOwner(club.data) : myPermissions(club.data).has(need);
   return (
-    <Screen footer={club.data && allowed ? footer : undefined}>
+    <Screen narrow={form} footer={club.data && allowed ? footer : undefined}>
       <Header title={title} right={club.data && allowed ? right : undefined} />
       {club.data ? null : <ErrorState message={messageOf(club.error)} onRetry={() => void club.refetch()} />}
       {club.data && !allowed ? <NoAccess clubId={club.data.clubId} owner={need === 'owner'} /> : null}

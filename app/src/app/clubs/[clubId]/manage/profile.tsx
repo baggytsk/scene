@@ -69,7 +69,7 @@ export default function EditClubProfile() {
   const shown = cover.kind === 'new' ? cover.photo.uri : cover.kind === 'keep' ? data?.coverPhoto?.url : undefined;
 
   return (
-    <ManageScreen title="동아리 정보" club={club} need="CLUB_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={busy} disabled={!dirty} />}>
+    <ManageScreen form title="동아리 정보" club={club} need="CLUB_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={busy} disabled={!dirty} />}>
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
         <View>
           <CoverField uri={shown} onPress={choosePhoto} />
@@ -96,7 +96,7 @@ export default function EditClubProfile() {
         </View>
         <View>
           <PickRow label="지역" options={REGION_OPTIONS} selected={form.region ? [form.region] : []} onPick={(region) => edit({ region })} />
-          <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={!!form.recruiting} onChange={(recruiting) => edit({ recruiting })} />
+          <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={!!form.recruiting} onChange={(recruiting) => edit({ recruiting })} />
         </View>
         {/* 앞 서버는 정기 연습을 모른다 */}
         {form.practiceTimes ? <PracticeTimes value={form.practiceTimes} onChange={(practiceTimes) => edit({ practiceTimes })} /> : null}

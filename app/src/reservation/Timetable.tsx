@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../auth/tokens'; 
 import { messageOf } from '../api/errors';
 import { myPermissions, useClub } from '../club/api';
 import { usePendingReservations, useResources, useTimetable, useTodayReservations, type Reservation } from './api';
@@ -28,7 +29,7 @@ import { hoursLabel } from './recurrence';
 import { WeekGrid } from './WeekGrid';
 import { More } from '../ui/blocks';
 import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Sheet, Text, goBackOr, useStacked } from '../ui/kit';
-import { color, size, space, type } from '../ui/tokens';
+import { color, radius, size, space, type } from '../ui/tokens'; 
 
 type Slot = { date: string; hour: number };
 
@@ -37,7 +38,9 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   const [resourceId, setResourceId] = useState(firstId);
   const [date, setDate] = useState(firstDate);
   const [today, setToday] = useState(todaySeoul());
-  const stacked = useStacked();
+  const windowWidth = useWindowDimensions().width;
+  const columns = isWeb && windowWidth > 1023;
+  const stacked = useStacked(); 
   const monday = mondayOf(isDate(date) ? date : today);
   const club = useClub(clubId);
   const resources = useResources(clubId);
@@ -112,7 +115,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   return (
     <Screen
       footer={
-        !canCreate && !approver ? (
+        columns && !stacked && picked ? undefined : !canCreate && !approver ? (
           <Note>예약 권한이 없어 볼 수만 있어요.</Note>
         ) : picked ? (
           <>
@@ -159,14 +162,22 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
         {resource.notice ? <Note>{resource.notice}</Note> : null}
         {deviceIsNotSeoul() ? <Note>시각은 모두 서울 기준이에요</Note> : null}
         <ErrorText>{table.error ? messageOf(table.error) : undefined}</ErrorText>
-        <View style={stacked ? { height: 400 } : { flex: 1 }}>
-          <WeekGrid monday={monday} items={items} dimmed={dimmed} selected={picked && { ...picked, hours }} onPressSlot={press} />
-        </View>
-        {picked ? (
-          <HoursPicker date={picked.date} hour={picked.hour} hours={hours} limit={limit} longest={longest} note={!approver && limit < 24} onChange={setHours} />
-        ) : (
-          <Legend />
-        )}
+        <View style={columns && !stacked ? { flex: 1, flexDirection: 'row', alignItems: 'stretch', gap: space.xxl } : { flex: stacked ? undefined : 1, gap: space.md }}>
+          <View style={stacked ? { height: 400 } : { flex: 1, minWidth: 0 }}>
+            <WeekGrid monday={monday} items={items} dimmed={dimmed} selected={picked && { ...picked, hours }} onPressSlot={press} />
+          </View>
+          {picked ? (
+            <View style={columns && !stacked ? { width: 300, flexShrink: 0, alignSelf: 'flex-start', position: 'sticky' as 'absolute', top: space.lg, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.xl, padding: space.xl, gap: space.md } : undefined}>
+              {columns && !stacked ? <Text style={type.section}>예약 신청</Text> : null}
+              <HoursPicker date={picked.date} hour={picked.hour} hours={hours} limit={limit} longest={longest} note={!approver && limit < 24} onChange={setHours} />
+              {columns && !stacked ? <Note>{resource.name}, {dayLabel(picked.date)} {hoursLabel(picked.hour, picked.hour + hours)}</Note> : null}
+              {columns && !stacked && approver ? <Button variant="plain" label="이 시간 차단하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/block?date=${picked.date}&hour=${picked.hour}`)} /> : null}
+              {columns && !stacked && canCreate ? <Button label="예약 신청하기" onPress={() => router.push(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${picked.date}&hour=${picked.hour}&hours=${hours}`)} /> : null}
+            </View>
+          ) : (
+            <Legend />
+          )}
+        </View> 
       </Body>
       <SlotSheet
         slot={slot}

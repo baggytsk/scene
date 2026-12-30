@@ -30,7 +30,8 @@ export default function NewClub() {
   const [region, setRegion] = useState<Region | undefined>();
   const [genres, setGenres] = useState<Genre[]>([]);
   const [intro, setIntro] = useState('');
-  const [recruiting, setRecruiting] = useState(true);
+  // 모집은 꺼진 상태로 만든다. 준비되면 관리에서 켠다
+  const [recruiting, setRecruiting] = useState(false);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -41,7 +42,7 @@ export default function NewClub() {
   // 크루는 학교가 없다
   const schoolId = type === 'CREW' ? undefined : school?.schoolId;
   const { taken, notice } = useNameNotice(name, schoolId);
-  const ready = name.trim().length >= 2 && !taken && !!region && (type === 'CREW' || !!schoolId);
+  const ready = name.trim().length >= 2 && !taken && !!region && genres.length >= 1 && (type === 'CREW' || !!schoolId);
 
   const choosePhoto = async () => {
     try {
@@ -82,7 +83,8 @@ export default function NewClub() {
     }
   };
 
-  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
+  // 장르는 1개부터 3개까지. 올장르는 동아리 장르에 없어 고를 수 없다 (서버도 막는다)
+  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : list.length >= 3 ? list : [...list, g]));
 
   if (made) {
     return (
@@ -95,10 +97,10 @@ export default function NewClub() {
               <Button label="동아리 홈으로" onPress={() => router.dismissTo(`/club?clubId=${made.clubId}`)} />
               <Button
                 variant="plain"
-                label="모집 설정하기"
+                label="가입 질문 설정하기"
                 onPress={() => {
                   router.dismissTo(`/club?clubId=${made.clubId}`);
-                  router.push(`/clubs/${made.clubId}/manage/recruiting`);
+                  router.push(`/clubs/${made.clubId}/manage/questions`);
                 }}
               />
             </>
@@ -111,10 +113,10 @@ export default function NewClub() {
   }
 
   return (
-    <Screen footer={<Button label="동아리 만들기" onPress={submit} busy={busy} disabled={!ready} />}>
+    <Screen wide footer={<Button label="동아리 만들기" onPress={submit} busy={busy} disabled={!ready} />}>
       <Header title="동아리 만들기" />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
-        <Field label="이름" value={name} onChangeText={setName} error={errors.name} placeholder="2~30자" maxLength={30} onFocus={scroll.onFocus} />
+        <Field label="동아리 이름" value={name} onChangeText={setName} error={errors.name} placeholder="2~30자" maxLength={30} onFocus={scroll.onFocus} />
         {notice}
         <Choice label="구분">
           <ChipGroup options={TYPES} selected={[type]} onPick={setType} />
@@ -129,13 +131,13 @@ export default function NewClub() {
         <Choice label="지역">
           <ChipGroup options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
         </Choice>
-        <Choice label="장르 (여러 개 선택)">
+        <Choice label="장르 (1개부터 3개까지)">
           <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
         </Choice>
-        <SwitchRow label="새 부원 모집하기" sub="동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
-        <CoverField uri={photo?.uri} onPress={choosePhoto} />
+        <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
-        <Note>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요.</Note>
+        <CoverField uri={photo?.uri} onPress={choosePhoto} />
+        <Note>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요. 가입 질문은 만든 뒤 가입 질문 설정에서 정해요.</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
       <SchoolPicker

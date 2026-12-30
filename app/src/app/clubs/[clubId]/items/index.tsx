@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { useEndedLoans, useItems, type Loan } from '../../../../item/api';
 import { LOAN_STATES, currentOf, periodOf, placesOf } from '../../../../item/codes';
 import { Finished, ListLoading, MenuRow } from '../../../../ui/blocks';
-import { Badge, ChipGroup, ErrorState, Header, Row, Note, Screen, Section } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { Badge, ChipGroup, ErrorState, Header, Row, Note, Screen, Section, Text } from '../../../../ui/kit';
+import { color, space, type } from '../../../../ui/tokens'; 
 
 type Tab = 'now' | 'pending' | 'ended';
 const TABS: { value: Tab; label: string }[] = [
@@ -17,7 +18,9 @@ const TABS: { value: Tab; label: string }[] = [
 
 /** 물품 목록. 위에 내가 신청했거나 빌린 것 */
 export default function Items() {
-  const { clubId } = useLocalSearchParams<{ clubId: string }>();
+  const windowWidth = useWindowDimensions().width;
+  const table = isWeb && windowWidth > 1023;
+  const { clubId } = useLocalSearchParams<{ clubId: string }>(); 
   const list = useItems(clubId);
   // 앞 서버는 끝난 대여를 모른다: 실패하면 칩을 숨기고 지금 것만 보인다
   const past = useEndedLoans(clubId);
@@ -66,9 +69,26 @@ export default function Items() {
           {list.data.items.length ? (
             <View>
               <Section title="빌릴 수 있는 물품" />
-              {list.data.items.map((item, i, all) => (
-                <MenuRow key={item.itemId} last={i === all.length - 1} icon="item" title={item.name} sub={[placesOf(item), currentOf(item)].filter(Boolean).join('\n')} onPress={() => router.push(`/clubs/${clubId}/items/${item.itemId}`)} />
-              ))}
+              {table ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+                  <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>물품</Text>
+                  <Text style={[type.captionStrong, { flex: 1.4, minWidth: 0, color: color.sub }]}>보관, 대여 장소</Text>
+                  <Text style={[type.captionStrong, { flex: 1.4, minWidth: 0, color: color.sub }]}>상태</Text>
+                  <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.sub }]}>예약</Text>
+                </View>
+              ) : null}
+              {list.data.items.map((item, i, all) =>
+                table ? (
+                  <Pressable key={item.itemId} accessibilityRole="button" accessibilityLabel={item.name} onPress={() => router.push(`/clubs/${clubId}/items/${item.itemId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+                    <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{item.name}</Text>
+                    <Text style={[type.caption, { flex: 1.4, minWidth: 0, color: color.sub }]} numberOfLines={2}>{placesOf(item)}</Text>
+                    <Text style={[type.caption, { flex: 1.4, minWidth: 0, color: color.sub }]} numberOfLines={2}>{currentOf(item) ?? ''}</Text>
+                    <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.subStrong }]}>예약하기</Text>
+                  </Pressable>
+                ) : (
+                  <MenuRow key={item.itemId} last={i === all.length - 1} icon="item" title={item.name} sub={[placesOf(item), currentOf(item)].filter(Boolean).join('\n')} onPress={() => router.push(`/clubs/${clubId}/items/${item.itemId}`)} />
+                ),
+              )} 
             </View>
           ) : (
             <Finished icon="item" title="아직 물품이 없어요">운영진이 물품을 추가하면 여기서 빌릴 수 있어요.</Finished>

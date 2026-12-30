@@ -88,7 +88,7 @@ export default function PostScreen() {
   };
 
   return (
-    <Screen footer={canWrite ? <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} /> : <Note>댓글을 쓸 권한이 없어요</Note>}>
+    <Screen narrow footer={canWrite ? <CommentInput replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} /> : <Note>댓글을 쓸 권한이 없어요</Note>}>
       <Header
         title="게시판"
         onBack={() => goBackOr(board)}

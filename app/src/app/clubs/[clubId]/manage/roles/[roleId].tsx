@@ -77,7 +77,7 @@ export default function RoleEdit() {
   };
 
   return (
-    <ManageScreen title={creating ? '역할 만들기' : '역할 편집'} club={club} need="MEMBER_MANAGE" footer={creating || (role && !locked) ? <Button label={creating ? '역할 만들기' : '저장하기'} onPress={submit} busy={save.isPending} disabled={!name.trim() || same} /> : undefined}>
+    <ManageScreen form title={creating ? '역할 만들기' : '역할 편집'} club={club} need="MEMBER_MANAGE" footer={creating || (role && !locked) ? <Button label={creating ? '역할 만들기' : '저장하기'} onPress={submit} busy={save.isPending} disabled={!name.trim() || same} /> : undefined}>
       {!creating && !role ? (
         roles.error ? <ErrorState message={messageOf(roles.error)} onRetry={() => void roles.refetch()} /> : <Empty title={roles.isPending ? '불러오는 중…' : '이 역할이 없어요'} />
       ) : role && locked ? (

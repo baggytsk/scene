@@ -62,7 +62,7 @@ export default function JoinSettings() {
   };
 
   return (
-    <ManageScreen title="가입 방식" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!policy || !role || same} />}>
+    <ManageScreen form title="가입 방식" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!policy || !role || same} />}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
         <View style={{ gap: space.sm }}>
           {POLICIES.map((p) => (

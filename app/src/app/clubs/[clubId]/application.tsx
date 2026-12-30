@@ -61,6 +61,7 @@ export default function MyApplication() {
   ];
   return (
     <Screen
+      wide
       footer={
         rejected ? (
           <>

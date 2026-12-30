@@ -24,7 +24,7 @@ export default function EditSpace() {
   };
 
   return (
-    <ManageScreen title={current?.name ?? '공간'} club={club} need="RESOURCE_MANAGE">
+    <ManageScreen form title={current?.name ?? '공간'} club={club} need="RESOURCE_MANAGE">
       {list.isPending ? <Loading /> : null}
       {list.data && !current ? <Empty title="볼 수 없는 공간이에요">지워진 공간일 수 있어요.</Empty> : null}
       {current ? (
