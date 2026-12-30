@@ -5399,6 +5399,34 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/me/liked-comments" : {
+      "get" : {
+        "operationId" : "myLikedComments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LikedComments"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "club-activity-controller" ]
+      }
+    },
     "/me/nickname-check" : {
       "get" : {
         "operationId" : "checkNickname",
@@ -6473,6 +6501,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "likedPosts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "name" : {
             "type" : "string"
           },
@@ -6485,7 +6517,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "clubId", "comments", "name", "posts", "upcomingReservations" ]
+        "required" : [ "clubId", "comments", "likedPosts", "name", "posts", "upcomingReservations" ]
       },
       "ClubNameRequest" : {
         "type" : "object",
@@ -8369,6 +8401,62 @@
           }
         },
         "required" : [ "clubId", "clubName", "resourceId", "resourceName" ]
+      },
+      "LikedComment" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "clubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clubName" : {
+            "type" : "string"
+          },
+          "commentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "eventTitle" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "postId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "postTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "body", "commentId", "createdAt", "kind" ]
+      },
+      "LikedComments" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LikedComment"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
       },
       "Maintenance" : {
         "type" : "object",

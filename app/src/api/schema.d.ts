@@ -2084,6 +2084,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/liked-comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myLikedComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/nickname-check": {
         parameters: {
             query?: never;
@@ -3206,6 +3222,27 @@ export interface components {
             /** Format: uuid */
             resourceId: string;
             resourceName: string;
+        };
+        LikedComment: {
+            body: string;
+            /** Format: uuid */
+            clubId?: string;
+            clubName?: string;
+            /** Format: uuid */
+            commentId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            eventId?: string;
+            eventTitle?: string;
+            kind: string;
+            /** Format: uuid */
+            postId?: string;
+            postTitle?: string;
+        };
+        LikedComments: {
+            items: components["schemas"]["LikedComment"][];
+            nextCursor?: string;
         };
         Maintenance: {
             /** Format: date */
@@ -8604,6 +8641,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedPresence"];
+                };
+            };
+        };
+    };
+    myLikedComments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikedComments"];
                 };
             };
         };

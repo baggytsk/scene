@@ -153,7 +153,7 @@ public final class SecurityRules {
                 // 게시판 · 공지 · 일정 · 내 글 활동: 활동 회원 + 메서드의 부원 · 동아리 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}",
                         "/clubs/{clubId}/posts/{postId}/comments", "/clubs/{clubId}/schedule", "/me/posts",
-                        "/clubs/{clubId}/my-comments", "/me/club-activity",
+                        "/clubs/{clubId}/my-comments", "/me/club-activity", "/me/liked-comments",
                         "/clubs/{clubId}/post-categories")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/posts", "/clubs/{clubId}/posts/{postId}/comments",
