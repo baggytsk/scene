@@ -169,7 +169,8 @@ class SharePageController {
         // '앱에서 보기'가 기기(iOS · Android)에 따라 다르다
         response.setHeader(HttpHeaders.VARY, HttpHeaders.USER_AGENT);
         response.setHeader("Content-Security-Policy", "default-src 'none'; img-src " + imageOrigin
-                + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+                // 탭 아이콘은 웹 앱의 파일을 쓴다
+                + (webUrl == null ? "" : " " + origin(webUrl)) + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     /**

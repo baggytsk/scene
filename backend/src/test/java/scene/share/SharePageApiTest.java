@@ -91,7 +91,8 @@ class SharePageApiTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "public, max-age=300"))
-                .andExpect(header().string("Content-Security-Policy", containsString("img-src https://cdn.scene.test;")))
+                .andExpect(header().string("Content-Security-Policy", containsString("img-src https://cdn.scene.test https://thescene.test;")))
+                .andExpect(content().string(containsString("href=\"https://thescene.test/icons/favicon-96.png\"")))
                 .andExpect(content().string(containsString(
                         "<meta property=\"og:title\" content=\"&lt;script&gt;alert(1)&lt;/script&gt;&quot;배틀\">")))
                 .andExpect(content().string(containsString("<meta property=\"og:url\" content=\"https://link.scene.test/e/" + id + "\">")))
