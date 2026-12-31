@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { AREA_OPTIONS, AREAS, EVENT_GENRE_OPTIONS, GENRES } from '../club/codes';
-import { useAppliedEvents, useEventList, useEventSearch, useEventWindow, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
+import { useAppliedEvents, useEventList, useEventSearch, useEventWindow, usePastEvents, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
 import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
 import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
@@ -23,7 +23,7 @@ const PAGE = 20;
 const CELL_EVENTS = 2;
 
 /** 갈래 · 보기 · 달 · 날짜 · 내 행사 · 필터를 모두 주소에 둔다 (새로고침 · 공유 · 뒤로 가기에 남는다) */
-type Params = FilterParams & { view?: string; scope?: string; day?: string; q?: string };
+type Params = FilterParams & { view?: string; scope?: string; day?: string; q?: string; /** '1'이면 끝난 행사 */ past?: string };
 
 /** 장르 칩 순서 */
 const GENRE_ORDER = ['ALL', 'HIPHOP', 'BREAKING', 'LOCKING', 'WAACKING', 'HOUSE', 'POPPING', 'KRUMP', 'VOGUING', 'CHOREOGRAPHY', 'GIRLS_HIPHOP', 'DANCEHALL', 'SOUL', 'TUTTING', 'AFRO'];
@@ -42,7 +42,8 @@ export default function Events() {
   const lesson = tab === 'class';
   const what = lesson ? '클래스' : '행사';
   const view = params.view === 'calendar' ? 'calendar' : 'list';
-  const q = (params.q ?? '').trim();
+  const past = params.past === '1' && view === 'list';
+  const q = past ? '' : (params.q ?? '').trim();
   const creation = useEventCreation();
   const [filtering, setFiltering] = useState(false);
   const [today, setToday] = useState(todaySeoul());
@@ -51,7 +52,7 @@ export default function Events() {
   const applied = useMemo(() => new Set(mine.map((e) => e.eventId)), [mine]);
   const scrapped = useScrapped(me.data?.status === 'ACTIVE');
   const total = useEventList(today, wanted, true);
-  const count = q || total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
+  const count = q || past || total.isPlaceholderData ? undefined : total.data?.pages[0]?.total;
   const filtered = filter.kinds.length + filter.genres.length + filter.areas.length > 0 || !!q;
   const reset = () => setParams({ kinds: '', genres: '', areas: '', q: '' });
   const none = filtered ? (
@@ -178,7 +179,9 @@ export default function Events() {
             ))}
           </div>
         ) : null}
-        {view === 'list' ? (
+        {past ? (
+          <Past key={`${tab}/${kinds}/${genres}/${areas}`} what={what} filter={wanted} applied={applied} scrapped={scrapped} none={filtered ? none : undefined} />
+        ) : view === 'list' ? (
           <List key={`${tab}/${kinds}/${genres}/${areas}/${q}`} today={today} tab={tab} filter={wanted} applied={applied} scrapped={scrapped} none={none} q={q} />
         ) : (
           <Calendar today={today} tab={tab} filter={wanted} applied={applied} mine={mine} loggedIn={!!me.data} day={isDate(params.day) ? params.day : today} mineOnly={params.scope === 'mine' && !!me.data} q={q} />
@@ -229,6 +232,45 @@ function Segment<T extends string>({ label, className = '', options, value, onPi
   );
 }
 
+/** 끝난 행사: 최근에 끝난 순. 스크랩과 신청 표시는 그대로 보인다 */
+function Past({ what, filter, applied, scrapped, none }: { what: string; filter: EventFilter; applied: Set<string>; scrapped: Set<string>; none?: ReactNode }) {
+  const [shown, setShown] = useState(PAGE);
+  const list = usePastEvents(filter);
+  const items = list.data?.items ?? [];
+  return (
+    <>
+      <SectionHead title={`지난 ${what}`}>
+        <button className="textbtn" type="button" onClick={() => setParams({ past: '' })}>
+          {`다가오는 ${what} 보기`}
+        </button>
+      </SectionHead>
+      {list.isPending ? (
+        <CardsLoading />
+      ) : !list.data ? (
+        <Failed title={`지난 ${what}를 불러오지 못했어요`} error={list.error} onRetry={() => void list.refetch()} />
+      ) : !items.length ? (
+        (none ?? <Empty title={`아직 지난 ${what}가 없어요`} />)
+      ) : (
+        <>
+          <EventGrid busy={list.isPlaceholderData}>
+            {items.slice(0, shown).map((e) => (
+              <EventCard key={e.eventId} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} />
+            ))}
+          </EventGrid>
+          <div className="loadmore">
+            <span aria-live="polite">{items.length > shown ? `지난 ${what} ${items.length}개 중 ${shown}개를 보여줘요` : list.data.truncated ? `최근에 끝난 ${what} ${items.length}개까지 보여줘요` : `마지막 ${what}예요`}</span>
+            {items.length > shown ? (
+              <button className="secondary" type="button" onClick={() => setShown((n) => n + PAGE)}>
+                더보기
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 type Part = { today: string; filter: EventFilter; applied: Set<string> };
 
 function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: EventTab; scrapped: Set<string>; none: ReactNode; q: string }) {
@@ -256,7 +298,20 @@ function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: 
   if (q ? search.isPending : list.isPending) return <CardsLoading />;
   if (q && search.isError && !search.data) return <Failed title={`${what}를 불러오지 못했어요`} error={search.error} onRetry={() => void search.refetch()} />;
   if (!q && isError && !items.length) return <Failed title={`${what}를 불러오지 못했어요`} error={list.error} onRetry={() => void list.refetch()} />;
-  if (!items.length) return !q && hasNextPage ? <CardsLoading /> : none;
+  const toPast = q ? null : (
+    <button className="textbtn" type="button" onClick={() => setParams({ past: '1' })}>
+      {`지난 ${what} 보기`}
+    </button>
+  );
+  if (!items.length)
+    return !q && hasNextPage ? (
+      <CardsLoading />
+    ) : (
+      <>
+        {none}
+        <div className="loadmore">{toPast}</div>
+      </>
+    );
   // 목록 스크랩은 한 것만 표시하고 켜고 끄기는 상세에서만 (parts의 EventCard)
   const card = (e: Event, i: number, as: 'h2' | 'h3' = 'h2') => (
     <EventCard key={e.eventId} as={as} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} eager={i < 3} />
@@ -271,7 +326,9 @@ function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: 
         <button className="secondary" type="button" disabled={isFetching} onClick={() => (!q && isError ? void fetchNextPage() : setShown((n) => n + PAGE))}>
           {!q && isError ? '다시 불러오기' : '더보기'}
         </button>
-      ) : null}
+      ) : (
+        toPast
+      )}
     </div>
   );
   if (tab === 'class') {

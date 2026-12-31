@@ -4,10 +4,11 @@ import { ActivityIndicator, FlatList } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { isWeb } from '../../auth/tokens';
-import { useMyPosts, type PostSummary } from '../../board/api';
+import { useLikedComments, useMyPosts, type LikedComment, type PostSummary } from '../../board/api';
 import { ago } from '../../reservation/seoul';
 import { ListLoading, RetryLine } from '../../ui/blocks';
 import { Badge, Button, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
+import { ProfileShell } from '../../me/ProfileShell';
 
 const TYPES = [
   { value: 'WRITTEN', label: '쓴 글' },
@@ -29,23 +30,37 @@ export default function MyPostsScreen() {
   if (me.isPending) return <Loading />;
   if (!me.data && me.isError)
     return (
-      <Screen>
+      <ProfileShell><Screen wide={isWeb}>
         <Header title="내 활동" />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
-      </Screen>
+      </Screen></ProfileShell>
     );
   if (!me.data) return <Redirect href="/login" />;
   return <MyPosts />;
 }
 
+const LIKED_KINDS = [
+  { value: 'POSTS', label: '좋아요한 게시글' },
+  { value: 'COMMENTS', label: '좋아요한 댓글' },
+] as const;
+
 function MyPosts() {
   const [kind, setKind] = useState<Kind>('WRITTEN');
+  const [likedKind, setLikedKind] = useState<(typeof LIKED_KINDS)[number]['value']>('POSTS');
   const mine = useMyPosts(kind);
+  const showLikedComments = isWeb && kind === 'LIKED' && likedKind === 'COMMENTS';
   return (
-    <Screen>
+    <ProfileShell><Screen wide={isWeb}>
       <Header title="내 활동" />
-      <ChipGroup options={isWeb ? TYPES : TYPES.filter((t) => t.value !== 'LIKED')} selected={[kind]} onPick={setKind} />
-      {mine.isPending ? (
+      <ChipGroup
+        options={isWeb ? [...TYPES, { value: 'JOINS' as const, label: '가입 신청 현황' }] : TYPES.filter((t) => t.value !== 'LIKED')}
+        selected={[kind]}
+        onPick={(v) => (v === 'JOINS' ? router.push('/me/clubs') : setKind(v))}
+      />
+      {isWeb && kind === 'LIKED' ? <ChipGroup options={LIKED_KINDS} selected={[likedKind]} onPick={setLikedKind} /> : null}
+      {showLikedComments ? (
+        <LikedComments />
+      ) : mine.isPending ? (
         <ListLoading what="글을" />
       ) : !mine.data ? (
         unsupported(mine.error) ? (
@@ -62,7 +77,22 @@ function MyPosts() {
           )}
           contentContainerStyle={{ flexGrow: 1 }}
           onEndReached={isWeb ? undefined : () => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
-          ListEmptyComponent={<Empty icon="post" title={EMPTY[kind]}>동아리 게시판의 글이 여기에 모여요.</Empty>}
+          ListEmptyComponent={
+            <Empty
+              icon="post"
+              title={EMPTY[kind]}
+              action={
+                isWeb ? (
+                  <Button
+                    label={kind === 'COMMENTED' ? '탐색에서 찾기' : '게시판 보기'}
+                    onPress={() => router.navigate(kind === 'COMMENTED' ? '/events' : '/club')}
+                  />
+                ) : undefined
+              }
+            >
+              동아리 게시판의 글이 여기에 모여요.
+            </Empty>
+          }
           ListFooterComponent={
             isWeb && mine.hasNextPage ? (
               <Button variant="secondary" label="더보기" busy={mine.isFetchingNextPage} onPress={() => void mine.fetchNextPage()} />
@@ -76,7 +106,57 @@ function MyPosts() {
           onRefresh={() => void mine.refetch()}
         />
       )}
-    </Screen>
+    </Screen></ProfileShell>
+  );
+}
+
+/** 좋아요한 댓글 (웹). 게시판 댓글과 행사 댓글을 함께 보여 주고 원글로 보낸다 */
+function LikedComments() {
+  const liked = useLikedComments();
+  if (liked.isPending) return <ListLoading what="댓글을" />;
+  if (!liked.data) {
+    return unsupported(liked.error) ? (
+      <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 좋아요한 댓글을 지원하지 않아요." />
+    ) : (
+      <ErrorState message={messageOf(liked.error)} onRetry={() => void liked.refetch()} />
+    );
+  }
+  const open = (c: LikedComment) => {
+    if (c.kind === 'EVENT' && c.eventId) router.push(`/events/${c.eventId}/comments`);
+    else if (c.clubId && c.postId) router.push(`/clubs/${c.clubId}/board/${c.postId}`);
+  };
+  return (
+    <FlatList
+      data={liked.data.pages.flatMap((page) => page.items)}
+      keyExtractor={(c) => `${c.kind}-${c.commentId}`}
+      renderItem={({ item: c }) => (
+        <Row
+          lines={2}
+          subLines={2}
+          title={c.body}
+          sub={[c.kind === 'EVENT' ? `${c.eventTitle ?? '행사'} 행사 댓글` : `${c.clubName ?? '동아리'} 게시판`, c.kind === 'EVENT' ? undefined : c.postTitle, ago(c.createdAt)]
+            .filter(Boolean)
+            .join(', ')}
+          right={<Badge label="좋아요한 댓글" />}
+          onPress={() => open(c)}
+        />
+      )}
+      contentContainerStyle={{ flexGrow: 1 }}
+      ListEmptyComponent={
+        <Empty icon="post" title="아직 좋아요한 댓글이 없어요" action={<Button label="게시판 보기" onPress={() => router.navigate('/club')} />}>
+          마음에 드는 댓글에 좋아요를 눌러 보세요.
+        </Empty>
+      }
+      ListFooterComponent={
+        liked.hasNextPage ? (
+          <Button variant="secondary" label="더보기" busy={liked.isFetchingNextPage} onPress={() => void liked.fetchNextPage()} />
+        ) : liked.isError && !unsupported(liked.error) ? (
+          <RetryLine what="좋아요한 댓글을" onRetry={() => void (liked.hasNextPage ? liked.fetchNextPage() : liked.refetch())} />
+        ) : undefined
+      }
+      refreshing={liked.isRefetching && !liked.isFetchingNextPage}
+      onRefresh={() => void liked.refetch()}
+    />
   );
 }
 

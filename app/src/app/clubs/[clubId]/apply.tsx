@@ -128,7 +128,7 @@ export default function Apply() {
   }
 
   return (
-    <Screen footer={<Button label={auto ? (agreed ? '바로 가입하기' : '동의 후 바로 가입하기') : agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
+    <Screen wide footer={<Button label={auto ? (agreed ? '바로 가입하기' : '동의 후 바로 가입하기') : agreed ? '가입 신청하기' : '동의 후 가입 신청하기'} onPress={submit} busy={apply.isPending} disabled={!agreed || (needsRealName && realName.trim().length === 0)} />}>
       <Header title={auto ? '바로 가입' : '가입 신청'} />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         {club.data ? <ClubRow name={club.data.name} photo={club.data.coverPhoto?.thumbUrl} sub={`${club.data.school?.name ?? REGIONS[club.data.region]}, 부원 ${club.data.memberCount}명`} {...recruitBadge(club.data)} /> : null}

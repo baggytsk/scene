@@ -6,11 +6,13 @@ import { usePostCategories } from '../../../../board/api';
 import { canManage, useApplicants, useJoinQuestions, useKnowsNewFields } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
 import { NoAccess, useManaged } from '../../../../club/manage';
+import { ManageTabs } from '../../../../club/ManageTabs';
 import { useManagedRows } from '../../../../event/creation';
 import { useItems, useLoans } from '../../../../item/api';
 import { usePendingReservations, useReturns } from '../../../../reservation/api';
 import { MenuRow } from '../../../../ui/blocks';
 import { ErrorState, Header, Loading, Screen, Section } from '../../../../ui/kit';
+import { useWebOver } from '../../../../ui/table';
 import { space } from '../../../../ui/tokens';
 
 type Line = ComponentProps<typeof MenuRow>;
@@ -18,6 +20,7 @@ const count = (n: number) => (n ? String(n) : undefined);
 
 /** S-42 동아리 관리. 내 권한에 맞는 항목만 보인다 */
 export default function Manage() {
+  const columns = useWebOver();
   const { clubId, club, perms, owner } = useManaged();
   const members = perms.has('MEMBER_MANAGE');
   const approver = perms.has('RESERVATION_APPROVE');
@@ -80,7 +83,7 @@ export default function Manage() {
   }
   const settings: Line[] = [];
   if (editor) {
-    settings.push({ icon: 'landmark', title: '동아리 정보', onPress: go('profile') }, { icon: 'megaphone', title: '모집 상태', sub: data.recruiting ? '모집 중' : '모집 마감', onPress: go('recruiting') });
+    settings.push({ icon: 'landmark', title: '동아리 정보', onPress: go('profile') }, { icon: 'megaphone', title: '모집 상태', sub: data.recruiting ? '모집 중' : '모집하지 않아요', onPress: go('recruiting') });
   }
   if (owner) {
     settings.push({ icon: 'my', title: '소유자 이전', onPress: go('transfer') }, { icon: 'trash', title: '동아리 삭제', danger: true, last: true, onPress: go('delete') });
@@ -89,25 +92,28 @@ export default function Manage() {
   return (
     <Screen>
       <Header title="동아리 관리" />
+      <ManageTabs clubId={clubId} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
-        <Group title="부원" lines={people} />
-        <Group title="운영" lines={work} />
-        <View>
+        <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.xl }}>
+        <Group title="부원" lines={people} columns={columns} />
+        <Group title="운영" lines={work} columns={columns} />
+        <View style={columns ? { flex: 1, minWidth: 0 } : undefined}>
           <Section title="동아리" />
           {settings.map((l) => (
             <MenuRow key={l.title} {...l} />
           ))}
           {owner ? null : <LeaveRow clubId={clubId} />}
         </View>
+        </View>
       </ScrollView>
     </Screen>
   );
 }
 
-function Group({ title, lines }: { title: string; lines: Line[] }) {
+function Group({ title, lines, columns }: { title: string; lines: Line[]; columns?: boolean }) {
   if (!lines.length) return null;
   return (
-    <View>
+    <View style={columns ? { flex: 1, minWidth: 0 } : undefined}>
       <Section title={title} />
       {lines.map((l, i) => (
         <MenuRow key={l.title} last={i === lines.length - 1} {...l} />

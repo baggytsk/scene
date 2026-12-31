@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { FlatList } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../../auth/tokens';
 import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { useItems } from '../../../../../item/api';
 import { currentOf } from '../../../../../item/codes';
 import { Finished, ListLoading, MenuRow } from '../../../../../ui/blocks';
-import { Button, ErrorState } from '../../../../../ui/kit';
-import { space } from '../../../../../ui/tokens';
+import { Button, ErrorState, Text } from '../../../../../ui/kit';
+import { color, space, type } from '../../../../../ui/tokens';
 
 /** 물품 관리 */
 export default function ManageItems() {
@@ -14,6 +15,7 @@ export default function ManageItems() {
   const list = useItems(clubId);
   const items = list.data?.items ?? [];
   const add = () => router.push(`/clubs/${clubId}/manage/items/new`);
+  const table = isWeb && useWindowDimensions().width > 1023;
 
   return (
     <ManageScreen
@@ -34,7 +36,32 @@ export default function ManageItems() {
         <FlatList
           data={items}
           keyExtractor={(i) => i.itemId}
-          renderItem={({ item: i }) => <MenuRow icon="item" title={i.name} sub={[currentOf(i), i.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', i.storagePlace].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${clubId}/manage/items/${i.itemId}`)} />}
+          renderItem={({ item: i }) =>
+            table ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={i.name} onPress={() => router.push(`/clubs/${clubId}/manage/items/${i.itemId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+                <Text style={[type.bodyStrong, { flex: 1.2, minWidth: 0 }]} numberOfLines={1}>{i.name}</Text>
+                <Text style={[type.caption, { flex: 1.4, minWidth: 0, color: color.sub }]} numberOfLines={2}>{currentOf(i) ?? ''}</Text>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={1}>{i.storagePlace ?? ''}</Text>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={1}>{i.pickupPlace ?? ''}</Text>
+                <Text style={[type.caption, { width: 84, color: color.sub }]}>{i.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요'}</Text>
+                <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: color.subStrong }]}>상세 관리</Text>
+              </Pressable>
+            ) : (
+              <MenuRow icon="item" title={i.name} sub={[currentOf(i), i.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요', i.storagePlace].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${clubId}/manage/items/${i.itemId}`)} />
+            )
+          }
+          ListHeaderComponent={
+            table ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+                <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>물품</Text>
+                <Text style={[type.captionStrong, { flex: 1.4, minWidth: 0, color: color.sub }]}>상태</Text>
+                <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>보관 장소</Text>
+                <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>대여 장소</Text>
+                <Text style={[type.captionStrong, { width: 84, color: color.sub }]}>예약 방식</Text>
+                <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: color.sub }]}>관리</Text>
+              </View>
+            ) : undefined
+          }
           ListFooterComponent={<MenuRow last icon="plus" title="물품 추가하기" onPress={add} />}
           contentContainerStyle={{ paddingBottom: space.xxl }}
         />

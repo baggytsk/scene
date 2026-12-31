@@ -38,7 +38,7 @@ export default function ManageCategories() {
   };
 
   return (
-    <ManageScreen title="게시판 카테고리" club={club} need="CLUB_MANAGE">
+    <ManageScreen form title="게시판 카테고리" club={club} need="CLUB_MANAGE">
       <Note>공지와 일반은 기본 카테고리예요. {LIMIT}개까지 더 만들 수 있어요.</Note>
       <ErrorText>{list.error ? messageOf(list.error) : (remove.error ?? reorder.error) ? messageOf(remove.error ?? reorder.error) : undefined}</ErrorText>
       {list.data ? (

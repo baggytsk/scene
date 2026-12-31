@@ -43,7 +43,7 @@ export default function Transfer() {
   };
 
   return (
-    <ManageScreen title="소유자 이전" club={club} need="owner" footer={<Button label="소유자 이전하기" onPress={submit} busy={transfer.isPending} disabled={!target || !myRole} />}>
+    <ManageScreen form title="소유자 이전" club={club} need="owner" footer={<Button label="소유자 이전하기" onPress={submit} busy={transfer.isPending} disabled={!target || !myRole} />}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.sm }}>
           <Title>새 소유자 선택</Title>

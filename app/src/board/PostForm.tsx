@@ -165,6 +165,7 @@ export function PostForm({
 
   return (
     <Screen
+      narrow
       footer={
         scroll.typing ? undefined : (
           <>

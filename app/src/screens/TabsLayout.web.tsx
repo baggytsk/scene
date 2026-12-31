@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Suspended } from '../auth/Suspended';
 import { useMe } from '../auth/session';
+import { color } from '../ui/tokens';
 
 const TABS = [
   { name: 'home', title: '홈' },
@@ -21,7 +22,7 @@ export default function TabsLayout() {
   }
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }}
       tabBar={() => null}
     >
       {TABS.map((tab) => (

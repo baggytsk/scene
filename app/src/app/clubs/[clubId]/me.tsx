@@ -56,7 +56,7 @@ export default function MyClubProfile() {
   // 지금 값을 모르는 채로 저장하면 적어 둔 것이 지워진다
   if (!club.data) {
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="동아리 프로필" />
         <ErrorState message={club.error ? messageOf(club.error) : undefined} onRetry={() => void club.refetch()} />
       </Screen>
@@ -64,7 +64,7 @@ export default function MyClubProfile() {
   }
   if (!me.data) {
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="동아리 프로필" />
         {me.isError ? (
           <ErrorState message={messageOf(me.error)} onRetry={() => void me.refetch()} />
@@ -76,7 +76,7 @@ export default function MyClubProfile() {
   }
   if (!my) {
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="동아리 프로필" />
         <Empty title="동아리 부원이 아니에요">이 동아리 부원만 동아리 프로필을 고칠 수 있어요.</Empty>
       </Screen>
@@ -84,7 +84,7 @@ export default function MyClubProfile() {
   }
   if (my.status && my.status !== 'ACTIVE') {
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="동아리 프로필" />
         <Empty title="아직 고칠 수 없어요">부원으로 활동할 수 있게 된 뒤 동아리 프로필을 고칠 수 있어요.</Empty>
       </Screen>
@@ -136,7 +136,7 @@ export default function MyClubProfile() {
   const clubPhoto = photo.kind === 'new' ? photo.photo.uri : photo.kind === 'keep' ? my?.profilePhotoThumbUrl : undefined;
 
   return (
-    <Screen
+    <Screen narrow
       footer={
         scroll.typing ? undefined : (
           <>

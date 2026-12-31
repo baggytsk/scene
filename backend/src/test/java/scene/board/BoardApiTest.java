@@ -687,6 +687,34 @@ class BoardApiTest {
                 .andExpect(jsonPath("$.items[0].post.postId").value(commented));
     }
 
+    @Test
+    void 좋아요한_댓글은_지금_볼_수_있는_게시판_댓글만_보여준다() throws Exception {
+        Club c = club();
+        String postId = write(c, c.owner, "POST", "원글", "본문");
+        String liked = id(comment(c, c.owner, postId, "좋아요한 댓글", null), "$.commentId");
+        String removed = id(comment(c, c.owner, postId, "지울 댓글", null), "$.commentId");
+        authed(put(c.path("/posts/" + postId + "/comments/" + liked + "/like")), c.member)
+                .andExpect(status().isNoContent());
+        authed(put(c.path("/posts/" + postId + "/comments/" + removed + "/like")), c.member)
+                .andExpect(status().isNoContent());
+        authed(delete(c.path("/posts/" + postId + "/comments/" + removed)), c.owner)
+                .andExpect(status().isNoContent());
+
+        authed(get("/me/liked-comments"), c.member)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].commentId").value(liked))
+                .andExpect(jsonPath("$.items[0].body").value("좋아요한 댓글"))
+                .andExpect(jsonPath("$.items[0].kind").value("POST"))
+                .andExpect(jsonPath("$.items[0].clubId").value(c.id))
+                .andExpect(jsonPath("$.items[0].postId").value(postId))
+                .andExpect(jsonPath("$.items[0].postTitle").value("원글"))
+                .andExpect(jsonPath("$.items[0].eventId").doesNotExist());
+        // 남의 좋아요는 보이지 않는다
+        authed(get("/me/liked-comments"), c.owner)
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
     // ── 도우미 ──
 
     private Club club() throws Exception {

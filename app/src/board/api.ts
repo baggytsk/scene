@@ -11,6 +11,7 @@ export type PostEdit = components['schemas']['PostEditRequest'];
 export type PostCategory = components['schemas']['PostCategory'];
 type PostCategories = components['schemas']['PostCategories'];
 export type MyPostType = 'WRITTEN' | 'LIKED' | 'COMMENTED';
+export type LikedComment = components['schemas']['LikedComment'];
 
 /** 목록 거르기: 전체 · 공지 · 일반 · 동아리가 정한 카테고리의 ID */
 export type BoardFilter = 'ALL' | 'NOTICE' | 'GENERAL' | (string & {});
@@ -30,6 +31,7 @@ export const boardKeys = {
   comments: (clubId: string, postId: string) => ['club', clubId, 'board', 'comments', postId] as const,
   schedule: (clubId: string) => ['club', clubId, 'board', 'schedule'] as const,
   mine: ['me', 'posts'] as const,
+  likedComments: ['me', 'liked-comments'] as const,
   myComments: (clubId: string) => ['club', clubId, 'board', 'my-comments'] as const,
   activity: ['me', 'club-activity'] as const,
 };
@@ -108,6 +110,17 @@ export function useMyPosts(type: MyPostType, clubId?: string, enabled = true) {
     queryKey: [...boardKeys.mine, type, clubId ?? ''],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => unwrap(api.GET('/me/posts', { params: { query: { type, clubId, cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/** 좋아요한 댓글. 게시판 댓글과 행사 댓글을 좋아요한 최신순으로 합쳐 온다. 앞 서버에는 없어 실패하면 화면이 알린다 */
+export function useLikedComments(enabled = true) {
+  return useInfiniteQuery({
+    enabled,
+    queryKey: boardKeys.likedComments,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/liked-comments', { params: { query: { cursor: pageParam } } })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

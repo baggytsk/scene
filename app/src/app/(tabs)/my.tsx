@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { usePendingCounts } from '../../admin/pendingCounts';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe, type Me } from '../../auth/session';
@@ -18,14 +18,15 @@ import { useBlocks } from '../../report/api';
 import { useShortcut } from '../../reservation/useShortcut';
 import { IconRow, ListLoading, RetryLine } from '../../ui/blocks';
 import { Avatar, Button, Empty, ErrorState, Note, Screen, Section, Sheet, Text, TopBar, afterSheet, useStacked } from '../../ui/kit';
-import { color, space, type } from '../../ui/tokens';
+import { color, radius, space, type } from '../../ui/tokens';
+import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 
 /** S-50 프로필 */
 export default function My() {
   const me = useMe();
   if (me.data) return <Profile me={me.data} />;
   return (
-    <Screen tab>
+    <ProfileShell><Screen wide={isWeb} tab>
       <TopBar title="프로필" />
       {me.isPending ? (
         <ListLoading what="프로필을" left="round" />
@@ -36,7 +37,7 @@ export default function My() {
           로그인하면 신청한 행사와 동아리 활동을 볼 수 있어요.
         </Empty>
       )}
-    </Screen>
+    </Screen></ProfileShell>
   );
 }
 
@@ -44,6 +45,7 @@ function Profile({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const stacked = useStacked();
+  const wide = useWebWide();
   const signedIn = me.status === 'ACTIVE';
   const mine = useMyClubs(signedIn);
   const clubs = mine.data?.items;
@@ -86,12 +88,12 @@ function Profile({ me }: { me: Me }) {
     return [[roleOf(c), c.nickname].filter(Boolean).join(', '), a && `예약 ${a.upcomingReservations}, 글 ${a.posts}, 댓글 ${a.comments}`].filter(Boolean).join('\n');
   };
   return (
-    <Screen tab>
+    <ProfileShell><Screen wide={isWeb} tab>
       <TopBar title="프로필" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingBottom: space.page }}>
         <View style={{ gap: space.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={64} />
+            <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={wide ? 80 : 64} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text accessibilityRole="header" style={type.personName}>
                 {me.nickname}
@@ -101,14 +103,23 @@ function Profile({ me }: { me: Me }) {
               </Text>
             </View>
           </View>
-          <Button small variant="secondary" label="프로필 수정" disabled={!signedIn} onPress={() => router.push('/me/profile')} />
+          <View style={wide ? { width: 180 } : undefined}>
+            <Button small variant="secondary" label="프로필 수정" disabled={!signedIn} onPress={() => router.push('/me/profile')} />
+          </View>
           {inactiveReason ? <Note>{inactiveReason}</Note> : null}
         </View>
+        {wide && signedIn ? (
+          <View style={{ flexDirection: 'row', gap: space.md }}>
+            <StatCard label="신청한 행사와 클래스" value={applied} unit="건" onPress={() => router.push('/me/applications')} />
+            <StatCard label="스크랩한 행사와 클래스" value={scrapped} unit="건" onPress={() => router.push('/me/scraps')} />
+            <StatCard label="내 동아리" value={active.length} unit="개" onPress={() => router.push('/club')} />
+          </View>
+        ) : null}
         <View>
           <Section title="내 활동" />
           <IconRow
             icon="events"
-            title="내가 신청한 행사"
+            title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'}
             value={!signedIn ? '이용할 수 없어요' : applied && marked.data?.truncated ? `${applied}건 이상` : count(applied)}
             onPress={() => signedIn && router.push('/me/applications')}
           />
@@ -118,13 +129,13 @@ function Profile({ me }: { me: Me }) {
           {signedIn && marked.isError && !unsupported(marked.error) ? <RetryLine what="직접 표시한 행사를" onRetry={() => void marked.refetch()} /> : null}
           <IconRow
             icon="scrap"
-            title="스크랩한 행사"
+            title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'}
             value={!signedIn ? '이용할 수 없어요' : scrapped && scraps.data?.truncated ? `${scrapped}건 이상` : count(scrapped)}
             onPress={() => signedIn && router.push('/me/scraps')}
           />
           {signedIn && scraps.isError && !unsupported(scraps.error) ? <RetryLine what="스크랩한 행사를" onRetry={() => void scraps.refetch()} /> : null}
           {managed.mine ? <IconRow icon="ticket" title="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} /> : null}
-          <IconRow icon="post" title="내 글 활동" value={!signedIn ? '이용할 수 없어요' : count(posts, '개')} onPress={() => signedIn && router.push('/me/posts')} />
+          <IconRow icon="post" title={isWeb ? '내 활동' : '내 글 활동'} value={!signedIn ? '이용할 수 없어요' : count(posts, '개')} onPress={() => signedIn && router.push('/me/posts')} />
           {signedIn && activityQuery.isError && !unsupported(activityQuery.error) ? <RetryLine what="글 활동을" onRetry={() => void activityQuery.refetch()} /> : null}
           <IconRow icon="joined" title="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />
           {signedIn && mine.isError && !clubs && !unsupported(mine.error) ? <RetryLine what="가입 신청 현황을" onRetry={() => void mine.refetch()} /> : null}
@@ -132,9 +143,13 @@ function Profile({ me }: { me: Me }) {
         {active.length ? (
           <View>
             <Section title="내 동아리" />
-            {active.map((c) => (
-              <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={subOf(c)} onPress={() => router.push(`/clubs/${c.clubId}/activity`)} />
-            ))}
+            <View style={wide ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl } : undefined}>
+              {active.map((c) => (
+                <View key={c.clubId} style={wide ? { flexBasis: 300, flexGrow: 1 } : undefined}>
+                  <ClubRow name={c.name} photo={c.coverThumbUrl} sub={subOf(c)} onPress={() => router.push(`/clubs/${c.clubId}/activity`)} />
+                </View>
+              ))}
+            </View>
           </View>
         ) : null}
         <View>
@@ -170,7 +185,25 @@ function Profile({ me }: { me: Me }) {
           <Button variant="plain" label="계속 이용하기" onPress={() => setLeaving(false)} />
         </Sheet>
       ) : null}
-    </Screen>
+    </Screen></ProfileShell>
+  );
+}
+
+/** 웹 프로필 위 요약 수치. 값은 아래 목록 줄과 같은 자료를 쓴다 */
+function StatCard({ label, value, unit, onPress }: { label: string; value?: number; unit: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${value ?? 0}${unit} 보기`}
+      onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, gap: space.xs, padding: space.lg, borderRadius: radius.lg, backgroundColor: pressed ? color.fill : color.surface })}
+    >
+      <Text style={[type.caption, { color: color.sub }]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={type.number}>{value === undefined ? '-' : `${value}${unit}`}</Text>
+      <Text style={[type.captionStrong, { color: color.sub }]}>보기</Text>
+    </Pressable>
   );
 }
 

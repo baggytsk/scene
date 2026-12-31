@@ -7,6 +7,7 @@ import { useClubSearch } from '../club/api';
 import { useEventList } from '../event/api';
 import { NO_FILTER } from '../event/filter';
 import { todaySeoul } from '../reservation/seoul';
+import { CONTACT_EMAIL } from '../contact';
 import { Page } from '../web/Page';
 
 /** 웹 로그인. 애플 로그인은 iPhone 앱에만 있어 안내만 둔다 */
@@ -92,6 +93,12 @@ export default function Login() {
           </button>
         </div>
         <p className="hint">애플로 가입했다면 iPhone 앱에서 로그인해 주세요</p>
+        {message ? (
+          <p className="hint">
+            로그인이 계속 안 되면{' '}
+            <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('SCENE 로그인 실패 문의')}`}>로그인 실패 문의</a>로 알려 주세요.
+          </p>
+        ) : null}
         <p className="notice">신청, 가입, 댓글은 로그인 뒤에 할 수 있어요.</p>
       </div>
     </Page>
