@@ -11,7 +11,7 @@ const WEB_ONLY = {
   danger: '#C81E1E',
   'danger-soft': '#FDECEA',
   /** 입력 · 버튼 테두리 */
-  control: '#8B95A1',
+  control: color.control,
   /** 사진이 없는 자리의 그라데이션 */
   shade: '#6B7684',
   green: palette.green,

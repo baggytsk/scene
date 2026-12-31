@@ -9,7 +9,7 @@ export function CoverField({ uri, onPress }: { uri?: string; onPress: () => void
       {uri ? (
         <Image source={{ uri }} style={{ width: '100%', height: 160, borderRadius: radius.xl }} />
       ) : (
-        <View style={{ height: 160, borderRadius: radius.xl, backgroundColor: color.photo, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+        <View style={{ height: 160, borderRadius: radius.xl, backgroundColor: color.photoEmpty, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
           <Icon name="image" color={color.subStrong} />
           <Text style={[type.captionStrong, { color: color.subStrong }]}>대표 사진 추가 (선택)</Text>
         </View>

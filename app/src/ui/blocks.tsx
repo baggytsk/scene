@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { addDays, monthDay, monthOf, todaySeoul, weekday, weekdayName } from '../reservation/seoul';
 import { Avatar, Badge, Icon, Text, useStacked, type IconName } from './kit';
 import { color, radius, size, space, type } from './tokens';
@@ -352,18 +352,21 @@ export function RetryLine({ what, onRetry }: { what: string; onRetry: () => void
   );
 }
 
+/** 줄 앞 아이콘 · 날짜 칸 */
+const ICON_BOX = Platform.OS === 'web' ? color.fill : color.surface;
+
 const styles = StyleSheet.create({
   circle: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 2, right: 2, width: 9, height: 9, borderRadius: radius.pill, backgroundColor: color.primary },
-  dateTile: { width: size.thumb, height: size.thumb, borderRadius: radius.lg, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  dateTile: { width: size.thumb, height: size.thumb, borderRadius: radius.lg, backgroundColor: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   // '1월 일요일'이 칸보다 조금 넓다
   dateDay: { width: 64, textAlign: 'center', color: color.sub },
 
   // 바탕이 흰 사진도 끝이 보이게
-  cover: { height: 208, marginHorizontal: -space.page, backgroundColor: color.photo, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: color.lineStrong },
+  cover: { height: 208, marginHorizontal: -space.page, backgroundColor: color.photoEmpty, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: color.lineStrong },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 66, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: space.sm },
-  menuIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   infoBox: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: 18, paddingVertical: space.lg, gap: space.xl },
   keyValue: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   posterFrame: { backgroundColor: color.fill, paddingVertical: space.lg, paddingHorizontal: space.explore },

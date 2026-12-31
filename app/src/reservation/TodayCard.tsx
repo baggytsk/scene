@@ -8,7 +8,8 @@ import { STATUSES } from './codes';
 import { todayLabel } from './seoul';
 
 /** 동아리 홈의 오늘 카드: 오늘 내 예약 하나. 없으면 예약하러 가기 (onReserve가 있을 때만 버튼) */
-export function TodayCard({ next, onReserve }: { next?: Upcoming; onReserve?: () => void }) {
+export function TodayCard({ next, loading, onReserve }: { next?: Upcoming; loading?: boolean; onReserve?: () => void }) {
+  if (loading) return <PlanCard title="오늘 일정을 불러오고 있어요" />;
   if (!next) {
     return (
       <PlanCard
