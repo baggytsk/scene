@@ -57,7 +57,7 @@ export default function Block() {
   };
 
   return (
-    <ManageScreen title="시간 차단" club={club} need="RESERVATION_APPROVE">
+    <ManageScreen form title="시간 차단" club={club} need="RESERVATION_APPROVE">
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ gap: space.sm }}>
           <Title>{resource?.name ?? '연습실'}</Title>

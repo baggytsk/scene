@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
-import { isWeb } from '../../../../auth/tokens';
+import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { usePostCategories } from '../../../../board/api';
 import { canManage, useApplicants, useJoinQuestions, useKnowsNewFields } from '../../../../club/api';
 import { LeaveRow } from '../../../../club/LeaveRow';
 import { NoAccess, useManaged } from '../../../../club/manage';
+import { ManageTabs } from '../../../../club/ManageTabs';
 import { useManagedRows } from '../../../../event/creation';
 import { useItems, useLoans } from '../../../../item/api';
 import { usePendingReservations, useReturns } from '../../../../reservation/api';
 import { MenuRow } from '../../../../ui/blocks';
-import { Chip, ErrorState, Header, Loading, Screen, Section } from '../../../../ui/kit';
+import { ErrorState, Header, Loading, Screen, Section } from '../../../../ui/kit';
+import { useWebOver } from '../../../../ui/table';
 import { space } from '../../../../ui/tokens';
 
 type Line = ComponentProps<typeof MenuRow>;
@@ -19,9 +20,8 @@ const count = (n: number) => (n ? String(n) : undefined);
 
 /** S-42 동아리 관리. 내 권한에 맞는 항목만 보인다 */
 export default function Manage() {
-  const windowWidth = useWindowDimensions().width;
-  const columns = isWeb && windowWidth > 1023;
-  const { clubId, club, perms, owner } = useManaged(); 
+  const columns = useWebOver();
+  const { clubId, club, perms, owner } = useManaged();
   const members = perms.has('MEMBER_MANAGE');
   const approver = perms.has('RESERVATION_APPROVE');
   const itemManager = perms.has('ITEM_MANAGE');
@@ -89,27 +89,10 @@ export default function Manage() {
     settings.push({ icon: 'my', title: '소유자 이전', onPress: go('transfer') }, { icon: 'trash', title: '동아리 삭제', danger: true, last: true, onPress: go('delete') });
   }
 
-  // 웹 관리 탭: 권한 있는 업무만, 개수도 볼 수 있는 것만 센다. 아래 묶음 메뉴는 그대로 둔다
-  const tabs: { label: string; tag?: string; onPress: () => void }[] = [
-    ...(members ? [{ label: '가입 신청', tag: count(applicants.data?.items?.length ?? 0), onPress: go('applications') }] : []),
-    ...(approver ? [{ label: '예약 승인', tag: count(pending.data?.items?.length ?? 0), onPress: reservations('requests') }] : []),
-    { label: '부원', onPress: () => router.push(`/clubs/${clubId}/members`) },
-    ...(members ? [{ label: '역할과 권한', onPress: go('roles') }] : []),
-    ...(perms.has('RESOURCE_MANAGE') ? [{ label: '공간', onPress: go('spaces') }] : []),
-    ...(itemManager ? [{ label: '물품', onPress: go('items') }] : []),
-    ...(editor ? [{ label: '동아리 정보', onPress: go('profile') }] : []),
-  ];
-
   return (
     <Screen>
       <Header title="동아리 관리" />
-      {isWeb ? (
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {tabs.map((t) => (
-            <Chip key={t.label} label={t.label} tag={t.tag} name={t.tag ? `${t.label}, ${t.tag}건` : t.label} onPress={t.onPress} />
-          ))}
-        </View>
-      ) : null}
+      <ManageTabs clubId={clubId} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
         <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.xl }}>
         <Group title="부원" lines={people} columns={columns} />

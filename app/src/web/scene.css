@@ -619,6 +619,8 @@ textarea.input { min-height: 120px; line-height: 1.6; resize: none; }
 .big-search:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 .big-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font-weight: 500; text-overflow: ellipsis; }
 .big-search input::placeholder { color: var(--muted); }
+.big-search > input:first-child { padding-left: 16px; }
+.big-search > svg:first-child { margin: 0 10px 0 14px; flex: none; }
 .search-sec { margin-top: 36px; }
 .search-sec .section-head { margin-bottom: 8px; }
 .search-count { color: var(--muted); font-size: 14px; font-weight: 600; }

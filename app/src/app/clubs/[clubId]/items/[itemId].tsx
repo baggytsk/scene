@@ -12,7 +12,8 @@ import { addDays, monthDay, todaySeoul } from '../../../../reservation/seoul';
 import { Finished, InfoBox, KeyValue } from '../../../../ui/blocks';
 import { useFormScroll } from '../../../../ui/keyboard';
 import { Button, Empty, ErrorState, ErrorText, Field, Header, Loading, Note, Screen, Section, Sub, Text, Title, goBackOr } from '../../../../ui/kit';
-import { color, space, type } from '../../../../ui/tokens';
+import { useWebOver } from '../../../../ui/table';
+import { color, radius, space, type } from '../../../../ui/tokens';
 
 /** 물품 하나 · 대여 신청: 빌리는 날과 반납하는 날 */
 export default function ItemScreen() {
@@ -27,6 +28,8 @@ export default function ItemScreen() {
   const [pickedReturn, setReturnsOn] = useState(today);
   const [memo, setMemo] = useState('');
   const [done, setDone] = useState<Loan>();
+  /** 물품 안내 옆에 신청 칸을 나란히 */
+  const columns = useWebOver();
 
   if (club.isPending || detail.isPending) return <Loading />;
   const toList = () => goBackOr(`/clubs/${clubId}/items`);
@@ -34,7 +37,7 @@ export default function ItemScreen() {
   if (!detail.data) {
     const gone = detail.error instanceof ApiError && (detail.error.problem.status === 403 || detail.error.problem.status === 404);
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="물품 예약" />
         {gone ? <Empty title="볼 수 없는 물품이에요">지워졌거나 볼 수 있는 권한이 없어요.</Empty> : <ErrorState message={messageOf(detail.error)} onRetry={() => void detail.refetch()} />}
       </Screen>
@@ -45,7 +48,7 @@ export default function ItemScreen() {
   if (done) {
     const confirmed = done.state !== 'PENDING';
     return (
-      <Screen
+      <Screen narrow
         footer={
           <>
             <Button variant="plain" label="물품 목록으로" onPress={toList} />
@@ -94,10 +97,14 @@ export default function ItemScreen() {
     }
   };
 
+  const button = canBorrow ? <Button label={auto ? '예약하기' : '대여 신청하기'} disabled={!!clash} busy={borrow.isPending} onPress={submit} /> : undefined;
+
   return (
-    <Screen footer={canBorrow ? <Button label={auto ? '예약하기' : '대여 신청하기'} disabled={!!clash} busy={borrow.isPending} onPress={submit} /> : undefined}>
+    <Screen narrow={!columns} footer={columns ? undefined : button}>
       <Header title="물품 예약" />
       <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+        <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>
+        <View style={[{ gap: space.lg }, columns && { flex: 1, minWidth: 0 }]}>
         <View style={{ gap: space.sm }}>
           <Title>{item.name}</Title>
           {item.current ? <Sub>{currentOf(item)}</Sub> : null}
@@ -116,8 +123,9 @@ export default function ItemScreen() {
             ))}
           </View>
         ) : null}
+        </View>
         {canBorrow ? (
-          <>
+          <View style={columns ? { width: 360, gap: space.lg, padding: space.lg, borderWidth: 1, borderColor: color.line, borderRadius: radius.md } : { gap: space.lg }}>
             <DateHourPicker label="빌리는 날" date={startsOn} minDate={first} maxDate={addDays(today, MAX_DAYS_AHEAD)} onChange={pickStart} />
             <DateHourPicker label="반납하는 날" date={returnsOn} minDate={startsOn} maxDate={addDays(startsOn, MAX_LOAN_DAYS - 1)} onChange={setReturnsOn} />
             <KeyValue label="대여 기간" value={periodOf({ startsOn, returnsOn })} />
@@ -125,9 +133,11 @@ export default function ItemScreen() {
             {clash ? <ErrorText>{`${periodOf(clash)}에 이미 예약돼 있어요. 다른 날짜를 골라 주세요.`}</ErrorText> : null}
             <Field label="사용 목적 (선택)" value={memo} onChangeText={setMemo} maxLength={100} placeholder="버스킹" onFocus={scroll.onFocus} />
             <Note>{`${auto ? '바로 확정돼요.' : '운영진이 승인하면 알림으로 알려드려요.'} ${monthDay(returnsOn)}까지 쓰고, 돌려놓은 뒤 반납하기를 눌러 주세요. 한 번에 ${MAX_LOAN_DAYS}일까지 빌릴 수 있어요.`}</Note>
-          </>
+            {borrow.error && !clash ? <ErrorText>{messageOf(borrow.error)}</ErrorText> : null}
+            {columns ? button : null}
+          </View>
         ) : null}
-        <ErrorText>{borrow.error && !clash ? messageOf(borrow.error) : undefined}</ErrorText>
+        </View>
       </ScrollView>
     </Screen>
   );

@@ -1,4 +1,5 @@
 import { useTerms } from '../auth/terms';
+import { ProfileShell } from '../me/ProfileShell';
 import { Go } from '../web/Go';
 import { Icon } from '../web/Icon';
 import { Page } from '../web/Page';
@@ -12,6 +13,7 @@ export default function Policies() {
   const terms = useTerms();
   const items = terms.data?.filter((t) => hasPage(t.url)) ?? [];
   return (
+    <ProfileShell>
     <Page title="약관과 정책">
       <div className="narrow">
         <div className="page-head">
@@ -46,5 +48,6 @@ export default function Policies() {
         </p>
       </div>
     </Page>
+    </ProfileShell>
   );
 }

@@ -1,13 +1,13 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { isWeb } from '../../auth/tokens';
 import { useLikedComments, useMyPosts, type LikedComment, type PostSummary } from '../../board/api';
 import { ago } from '../../reservation/seoul';
 import { ListLoading, RetryLine } from '../../ui/blocks';
-import { Badge, Button, Chip, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
+import { Badge, Button, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
 import { ProfileShell } from '../../me/ProfileShell';
 
 const TYPES = [
@@ -52,10 +52,11 @@ function MyPosts() {
   return (
     <ProfileShell><Screen wide={isWeb}>
       <Header title="내 활동" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 }}>
-        <ChipGroup options={isWeb ? TYPES : TYPES.filter((t) => t.value !== 'LIKED')} selected={[kind]} onPick={setKind} />
-        {isWeb ? <Chip label="가입 신청 현황" onPress={() => router.push('/me/clubs')} /> : null}
-      </View>
+      <ChipGroup
+        options={isWeb ? [...TYPES, { value: 'JOINS' as const, label: '가입 신청 현황' }] : TYPES.filter((t) => t.value !== 'LIKED')}
+        selected={[kind]}
+        onPick={(v) => (v === 'JOINS' ? router.push('/me/clubs') : setKind(v))}
+      />
       {isWeb && kind === 'LIKED' ? <ChipGroup options={LIKED_KINDS} selected={[likedKind]} onPick={setLikedKind} /> : null}
       {showLikedComments ? (
         <LikedComments />

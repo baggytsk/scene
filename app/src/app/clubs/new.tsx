@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
+import { isWeb } from '../../auth/tokens';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
 import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
@@ -42,7 +43,7 @@ export default function NewClub() {
   // 크루는 학교가 없다
   const schoolId = type === 'CREW' ? undefined : school?.schoolId;
   const { taken, notice } = useNameNotice(name, schoolId);
-  const ready = name.trim().length >= 2 && !taken && !!region && genres.length >= 1 && (type === 'CREW' || !!schoolId);
+  const ready = name.trim().length >= 2 && !taken && !!region && (!isWeb || genres.length >= 1) && (type === 'CREW' || !!schoolId);
 
   const choosePhoto = async () => {
     try {
@@ -83,8 +84,8 @@ export default function NewClub() {
     }
   };
 
-  // 장르는 1개부터 3개까지. 올장르는 동아리 장르에 없어 고를 수 없다 (서버도 막는다)
-  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : list.length >= 3 ? list : [...list, g]));
+  // 웹은 1개부터 3개까지. 올장르는 동아리 장르에 없어 고를 수 없다 (서버도 막는다)
+  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : isWeb && list.length >= 3 ? list : [...list, g]));
 
   if (made) {
     return (
@@ -97,10 +98,10 @@ export default function NewClub() {
               <Button label="동아리 홈으로" onPress={() => router.dismissTo(`/club?clubId=${made.clubId}`)} />
               <Button
                 variant="plain"
-                label="가입 질문 설정하기"
+                label={recruiting ? '가입 질문 설정하기' : '모집 설정하기'}
                 onPress={() => {
                   router.dismissTo(`/club?clubId=${made.clubId}`);
-                  router.push(`/clubs/${made.clubId}/manage/questions`);
+                  router.push(`/clubs/${made.clubId}/manage/${recruiting ? 'questions' : 'recruiting'}`);
                 }}
               />
             </>
@@ -131,7 +132,7 @@ export default function NewClub() {
         <Choice label="지역">
           <ChipGroup options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
         </Choice>
-        <Choice label="장르 (1개부터 3개까지)">
+        <Choice label={isWeb ? '장르 (1개부터 3개까지)' : '장르 (여러 개 선택)'}>
           <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
         </Choice>
         <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />

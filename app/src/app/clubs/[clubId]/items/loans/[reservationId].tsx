@@ -29,7 +29,7 @@ export default function LoanScreen() {
   if (!detail.data) {
     const gone = detail.error instanceof ApiError && (detail.error.problem.status === 403 || detail.error.problem.status === 404);
     return (
-      <Screen>
+      <Screen narrow>
         <Header title="물품 대여" />
         {gone ? <Empty title="볼 수 없는 예약이에요">동아리를 나갔거나 지워진 예약일 수 있어요.</Empty> : <ErrorState message={messageOf(detail.error)} onRetry={() => void detail.refetch()} />}
       </Screen>
@@ -70,7 +70,7 @@ export default function LoanScreen() {
   if (decide && loan.mine) actions.push({ icon: 'close', title: '예약 취소하기', onPress: () => !cancel.isPending && void doCancel() });
 
   return (
-    <Screen
+    <Screen narrow
       footer={
         decide ? (
           <Pair

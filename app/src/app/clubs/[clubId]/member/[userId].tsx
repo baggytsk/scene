@@ -24,7 +24,7 @@ export default function MemberProfile() {
   const m = members.data?.items?.find((x) => x.userId === userId);
   const mine = userId === me.data?.publicId;
   return (
-    <Screen footer={m && mine ? <Button variant="secondary" label="동아리 프로필 고치기" onPress={() => router.push(`/clubs/${clubId}/me`)} /> : undefined}>
+    <Screen narrow footer={m && mine ? <Button variant="secondary" label="동아리 프로필 고치기" onPress={() => router.push(`/clubs/${clubId}/me`)} /> : undefined}>
       <Header title="프로필" />
       {!members.data ? (
         <ErrorState message={messageOf(members.error)} onRetry={() => void members.refetch()} />

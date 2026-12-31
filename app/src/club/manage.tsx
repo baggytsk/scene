@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { messageOf } from '../api/errors';
 import { Finished } from '../ui/blocks';
 import { Button, ErrorState, Header, Loading, Screen } from '../ui/kit';
-import { isOwner, myPermissions, useClub, type ClubPreview } from './api';
+import { canManage, isOwner, myPermissions, useClub, type ClubPreview } from './api';
 import type { Permission } from './codes';
+import { ManageTabs } from './ManageTabs';
 
 /** 관리 화면들이 함께 쓰는 값: 주소의 동아리 · 내 권한 */
 export function useManaged() {
@@ -50,10 +51,10 @@ export function ManageScreen({
   return (
     <Screen narrow={form} footer={club.data && allowed ? footer : undefined}>
       <Header title={title} right={club.data && allowed ? right : undefined} />
+      {club.data && canManage(club.data) ? <ManageTabs clubId={club.data.clubId} /> : null}
       {club.data ? null : <ErrorState message={messageOf(club.error)} onRetry={() => void club.refetch()} />}
       {club.data && !allowed ? <NoAccess clubId={club.data.clubId} owner={need === 'owner'} /> : null}
       {club.data && allowed ? children : null}
     </Screen>
   );
 }
-
