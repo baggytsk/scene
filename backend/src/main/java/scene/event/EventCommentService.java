@@ -62,11 +62,11 @@ public class EventCommentService {
 
     // ── 행사 좋아요 ──
 
-    /** 공개 행사만 (취소 · 끝난 행사 409). 멱등 */
+    /** 공개 행사만 (취소된 행사 409). 멱등 */
     @NoEventManager("로그인 회원 누구나")
     @Transactional
     public void like(UUID eventId, long userId) {
-        long event = openEvent(eventId, true, true);
+        long event = openEvent(eventId, true);
         jdbc.sql("""
                         INSERT INTO event_likes (event_id, user_id, created_at) VALUES (:event, :user, :now)
                         ON CONFLICT DO NOTHING
@@ -195,14 +195,14 @@ public class EventCommentService {
     }
 
     /**
-     * 공개 행사에만 (취소 · 끝난 행사 409). 답글이면 부모는 같은 행사의 살아 있는 댓글이고 답글이 아니어야 한다.
+     * 공개 행사에만 (취소 409). 답글이면 부모는 같은 행사의 살아 있는 댓글이고 답글이 아니어야 한다.
      * '주최' 표시는 지금 행사 관리자인지로 정해 저장한다.
      * 알림: 답글이면 부모 작성자에게 답글 알림, 쓴 사람이 행사 관리자가 아니면 행사 관리자에게 댓글 알림 (나 · 답글 받은 사람 빼고)
      */
     @NoEventManager("로그인 회원 누구나")
     @Transactional
     public EventCommentView create(UUID eventId, long userId, String body, @Nullable UUID parentId) {
-        long event = lockEvent(eventId, true, true);
+        long event = lockEvent(eventId, true);
         long parentAuthor = 0;
         Long parent = null;
         if (parentId != null) {
@@ -276,7 +276,7 @@ public class EventCommentService {
     @NoEventManager("작성자만: 서비스가 본다")
     @Transactional
     public void delete(UUID eventId, long userId, UUID commentId) {
-        long event = lockEvent(eventId, false, false);
+        long event = lockEvent(eventId, false);
         record Locked(long id, long authorId) {
         }
         Locked comment = jdbc.sql("""
@@ -298,11 +298,11 @@ public class EventCommentService {
                 .update();
     }
 
-    /** 댓글 좋아요: 행사 좋아요와 같게 공개 행사만 (취소 · 끝난 행사 409). 멱등 */
+    /** 댓글 좋아요: 행사 좋아요와 같게 공개 행사만 (취소 409). 멱등 */
     @NoEventManager("로그인 회원 누구나")
     @Transactional
     public void likeComment(UUID eventId, long userId, UUID commentId) {
-        long comment = liveComment(openEvent(eventId, true, true), commentId);
+        long comment = liveComment(openEvent(eventId, true), commentId);
         jdbc.sql("""
                         INSERT INTO event_comment_likes (comment_id, user_id, created_at) VALUES (:comment, :user, :now)
                         ON CONFLICT DO NOTHING
@@ -328,46 +328,28 @@ public class EventCommentService {
 
     /** 공개 · 취소된, 지우지 않은 행사의 내부 ID. 아니면 404. {@code publishedOnly}면 취소된 행사는 409 */
     private long openEvent(UUID eventId, boolean publishedOnly) {
-        return openEvent(eventId, publishedOnly, false);
-    }
-
-    /** {@code notEnded}면 끝난 행사(마지막 종료 시각이 지남)도 409. 댓글 · 좋아요 새로 달기만 막고 읽기와 거두기는 연다 */
-    private long openEvent(UUID eventId, boolean publishedOnly, boolean notEnded) {
-        return check(jdbc.sql("""
-                        SELECT id, status, last_ends_at <= :now AS ended
-                        FROM events WHERE public_id = :event AND deleted_at IS NULL
-                        """)
+        return check(jdbc.sql("SELECT id, status FROM events WHERE public_id = :event AND deleted_at IS NULL")
                 .param("event", eventId)
-                .param("now", Timestamp.from(clock.instant()))
-                .query((rs, n) -> new EventRef(rs.getLong("id"), EventStatus.valueOf(rs.getString("status")),
-                        rs.getBoolean("ended")))
-                .optional(), publishedOnly, notEnded);
+                .query((rs, n) -> new EventRef(rs.getLong("id"), EventStatus.valueOf(rs.getString("status"))))
+                .optional(), publishedOnly);
     }
 
     /** {@link #openEvent}와 같은 판정을 행사 행 {@code FOR SHARE}로 (취소 · 지우기의 {@code FOR UPDATE}와 겹침) */
-    private long lockEvent(UUID eventId, boolean publishedOnly, boolean notEnded) {
-        return check(jdbc.sql("""
-                        SELECT id, status, last_ends_at <= :now AS ended
-                        FROM events WHERE public_id = :event AND deleted_at IS NULL FOR SHARE
-                        """)
+    private long lockEvent(UUID eventId, boolean publishedOnly) {
+        return check(jdbc.sql("SELECT id, status FROM events WHERE public_id = :event AND deleted_at IS NULL FOR SHARE")
                 .param("event", eventId)
-                .param("now", Timestamp.from(clock.instant()))
-                .query((rs, n) -> new EventRef(rs.getLong("id"), EventStatus.valueOf(rs.getString("status")),
-                        rs.getBoolean("ended")))
-                .optional(), publishedOnly, notEnded);
+                .query((rs, n) -> new EventRef(rs.getLong("id"), EventStatus.valueOf(rs.getString("status"))))
+                .optional(), publishedOnly);
     }
 
-    private record EventRef(long id, EventStatus status, boolean ended) {
+    private record EventRef(long id, EventStatus status) {
     }
 
-    private static long check(Optional<EventRef> found, boolean publishedOnly, boolean notEnded) {
+    private static long check(Optional<EventRef> found, boolean publishedOnly) {
         EventRef e = found.filter(r -> r.status() == EventStatus.PUBLISHED || r.status() == EventStatus.CANCELED)
                 .orElseThrow(() -> new SceneException(ErrorCode.EVENT_NOT_FOUND));
         if (publishedOnly && e.status() == EventStatus.CANCELED) {
             throw new SceneException(ErrorCode.EVENT_CANCELED);
-        }
-        if (notEnded && e.ended()) {
-            throw new SceneException(ErrorCode.EVENT_ENDED);
         }
         return e.id();
     }

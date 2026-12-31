@@ -9,7 +9,7 @@ import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
 import { isClass, isInstagram, kindsLabel, manageStatus, openLink } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
-import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, detailTitle, ended, feeOf, fieldsOf, noteLines, oneDayOpen } from '../event/detail';
+import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, detailTitle, feeOf, fieldsOf, noteLines, oneDayOpen } from '../event/detail';
 import { PhotoViewer } from '../PhotoPager';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
 import { EventSections, KeyBox } from '../event/EventSections';
@@ -113,7 +113,7 @@ export default function EventScreen() {
         </View>
         {isPublic && !reviewing ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            {e.status === 'PUBLISHED' && (!ended(e) || e.likedByMe) ? <CountAction icon="heart" label={`${e.likeCount}`} name={`좋아요 ${e.likeCount}`} on={e.likedByMe} onPress={toggleLike} /> : null}
+            {e.status === 'PUBLISHED' ? <CountAction icon="heart" label={`${e.likeCount}`} name={`좋아요 ${e.likeCount}`} on={e.likedByMe} onPress={toggleLike} /> : null}
             <CountAction icon="comment" label={`${e.commentCount}`} name={`댓글 ${e.commentCount}`} onPress={toComments} />
             {share ? <CountAction icon="share" label="공유" onPress={() => setSharing(true)} /> : null}
             {/* 취소된 행사는 스크랩을 빼기만 할 수 있다 */}

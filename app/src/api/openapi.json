@@ -4550,6 +4550,58 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/events/past" : {
+      "get" : {
+        "operationId" : "past",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "kinds",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "genre",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "region",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SEOUL", "BUSAN", "DAEGU", "INCHEON", "GWANGJU", "DAEJEON", "ULSAN", "SEJONG", "GYEONGGI", "GANGWON", "CHUNGBUK", "CHUNGNAM", "JEONBUK", "JEONNAM", "GYEONGBUK", "GYEONGNAM", "JEJU" ]
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventSearch"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/events/search" : {
       "get" : {
         "operationId" : "search_2",

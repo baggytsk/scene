@@ -30,6 +30,7 @@ export const eventKeys = {
   all: ['events'] as const,
   window: (from: string, days: number, filter: EventFilter) => ['events', 'window', from, days, filter] as const,
   list: (from: string, filter: EventFilter) => ['events', 'list', from, filter] as const,
+  past: (filter: EventFilter) => ['events', 'past', filter] as const,
   search: (q: string) => ['events', 'search', q] as const,
   detail: (eventId: string) => ['events', 'detail', eventId] as const,
   comments: (eventId: string) => ['events', 'comments', eventId] as const,
@@ -84,6 +85,15 @@ export function useEventSearch(q: string) {
     queryFn: () => unwrap(api.GET('/events/search', { params: { query: { q } } })),
     placeholderData: keepPreviousData,
     enabled: q !== '',
+  });
+}
+
+/** 끝난 행사, 최근에 끝난 순 */
+export function usePastEvents(filter: EventFilter) {
+  return useQuery({
+    queryKey: eventKeys.past(filter),
+    queryFn: () => unwrap(api.GET('/events/past', { params: { query: { kinds: filter.kinds, genre: filter.genres, region: filter.areas.flatMap((a) => AREAS[a].regions) } } })),
+    placeholderData: keepPreviousData,
   });
 }
 

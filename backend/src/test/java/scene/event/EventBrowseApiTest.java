@@ -116,6 +116,24 @@ class EventBrowseApiTest {
     }
 
     @Test
+    void 지난_행사는_끝난_공개_행사만_최근에_끝난_순으로_필터와_함께() throws Exception {
+        TestTokens.Login admin = admin();
+        String first = publish(admin, event("BATTLE", "먼저 끝남", at(1, 19), at(1, 22), "LOCKING"));
+        String second = publish(admin, event("JAM", "나중에 끝남", at(2, 19), at(2, 22), "POPPING"));
+        String canceled = publish(admin, event("BATTLE", "취소", at(1, 10), at(1, 12)));
+        authed(post("/events/" + canceled + "/cancel"), admin).andExpect(status().isNoContent());
+        publish(admin, event("BATTLE", "아직", at(10, 19), at(10, 22)));
+        mockMvc.perform(get("/events/past")).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+
+        clock.advance(Duration.ofDays(4));
+        mockMvc.perform(get("/events/past")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(second, first)))
+                .andExpect(jsonPath("$.truncated").value(false));
+        mockMvc.perform(get("/events/past?kinds=BATTLE&genre=LOCKING"))
+                .andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(first)));
+    }
+
+    @Test
     void 매주_하는_수업은_마지막_수업까지_나온다() throws Exception {
         TestTokens.Login admin = admin();
         Map<String, Object> body = event("CLASS", "매주 수업", at(1, 19), at(1, 21));
@@ -559,27 +577,6 @@ class EventBrowseApiTest {
         mockMvc.perform(get("/events/" + eventId + "/comments")).andExpect(status().isOk());
         expectProblem(comment(fan, eventId, "또 질문", null), 409, "EVENT_CANCELED");
         authed(delete("/events/" + eventId + "/comments/" + answer), admin).andExpect(status().isNoContent());
-    }
-
-    @Test
-    void 끝난_행사는_댓글과_좋아요를_새로_못_달고_읽기와_거두기는_된다() throws Exception {
-        TestTokens.Login admin = admin();
-        TestTokens.Login fan = login();
-        String eventId = publish(admin, event("BATTLE", "행사", at(1, 19), at(1, 22)));
-        String mine = commentId(comment(fan, eventId, "질문", null));
-        authed(put("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
-
-        jdbc.update("UPDATE events SET starts_at = starts_at - interval '9 days', ends_at = ends_at - interval '9 days' "
-                + "WHERE public_id = ?", UUID.fromString(eventId));
-
-        mockMvc.perform(get("/events/" + eventId + "/comments")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(1));
-        expectProblem(comment(fan, eventId, "또 질문", null), 409, "EVENT_ENDED");
-        expectProblem(authed(put("/events/" + eventId + "/like"), login()), 409, "EVENT_ENDED");
-        expectProblem(authed(put("/events/" + eventId + "/comments/" + mine + "/like"), login()), 409, "EVENT_ENDED");
-        // 이미 단 것은 거둘 수 있다
-        authed(delete("/events/" + eventId + "/like"), fan).andExpect(status().isNoContent());
-        authed(delete("/events/" + eventId + "/comments/" + mine), fan).andExpect(status().isNoContent());
     }
 
     @Test

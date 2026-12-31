@@ -6,11 +6,9 @@ import { useMe } from '../auth/session';
 import { CommentInput, CommentList, type CommentItem, type Sent } from '../comment/CommentList';
 import { useEvent, useEventCommentActions, useEventComments } from '../event/api';
 import { eventCommentItem } from '../event/comment';
-import { isClass } from '../event/codes';
-import { ended } from '../event/detail';
 import { Button, Empty, ErrorState, Header, Loading, Note, Screen, goBackOr, notify } from '../ui/kit';
 
-/** 행사 댓글 (FN-69). 읽기는 누구나, 취소 · 끝난 행사는 보기만 */
+/** 행사 댓글 (FN-69). 읽기는 누구나, 취소된 행사는 보기만 */
 export default function EventComments() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const me = useMe();
@@ -32,7 +30,7 @@ export default function EventComments() {
   }
 
   const login = () => loginThenReturn(`/events/${eventId}/comments`);
-  const open = event.data?.status === 'PUBLISHED' && !ended(event.data);
+  const open = event.data?.status === 'PUBLISHED';
   const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
 
   const send = async (body: string) => {
@@ -53,15 +51,7 @@ export default function EventComments() {
       bar
       footer={
         !open ? (
-          <Note>
-            {event.data?.status === 'CANCELED'
-              ? '취소된 행사라 댓글을 쓸 수 없어요'
-              : event.data && ended(event.data)
-                ? isClass(event.data.kinds)
-                  ? '종료된 클래스라 댓글을 쓸 수 없어요'
-                  : '지난 행사라 댓글을 쓸 수 없어요'
-                : '공개된 행사에만 댓글을 쓸 수 있어요'}
-          </Note>
+          <Note>{event.data?.status === 'CANCELED' ? '취소된 행사라 댓글을 쓸 수 없어요' : '공개된 행사에만 댓글을 쓸 수 있어요'}</Note>
         ) : me.data ? (
           <>
             {event.data?.source ? <Note>주최자가 이 댓글을 보지 못할 수 있어요</Note> : null}
