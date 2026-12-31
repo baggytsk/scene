@@ -112,6 +112,8 @@ class PositionAndNameApiTest {
         position(member, "{\"joinedYear\":1979,\"genres\":[]}").andExpect(status().isBadRequest());
         position(member, "{\"genres\":[\"ALL\"]}").andExpect(status().isBadRequest());
         position(member, "{\"genres\":[\"HIPHOP\",\"HIPHOP\"]}").andExpect(status().isBadRequest());
+        position(member, "{\"genres\":[\"HIPHOP\",\"HOUSE\",\"KRUMP\"]}").andExpect(status().isOk());
+        position(member, "{\"genres\":[\"HIPHOP\",\"HOUSE\",\"KRUMP\",\"POPPING\"]}").andExpect(status().isBadRequest());
         // 서울은 이미 새해 (UTC 12-31 15:00)
         clock.advance(Duration.ofDays(30).plusHours(15));
         position(person("새로그인"), "{\"joinedYear\":2027,\"genres\":[]}").andExpect(status().isOk());

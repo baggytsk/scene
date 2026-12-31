@@ -52,12 +52,16 @@ public class ClubQueryService {
                    s.public_id AS school_public_id, s.name AS school_name, p.public_id AS cover_public_id
             """;
 
-    /** 낱말 하나가 글자(이름 · 학교)나 이름표(지역 · 장르)에 맞는다. #은 낱말 번호 */
+    /** 낱말 하나가 글자(이름 · 학교)나 이름표(지역 · 크루의 장르)에 맞는다. #은 낱말 번호 */
     private static final String WORD_MATCHES = """
-             AND (concat_ws(' ', c.name, s.name) ILIKE :word#
-                  OR c.region = ANY (string_to_array(:region#, ','))
-                  OR EXISTS (SELECT 1 FROM club_genres g WHERE g.club_id = c.id AND g.genre = ANY (string_to_array(:genres#, ','))))
+            (concat_ws(' ', c.name, s.name) ILIKE :word#
+             OR c.region = ANY (string_to_array(:region#, ','))
+             OR (c.type = 'CREW' AND EXISTS (SELECT 1 FROM club_genres g
+                 WHERE g.club_id = c.id AND g.genre = ANY (string_to_array(:genres#, ',')))))
             """;
+
+    /** 동아리는 올장르라 어느 장르 낱말에도 맞는다 */
+    private static final String ALL_GENRES_MATCH = "(c.type = 'CLUB' AND :genres# <> '')";
 
     private final JdbcClient jdbc;
     private final PhotoUrls photoUrls;
@@ -83,10 +87,13 @@ public class ClubQueryService {
     public ClubSummary.Page search(Search search) {
         StringBuilder sql = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
+        List<String> direct = new ArrayList<>();
         if (search.q() != null && !search.q().isBlank()) {
             for (String word : SearchWords.of(search.q().strip())) {
                 String n = String.valueOf(params.size());
-                sql.append(WORD_MATCHES.replace("#", n));
+                String matches = WORD_MATCHES.replace("#", n);
+                direct.add(matches);
+                sql.append(" AND (").append(matches).append(" OR ").append(ALL_GENRES_MATCH.replace("#", n)).append(")");
                 params.put("word" + n, Like.contains(word));
                 params.put("region" + n, SearchWords.codes(word, Region.values(), Region::label));
                 params.put("genres" + n, SearchWords.genres(word));
@@ -102,6 +109,8 @@ public class ClubQueryService {
         }
         Integer total = search.cursor() != null ? null
                 : jdbc.sql("SELECT count(*) " + CLUB_FROM + sql).params(params).query(Integer.class).single();
+        // 올장르여야만 맞는 동아리는 뒤로 모은다
+        String byAllGenres = direct.isEmpty() ? "false" : "NOT (" + String.join(" AND ", direct) + ")";
         ClubCursor cursor = search.cursor() == null ? null : ClubCursor.decode(search.cursor(), cursorKey);
         // DB가 마이크로초까지 저장해 커서와 같은 자리에서 자른다
         Instant asOf = cursor instanceof ClubCursor.ByActivity c ? c.asOf()
@@ -109,26 +118,29 @@ public class ClubQueryService {
         String after = switch (cursor) {
             case null -> "";
             case ClubCursor.ByActivity c -> {
+                params.put("byAll", c.byAllGenres());
                 params.put("lastActive", Timestamp.from(c.lastActiveAt()));
                 params.put("last", c.last());
-                yield " WHERE (f.last_active_at, f.public_id) < (:lastActive, :last)";
+                yield " WHERE f.by_all_genres > :byAll OR (f.by_all_genres = :byAll"
+                        + " AND (f.last_active_at, f.public_id) < (:lastActive, :last))";
             }
             case ClubCursor.ByCreation c -> {
                 params.put("last", c.last());
                 yield " WHERE f.public_id < :last";
             }
         };
-        String order = cursor instanceof ClubCursor.ByCreation ? "" : "f.last_active_at DESC, ";
+        String order = cursor instanceof ClubCursor.ByCreation ? "" : "f.by_all_genres, f.last_active_at DESC, ";
         params.put("asOf", Timestamp.from(asOf));
         params.put("limit", search.size() + 1);
 
-        record Found(Row club, Instant lastActiveAt) {
+        record Found(Row club, Instant lastActiveAt, boolean byAllGenres) {
         }
         List<Found> rows = jdbc.sql("SELECT * FROM (" + CLUB_COLUMNS + ", " + ClubActivity.LAST_ACTIVE_AT
-                        + " AS last_active_at " + CLUB_FROM + sql + ") f" + after
+                        + " AS last_active_at, " + byAllGenres + " AS by_all_genres " + CLUB_FROM + sql + ") f" + after
                         + " ORDER BY " + order + "f.public_id DESC LIMIT :limit")
                 .params(params)
-                .query((rs, n) -> new Found(row(rs, n), rs.getTimestamp("last_active_at").toInstant()))
+                .query((rs, n) -> new Found(row(rs, n), rs.getTimestamp("last_active_at").toInstant(),
+                        rs.getBoolean("by_all_genres")))
                 .list();
         String next = null;
         if (rows.size() > search.size()) {
@@ -136,7 +148,7 @@ public class ClubQueryService {
             Found last = rows.getLast();
             next = cursor instanceof ClubCursor.ByCreation
                     ? new ClubCursor.ByCreation(last.club().publicId()).encode()
-                    : new ClubCursor.ByActivity(asOf, last.lastActiveAt(), last.club().publicId()).encode(cursorKey);
+                    : new ClubCursor.ByActivity(asOf, last.byAllGenres(), last.lastActiveAt(), last.club().publicId()).encode(cursorKey);
         }
         List<Long> ids = rows.stream().map(f -> f.club().id()).toList();
         Map<Long, List<Genre>> genres = genres(ids);
@@ -145,8 +157,9 @@ public class ClubQueryService {
                 .map(f -> {
                     Row r = f.club();
                     return new ClubSummary(r.publicId(), r.type(), r.name(), r.school(), r.region(),
-                            genres.getOrDefault(r.id(), List.of()), r.recruiting(), cover(r.coverPublicId()),
-                            counts.getOrDefault(r.id(), 0), shorten(r.intro()), f.lastActiveAt());
+                            genres.getOrDefault(r.id(), List.of()), r.type() == ClubType.CLUB, r.recruiting(),
+                            cover(r.coverPublicId()), counts.getOrDefault(r.id(), 0), shorten(r.intro()),
+                            f.lastActiveAt(), f.byAllGenres());
                 })
                 .toList();
         return new ClubSummary.Page(items, next, total);
@@ -169,7 +182,7 @@ public class ClubQueryService {
                 .orElseThrow(() -> new SceneException(ErrorCode.CLUB_NOT_FOUND));
         List<Long> ids = List.of(r.id());
         return new ClubPreview(r.publicId(), r.type(), r.name(), r.school(), r.region(),
-                genres(ids).getOrDefault(r.id(), List.of()), r.intro(), r.recruiting(), r.joinPolicy(),
+                genres(ids).getOrDefault(r.id(), List.of()), r.type() == ClubType.CLUB, r.intro(), r.recruiting(), r.joinPolicy(),
                 cover(r.coverPublicId()), r.createdAt(), memberCounts(ids).getOrDefault(r.id(), 0),
                 userId == null ? null : myMembership(r.id(), userId), shareLinks.club(r.publicId()),
                 practiceTimes(r.id()));
@@ -227,12 +240,16 @@ public class ClubQueryService {
                 .orElse(null);
     }
 
+    /** 크루가 고른 장르. 동아리는 올장르라 싣지 않는다 */
     private Map<Long, List<Genre>> genres(Collection<Long> clubIds) {
         Map<Long, List<Genre>> result = new HashMap<>();
         if (clubIds.isEmpty()) {
             return result;
         }
-        jdbc.sql("SELECT club_id, genre FROM club_genres WHERE club_id IN (:ids) ORDER BY club_id, genre")
+        jdbc.sql("""
+                        SELECT g.club_id, g.genre FROM club_genres g JOIN clubs c ON c.id = g.club_id
+                        WHERE g.club_id IN (:ids) AND c.type = 'CREW' ORDER BY g.club_id, g.genre
+                        """)
                 .param("ids", clubIds)
                 .query(rs -> {
                     result.computeIfAbsent(rs.getLong("club_id"), k -> new ArrayList<>())

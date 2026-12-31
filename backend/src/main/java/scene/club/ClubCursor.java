@@ -16,17 +16,18 @@ import scene.common.error.SceneException;
 
 /**
  * 동아리 찾기의 다음 페이지 커서. 앱에는 불투명한 문자열이고 그대로 돌려받기만 한다.
- * 안은 첫 페이지를 읽은 시각 · 마지막 항목의 활동 시각(마이크로초) · 공개 ID를 이은 32바이트와 서명 16바이트다.
+ * 안은 첫 페이지를 읽은 시각 · 마지막 항목의 활동 시각(마이크로초) · 공개 ID · 올장르 묶음인지를 이은 33바이트와 서명 16바이트다.
  * 첫 페이지의 시각까지만 활동을 세므로, 넘기는 사이 새 활동이 있어도 순서가 그대로다. 그 사이 글을 지우면 활동 시각이 내려가 다시 나올 수 있다.
  * 서명이 없으면 시각을 바꿔 보내며 지난 활동 시각을 하나씩 알아낼 수 있다.
  */
 sealed interface ClubCursor {
 
-    record ByActivity(Instant asOf, Instant lastActiveAt, UUID last) implements ClubCursor {
+    record ByActivity(Instant asOf, boolean byAllGenres, Instant lastActiveAt, UUID last) implements ClubCursor {
 
         String encode(SecretKey key) {
             byte[] body = ByteBuffer.allocate(BODY).putLong(micros(asOf)).putLong(micros(lastActiveAt))
-                    .putLong(last.getMostSignificantBits()).putLong(last.getLeastSignificantBits()).array();
+                    .putLong(last.getMostSignificantBits()).putLong(last.getLeastSignificantBits())
+                    .put((byte) (byAllGenres ? 1 : 0)).array();
             return Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(ByteBuffer.allocate(BODY + SIGNATURE).put(body).put(sign(body, key)).array());
         }
@@ -41,7 +42,7 @@ sealed interface ClubCursor {
         }
     }
 
-    int BODY = 32;
+    int BODY = 33;
     int SIGNATURE = 16;
 
     /** 잘못됐거나 서명이 맞지 않는 커서는 400 VALIDATION_FAILED */
@@ -60,8 +61,10 @@ sealed interface ClubCursor {
                 if (!MessageDigest.isEqual(signature, sign(Arrays.copyOf(bytes, BODY), key))) {
                     throw new SceneException(ErrorCode.VALIDATION_FAILED);
                 }
-                yield new ByActivity(instant(buffer.getLong()), instant(buffer.getLong()),
-                        new UUID(buffer.getLong(), buffer.getLong()));
+                Instant asOf = instant(buffer.getLong());
+                Instant lastActiveAt = instant(buffer.getLong());
+                UUID last = new UUID(buffer.getLong(), buffer.getLong());
+                yield new ByActivity(asOf, buffer.get() == 1, lastActiveAt, last);
             }
             default -> throw new SceneException(ErrorCode.VALIDATION_FAILED);
         };

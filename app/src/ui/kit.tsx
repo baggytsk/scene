@@ -105,19 +105,20 @@ const ICONS = {
   chart: 'bar-chart-2',
   logout: 'log-out',
   joined: 'user-check',
+  joining: 'user-plus',
   mail: 'mail',
   review: 'clipboard',
   upload: 'upload',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
-const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline', pin: 'pin-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
+const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
-export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | 'landmark';
+export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | 'landmark' | 'pin';
 
 /** 선 아이콘. 이름은 쓰임 이름 — 아이콘 세트를 바꾸면 ICONS만 고친다 */
 export function Icon({ name, size: px = size.icon, color: tint = color.text }: { name: IconName; size?: number; color?: string }) {
-  if (name === 'landmark') return <AntDesign name="bank" size={px} color={tint} />;
+  if (name === 'landmark' || name === 'pin') return <AntDesign name={name === 'pin' ? 'pushpin' : 'bank'} size={px} color={tint} />;
   return name in MORE_ICONS ? <Ionicons name={MORE_ICONS[name as keyof typeof MORE_ICONS]} size={px} color={tint} /> : <Feather name={ICONS[name as keyof typeof ICONS]} size={px} color={tint} />;
 }
 
@@ -138,7 +139,7 @@ export function Screen({ children, footer, bar, bare, tab, explore, wide, full, 
   return (
     <SafeAreaView style={styles.screen} edges={[...(bare ? [] : (['top'] as const)), 'left', 'right', ...(tab ? [] : (['bottom'] as const))]}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
-        <View style={[styles.body, side, width, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
+        <View style={[styles.body, side, width, (footer ? bar : tab) && { paddingBottom: 0 }]}>{children}</View>
         {footer ? <View style={[styles.footer, side, width, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>

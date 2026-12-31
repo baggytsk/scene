@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../../../api/errors';
 import { profileOf, useKnowsNewFields, useUpdateClubProfile, type UpdateProfileRequest } from '../../../../club/api';
-import { clubType, GENRE_OPTIONS, REGION_OPTIONS, type Genre } from '../../../../club/codes';
+import { clubType, GENRE_OPTIONS, GENRES, REGION_OPTIONS } from '../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { PracticeTimes } from '../../../../club/PracticeTimes';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../../../photo';
@@ -65,7 +65,6 @@ export default function EditClubProfile() {
     }
   };
 
-  const toggleGenre = (g: Genre) => edit({ genres: genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g] });
   const shown = cover.kind === 'new' ? cover.photo.uri : cover.kind === 'keep' ? data?.coverPhoto?.url : undefined;
 
   return (
@@ -88,12 +87,15 @@ export default function EditClubProfile() {
           <InfoRow label="이름" value={data?.name} onPress={owner && knowsNew ? () => router.push(`/clubs/${clubId}/manage/name`) : undefined} />
           {data?.school ? <InfoRow label="학교" value={data.school.name} /> : null}
           {data ? <InfoRow label="구분" value={clubType(data)} /> : null}
+          {data?.type === 'CLUB' ? <InfoRow label="장르" value={GENRES.ALL} /> : null}
         </View>
         <Field label="소개 (선택)" value={form.intro ?? ''} onChangeText={(intro) => edit({ intro })} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
-        <View>
-          <Section title="장르, 여러 개 가능" />
-          <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
-        </View>
+        {data?.type === 'CREW' ? (
+          <View>
+            <Section title="장르, 하나만" />
+            <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={(g) => edit({ genres: [g] })} />
+          </View>
+        ) : null}
         <View>
           <PickRow label="지역" options={REGION_OPTIONS} selected={form.region ? [form.region] : []} onPick={(region) => edit({ region })} />
           <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={!!form.recruiting} onChange={(recruiting) => edit({ recruiting })} />

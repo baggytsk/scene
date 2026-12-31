@@ -52,17 +52,17 @@ class ClubController {
     @PostMapping("/clubs")
     ResponseEntity<ClubView> create(SceneAuthentication user, @Valid @RequestBody CreateClubRequest body) {
         ClubView club = creation.create(user.userId(), new ClubCreationService.NewClub(body.type(), body.name(),
-                body.schoolId(), body.region(), clubGenres(body.genres()),
+                body.schoolId(), body.region(), clubGenres(body.type(), body.genres()),
                 body.intro(), Boolean.TRUE.equals(body.recruiting()), body.coverPhotoId()));
         return ResponseEntity.created(URI.create("/clubs/" + club.clubId())).body(club);
     }
 
-    /** 찾기: 지운 동아리 빼고 최근 활동 순. 커서는 앞 응답의 {@code nextCursor}를 그대로 */
+    /** 찾기: 지운 동아리 빼고 최근 활동 순. 장르로 찾으면 올장르라서 맞는 동아리는 뒤에 모은다. 커서는 앞 응답의 {@code nextCursor}를 그대로 */
     @GetMapping("/clubs")
     ClubSummary.Page search(@RequestParam(required = false) @Nullable @Size(max = 30) String q,
             @RequestParam(required = false) @Nullable UUID school,
             @RequestParam(required = false) @Nullable Region region,
-            @RequestParam(required = false) @Nullable @Size(max = 64) String cursor,
+            @RequestParam(required = false) @Nullable @Size(max = 80) String cursor,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
         return query.search(new ClubQueryService.Search(ProfileText.clean(q), school, region, cursor, size));
     }
@@ -98,12 +98,12 @@ class ClubController {
         }
     }
 
-    /** 올장르는 행사에만 쓴다 */
-    private static Set<Genre> clubGenres(@Nullable Set<Genre> genres) {
-        if (genres == null || genres.isEmpty()) {
+    /** 동아리는 늘 올장르라 보낸 장르를 쓰지 않는다. 크루는 하나까지이고 올장르는 고를 수 없다 */
+    static Set<Genre> clubGenres(ClubType type, @Nullable Set<Genre> genres) {
+        if (type == ClubType.CLUB || genres == null || genres.isEmpty()) {
             return EnumSet.noneOf(Genre.class);
         }
-        if (genres.contains(Genre.ALL)) {
+        if (genres.size() > 1 || genres.contains(Genre.ALL)) {
             throw new SceneException(ErrorCode.VALIDATION_FAILED);
         }
         return EnumSet.copyOf(genres);
@@ -114,7 +114,7 @@ class ClubController {
     ClubPreview updateProfile(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody UpdateProfileRequest body) {
         return profile.update(clubId, user.userId(), new ClubProfileService.Profile(body.region(),
-                clubGenres(body.genres()),
+                body.genres(),
                 body.intro(), body.recruiting(), body.coverPhotoId(), body.practiceTimes()));
     }
 

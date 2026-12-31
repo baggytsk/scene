@@ -90,8 +90,12 @@ export const AREA_OPTIONS = areaCodes.map((value) => ({ value, label: AREAS[valu
 
 export const regionCodes = Object.keys(REGIONS) as Region[];
 export const genreCodes = Object.keys(GENRES) as Genre[];
-/** 동아리가 고르는 장르. 올장르는 행사에만 있다 */
+/** 크루와 회원이 고르는 장르. 올장르는 행사만 고른다 */
 const clubGenreCodes = genreCodes.filter((g) => g !== 'ALL');
+/** 동아리와 크루의 장르 이름. 동아리는 늘 올장르다. 앞 서버에는 allGenres가 없다 */
+export const clubGenreLabels = (c: { genres: Genre[]; allGenres?: boolean }) => (c.allGenres ? [GENRES.ALL] : c.genres.map((g) => GENRES[g]));
+/** 장르로 찾았을 때 뒤에 모으는 묶음의 이름 */
+export const ALL_GENRE_CLUBS = '올장르 동아리';
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];
 export const MEMBER_PERMISSIONS: readonly Permission[] = ['POST_WRITE', 'RESERVATION_CREATE'];
 /** 운영진 역할과 매니저에게만 새로 줄 수 있다 (서버가 다시 막는다) */

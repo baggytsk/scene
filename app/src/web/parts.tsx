@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { messageOf } from '../api/errors';
 import type { ClubSummary } from '../club/api';
-import { GENRES, REGIONS } from '../club/codes';
+import { clubGenreLabels, REGIONS } from '../club/codes';
 import type { EventCard as Event } from '../event/api';
 import { kindsLabel } from '../event/codes';
 import { areaOf, badgesOf } from '../event/sections';
@@ -85,11 +85,11 @@ export function ClubCard({ club: c, as: H = 'h3' }: { club: ClubSummary; as?: He
         </p>
       ) : null}
       {c.intro ? <p className="desc">{c.intro}</p> : null}
-      {c.genres.length ? (
+      {clubGenreLabels(c).length ? (
         <div className="tags">
-          {c.genres.slice(0, 4).map((g) => (
+          {clubGenreLabels(c).map((g) => (
             <span key={g} className="tag">
-              {GENRES[g]}
+              {g}
             </span>
           ))}
         </div>

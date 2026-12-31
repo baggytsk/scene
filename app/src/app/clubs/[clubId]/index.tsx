@@ -8,7 +8,7 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { isGone } from '../../../board/labels';
 import { useClub, useMyApplication } from '../../../club/api';
-import { clubPlace, GENRES, REGIONS } from '../../../club/codes';
+import { clubGenreLabels, clubPlace, REGIONS } from '../../../club/codes';
 import { practiceLabel } from '../../../club/PracticeTimes';
 import { useEventsOfClub } from '../../../event/api';
 import { EventLine } from '../../../event/ExploreRow';
@@ -18,6 +18,7 @@ import { ShareSheet } from '../../../share/ShareSheet';
 import { ClubHead, Finished, InfoBox, MenuRow, wide } from '../../../ui/blocks';
 import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Text } from '../../../ui/kit';
 import { color, radius, space, type } from '../../../ui/tokens';
+import { PENDING_LABEL } from '../../../ui/words';
 
 /** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다. '공유'는 부원 초대 링크 겸용 (FN-63) */
 export default function ClubPreviewScreen() {
@@ -65,6 +66,7 @@ export default function ClubPreviewScreen() {
     }
   };
 
+  const genres = clubGenreLabels(c);
   const action =
         status === 'ACTIVE' ? (
           <Button label="동아리 홈으로 가기" onPress={() => router.dismissTo(`/club?clubId=${clubId}`)} />
@@ -97,16 +99,16 @@ export default function ClubPreviewScreen() {
           <ClubHead
             name={c.name}
             sub={`${clubPlace(c)}, 부원 ${c.memberCount}명`}
-            right={pending ? <Badge label="승인 대기 중" /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
+            right={pending ? <Badge label={PENDING_LABEL} /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
             photo={c.coverPhoto?.url}
             preview={c.coverPhoto?.thumbUrl}
             onPhoto={() => setViewing(true)}
           />
           {rejected ? <MenuRow last icon="alert" title="가입 신청이 거절됐어요" sub="사유와 신청 현황 보기" onPress={() => router.push(mine)} /> : null}
-          {c.genres.length ? (
+          {genres.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {c.genres.map((g) => (
-                <Badge key={g} label={GENRES[g]} />
+              {genres.map((g) => (
+                <Badge key={g} label={g} />
               ))}
             </View>
           ) : null}

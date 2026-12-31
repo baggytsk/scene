@@ -10,6 +10,7 @@ import { useKnowsNewFields } from '../../../../club/api';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, HeaderAction, IconButton, Note, Screen, SearchField, goBackOr, useDebounced } from '../../../../ui/kit'; 
 import { space } from '../../../../ui/tokens';
+import { RESET_SEARCH } from '../../../../ui/words';
 
 const KINDS = [
   { value: 'ALL', label: '전체' },
@@ -89,7 +90,7 @@ export default function BoardScreen() {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             pinned.length ? undefined : word ? (
-              <Finished icon="search" title="검색 결과가 없어요" action={<Button variant="secondary" label="검색어 지우기" onPress={() => setQ('')} />} />
+              <Finished icon="search" title="검색 결과가 없어요" action={<Button variant="secondary" label={RESET_SEARCH} onPress={() => setQ('')} />} />
             ) : (
               <Finished icon="post" title={kind === 'NOTICE' ? '아직 공지가 없어요' : '아직 글이 없어요'} action={write ? <Button label="글쓰기" onPress={compose} /> : undefined}>
                 {write ? '첫 글을 남겨보세요.' : '새 글이 올라오면 여기에 보여요.'}

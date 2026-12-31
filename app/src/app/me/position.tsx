@@ -52,6 +52,8 @@ const MAJORS = [
 ] as const;
 const NO_YEAR = 0;
 const FIRST_YEAR = 1980;
+/** 주 장르 하나와 부 장르 둘. 서버도 막는다 */
+const MAX_GENRES = 3;
 
 const back = () => goBackOr('/me/profile');
 
@@ -68,9 +70,9 @@ function Form({ saved }: { saved: Me['position'] }) {
   // 최근 연도부터 보인다
   const years = [{ value: NO_YEAR, label: '안 적음' }, ...Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => ({ value: thisYear - i, label: `${thisYear - i}년` }))];
 
-  // 안 고른 장르는 뒤에 붙고, 고른 장르를 다시 누르면 주 장르(맨 앞)가 된다. 주 장르를 누르면 빼고 다음 장르가 올라간다
+  // 주 장르 하나와 부 장르 둘까지. 안 고른 장르는 뒤에 붙고, 고른 장르를 다시 누르면 주 장르(맨 앞)가 된다. 주 장르를 누르면 빼고 다음 장르가 올라간다
   const pickGenre = (genre: Genre) =>
-    setGenres((list) => (list[0] === genre ? list.slice(1) : list.includes(genre) ? [genre, ...list.filter((g) => g !== genre)] : [...list, genre]));
+    setGenres((list) => (list[0] === genre ? list.slice(1) : list.includes(genre) ? [genre, ...list.filter((g) => g !== genre)] : list.length < MAX_GENRES ? [...list, genre] : list));
   // 주 장르는 내 장르 목록의 맨 앞이다. 웹에서는 따로 골라 맨 앞으로 옮긴다
   const pickPrimary = (genre: Genre) => setGenres((list) => (list.includes(genre) ? [genre, ...list.filter((g) => g !== genre)] : list));
 
@@ -120,8 +122,8 @@ function Form({ saved }: { saved: Me['position'] }) {
         </View>
           </View>
           <View style={wide ? { flex: 1 } : undefined}>
-        <Section title="내 장르" right={<Text style={[type.caption, { color: color.sub }]}>여러 개 고를 수 있어요</Text>} />
-        <Note>고른 장르를 다시 누르면 주 장르로 바꿀 수 있어요. 주 장르를 빼면 다음 장르가 주 장르가 돼요. 다른 장르를 빼려면 주 장르로 바꾼 뒤 다시 눌러 주세요. 동아리 부원에게는 주 장르만 보여요.</Note>
+        <Section title="내 장르" right={<Text style={[type.caption, { color: color.sub }]}>{`${genres.length}/${MAX_GENRES}`}</Text>} />
+        <Note>주 장르 하나와 부 장르 두 개까지 고를 수 있어요. 처음 고른 장르가 주 장르예요. 부 장르를 누르면 주 장르로 바뀌고, 주 장르를 누르면 빠져요. 동아리 부원에게는 주 장르만 보여요.</Note>
         <View style={{ paddingTop: space.md, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
           {GENRE_OPTIONS.map((g) => (
             <Chip
@@ -129,6 +131,7 @@ function Form({ saved }: { saved: Me['position'] }) {
               label={g.label}
               name={g.value === genres[0] ? `${g.label}, 주 장르, 누르면 빼기` : genres.includes(g.value) ? `${g.label}, 누르면 주 장르로 바꾸기` : g.label}
               tag={g.value === genres[0] ? '주 장르' : undefined}
+              disabled={genres.length >= MAX_GENRES && !genres.includes(g.value)}
               on={genres.includes(g.value)}
               onPress={() => pickGenre(g.value)}
             />

@@ -1,9 +1,10 @@
 import { END_REASONS, personName, type EndReason } from '../reservation/codes';
 import { daysLabel, monthDay } from '../reservation/seoul';
 import type { Item, Loan } from './api';
+import { PENDING_LABEL } from '../ui/words';
 
 export const LOAN_STATES: Record<Loan['state'], string> = {
-  PENDING: '승인 대기 중',
+  PENDING: PENDING_LABEL,
   RESERVED: '확정',
   OUT: '대여 중',
   OVERDUE: '반납 늦음',

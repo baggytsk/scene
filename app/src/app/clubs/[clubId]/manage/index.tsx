@@ -55,13 +55,13 @@ export default function Manage() {
   const people: Line[] = [];
   if (members) {
     people.push(
-      { icon: 'check', title: '가입 승인', badge: count(applicants.data?.items?.length ?? 0), tone: 'strong', onPress: go('applications') },
+      { icon: 'joining', title: '가입 승인', badge: count(applicants.data?.items?.length ?? 0), tone: 'strong', onPress: go('applications') },
       { icon: 'shield', title: '역할, 권한 설정', onPress: go('roles') },
       { icon: 'club', title: '부원 목록', sub: `${data.memberCount}명`, onPress: () => router.push(`/clubs/${clubId}/members`) },
       { icon: 'my', title: '여러 명 역할 바꾸기', onPress: go('members') },
       { icon: 'lock', title: '가입 방식', sub: data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요', onPress: go('join') },
     );
-    if (knowsNew) people.push({ icon: 'comment', title: '가입 질문 설정', sub: questions ? (questions.items?.length ? `질문 ${questions.items.length}개` : '더한 질문 없음') : undefined, onPress: go('questions') });
+    if (knowsNew) people.push({ icon: 'post', title: '가입 질문 설정', sub: questions ? (questions.items?.length ? `질문 ${questions.items.length}개` : '더한 질문 없음') : undefined, onPress: go('questions') });
     people.push(
       { icon: 'clock', title: '기록', onPress: go('history') },
     );
@@ -71,7 +71,7 @@ export default function Manage() {
   if (itemManager) work.push({ icon: 'item', title: '물품 관리', sub: itemList ? (items ? `물품 ${items}개` : '등록된 물품 없음') : undefined, onPress: go('items') });
   if (approver) {
     work.push(
-      { icon: 'check', title: '예약 승인 대기', badge: count(pending.data?.items?.length ?? 0), tone: 'strong', onPress: reservations('requests') },
+      { icon: 'events', title: '예약 승인 대기', badge: count(pending.data?.items?.length ?? 0), tone: 'strong', onPress: reservations('requests') },
       { icon: 'camera', title: '사용 후 기록', badge: count(returns.data?.items.filter((i) => i.state === 'WRITTEN').length ?? 0), tone: 'strong', onPress: reservations('returns') },
       { icon: 'schedule', title: '정기 예약', onPress: reservations('recurring') },
     );

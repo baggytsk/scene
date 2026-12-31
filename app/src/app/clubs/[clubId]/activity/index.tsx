@@ -49,8 +49,8 @@ export default function MyClubActivity() {
           <View style={styles.counts}>
             {/* 웹 내 활동은 쓴 글, 쓴 댓글, 좋아요한 게시글 셋이다. 내 예약은 연습실 예약에서 본다 */}
             {isWeb ? null : <Count label="내 예약" n={mine.upcomingReservations} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />}
-            <Count label="쓴 글" n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
-            <Count label="쓴 댓글" n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
+            <Count label={isWeb ? '쓴 글' : '내 글'} n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
+            <Count label={isWeb ? '쓴 댓글' : '내 댓글'} n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
             {isWeb ? <Count label="좋아요한 게시글" n={(mine as { likedPosts?: number }).likedPosts ?? 0} onPress={() => router.push(`/clubs/${clubId}/activity/liked`)} /> : null}
           </View>
           <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>

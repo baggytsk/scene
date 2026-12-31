@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { messageOf } from '../api/errors';
 import { useMe } from '../auth/session';
 import { isWeb } from '../auth/tokens';
 import { useClubSearch, useMyClubs } from '../club/api';
-import { REGIONS } from '../club/codes';
+import { ALL_GENRE_CLUBS, REGIONS } from '../club/codes';
 import { useAppliedEvents, useEventSearch, type EventCard } from '../event/api';
 import { isClass } from '../event/codes';
 import { EventLine } from '../event/ExploreRow';
@@ -140,15 +140,17 @@ export default function Search() {
                   title="동아리"
                   right={foundClubs.length > MAX_CLUBS ? <More label="더보기" onPress={() => open(() => router.push(`/clubs?q=${encodeURIComponent(q)}`))} /> : undefined}
                 />
-                {foundClubs.slice(0, MAX_CLUBS).map((c) => (
-                  <Row
-                    key={c.clubId}
-                    left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
-                    title={c.name}
-                    sub={c.school?.name ?? REGIONS[c.region]}
-                    right={mine.has(c.clubId) ? <Badge label="가입됨" /> : undefined}
-                    onPress={() => open(() => router.push(`/clubs/${c.clubId}`))}
-                  />
+                {foundClubs.slice(0, MAX_CLUBS).map((c, i, rows) => (
+                  <Fragment key={c.clubId}>
+                    {c.byAllGenres && !rows[i - 1]?.byAllGenres ? <Section title={ALL_GENRE_CLUBS} /> : null}
+                    <Row
+                      left={<Avatar uri={c.coverPhoto?.thumbUrl} name={c.name} />}
+                      title={c.name}
+                      sub={c.school?.name ?? REGIONS[c.region]}
+                      right={mine.has(c.clubId) ? <Badge label="가입됨" /> : undefined}
+                      onPress={() => open(() => router.push(`/clubs/${c.clubId}`))}
+                    />
+                  </Fragment>
                 ))}
               </View>
             ) : null}

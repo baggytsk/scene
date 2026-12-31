@@ -78,8 +78,8 @@ class ClubApiTest {
                 .andExpect(jsonPath("$.school.schoolId").value(school.toString()))
                 .andExpect(jsonPath("$.school.name").value("T-서울대학교"))
                 .andExpect(jsonPath("$.region").value("SEOUL"))
-                .andExpect(jsonPath("$.genres[0]").value("BREAKING"))
-                .andExpect(jsonPath("$.genres[1]").value("POPPING"))
+                .andExpect(jsonPath("$.genres").isEmpty())
+                .andExpect(jsonPath("$.allGenres").value(true))
                 .andExpect(jsonPath("$.intro").value("첫 줄\n둘째 줄"))
                 .andExpect(jsonPath("$.recruiting").value(true))
                 .andExpect(jsonPath("$.joinPolicy").value("APPROVAL"))
@@ -111,8 +111,27 @@ class ClubApiTest {
                         """, club, owner))
                 .containsEntry("action", "CREATED").containsEntry("actor_user_id", owner)
                 .containsEntry("to_role_name", "운영진");
-        assertThat(jdbc.queryForList("SELECT genre FROM club_genres WHERE club_id = ? ORDER BY genre",
-                String.class, club)).containsExactly("BREAKING", "POPPING");
+        assertThat(jdbc.queryForList("SELECT genre FROM club_genres WHERE club_id = ?", String.class, club)).isEmpty();
+    }
+
+    @Test
+    void 동아리는_올장르를_보내도_받고_크루는_장르_하나까지다() throws Exception {
+        TestTokens.Login login = login();
+        UUID school = ClubTestSchools.create(jdbc, "T-서울대학교");
+        create(login, Map.of("type", "CLUB", "name", "올장르", "schoolId", school.toString(), "region", "SEOUL",
+                "genres", List.of("ALL")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.genres").isEmpty())
+                .andExpect(jsonPath("$.allGenres").value(true));
+        create(login, Map.of("type", "CREW", "name", "하나", "region", "SEOUL", "genres", List.of("HOUSE")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.genres[0]").value("HOUSE"))
+                .andExpect(jsonPath("$.allGenres").value(false));
+
+        expectProblem(create(login, Map.of("type", "CREW", "name", "둘", "region", "SEOUL",
+                "genres", List.of("HOUSE", "POPPING"))), 400, "VALIDATION_FAILED");
+        expectProblem(create(login, Map.of("type", "CREW", "name", "올", "region", "SEOUL",
+                "genres", List.of("ALL"))), 400, "VALIDATION_FAILED");
     }
 
     @Test

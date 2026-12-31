@@ -2,10 +2,9 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
-import { isWeb } from '../../auth/tokens';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
-import { GENRE_OPTIONS, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
+import { GENRE_OPTIONS, GENRES, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
 import { useNameNotice } from '../../club/NameNotice';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
@@ -29,7 +28,7 @@ export default function NewClub() {
   const [name, setName] = useState('');
   const [school, setSchool] = useState<School | undefined>();
   const [region, setRegion] = useState<Region | undefined>();
-  const [genres, setGenres] = useState<Genre[]>([]);
+  const [genre, setGenre] = useState<Genre | undefined>();
   const [intro, setIntro] = useState('');
   // 모집은 꺼진 상태로 만든다. 준비되면 관리에서 켠다
   const [recruiting, setRecruiting] = useState(false);
@@ -43,7 +42,7 @@ export default function NewClub() {
   // 크루는 학교가 없다
   const schoolId = type === 'CREW' ? undefined : school?.schoolId;
   const { taken, notice } = useNameNotice(name, schoolId);
-  const ready = name.trim().length >= 2 && !taken && !!region && (!isWeb || genres.length >= 1) && (type === 'CREW' || !!schoolId);
+  const ready = name.trim().length >= 2 && !taken && !!region && (type === 'CREW' ? !!genre : !!schoolId);
 
   const choosePhoto = async () => {
     try {
@@ -64,7 +63,8 @@ export default function NewClub() {
         name,
         schoolId,
         region: region!,
-        genres,
+        // 동아리는 서버가 올장르로 본다
+        genres: type === 'CREW' && genre ? [genre] : [],
         intro: intro || undefined,
         recruiting,
         coverPhotoId,
@@ -83,9 +83,6 @@ export default function NewClub() {
       setBusy(false);
     }
   };
-
-  // 웹은 1개부터 3개까지. 올장르는 동아리 장르에 없어 고를 수 없다 (서버도 막는다)
-  const toggleGenre = (g: Genre) => setGenres((list) => (list.includes(g) ? list.filter((x) => x !== g) : isWeb && list.length >= 3 ? list : [...list, g]));
 
   if (made) {
     return (
@@ -132,9 +129,13 @@ export default function NewClub() {
         <Choice label="지역">
           <ChipGroup options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
         </Choice>
-        <Choice label={isWeb ? '장르 (1개부터 3개까지)' : '장르 (여러 개 선택)'}>
-          <ChipGroup options={GENRE_OPTIONS} selected={genres} onPick={toggleGenre} />
-        </Choice>
+        {type === 'CREW' ? (
+          <Choice label="장르 (하나만)">
+            <ChipGroup options={GENRE_OPTIONS} selected={genre ? [genre] : []} onPick={setGenre} />
+          </Choice>
+        ) : (
+          <InfoRow label="장르" value={GENRES.ALL} />
+        )}
         <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
         <CoverField uri={photo?.uri} onPress={choosePhoto} />

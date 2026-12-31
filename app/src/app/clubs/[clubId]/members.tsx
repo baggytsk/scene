@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { PENDING_LABEL, RESET_SEARCH } from '../../../ui/words';
 import { useMemo, useState } from 'react';
 import { Pressable, SectionList, View, useWindowDimensions } from 'react-native';
 import { isWeb } from '../../../auth/tokens';
@@ -84,7 +85,7 @@ export default function Members() {
           }
           ListHeaderComponent={
             <View>
-              {applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`승인 대기 중 ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : null}
+              {applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`${PENDING_LABEL} ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : null}
               {table ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
                   <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>닉네임</Text>
@@ -97,7 +98,7 @@ export default function Members() {
             </View>
           } 
           ListEmptyComponent={
-            <Finished icon="club" title="찾는 부원이 없어요" action={<Button variant="secondary" label="검색어 지우기" onPress={() => setQ('')} />}>
+            <Finished icon="club" title="찾는 부원이 없어요" action={<Button variant="secondary" label={RESET_SEARCH} onPress={() => setQ('')} />}>
               닉네임, 역할, 기수, 장르를 다시 확인해 보세요.
             </Finished>
           }

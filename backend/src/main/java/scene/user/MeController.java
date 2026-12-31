@@ -65,7 +65,7 @@ class MeController {
 
     /** 비운 칸은 안 적음. 연도가 올해보다 뒤인지는 서비스가 본다 */
     record PositionRequest(@Nullable Boolean danceMajor, @Nullable @Min(1980) @Max(2100) Integer joinedYear,
-            @NotNull @Size(max = 14) List<@NotNull Genre> genres) {
+            @NotNull @Size(max = UserPositions.MAX_GENRES) List<@NotNull Genre> genres) {
     }
 
     /** 앱의 알림 설정 (웹은 푸시가 없어 이 칸을 쓰지 않는다) */

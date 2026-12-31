@@ -56,8 +56,12 @@ public class ClubProfileService {
 
         club.changeRegion(input.region());
         club.describe(input.intro(), input.recruiting());
-        jdbc.sql("DELETE FROM club_genres WHERE club_id = :club").param("club", club.getId()).update();
-        genres.saveAll(input.genres().stream().map(g -> new ClubGenre(club.getId(), g)).toList());
+        Set<Genre> picked = ClubController.clubGenres(club.getType(), input.genres());
+        // 동아리는 구분으로 올장르를 안다. 전에 고른 장르는 그대로 두고 쓰지 않는다
+        if (club.getType() == ClubType.CREW) {
+            jdbc.sql("DELETE FROM club_genres WHERE club_id = :club").param("club", club.getId()).update();
+            genres.saveAll(picked.stream().map(g -> new ClubGenre(club.getId(), g)).toList());
+        }
 
         if (input.practiceTimes() != null) {
             savePracticeTimes(club.getId(), input.practiceTimes());
