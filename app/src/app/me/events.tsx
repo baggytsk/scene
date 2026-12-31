@@ -8,6 +8,8 @@ import { useEventCreation } from '../../event/creation';
 import { useHostableClubs } from '../../event/hostable';
 import { ManagedList, ManagedRow } from '../../event/ManagedList';
 import { Header, Loading, Screen, Section } from '../../ui/kit';
+import { ProfileShell } from '../../me/ProfileShell';
+import { isWeb } from '../../auth/tokens';
 
 /** S-54 내가 연 행사. 개인 명의 다음에 내가 관리하는 동아리 명의 */
 export default function HostedEvents() {
@@ -26,7 +28,7 @@ function Hosted() {
   const byClub = useEventsOfClubs(hostable.items.map((c) => c.clubId), when);
   const clubEvents = hostable.items.flatMap((c, i) => (byClub[i]?.data?.items ?? []).map((event) => ({ event, host: c.name })));
   return (
-    <Screen>
+    <ProfileShell><Screen wide={isWeb}>
       <Header title="내가 연 행사" />
       <ManagedList
         when={when}
@@ -44,6 +46,6 @@ function Hosted() {
           ) : undefined
         }
       />
-    </Screen>
+    </Screen></ProfileShell>
   );
 }

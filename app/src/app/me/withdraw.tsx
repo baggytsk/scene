@@ -11,6 +11,7 @@ import { useWithdrawalPreview, withdraw, withdrawalDay } from '../../auth/withdr
 import { InfoBox, RadioCard } from '../../ui/blocks';
 import { Button, Check, ErrorState, ErrorText, Header, InfoRow, Loading, Note, Screen, Section, Sheet, Sub, Title, afterSheet, confirm } from '../../ui/kit';
 import { space } from '../../ui/tokens';
+import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 
 /** 회원 탈퇴. 소유자인 동아리가 있으면 먼저 넘기거나 지우게 한다. 본인 확인이 끝나야 신청된다 */
 export default function Withdraw() {
@@ -24,6 +25,7 @@ export default function Withdraw() {
   const [club, setClub] = useState<{ clubId: string; name: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(params.error ? PROOF_FAILED : undefined);
+  const wide = useWebWide();
 
   // 소유자를 넘기거나 동아리를 지우고 돌아오면 다시 읽는다
   const { refetch } = preview;
@@ -77,10 +79,10 @@ export default function Withdraw() {
 
   if (!preview.data) {
     return (
-      <Screen>
+      <ProfileShell><Screen wide={isWeb}>
         <Header title="회원 탈퇴" />
         {preview.isError ? <ErrorState message={messageOf(preview.error)} onRetry={() => void refetch()} /> : <Loading />}
-      </Screen>
+      </Screen></ProfileShell>
     );
   }
   const { ownedClubs, events, reservations, applications, paidApplications, apple, completesAt } = preview.data;
@@ -113,7 +115,7 @@ export default function Withdraw() {
   // 정지된 회원은 직접 넘길 수 없어 막지 않는다 (서비스 관리자가 새 소유자를 정한다)
   if (ownedClubs.length && !suspended) {
     return (
-      <Screen>
+      <ProfileShell><Screen wide={isWeb}>
         <Header title="회원 탈퇴" />
         <ScrollView contentContainerStyle={{ gap: space.lg }}>
           <View style={{ gap: space.sm }}>
@@ -132,14 +134,16 @@ export default function Withdraw() {
             <Button variant="plain" label="동아리 삭제하기" onPress={() => open(`/clubs/${club.clubId}/manage/delete`)} />
           </Sheet>
         ) : null}
-      </Screen>
+      </Screen></ProfileShell>
     );
   }
 
   return (
-    <Screen footer={<Button variant={isWeb && !confirmed ? 'primary' : 'danger'} label={isWeb && !confirmed ? '카카오로 본인 확인하기' : '탈퇴하기'} onPress={submit} busy={busy} disabled={!agreed} />}>
+    <ProfileShell><Screen wide={isWeb} footer={<Button variant={isWeb && !confirmed ? 'primary' : 'danger'} label={isWeb && !confirmed ? '카카오로 본인 확인하기' : '탈퇴하기'} onPress={submit} busy={busy} disabled={!agreed} />}>
       <Header title="회원 탈퇴" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
+        <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>
+          <View style={wide ? { flex: 1.1, gap: space.lg } : { gap: space.lg }}>
         <View style={{ gap: space.sm }}>
           <Title>{`${withdrawalDay(completesAt)}에 계정이 지워져요`}</Title>
           <Sub>그 전에 다시 로그인하면 취소할 수 있어요. 지워진 뒤에는 되돌릴 수 없어요.</Sub>
@@ -167,6 +171,8 @@ export default function Withdraw() {
             </Note>
           </View>
         ) : null}
+          </View>
+          <View style={wide ? { flex: 1, gap: space.lg } : { gap: space.lg }}>
         <View style={{ gap: space.sm }}>
           <Section title="내가 쓴 글과 댓글" />
           <RadioCard title="이름 없이 남기기" sub="글은 남고 작성자는 보이지 않아요" on={!deletePosts} onPress={() => setDeletePosts(false)} />
@@ -184,8 +190,10 @@ export default function Withdraw() {
                 : '본인인지 확인하려고 카카오에서 한 번 더 로그인해요.'}
         </Note>
         <ErrorText>{error}</ErrorText>
+          </View>
+        </View>
       </ScrollView>
-    </Screen>
+    </Screen></ProfileShell>
   );
 
   function open(path: string) {

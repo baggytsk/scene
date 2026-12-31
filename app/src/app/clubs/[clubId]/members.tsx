@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList } from 'react-native';
+import { Pressable, SectionList, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../auth/tokens';
 import { messageOf } from '../../../api/errors';
 import { useApplicants, useKnowsNewFields, useMembers, type Member } from '../../../club/api';
 import { useManaged } from '../../../club/manage';
 import { GENRES } from '../../../club/codes';
 import { cohortText, genresText, memberName, memberRole, roleName } from '../../../club/members';
 import { Finished, ListLoading, MenuRow } from '../../../ui/blocks';
-import { Avatar, Button, ErrorState, Header, IconButton, Row, Screen, SearchField, Section } from '../../../ui/kit';
-import { space } from '../../../ui/tokens';
+import { Avatar, Button, ErrorState, Header, IconButton, Row, Screen, SearchField, Section, Text } from '../../../ui/kit';
+import { color, space, type } from '../../../ui/tokens'; 
 
 /** S-40 부원 목록. 서버 순서(소유자 → 역할 만든 순 → 닉네임)대로 역할로 묶는다. 실명은 권한자 응답에만 온다. 누르면 권한자는 관리, 다른 부원은 프로필 */
 export default function Members() {
@@ -17,7 +18,9 @@ export default function Members() {
   const manager = perms.has('MEMBER_MANAGE');
   const applicants = useApplicants(clubId, manager).data?.items?.length ?? 0;
   const knowsPast = useKnowsNewFields(clubId, manager);
-  const [q, setQ] = useState('');
+  const windowWidth = useWindowDimensions().width;
+  const table = isWeb && windowWidth > 1023;
+  const [q, setQ] = useState(''); 
   const [searching, setSearching] = useState(false);
   const toggleSearch = () => {
     setSearching((v) => !v);
@@ -56,17 +59,43 @@ export default function Members() {
           sections={sections}
           keyExtractor={(m) => m.userId}
           renderSectionHeader={({ section }) => <Section title={section.title} />}
-          renderItem={({ item }) => (
-            <Row
-              plain
-              subLines={2}
-              left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} size={44} />}
-              title={memberName(item)}
-              sub={[memberRole(item), cohortText(item.cohort), genresText(item)].filter(Boolean).join(', ')}
-              onPress={() => router.push(manager ? `/clubs/${clubId}/manage/member/${item.userId}` : `/clubs/${clubId}/member/${item.userId}`)}
-            />
-          )}
-          ListHeaderComponent={applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`승인 대기 중 ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : undefined}
+          renderItem={({ item }) =>
+            table ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${memberName(item)}, ${memberRole(item)}`} onPress={() => router.push(manager ? `/clubs/${clubId}/manage/member/${item.userId}` : `/clubs/${clubId}/member/${item.userId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+                <View style={{ flex: 1.2, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  <Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} size={40} />
+                  <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{memberName(item)}</Text>
+                </View>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={1}>{memberRole(item)}</Text>
+                <Text style={[type.caption, { width: 64, color: color.sub }]} numberOfLines={1}>{cohortText(item.cohort) ?? ''}</Text>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={1}>{genresText(item)}</Text>
+                <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.subStrong }]}>상세 보기</Text>
+              </Pressable>
+            ) : (
+              <Row
+                plain
+                subLines={2}
+                left={<Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} size={44} />}
+                title={memberName(item)}
+                sub={[memberRole(item), cohortText(item.cohort), genresText(item)].filter(Boolean).join(', ')}
+                onPress={() => router.push(manager ? `/clubs/${clubId}/manage/member/${item.userId}` : `/clubs/${clubId}/member/${item.userId}`)}
+              />
+            )
+          }
+          ListHeaderComponent={
+            <View>
+              {applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`승인 대기 중 ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : null}
+              {table ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+                  <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>닉네임</Text>
+                  <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>역할</Text>
+                  <Text style={[type.captionStrong, { width: 64, color: color.sub }]}>기수</Text>
+                  <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>주 장르</Text>
+                  <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.sub }]}>상세</Text>
+                </View>
+              ) : null}
+            </View>
+          } 
           ListEmptyComponent={
             <Finished icon="club" title="찾는 부원이 없어요" action={<Button variant="secondary" label="검색어 지우기" onPress={() => setQ('')} />}>
               닉네임, 역할, 기수, 장르를 다시 확인해 보세요.

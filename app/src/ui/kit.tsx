@@ -25,6 +25,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, fontFor, radius, size, space, type } from './tokens';
+import { useTabTitle } from './title';
+import { useWide } from './wide';
 
 /**
  * 공통 부품. 색 · 크기는 tokens.ts에만 있고, 모양(그레이스케일 화면 12/24)은 여기서만 바꾼다.
@@ -124,14 +126,18 @@ export const iconFonts = { ...AntDesign.font, ...Feather.font, ...Ionicons.font 
 const FOOTER_GAP = 28;
 
 /** 화면 틀. footer는 화면 아래 고정 버튼 자리 (키보드가 올라오면 같이 올라감) */
-export function Screen({ children, footer, bar, bare, tab, explore, wide }: { /** 표가 있는 웹의 넓은 화면 */ wide?: boolean; /** 탐색 쪽 화면: 좌우 여백이 조금 좁다 */ explore?: boolean; children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean; /** 탭 화면: 목록이 탭 바에 붙는다 (안전 영역은 탭 바가 맡음) */ tab?: boolean }) {
+export function Screen({ children, footer, bar, bare, tab, explore, wide, full, narrow }: { /** 표가 있는 웹의 넓은 화면 */ wide?: boolean; /** 웹 본문 전체 너비 (1180). WideProvider 안이면 따로 적지 않아도 된다 */ full?: boolean; /** 넓은 자리 안에서도 폼과 상세는 720까지만 */ narrow?: boolean; /** 탐색 쪽 화면: 좌우 여백이 조금 좁다 */ explore?: boolean; children: ReactNode; footer?: ReactNode; /** 아래 버튼 자리 위에 선 */ bar?: boolean; /** 위 끝까지 그리는 화면 (내 동아리 대표 사진). 위 여백은 화면이 정한다 */ bare?: boolean; /** 탭 화면: 목록이 탭 바에 붙는다 (안전 영역은 탭 바가 맡음) */ tab?: boolean }) {
   const side = explore && { paddingHorizontal: space.explore };
   const bottom = Math.max(FOOTER_GAP - useSafeAreaInsets().bottom, space.sm);
+  // 넓은 본문은 웹에서만. 앱은 화면 너비가 곧 본문이라 그대로 둔다
+  const inWide = useWide();
+  const broad = Platform.OS === 'web' && (full || inWide) && !narrow;
+  const width = broad ? { maxWidth: 1180 } : wide || (narrow && Platform.OS === 'web') ? { maxWidth: 720 } : null;
   return (
     <SafeAreaView style={styles.screen} edges={[...(bare ? [] : (['top'] as const)), 'left', 'right', ...(tab ? [] : (['bottom'] as const))]}>
       <KeyboardAvoidingView style={styles.fill} behavior={AVOID_KEYBOARD}>
-        <View style={[styles.body, side, wide && { maxWidth: 720 }, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
-        {footer ? <View style={[styles.footer, side, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
+        <View style={[styles.body, side, width, tab && !footer && { paddingBottom: 0 }]}>{children}</View>
+        {footer ? <View style={[styles.footer, side, width, bar && styles.footerBar, { paddingBottom: bottom }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -278,6 +284,7 @@ export const useTopGap = () => (useSafeAreaInsets().top ? space.xs : 18);
 /** 위 줄: 뒤로 ‹ · 왼쪽 제목 · 오른쪽 자리 */
 export function Header({ title, right, back = true, onBack = goBack }: { title: string; right?: ReactNode; back?: boolean; onBack?: () => void }) {
   const top = useTopGap();
+  useTabTitle(title);
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       {back ? (
@@ -311,6 +318,7 @@ export function HeaderNote({ children }: { children: ReactNode }) {
 /** 탭 화면 위 줄: 왼쪽 이름 + 오른쪽 자리. brand는 'SCENE.' */
 export function TopBar({ title, brand, tight, onTitle, right }: { title: string; brand?: boolean; /** 바로 아래에 바꾸기가 붙는 화면 */ tight?: boolean; onTitle?: () => void; right?: ReactNode }) {
   const top = useTopGap();
+  useTabTitle(brand ? '홈' : title);
   return (
     <View style={[styles.topBar, { paddingTop: top }, tight && { marginBottom: 0 }]}>
       <Pressable accessibilityRole={onTitle ? 'button' : undefined} disabled={!onTitle} onPress={onTitle} style={styles.topTitle}>

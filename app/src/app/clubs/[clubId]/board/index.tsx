@@ -8,7 +8,7 @@ import { PinnedPost, PostRow, PostTableHead, PostTableRow } from '../../../../bo
 import { useBoard } from '../../../../board/useBoard';
 import { useKnowsNewFields } from '../../../../club/api';
 import { Finished, ListLoading } from '../../../../ui/blocks';
-import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, IconButton, Note, Screen, SearchField, goBackOr, useDebounced } from '../../../../ui/kit';
+import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, HeaderAction, IconButton, Note, Screen, SearchField, goBackOr, useDebounced } from '../../../../ui/kit'; 
 import { space } from '../../../../ui/tokens';
 
 const KINDS = [
@@ -23,8 +23,8 @@ const MIN_SEARCH = 2;
 /** S-37 동아리 게시판. 고정 공지가 맨 위, 나머지는 최신순. 카테고리는 칩으로 거른다 */
 export default function BoardScreen() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('게시판');
-  // 표는 웹의 넓은 화면에서만. 좁으면 제목이 들어갈 자리가 없다
-  const table = useWindowDimensions().width >= 768 && isWeb;
+  // 표는 서브 사이드바를 빼고도 제목이 들어가는 웹 넓은 화면에서만
+  const table = useWindowDimensions().width > 1023 && isWeb;
   const [picked, setPicked] = useState<BoardFilter>('ALL');
   const categories = usePostCategories(clubId, active).data?.items ?? [];
   const filters: { value: BoardFilter; label: string }[] = [...KINDS, ...categories.map((c) => ({ value: c.categoryId, label: c.name }))];
@@ -58,7 +58,7 @@ export default function BoardScreen() {
 
   return (
     <Screen wide={table}>
-      <Header title="게시판" onBack={() => goBackOr('/club')} right={searchable ? <IconButton icon={q === undefined ? 'search' : 'close'} name={q === undefined ? '글 찾기' : '찾기 닫기'} onPress={() => setQ(q === undefined ? '' : undefined)} /> : undefined} />
+      <Header title="게시판" onBack={() => goBackOr('/club')} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{searchable ? <IconButton icon={q === undefined ? 'search' : 'close'} name={q === undefined ? '글 찾기' : '찾기 닫기'} onPress={() => setQ(q === undefined ? '' : undefined)} /> : null}{isWeb && write ? <HeaderAction label="글쓰기" onPress={compose} /> : null}</View>} />
       {q === undefined ? null : <SearchField autoFocus value={q} onChangeText={setQ} placeholder="제목, 본문" accessibilityLabel="제목, 본문으로 찾기" maxLength={50} />}
       {typed.length === 1 ? <Note>두 글자부터 찾을 수 있어요.</Note> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: -space.page }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.page }}>
@@ -113,7 +113,7 @@ export default function BoardScreen() {
           onRefresh={() => void posts.refetch()}
         />
       )}
-      {write && rows.length + pinned.length ? <FloatingButton label="글쓰기" onPress={compose} /> : null}
+      {!isWeb && write && rows.length + pinned.length ? <FloatingButton label="글쓰기" onPress={compose} /> : null}
     </Screen>
   );
 }

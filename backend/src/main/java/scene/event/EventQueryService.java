@@ -280,6 +280,17 @@ public class EventQueryService {
 
     static final int SEARCH_LIMIT = 100;
 
+    /** 끝난 공개 행사, 최근에 끝난 순 100개까지. 취소된 행사는 뺀다 */
+    @Transactional(readOnly = true)
+    public EventSearch past(Filter filter) {
+        List<EventCard> rows = cards(filtered(jdbc.sql(CARD_COLUMNS + "WHERE " + PUBLIC_FILTER
+                        + " AND e.status = 'PUBLISHED' AND e.last_ends_at <= :now"
+                        + " ORDER BY e.last_ends_at DESC, e.id DESC LIMIT :limit"), filter)
+                .param("limit", SEARCH_LIMIT + 1));
+        boolean truncated = rows.size() > SEARCH_LIMIT;
+        return new EventSearch(truncated ? rows.subList(0, SEARCH_LIMIT) : rows, truncated);
+    }
+
     /** 낱말 하나가 글자나 이름표(지역 · 형태 · 장르)에 맞는다. #은 낱말 번호 */
     private static final String WORD_MATCHES = """
              AND (concat_ws(' ', e.title, e.place_name, e.address, c.name, e.host_name) ILIKE :word#

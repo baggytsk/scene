@@ -14,6 +14,7 @@ import { PushBridge } from '../notification/PushBridge';
 import { queryClient } from '../queryClient';
 import { ConfirmHost, iconFonts } from '../ui/kit';
 import { OfflineBanner } from '../ui/OfflineBanner';
+import { ScreenFrame } from '../ui/ScreenFrame';
 import { font } from '../ui/tokens';
 import { UpdateGate } from '../update/UpdateGate';
 import { Frame } from '../web/Frame';
@@ -47,7 +48,13 @@ export default function RootLayout() {
           <OfflineBanner />
           <SafeAreaProvider>
             <Frame>
-              <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => <MemberScreen start={route.name === 'index'}>{children}</MemberScreen>} />
+              <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => (
+                  <MemberScreen start={route.name === 'index'}>
+                    <ScreenFrame name={route.name} params={route.params}>
+                      {children}
+                    </ScreenFrame>
+                  </MemberScreen>
+                )} />
             </Frame>
           </SafeAreaProvider>
         </View>

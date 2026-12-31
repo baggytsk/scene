@@ -78,7 +78,7 @@ export default function ManageMember() {
     : [];
 
   return (
-    <ManageScreen title="부원 관리" club={club} need="MEMBER_MANAGE">
+    <ManageScreen form title="부원 관리" club={club} need="MEMBER_MANAGE">
       {!m ? (
         <Empty title={members.error ? messageOf(members.error) : '이 부원이 없어요'} />
       ) : (

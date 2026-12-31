@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { covers, useAssignRoles, useMembers, useRoles, type Member } from '../../../../club/api';
@@ -8,7 +9,7 @@ import { lockedReason, memberName, memberRole, operating, roleName } from '../..
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { ListLoading, RadioCard } from '../../../../ui/blocks';
 import { Avatar, Button, Check, Empty, ErrorState, ErrorText, HeaderNote, InfoRow, SearchField, Sheet, Sub, Text, confirm, notify, useStacked } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { color, space, type } from '../../../../ui/tokens';
 
 /**
  * 부원 관리: 여러 명 골라 역할 지정 (한 명씩은 부원 상세에서).
@@ -24,6 +25,7 @@ export default function ManageMembers() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [roleId, setRoleId] = useState<string>();
   const stacked = useStacked();
+  const table = isWeb && useWindowDimensions().width > 1023;
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -97,13 +99,43 @@ export default function ManageMembers() {
       {stacked ? null : top}
       <ErrorText>{error}</ErrorText>
       <FlatList
-        ListHeaderComponent={stacked ? top : undefined}
+        ListHeaderComponent={
+          stacked ? (
+            top
+          ) : table && list.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+              <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>닉네임</Text>
+              <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>현재 역할</Text>
+              <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: color.sub }]}>선택</Text>
+            </View>
+          ) : undefined
+        }
         data={list}
         keyExtractor={(m) => m.userId}
         renderItem={({ item }) => {
           const why = blocked(item);
           const photo = <Avatar uri={item.profilePhotoThumbUrl} name={item.nickname} />;
           const name = memberName(item);
+          if (table) {
+            const on = picked.has(item.userId);
+            return (
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on, disabled: !!why }}
+                accessibilityLabel={why ? `${name}, ${why}` : name}
+                disabled={!!why}
+                onPress={() => toggle(item.userId)}
+                style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, opacity: why ? 0.4 : 1 }, pressed && { opacity: 0.7 }]}
+              >
+                <View style={{ flex: 1.2, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                  {photo}
+                  <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{name}</Text>
+                </View>
+                <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]} numberOfLines={2}>{why ? (item.owner ? why : `${memberRole(item)}, ${why}`) : memberRole(item)}</Text>
+                <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: on ? color.text : color.sub }]}>{why ? '바꿀 수 없어요' : on ? '선택됨' : '고르기'}</Text>
+              </Pressable>
+            );
+          }
           return why ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, opacity: 0.4 }}>
               {photo}

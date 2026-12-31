@@ -20,7 +20,7 @@ export default function JoinQuestions() {
   const query = useJoinQuestions(clubId, perms.has('MEMBER_MANAGE'));
   if (!query.data || !club.data) {
     return (
-      <ManageScreen title="가입 질문" club={club} need="MEMBER_MANAGE">
+      <ManageScreen form title="가입 질문" club={club} need="MEMBER_MANAGE">
         {query.isPending ? <ListLoading what="질문을" /> : <ErrorState message={messageOf(query.error)} onRetry={() => void query.refetch()} />}
       </ManageScreen>
     );
@@ -60,7 +60,7 @@ function Editor({ clubId, club, saved, auto }: { clubId: string; club: ReturnTyp
   };
 
   return (
-    <ManageScreen title="가입 질문" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!dirty} />}>
+    <ManageScreen form title="가입 질문" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!dirty} />}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
         <Note>답변은 운영진과 부원 관리 권한자만 볼 수 있어요.</Note>
         {auto ? <Note>지금은 바로 가입이라 묻지 않아요. 가입 방식을 승인 필요로 바꾸면 이 질문을 물어요.</Note> : null}

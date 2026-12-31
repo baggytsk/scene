@@ -1,18 +1,20 @@
 import { router } from 'expo-router';
-import { FlatList, View } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../../auth/tokens';
 import { messageOf } from '../../../../../api/errors';
 import { useRoles } from '../../../../../club/api';
 import { PERMISSIONS } from '../../../../../club/codes';
 import { roleName } from '../../../../../club/members';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { ListLoading, MenuRow } from '../../../../../ui/blocks';
-import { Badge, ErrorText, Note, Row } from '../../../../../ui/kit';
-import { space } from '../../../../../ui/tokens';
+import { Badge, ErrorText, Note, Row, Text } from '../../../../../ui/kit';
+import { color, space, type } from '../../../../../ui/tokens';
 
 /** S-44 역할 · 권한. 보기는 활동 부원 모두에게 기본이라 권한 목록에 없다 */
 export default function Roles() {
   const { clubId, club, perms, owner } = useManaged();
   const roles = useRoles(clubId, perms.has('MEMBER_MANAGE'));
+  const table = isWeb && useWindowDimensions().width > 1023;
 
   return (
     <ManageScreen title="역할, 권한 설정" club={club} need="MEMBER_MANAGE">
@@ -21,16 +23,35 @@ export default function Roles() {
       <FlatList
         data={roles.data?.items ?? []}
         keyExtractor={(r) => r.roleId}
-        renderItem={({ item }) => (
-          <Row
-            title={roleName(item)}
-            lines={2}
-            subLines={2}
-            sub={`${item.defaultJoin ? '가입 기본, ' : ''}${item.permissions.length ? item.permissions.map((p) => PERMISSIONS[p]).join(', ') : '보기만'}`}
-            right={<Badge label={`${item.memberCount}명`} />}
-            onPress={() => router.push(`/clubs/${clubId}/manage/roles/${item.roleId}`)}
-          />
-        )}
+        renderItem={({ item }) =>
+          table ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${roleName(item)}, 부원 ${item.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/manage/roles/${item.roleId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+              <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{roleName(item)}</Text>
+              <Text style={[type.caption, { flex: 2, minWidth: 0, color: color.sub }]} numberOfLines={2}>{`${item.defaultJoin ? '가입 기본, ' : ''}${item.permissions.length ? item.permissions.map((p) => PERMISSIONS[p]).join(', ') : '보기만'}`}</Text>
+              <Text style={[type.caption, { width: 72, textAlign: 'right', color: color.sub }]}>{`${item.memberCount}명`}</Text>
+              <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.subStrong }]}>상세 보기</Text>
+            </Pressable>
+          ) : (
+            <Row
+              title={roleName(item)}
+              lines={2}
+              subLines={2}
+              sub={`${item.defaultJoin ? '가입 기본, ' : ''}${item.permissions.length ? item.permissions.map((p) => PERMISSIONS[p]).join(', ') : '보기만'}`}
+              right={<Badge label={`${item.memberCount}명`} />}
+              onPress={() => router.push(`/clubs/${clubId}/manage/roles/${item.roleId}`)}
+            />
+          )
+        }
+        ListHeaderComponent={
+          table ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+              <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>역할</Text>
+              <Text style={[type.captionStrong, { flex: 2, minWidth: 0, color: color.sub }]}>권한</Text>
+              <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: color.sub }]}>부원</Text>
+              <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.sub }]}>상세</Text>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={roles.isPending ? <ListLoading what="역할을" /> : undefined}
         ListFooterComponent={
           <View style={{ gap: space.lg }}>

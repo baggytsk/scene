@@ -8,7 +8,7 @@ import { toggled } from '../event/filter';
 import { ago } from '../reservation/seoul';
 import { ask, toast } from './dialog';
 import { Icon } from './Icon';
-import { Failed, Loading } from './parts';
+import { Avatar, Failed, Loading } from './parts';
 import { ReportDialog } from './ReportDialog';
 
 const FIRST = 2;
@@ -206,15 +206,20 @@ function Comment({ comment: c, ...acts }: Acts & { comment: CommentItem }) {
   return (
     <div className="comment">
       {hidden ? (
-        <p className="comment-body">{hidden}</p>
+        <p className="comment-body blocked-note">{hidden}</p>
       ) : (
         <>
-          <p className="comment-name">
-            {c.name ?? '(탈퇴한 회원)'}
-            {c.tag ? <span className="tag">{c.tag}</span> : null}
-            <time dateTime={c.createdAt}>{ago(c.createdAt)}</time>
-          </p>
-          <p className="comment-body prose">{c.body}</p>
+          <div className="comment-head">
+            <Avatar name={c.name ?? '탈'} />
+            <div className="comment-main">
+              <p className="comment-name">
+                {c.name ?? '(탈퇴한 회원)'}
+                {c.tag ? <span className="tag">{c.tag}</span> : null}
+                <time dateTime={c.createdAt}>{ago(c.createdAt)}</time>
+              </p>
+              <p className="comment-body prose">{c.body}</p>
+            </div>
+          </div>
           <div className="comment-acts">
             {onLike ? (
               <button className="textbtn" type="button" aria-pressed={c.likedByMe} onClick={() => onLike(c)}>

@@ -25,10 +25,11 @@ export function Poster({ uri, width, height, round }: { uri?: string | null; wid
 const placeOf = (e: AppliedEvent) => ('region' in e ? `${areaOf(e, REGIONS[e.region])} ${e.placeName}` : e.placeName);
 
 /** 탐색 목록의 한 줄: 포스터, 배지, 행사명, 일시, 장소, 스크랩한 표시. 켜고 끄기와 가격은 상세에서. 홈과 검색은 EventLine. onOpen은 열기 직전에 */
-export function ExploreRow({ event: e, applied, scrapped, last, onOpen }: { event: AppliedEvent; applied?: boolean; scrapped?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void }) {
+export function ExploreRow({ event: e, applied, scrapped, last, onOpen, onPress }: { event: AppliedEvent; applied?: boolean; scrapped?: boolean; /** 묶음의 마지막 줄은 선이 없다 */ last?: boolean; onOpen?: () => void; /** 주면 상세로 가지 않고 이것만 한다 (웹 오른쪽 패널에서 고르기) */ onPress?: () => void }) {
   const titleLines = useStacked() ? 2 : 1;
   const badges = 'region' in e ? badgesOf(e, applied) : [e.status === 'CANCELED' ? { label: '취소됨', tone: 'soft' as const } : APPLIED];
   const open = () => {
+    if (onPress) return onPress();
     onOpen?.();
     router.push(`/events/${e.eventId}`);
   };
@@ -59,10 +60,11 @@ export function ExploreRow({ event: e, applied, scrapped, last, onOpen }: { even
 }
 
 /** 홈, 검색 결과, 내 신청의 얇은 줄: 포스터, 행사명, 일시(와 장소), 오른쪽에 가장 급한 배지 하나 (plain이면 없음, mark를 주면 그것) */
-export function EventLine({ event: e, applied, place, plain, mark, onOpen }: { event: AppliedEvent; mark?: EventBadge; applied?: boolean; place?: boolean; plain?: boolean; onOpen?: () => void }) {
+export function EventLine({ event: e, applied, place, plain, mark, onOpen, onPress }: { event: AppliedEvent; mark?: EventBadge; applied?: boolean; place?: boolean; plain?: boolean; onOpen?: () => void; /** 주면 상세로 가지 않고 이것만 한다 (웹 오른쪽 패널에서 고르기) */ onPress?: () => void }) {
   const titleLines = useStacked() ? 2 : 1;
   const badge = mark ?? (plain || !('region' in e) ? undefined : firstBadge(e, applied));
   const open = () => {
+    if (onPress) return onPress();
     onOpen?.();
     router.push(`/events/${e.eventId}`);
   };

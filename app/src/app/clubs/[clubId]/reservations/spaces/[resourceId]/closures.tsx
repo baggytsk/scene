@@ -35,7 +35,7 @@ export default function Closures() {
 
   const now = resource?.maintenance;
   return (
-    <ManageScreen title="점검, 차단" club={club} need="RESERVATION_APPROVE">
+    <ManageScreen form title="점검, 차단" club={club} need="RESERVATION_APPROVE">
       {resources.isPending ? <Loading /> : null}
       {resources.data && !resource ? <Empty title="볼 수 없는 공간이에요">지워진 공간일 수 있어요.</Empty> : null}
       {resource ? (

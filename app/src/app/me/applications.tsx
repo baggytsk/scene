@@ -8,6 +8,10 @@ import { EventLine } from '../../event/ExploreRow';
 import { APPLIED, type EventBadge } from '../../event/sections';
 import { ListLoading, RetryLine } from '../../ui/blocks';
 import { Button, Empty, ErrorState, Header, Loading, Note, Screen, Segmented } from '../../ui/kit';
+import { ProfileShell, useWebWide } from '../../me/ProfileShell';
+import { EventPanel } from '../../me/EventPanel';
+import { space } from '../../ui/tokens';
+import { isWeb } from '../../auth/tokens';
 
 const WHENS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -20,10 +24,10 @@ export default function MyApplicationsScreen() {
   if (me.isPending) return <Loading />;
   if (!me.data && me.isError)
     return (
-      <Screen>
-        <Header title="내가 신청한 행사" />
+      <ProfileShell><Screen wide={isWeb}>
+        <Header title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'} />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
-      </Screen>
+      </Screen></ProfileShell>
     );
   if (!me.data) return <Redirect href="/login" />;
   return <Applications />;
@@ -33,6 +37,8 @@ type RowItem = { key: string; event: AppliedEvent; application?: MyApplication }
 
 function Applications() {
   const [when, setWhen] = useState<When>('UPCOMING');
+  const [pickedId, setPickedId] = useState<string>();
+  const wide = useWebWide();
   const mine = useMyApplications(when);
   const marked = useMarkedEvents(when);
   const { hasNextPage, isFetchingNextPage, isError: mineError, fetchNextPage } = mine;
@@ -51,6 +57,7 @@ function Applications() {
     const direction = when === 'UPCOMING' ? 1 : -1;
     return [...byEvent.values()].sort((a, b) => direction * (Date.parse(a.event.startsAt) - Date.parse(b.event.startsAt)));
   }, [mine.data, marked.data, when]);
+  const picked = rows.find((r) => r.event.eventId === pickedId) ?? rows[0];
   const mineFailed = mine.isError && !mine.data;
   const markedFailed = marked.isError && !marked.data;
   const loading = (mine.isPending && !mine.data) || (marked.isPending && !marked.data);
@@ -70,10 +77,13 @@ function Applications() {
   const bothFailed = mineFailed && markedFailed;
   const emptyBlocked = !rows.length && (mineFailed || markedFailed);
   return (
-    <Screen>
-      <Header title="내가 신청한 행사" />
+    <ProfileShell><Screen wide={isWeb}>
+      <Header title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'} />
       <Note>앱 밖에서 신청하고 '신청했어요'로 표시한 행사도 여기에 모여요.</Note>
-      <Segmented options={WHENS} value={when} onChange={setWhen} />
+      <View style={wide ? { maxWidth: 360 } : undefined}>
+        <Segmented options={WHENS} value={when} onChange={setWhen} />
+      </View>
+      {wide && !loading ? <Note>{`${when === 'UPCOMING' ? '다가오는' : '지난'} 신청 ${rows.length}건`}</Note> : null}
       {loading && !rows.length ? (
         <ListLoading what="신청을" left="poster" />
       ) : bothFailed || emptyBlocked ? (
@@ -93,11 +103,19 @@ function Applications() {
           />
         )
       ) : (
+        <View style={wide ? { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.xl } : { flex: 1 }}>
         <FlatList
+          style={wide ? { flex: 1 } : undefined}
           data={rows}
           contentContainerStyle={{ flexGrow: 1 }}
           keyExtractor={(r) => r.key}
-          renderItem={({ item }) => (item.application ? <ApplicationRow application={item.application} /> : <EventLine event={item.event} place mark={markOf(item.event)} />)}
+          renderItem={({ item }) =>
+            item.application ? (
+              <ApplicationRow application={item.application} onPress={wide ? () => setPickedId(item.event.eventId) : undefined} />
+            ) : (
+              <EventLine event={item.event} place mark={markOf(item.event)} onPress={wide ? () => setPickedId(item.event.eventId) : undefined} />
+            )
+          }
           onEndReached={() => mine.hasNextPage && !mine.isFetchingNextPage && mine.fetchNextPage()}
           ListHeaderComponent={header}
           ListEmptyComponent={
@@ -122,16 +140,24 @@ function Applications() {
           refreshing={(mine.isRefetching && !mine.isFetchingNextPage) || marked.isRefetching}
           onRefresh={refresh}
         />
+        {wide ? (
+          <EventPanel
+            event={picked?.event}
+            status={picked ? (picked.application?.status === 'CANCELED' && picked.event.status !== 'CANCELED' ? '신청 취소' : markOf(picked.event).label) : undefined}
+            note={picked ? '신청을 바꾸거나 취소하려면 주최에게 연락해 주세요.' : undefined}
+          />
+        ) : null}
+        </View>
       )}
-    </Screen>
+    </Screen></ProfileShell>
   );
 }
 
 /** 앞 서버에는 이 주소가 없다 */
 const unsupported = (error: unknown) => error instanceof ApiError && error.problem.status === 404;
 
-function ApplicationRow({ application: a }: { application: MyApplication }) {
-  return <EventLine event={a.event} place mark={a.status === 'CANCELED' && a.event.status !== 'CANCELED' ? { label: '신청 취소', tone: 'soft' } : markOf(a.event)} />;
+function ApplicationRow({ application: a, onPress }: { application: MyApplication; onPress?: () => void }) {
+  return <EventLine event={a.event} place onPress={onPress} mark={a.status === 'CANCELED' && a.event.status !== 'CANCELED' ? { label: '신청 취소', tone: 'soft' } : markOf(a.event)} />;
 }
 
 const markOf = (e: AppliedEvent): EventBadge => (e.status === 'CANCELED' ? { label: '행사 취소', tone: 'soft' } : APPLIED);

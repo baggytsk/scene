@@ -201,6 +201,15 @@ public class BoardQueryService {
         return counts("SELECT p.club_id, count(*) AS n FROM posts p WHERE " + WRITTEN + " GROUP BY p.club_id", userId);
     }
 
+    /** 내 활동의 숫자: 동아리(내부 번호)마다 좋아요한 글. 목록(LIKED)과 같은 조건으로 센다 */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> likedCounts(long userId) {
+        return counts("SELECT p.club_id, count(*) AS n FROM posts p WHERE p.deleted_at IS NULL AND "
+                + BoardStore.VISIBLE
+                + " AND EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = :viewer)"
+                + " GROUP BY p.club_id", userId);
+    }
+
     /** 내 활동의 숫자: 동아리(내부 번호)마다 내 댓글 */
     @Transactional(readOnly = true)
     public Map<Long, Integer> commentCounts(long userId) {

@@ -86,6 +86,16 @@ class EventController {
                 .body(queries.search(q));
     }
 
+    /** 끝난 공개 행사, 최근에 끝난 순 100개까지. 필터는 목록과 같다 */
+    @GetMapping("/events/past")
+    ResponseEntity<EventQueryService.EventSearch> past(@RequestParam(required = false) @Nullable List<EventKind> kinds,
+            @RequestParam(name = "genre", required = false) @Nullable List<Genre> genres,
+            @RequestParam(name = "region", required = false) @Nullable List<Region> regions) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(queries.past(new EventQueryService.Filter(orEmpty(kinds), orEmpty(genres), orEmpty(regions))));
+    }
+
     /** 공개 행사는 누구나. 보는 사람에 따라 달라 공유 캐시에 두지 않는다 */
     @GetMapping("/events/{eventId}")
     ResponseEntity<EventDetail> detail(@Nullable SceneAuthentication user, @PathVariable UUID eventId) {

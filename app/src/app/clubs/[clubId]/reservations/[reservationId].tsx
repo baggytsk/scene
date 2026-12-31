@@ -125,6 +125,7 @@ export default function ReservationScreen() {
   if (cancelable && (!decide || r.mine)) actions.push({ icon: 'trash', title: '예약 취소하기', onPress: () => !cancel.isPending && void doCancel() });
   return (
     <Screen
+      narrow
       footer={
         decide ? (
           <Pair

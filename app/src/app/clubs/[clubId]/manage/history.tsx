@@ -7,6 +7,7 @@ import { label } from '../../../../reservation/seoul';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { ListLoading } from '../../../../ui/blocks';
 import { Empty, ErrorState, ErrorText, Row, Segmented } from '../../../../ui/kit';
+import { TableHead, TableRow, useWebOver } from '../../../../ui/table';
 
 const MEMBER_ACTIONS: Record<MemberRecord['action'], string> = {
   CREATED: '동아리 만듦',
@@ -42,6 +43,7 @@ function handler(r: MemberRecord): string {
 function memberLine(r: MemberRecord) {
   const role = r.fromRole && r.toRole ? ` ${r.fromRole.name} → ${r.toRole.name}` : r.toRole ? `, ${r.toRole.name}` : '';
   return {
+    cells: [when(r.createdAt), r.user.nickname ?? '(탈퇴한 회원)', `${MEMBER_ACTIONS[r.action]}${role}`, handler(r).replace('처리 ', '') || '본인', r.reason ?? ''],
     title: `${r.user.nickname ?? '(탈퇴한 회원)'}, ${MEMBER_ACTIONS[r.action]}${role}`,
     sub: [when(r.createdAt), handler(r), r.reason ?? '']
       .filter(Boolean)
@@ -54,10 +56,13 @@ function roleLine(r: RoleRecord) {
   const renamed = r.before && r.after && r.before.name !== r.after.name ? ` (${r.before.name} → ${r.after.name})` : '';
   const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만' : '';
   return {
+    cells: [when(r.createdAt), r.member ? (r.member.nickname ?? '(탈퇴한 회원)') : name, `${r.member ? `매니저 ${name}, ` : ''}${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`, r.actor.nickname ?? '(탈퇴한 회원)', perms],
     title: `${r.member ? `${r.member.nickname ?? '(탈퇴한 회원)'}님의 매니저 ` : ''}${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
     sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(', '),
   };
 }
+
+const columnsOf = (kind: string) => [{ label: '언제' }, { label: kind === 'members' ? '부원' : '역할' }, { label: '내용', flex: 1.4 }, { label: '처리한 사람' }, { label: kind === 'members' ? '사유' : '권한', flex: 1.4 }];
 
 /** 기록: 가입 · 역할 지정 / 역할 변경. 끝까지 내리면 더 읽는다 */
 export default function History() {
@@ -66,6 +71,8 @@ export default function History() {
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('members');
   const members = useMemberHistory(clubId, allowed && kind === 'members');
   const roles = useRoleHistory(clubId, allowed && kind === 'roles');
+  const table = useWebOver();
+  const columns = columnsOf(kind);
   const query = kind === 'members' ? members : roles;
   const lines =
     kind === 'members'
@@ -79,7 +86,8 @@ export default function History() {
       <FlatList
         data={lines}
         keyExtractor={(l) => l.key}
-        renderItem={({ item }) => <Row lines={2} subLines={0} title={item.title} sub={item.sub} />}
+        ListHeaderComponent={table && lines.length ? <TableHead columns={columns} /> : undefined}
+        renderItem={({ item }) => (table ? <TableRow columns={columns} cells={item.cells} /> : <Row lines={2} subLines={0} title={item.title} sub={item.sub} />)}
         onEndReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
         }}

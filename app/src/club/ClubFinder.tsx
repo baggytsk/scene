@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, ScrollView, View } from 'react-native';
+import { FlatList, ScrollView, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
@@ -42,6 +42,8 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
   useEffect(() => {
     if (reading && !isFetching) void fetchNextPage();
   }, [reading, isFetching, fetchNextPage]);
+  const windowWidth = useWindowDimensions().width;
+  const columns = isWeb && windowWidth > 1023 ? 2 : 1;
   const mine = useMyClubs(isWeb && me.data?.status === 'ACTIVE');
   const joined = new Set((mine.data?.items ?? []).filter((c) => c.status === 'ACTIVE').map((c) => c.clubId));
   const found = search.data?.pages.flatMap((p) => p.items ?? []) ?? [];
@@ -52,6 +54,8 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
   }, [word, school, region, sort]);
 
   const create = () => (me.data ? router.push('/clubs/new') : loginThenReturn('/clubs/new'));
+  // 웹 게스트에게는 만들기 버튼을 보여주지 않는다. 로그인한 뒤 동아리 찾기에서 시작한다
+  const guest = isWeb && !me.data && !me.isPending;
 
   const reset = () => {
     setQ('');
@@ -105,11 +109,15 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
         <ErrorState title="동아리를 불러오지 못했어요" message={messageOf(search.error)} onRetry={() => void search.refetch()} />
       ) : (
       <FlatList
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? { gap: space.xl } : undefined}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: FAB_SPACE }}
         data={visible}
         keyExtractor={(c) => c.clubId}
         renderItem={({ item: c }) => (
+          <View style={{ flex: 1, minWidth: 0 }}>
           <ClubRow
             name={c.name}
             photo={c.coverPhoto?.thumbUrl}
@@ -117,6 +125,7 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
             {...(isWeb && joined.has(c.clubId) ? { badge: '가입됨' } : recruitBadge(c))}
             onPress={() => router.push(`/clubs/${c.clubId}`)}
           />
+          </View>
         )}
         onEndReached={isWeb ? undefined : () => hasNextPage && !search.isFetchingNextPage && fetchNextPage()}
         ListFooterComponent={
@@ -136,7 +145,7 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
             action={
               <>
                 {q || school || region ? <Button variant="secondary" label="검색어 지우기" onPress={reset} /> : null}
-                <Button variant="plain" label="동아리 직접 만들기" onPress={create} />
+                {guest ? null : <Button variant="plain" label="동아리 직접 만들기" onPress={create} />}
               </>
             }
           >
@@ -146,7 +155,7 @@ export function ClubFinder({ initial = '' }: { initial?: string }) {
         keyboardShouldPersistTaps="handled"
       />
       )}
-      <FloatingButton label="동아리 만들기" onPress={create} />
+      {guest ? null : <FloatingButton label="동아리 만들기" onPress={create} />}
       <SchoolPicker
         visible={picking}
         onClose={() => setPicking(false)}

@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'; 
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { isWeb } from '../../../../auth/tokens';
@@ -21,7 +21,9 @@ const PREVIEW = 3;
 
 /** S-34I 이 동아리의 내 활동: 숫자 셋, 다가오는 예약, 최근 내 글, 내 프로필과 나가기. 본인만 본다 */
 export default function MyClubActivity() {
-  const { clubId } = useLocalSearchParams<{ clubId: string }>();
+  const windowWidth = useWindowDimensions().width;
+  const columns = isWeb && windowWidth > 1023;
+  const { clubId } = useLocalSearchParams<{ clubId: string }>(); 
   const me = useMe();
   const activity = useClubActivity(!!me.data);
   const club = useMyClubs(!!me.data).data?.items?.find((c) => c.clubId === clubId && c.status === 'ACTIVE');
@@ -45,13 +47,16 @@ export default function MyClubActivity() {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           {club ? <ClubRow name={club.name} photo={club.coverThumbUrl} sub={[clubPlace(club), roleOf(club), club.nickname].filter(Boolean).join(', ')} /> : null}
           <View style={styles.counts}>
-            <Count label="내 예약" n={mine.upcomingReservations} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />
+            {/* 웹 내 활동은 쓴 글, 쓴 댓글, 좋아요한 게시글 셋이다. 내 예약은 연습실 예약에서 본다 */}
+            {isWeb ? null : <Count label="내 예약" n={mine.upcomingReservations} onPress={() => router.push(`/clubs/${clubId}/reservations/mine`)} />}
             <Count label="쓴 글" n={mine.posts} onPress={() => router.push(`/clubs/${clubId}/activity/posts`)} />
             <Count label="쓴 댓글" n={mine.comments} onPress={() => router.push(`/clubs/${clubId}/activity/comments`)} />
+            {isWeb ? <Count label="좋아요한 게시글" n={(mine as { likedPosts?: number }).likedPosts ?? 0} onPress={() => router.push(`/clubs/${clubId}/activity/liked`)} /> : null}
           </View>
+          <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>
           {upcoming.length ? (
-            <View>
-              <Section title="다가오는 예약" />
+            <View style={columns ? { flex: 1, minWidth: 0 } : undefined}>
+              <Section title="다가오는 예약" /> 
               {upcoming.map(({ reservation: r, resourceName }, i) => (
                 <MenuRow
                   key={r.reservationId}
@@ -68,18 +73,14 @@ export default function MyClubActivity() {
             </View>
           ) : null}
           {posts.length ? (
-            <View>
+            <View style={columns ? { flex: 1, minWidth: 0 } : undefined}>
               <Section title="최근 내 글" />
               {posts.map(({ post }) => (
                 <PostRow key={post.postId} clubId={clubId} post={post} />
               ))}
             </View>
           ) : null}
-          {isWeb ? (
-            <View>
-              <MenuRow last icon="heart" title="좋아요한 게시글" onPress={() => router.push(`/clubs/${clubId}/activity/liked`)} />
-            </View>
-          ) : null}
+          </View> 
           <View>
             <Section title="이 동아리에서" />
             <MenuRow icon="my" title="동아리 프로필" sub="닉네임, 기수, 한 줄 소개" onPress={() => router.push(`/clubs/${clubId}/me`)} />

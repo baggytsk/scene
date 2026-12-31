@@ -1,14 +1,15 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
+import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { useMyRecords, useMyReservations, type MineType, type Reservation } from '../../../../reservation/api';
 import { END_REASONS, STATUSES } from '../../../../reservation/codes';
 import { rangeLabel } from '../../../../reservation/seoul';
 import { Finished, ListLoading } from '../../../../ui/blocks';
-import { Badge, Button, ChipGroup, ErrorState, Header, Loading, Note, Row, Screen, Section, goBackOr } from '../../../../ui/kit';
-import { space } from '../../../../ui/tokens';
+import { Badge, Button, ChipGroup, ErrorState, Header, Loading, Note, Row, Screen, Section, Text, goBackOr } from '../../../../ui/kit';
+import { color, space, type } from '../../../../ui/tokens';
 
 const TABS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -23,6 +24,7 @@ export default function MyReservations() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const me = useMe();
   const [tab, setTab] = useState<MineType>('UPCOMING');
+  const table = isWeb && useWindowDimensions().width > 1023;
   const all = useMyReservations(!!me.data);
   const upcoming = useMyRecords(clubId, 'UPCOMING', !!me.data);
   const past = useMyRecords(clubId, 'PAST', !!me.data && tab === 'PAST');
@@ -54,7 +56,7 @@ export default function MyReservations() {
         <FlatList
           data={items}
           keyExtractor={(u) => u.reservation.reservationId}
-          renderItem={({ item }) => <MineRow clubId={clubId} item={item} />}
+          renderItem={({ item }) => <MineRow clubId={clubId} item={item} table={table} />}
           ListHeaderComponent={
             toWrite.length ? (
               <View>
@@ -70,6 +72,12 @@ export default function MyReservations() {
                 ))}
                 <Note>끝난 뒤 24시간 안에 남길 수 있어요. 남기지 않아도 괜찮아요.</Note>
                 {items.length ? <Section title="다가오는 예약" /> : null}
+              </View>
+            ) : table && items.length ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+                <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>공간, 제목</Text>
+                <Text style={[type.captionStrong, { flex: 1.6, minWidth: 0, color: color.sub }]}>시간</Text>
+                <Text style={[type.captionStrong, { width: 110, textAlign: 'right', color: color.sub }]}>상태</Text>
               </View>
             ) : undefined
           }
@@ -92,8 +100,17 @@ export default function MyReservations() {
   );
 }
 
-function MineRow({ clubId, item: { reservation: r, resourceName } }: { clubId: string; item: Item }) {
+function MineRow({ clubId, item: { reservation: r, resourceName }, table }: { clubId: string; item: Item; table?: boolean }) {
   const why = r.rejectReason ? `거절 사유: ${r.rejectReason}` : r.endReason && END_REASONS[r.endReason];
+  if (table) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`${resourceName}, ${rangeLabel(r.startsAt, r.endsAt)}`} onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+        <Text style={[type.bodyStrong, { flex: 1.2, minWidth: 0 }]} numberOfLines={1}>{[resourceName, r.memo].filter(Boolean).join(', ')}</Text>
+        <Text style={[type.caption, { flex: 1.6, minWidth: 0, color: color.sub }]} numberOfLines={2}>{[rangeLabel(r.startsAt, r.endsAt), why].filter(Boolean).join(', ')}</Text>
+        <View style={{ width: 110, alignItems: 'flex-end' }}>{r.status === 'CONFIRMED' ? <Badge label="예약 확정" tone="applied" /> : <Badge label={STATUSES[r.status]} />}</View>
+      </Pressable>
+    );
+  }
   return (
     <Row
       plain
