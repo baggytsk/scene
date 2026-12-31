@@ -7,6 +7,8 @@
   <title th:text="${meta.title()}">SCENE</title>
   <meta name="description" th:content="${meta.ogDescription()}">
   <link rel="canonical" th:href="${meta.url()}">
+  <link rel="icon" type="image/png" sizes="96x96" th:if="${meta.home() != null}" th:href="|${meta.home()}/icons/favicon-96.png|">
+  <link rel="apple-touch-icon" th:if="${meta.home() != null}" th:href="|${meta.home()}/icons/apple-touch-icon.png|">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SCENE">
   <meta property="og:title" th:content="${meta.ogTitle()}">
