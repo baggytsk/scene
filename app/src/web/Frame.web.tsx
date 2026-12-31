@@ -17,12 +17,12 @@ type MenuItem = { href: string; label: string; icon: 'home' | 'explore' | 'landm
 const COMMON_MENU: MenuItem[] = [
   { href: '/home', label: '홈', icon: 'home', on: (p) => p === '/home' },
   { href: '/events', label: '탐색', icon: 'explore', on: (p) => p.startsWith('/events') || p === '/search' },
-  { href: '/clubs', label: '동아리 찾기', icon: 'landmark', on: (p) => p === '/clubs' || p === '/clubs/new' || /^\/clubs\/[^/]+$/.test(p) },
+  { href: '/clubs', label: '동아리 찾기', icon: 'landmark', on: (p) => p === '/clubs' || p === '/clubs/new' || /^\/clubs\/[^/]+(\/(apply|application))?$/.test(p) },
 ];
 
 const MEMBER_MENU: MenuItem[] = [
   ...COMMON_MENU,
-  { href: '/club', label: '내 동아리', icon: 'club', on: (p) => p === '/club' || /^\/clubs\/[^/]+\/./.test(p) },
+  { href: '/club', label: '내 동아리', icon: 'club', on: (p) => p === '/club' || /^\/clubs\/[^/]+\/(?!(apply|application)$)./.test(p) },
   { href: '/my', label: '프로필', icon: 'my', on: (p) => p === '/my' || p.startsWith('/me/') },
 ];
 

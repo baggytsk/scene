@@ -1,10 +1,10 @@
-import { usePathname } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useItems } from '../item/api';
 import { usePendingReservations } from '../reservation/api';
 import { Go } from '../web/Go';
 import { Icon } from '../web/Icon';
 import { canManage, myPermissions, useApplicants, useClub } from './api';
+
 export type ClubSection = 'home' | 'reservations' | 'board' | 'members' | 'activity' | 'items' | 'manage';
 
 type Item = { section: ClubSection; label: string; icon: 'home' | 'events' | 'post' | 'club' | 'my' | 'item' | 'shield'; href: string; badge?: number };
@@ -15,8 +15,7 @@ type Item = { section: ClubSection; label: string; icon: 'home' | 'events' | 'po
  * 관리는 권한이 있을 때만 따로 떨어져 보인다. 부원이 아니면 사이드바를 그리지 않는다.
  * 좁은 화면에서는 사이드바가 가로 칩 줄이 된다. 모양은 인라인 스타일이라 scene.css를 건드리지 않는다.
  */
-export function ClubShell({ clubId, active, children }: { clubId: string; active?: ClubSection; children: ReactNode }) {
-  const path = usePathname();
+export function ClubShell({ clubId, active, children }: { clubId: string; active: ClubSection; children: ReactNode }) {
   const club = useClub(clubId);
   const member = club.data?.myMembership?.status === 'ACTIVE';
   const perms = myPermissions(club.data);
@@ -27,7 +26,6 @@ export function ClubShell({ clubId, active, children }: { clubId: string; active
 
   if (!member) return <>{children}</>;
 
-  const here = active ?? sectionOf(path, clubId);
   const base = `/clubs/${clubId}`;
   const menu: Item[] = [
     { section: 'home', label: '홈', icon: 'home', href: `/club?clubId=${clubId}` },
@@ -45,7 +43,7 @@ export function ClubShell({ clubId, active, children }: { clubId: string; active
   const sideWidth = width < 1024 ? 200 : 240;
 
   const link = (item: Item) => {
-    const on = item.section === here;
+    const on = item.section === active;
     return (
       <Go
         key={item.section}
@@ -172,18 +170,6 @@ export function ClubShell({ clubId, active, children }: { clubId: string; active
   );
 }
 
-function sectionOf(path: string, clubId: string): ClubSection {
-  if (path === '/club') return 'home';
-  const rest = path.startsWith(`/clubs/${clubId}/`) ? path.slice(clubId.length + 8) : '';
-  if (rest.startsWith('reservations')) return 'reservations';
-  if (rest.startsWith('board')) return 'board';
-  if (rest.startsWith('members') || rest.startsWith('member/')) return 'members';
-  if (rest.startsWith('activity') || rest === 'me') return 'activity';
-  if (rest.startsWith('items')) return 'items';
-  if (rest.startsWith('manage')) return 'manage';
-  return 'home';
-}
-
 function useWidth(): number {
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1180 : window.innerWidth));
   useEffect(() => {
@@ -193,4 +179,3 @@ function useWidth(): number {
   }, []);
   return width;
 }
-

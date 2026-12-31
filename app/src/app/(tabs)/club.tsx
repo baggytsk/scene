@@ -164,7 +164,7 @@ function ClubHome({ current }: { current: MyClub }) {
               ]}
             />
           )}
-          <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : undefined}>
+          <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.xl }}>
           <View style={columns ? { flex: 1.4, minWidth: 0 } : undefined}>
             <Section title="게시판" right={<More onPress={open('board')} />} />
             {posts.isError && !posts.data ? <RetryLine what="글을" onRetry={() => void posts.refetch()} /> : null}

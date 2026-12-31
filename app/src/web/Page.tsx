@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { CONTACT_EMAIL } from '../contact';
 import { useTerms } from '../auth/terms';
+import { useTabTitle } from '../ui/title';
 
 /** 지금 보이는 화면의 본문으로 포커스를 옮긴다 (건너뛰기 링크 · 화면 이동 뒤) */
 export function focusMain() {
@@ -15,14 +16,7 @@ let moved = false;
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const left = useRef<HTMLElement | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      document.title = `${title} | SCENE`;
-      return () => {
-        document.title = 'SCENE';
-      };
-    }, [title]),
-  );
+  useTabTitle(title);
   useFocusEffect(
     useCallback(() => {
       const page = main.current;
