@@ -114,11 +114,15 @@ const ICONS = {
 /** Feather에 없는 것 */
 const MORE_ICONS = { ticket: 'ticket-outline', megaphone: 'megaphone-outline', heartOn: 'heart', scrapOn: 'bookmark', schedule: 'calendar-number-outline' } as const satisfies Record<string, ComponentProps<typeof Ionicons>['name']>;
 
-export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | 'landmark' | 'pin';
+/** 아이콘 글꼴에 선으로 된 모양이 없어 그림으로 둔 것. 20포인트 기준이라 더 크게 쓰지 않는다 */
+const DRAWN = { clubTab: require('../../assets/icons/club-tab.png'), door: require('../../assets/icons/door.png') } as const;
+
+export type IconName = keyof typeof ICONS | keyof typeof MORE_ICONS | keyof typeof DRAWN | 'landmark' | 'pin';
 
 /** 선 아이콘. 이름은 쓰임 이름 — 아이콘 세트를 바꾸면 ICONS만 고친다 */
 export function Icon({ name, size: px = size.icon, color: tint = color.text }: { name: IconName; size?: number; color?: string }) {
   if (name === 'landmark' || name === 'pin') return <AntDesign name={name === 'pin' ? 'pushpin' : 'bank'} size={px} color={tint} />;
+  if (name === 'clubTab' || name === 'door') return <Image source={DRAWN[name]} accessible={false} tintColor={tint} style={{ width: px, height: px }} />;
   return name in MORE_ICONS ? <Ionicons name={MORE_ICONS[name as keyof typeof MORE_ICONS]} size={px} color={tint} /> : <Feather name={ICONS[name as keyof typeof ICONS]} size={px} color={tint} />;
 }
 

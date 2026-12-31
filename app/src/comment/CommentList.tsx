@@ -249,17 +249,18 @@ export function CommentInput({ replyTo, onCancelReply, onSend }: { replyTo: Comm
           onChangeText={setBody}
           maxLength={MAX}
           multiline
-          rows={1}
-          style={{ flex: 1, minHeight: size.buttonMd, maxHeight: 120, borderRadius: radius.field, ...(isWeb ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }), paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 14, fontSize: type.label.fontSize }}
+          rows={isWeb ? 1 : undefined}
+          style={{ flex: 1, minHeight: size.buttonBar, maxHeight: 120, borderRadius: size.buttonBar / 2, ...(isWeb ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }), paddingHorizontal: space.lg, paddingTop: 16, paddingBottom: 16, fontSize: type.label.fontSize }}
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={replyTo ? '답글 보내기' : '댓글 보내기'}
           accessibilityState={{ disabled: !body.trim() || busy, busy }}
           disabled={!body.trim() || busy}
           onPress={send}
-          style={{ minWidth: size.button, minHeight: size.buttonMd, paddingHorizontal: space.sm, paddingVertical: space.sm, borderRadius: radius.field, alignItems: 'center', justifyContent: 'center', backgroundColor: body.trim() ? color.primary : color.fillStrong }}
+          style={{ width: size.buttonBar, height: size.buttonBar, borderRadius: size.buttonBar / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: body.trim() ? color.primary : color.fillStrong }}
         >
-          {busy ? <ActivityIndicator color={color.onPrimary} /> : <Text style={[type.labelStrong, { color: body.trim() ? color.onPrimary : color.sub }]}>등록</Text>}
+          {busy ? <ActivityIndicator color={color.onPrimary} /> : <Icon name="send" size={18} color={body.trim() ? color.onPrimary : color.sub} />}
         </Pressable>
       </View>
     </View>

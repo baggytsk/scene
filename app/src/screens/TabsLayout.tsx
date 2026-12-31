@@ -8,7 +8,7 @@ import { color, size, space, type } from '../ui/tokens';
 const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'home', title: '홈', icon: 'home' },
   { name: 'events', title: '탐색', icon: 'explore' },
-  { name: 'club', title: '동아리', icon: 'landmark' },
+  { name: 'club', title: '동아리', icon: 'clubTab' },
   { name: 'my', title: '프로필', icon: 'my' },
 ];
 

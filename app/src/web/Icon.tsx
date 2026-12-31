@@ -15,6 +15,7 @@ import ClipboardCheck from 'lucide-react/icons/clipboard-check';
 import Clock from 'lucide-react/icons/clock';
 import Compass from 'lucide-react/icons/compass';
 import Copy from 'lucide-react/icons/copy';
+import DoorOpen from 'lucide-react/icons/door-open';
 import Download from 'lucide-react/icons/download';
 import Ellipsis from 'lucide-react/icons/ellipsis';
 import ExternalLink from 'lucide-react/icons/external-link';
@@ -90,6 +91,8 @@ const APP: Record<IconName, LucideIcon> = {
   scrap: Bookmark,
   scrapOn: Bookmark,
   landmark: Landmark,
+  clubTab: Landmark,
+  door: DoorOpen,
   list: List,
   item: Package,
   post: FileText,

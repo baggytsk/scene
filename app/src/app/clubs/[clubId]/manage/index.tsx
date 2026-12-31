@@ -67,7 +67,7 @@ export default function Manage() {
     );
   }
   const work: Line[] = [];
-  if (perms.has('RESOURCE_MANAGE')) work.push({ icon: 'place', title: '연습실 관리', onPress: go('spaces') });
+  if (perms.has('RESOURCE_MANAGE')) work.push({ icon: 'door', title: '연습실 관리', onPress: go('spaces') });
   if (itemManager) work.push({ icon: 'item', title: '물품 관리', sub: itemList ? (items ? `물품 ${items}개` : '등록된 물품 없음') : undefined, onPress: go('items') });
   if (approver) {
     work.push(
