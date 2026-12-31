@@ -18,7 +18,7 @@ import { TodayCard } from '../../reservation/TodayCard';
 import { useMyReservations, usePendingReservations } from '../../reservation/api';
 import { isToday } from '../../reservation/seoul';
 import { ClubHead, Finished, MenuRow, More, RetryLine, RoundMenu, wide } from '../../ui/blocks';
-import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, TopBar } from '../../ui/kit';
+import { Badge, BoneRows, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, TopBar } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 
 /**
@@ -104,7 +104,8 @@ function ClubHome({ current }: { current: MyClub }) {
   const club = useClub(id);
   const invalidate = useInvalidateClub();
   const perms = myPermissions(club.data);
-  const reservations = useMyReservations(true).data?.items ?? [];
+  const booked = useMyReservations(true);
+  const reservations = booked.data?.items ?? [];
   const next = reservations.find((r) => r.club.clubId === id && isToday(r.reservation));
   const applicants = useApplicants(id, perms.has('MEMBER_MANAGE')).data?.items?.length ?? 0;
   const approver = perms.has('RESERVATION_APPROVE');
@@ -153,7 +154,7 @@ function ClubHome({ current }: { current: MyClub }) {
             sub={[clubPlace(current), club.data && `부원 ${club.data.memberCount}명`].filter(Boolean).join(', ')}
             right={<Badge label={roleOf(current)} />}
           />
-          <TodayCard next={next} onReserve={reserve ? timetable : undefined} />
+          <TodayCard next={next} loading={isWeb && booked.isPending} onReserve={reserve ? timetable : undefined} />
           {isWeb ? null : (
             <RoundMenu
               items={[
@@ -168,6 +169,7 @@ function ClubHome({ current }: { current: MyClub }) {
           <View style={columns ? { flex: 1.4, minWidth: 0 } : undefined}>
             <Section title="게시판" right={<More onPress={open('board')} />} />
             {posts.isError && !posts.data ? <RetryLine what="글을" onRetry={() => void posts.refetch()} /> : null}
+            {isWeb && posts.isPending ? <BoneRows count={MAX_POSTS} /> : null}
             {posts.data && !recent.length ? <Note>아직 글이 없어요.</Note> : null}
             {recent.map((p) => (
               <PostLine key={p.postId} clubId={id} post={p} />

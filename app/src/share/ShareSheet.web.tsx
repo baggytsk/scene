@@ -27,7 +27,7 @@ export function ShareSheet({ what = 'EVENT', title, url, onClose }: { what?: key
   };
   return (
     <Dialog title={WHAT[what].title} message={WHAT[what].message} onClose={onClose}>
-      <div style={{ flex: '1 1 100%' }}>
+      <div style={{ flex: '1 1 100%', minWidth: 0 }}>
         <div className="share-url">
           <span>{url}</span>
           <button className="smallbtn" type="button" onClick={() => void copy()}>

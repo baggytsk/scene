@@ -3,6 +3,7 @@ import { useItems } from '../item/api';
 import { usePendingReservations } from '../reservation/api';
 import { Go } from '../web/Go';
 import { Icon } from '../web/Icon';
+import { useCurrentInView } from '../web/useCurrentInView';
 import { canManage, myPermissions, useApplicants, useClub } from './api';
 
 export type ClubSection = 'home' | 'reservations' | 'board' | 'members' | 'activity' | 'items' | 'manage';
@@ -23,6 +24,7 @@ export function ClubShell({ clubId, active, children }: { clubId: string; active
   const applicants = useApplicants(clubId, perms.has('MEMBER_MANAGE')).data?.items?.length ?? 0;
   const waiting = usePendingReservations(clubId, perms.has('RESERVATION_APPROVE')).data?.items?.length ?? 0;
   const width = useWidth();
+  const nav = useCurrentInView(`${active}/${!!member}/${width < 768}/${perms.size}/${items}`);
 
   if (!member) return <>{children}</>;
 
@@ -110,10 +112,11 @@ export function ClubShell({ clubId, active, children }: { clubId: string; active
       }}
     >
       <nav
+        ref={nav}
         aria-label="동아리 메뉴"
         style={
           narrow
-            ? { display: 'flex', gap: 8, overflowX: 'auto', padding: '12px 0 4px', flex: 'none' }
+            ? { display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', padding: '12px 0 4px', flex: 'none' }
             : {
                 width: sideWidth,
                 flex: `0 0 ${sideWidth}px`,

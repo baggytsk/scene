@@ -154,9 +154,9 @@ export function Failed({ title = '불러오지 못했어요', error, onRetry, as
 }
 
 /** 카드 자리 */
-export function CardsLoading({ count = 6 }: { count?: number }) {
+export function CardsLoading({ what = '행사를', count = 6 }: { what?: string; count?: number }) {
   return (
-    <div className="grid" role="status" aria-label="행사를 불러오고 있어요">
+    <div className="grid" role="status" aria-label={`${what} 불러오고 있어요`}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="card">
           <div className="poster skeleton" />

@@ -245,7 +245,7 @@ function Past({ what, filter, applied, scrapped, none }: { what: string; filter:
         </button>
       </SectionHead>
       {list.isPending ? (
-        <CardsLoading />
+        <CardsLoading what={`${what}를`} />
       ) : !list.data ? (
         <Failed title={`지난 ${what}를 불러오지 못했어요`} error={list.error} onRetry={() => void list.refetch()} />
       ) : !items.length ? (
@@ -295,7 +295,7 @@ function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: 
   }, [short, fetchNextPage]);
 
   const what = tab === 'class' ? '클래스' : '행사';
-  if (q ? search.isPending : list.isPending) return <CardsLoading />;
+  if (q ? search.isPending : list.isPending) return <CardsLoading what={`${what}를`} />;
   if (q && search.isError && !search.data) return <Failed title={`${what}를 불러오지 못했어요`} error={search.error} onRetry={() => void search.refetch()} />;
   if (!q && isError && !items.length) return <Failed title={`${what}를 불러오지 못했어요`} error={list.error} onRetry={() => void list.refetch()} />;
   const toPast = q ? null : (
@@ -305,7 +305,7 @@ function List({ today, tab, filter, applied, scrapped, none, q }: Part & { tab: 
   );
   if (!items.length)
     return !q && hasNextPage ? (
-      <CardsLoading />
+      <CardsLoading what={`${what}를`} />
     ) : (
       <>
         {none}

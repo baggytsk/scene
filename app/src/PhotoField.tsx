@@ -88,7 +88,7 @@ export function PhotoField({ photos, name, note, low }: { photos: Photos; name: 
         accessibilityRole="button"
         accessibilityLabel={`${name} 추가`}
         onPress={photos.add}
-        style={{ height: low ? 80 : 120, borderRadius: radius.xl, backgroundColor: color.photo, alignItems: 'center', justifyContent: 'center', gap: space.sm }}
+        style={{ height: low ? 80 : 120, borderRadius: radius.xl, backgroundColor: color.photoEmpty, alignItems: 'center', justifyContent: 'center', gap: space.sm }}
       >
         <Icon name="image" color={color.subStrong} />
         <Text style={[type.captionStrong, { color: color.subStrong }]}>{low ? `${name} 추가, 최대 ${MAX_PHOTOS}장` : `${name} 추가 (선택)`}</Text>

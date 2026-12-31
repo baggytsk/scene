@@ -19,7 +19,7 @@ import { useShortcut } from '../../reservation/useShortcut';
 import { IconRow, ListLoading, RetryLine } from '../../ui/blocks';
 import { Avatar, Button, Empty, ErrorState, Note, Screen, Section, Sheet, Text, TopBar, afterSheet, useStacked } from '../../ui/kit';
 import { color, radius, space, type } from '../../ui/tokens';
-import { ProfileShell, useWebWide } from '../../me/ProfileShell';
+import { ProfileShell, useProfileNav, useWebWide } from '../../me/ProfileShell';
 
 /** S-50 프로필 */
 export default function My() {
@@ -46,6 +46,8 @@ function Profile({ me }: { me: Me }) {
   const [leaving, setLeaving] = useState(false);
   const stacked = useStacked();
   const wide = useWebWide();
+  // 왼쪽 네비가 있으면 같은 메뉴(내 활동 · 설정 · 관리자 · 탈퇴)를 본문에 또 두지 않고 수치만 보인다
+  const nav = useProfileNav();
   const signedIn = me.status === 'ACTIVE';
   const mine = useMyClubs(signedIn);
   const clubs = mine.data?.items;
@@ -108,36 +110,41 @@ function Profile({ me }: { me: Me }) {
           </View>
           {inactiveReason ? <Note>{inactiveReason}</Note> : null}
         </View>
-        {wide && signedIn ? (
+        {nav && signedIn ? (
           <View style={{ flexDirection: 'row', gap: space.md }}>
             <StatCard label="신청한 행사와 클래스" value={applied} unit="건" onPress={() => router.push('/me/applications')} />
             <StatCard label="스크랩한 행사와 클래스" value={scrapped} unit="건" onPress={() => router.push('/me/scraps')} />
             <StatCard label="내 동아리" value={active.length} unit="개" onPress={() => router.push('/club')} />
+            {pending ? <StatCard label="가입 신청 현황" value={pending} unit="건" onPress={() => router.push('/me/clubs')} /> : null}
           </View>
         ) : null}
         <View>
-          <Section title="내 활동" />
-          <IconRow
-            icon="events"
-            title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'}
-            value={!signedIn ? '이용할 수 없어요' : applied && marked.data?.truncated ? `${applied}건 이상` : count(applied)}
-            onPress={() => signedIn && router.push('/me/applications')}
-          />
+          {nav && !managed.mine ? null : <Section title="내 활동" />}
+          {nav ? null : (
+            <IconRow
+              icon="events"
+              title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'}
+              value={!signedIn ? '이용할 수 없어요' : applied && marked.data?.truncated ? `${applied}건 이상` : count(applied)}
+              onPress={() => signedIn && router.push('/me/applications')}
+            />
+          )}
           {signedIn && applications.isError && !unsupported(applications.error) ? (
             <RetryLine what="신청한 행사를" onRetry={() => void (applications.hasNextPage ? applications.fetchNextPage() : applications.refetch())} />
           ) : null}
           {signedIn && marked.isError && !unsupported(marked.error) ? <RetryLine what="직접 표시한 행사를" onRetry={() => void marked.refetch()} /> : null}
-          <IconRow
-            icon="scrap"
-            title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'}
-            value={!signedIn ? '이용할 수 없어요' : scrapped && scraps.data?.truncated ? `${scrapped}건 이상` : count(scrapped)}
-            onPress={() => signedIn && router.push('/me/scraps')}
-          />
+          {nav ? null : (
+            <IconRow
+              icon="scrap"
+              title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'}
+              value={!signedIn ? '이용할 수 없어요' : scrapped && scraps.data?.truncated ? `${scrapped}건 이상` : count(scrapped)}
+              onPress={() => signedIn && router.push('/me/scraps')}
+            />
+          )}
           {signedIn && scraps.isError && !unsupported(scraps.error) ? <RetryLine what="스크랩한 행사를" onRetry={() => void scraps.refetch()} /> : null}
           {managed.mine ? <IconRow icon="ticket" title="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} /> : null}
-          <IconRow icon="post" title={isWeb ? '내 활동' : '내 글 활동'} value={!signedIn ? '이용할 수 없어요' : count(posts, '개')} onPress={() => signedIn && router.push('/me/posts')} />
+          {nav ? null : <IconRow icon="post" title={isWeb ? '내 활동' : '내 글 활동'} value={!signedIn ? '이용할 수 없어요' : count(posts, '개')} onPress={() => signedIn && router.push('/me/posts')} />}
           {signedIn && activityQuery.isError && !unsupported(activityQuery.error) ? <RetryLine what="글 활동을" onRetry={() => void activityQuery.refetch()} /> : null}
-          <IconRow icon="joined" title="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />
+          {nav ? null : <IconRow icon="joined" title="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />}
           {signedIn && mine.isError && !clubs && !unsupported(mine.error) ? <RetryLine what="가입 신청 현황을" onRetry={() => void mine.refetch()} /> : null}
         </View>
         {active.length ? (
@@ -152,24 +159,28 @@ function Profile({ me }: { me: Me }) {
             </View>
           </View>
         ) : null}
-        <View>
-          <Section title="설정" />
-          <NotificationRow on={me.pushEnabled} />
-          {active.length && !isWeb ? <ShortcutRow clubs={active} /> : null}
-          <IconRow icon="block" title="차단 목록" value={count(blocks, '명')} onPress={() => router.push('/me/blocks')} />
-          {signedIn && blocksQuery.isError && !unsupported(blocksQuery.error) ? <RetryLine what="차단 목록을" onRetry={() => void blocksQuery.refetch()} /> : null}
-          <IconRow icon="shield" title="약관과 정책" onPress={() => router.push('/me/policies')} />
-          <IconRow icon="mail" title="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
-        </View>
-        {me.serviceAdmin ? (
-          <View>
-            <Section title="관리자" />
-            <IconRow icon="review" title="처리할 일" value={waiting ? count(waiting.reviews + waiting.reports) : undefined} onPress={() => router.push('/admin')} />
-          </View>
-        ) : null}
+        {nav ? null : (
+          <>
+            <View>
+              <Section title="설정" />
+              <NotificationRow on={me.pushEnabled} />
+              {active.length && !isWeb ? <ShortcutRow clubs={active} /> : null}
+              <IconRow icon="block" title="차단 목록" value={count(blocks, '명')} onPress={() => router.push('/me/blocks')} />
+              {signedIn && blocksQuery.isError && !unsupported(blocksQuery.error) ? <RetryLine what="차단 목록을" onRetry={() => void blocksQuery.refetch()} /> : null}
+              <IconRow icon="shield" title="약관과 정책" onPress={() => router.push('/me/policies')} />
+              <IconRow icon="mail" title="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
+            </View>
+            {me.serviceAdmin ? (
+              <View>
+                <Section title="관리자" />
+                <IconRow icon="review" title="처리할 일" value={waiting ? count(waiting.reviews + waiting.reports) : undefined} onPress={() => router.push('/admin')} />
+              </View>
+            ) : null}
+          </>
+        )}
         <View style={{ paddingTop: space.lg }}>
           <IconRow icon="logout" title="로그아웃" onPress={() => !busy && setLeaving(true)} />
-          {signedIn ? <IconRow danger icon="trash" title="회원 탈퇴" onPress={() => router.push('/me/withdraw')} /> : null}
+          {signedIn && !nav ? <IconRow danger icon="trash" title="회원 탈퇴" onPress={() => router.push('/me/withdraw')} /> : null}
         </View>
       </ScrollView>
       {leaving ? (
@@ -198,7 +209,7 @@ function StatCard({ label, value, unit, onPress }: { label: string; value?: numb
       onPress={onPress}
       style={({ pressed }) => ({ flex: 1, gap: space.xs, padding: space.lg, borderRadius: radius.lg, backgroundColor: pressed ? color.fill : color.surface })}
     >
-      <Text style={[type.caption, { color: color.sub }]} numberOfLines={1}>
+      <Text style={[type.caption, { color: color.sub }]} numberOfLines={2}>
         {label}
       </Text>
       <Text style={type.number}>{value === undefined ? '-' : `${value}${unit}`}</Text>
