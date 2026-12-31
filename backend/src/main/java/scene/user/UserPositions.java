@@ -21,6 +21,8 @@ import scene.common.time.SceneTime;
 @Component
 public class UserPositions {
 
+    /** 주 장르 하나와 부 장르 둘까지 */
+    static final int MAX_GENRES = 3;
     private static final Position EMPTY = new Position(null, null, List.of());
 
     private final JdbcClient jdbc;
@@ -34,7 +36,7 @@ public class UserPositions {
     /**
      * @param danceMajor 춤이나 무용을 전공했거나 전공하고 있나. 안 적었으면 없음
      * @param joinedYear 춤 동아리나 크루에 처음 들어간 해
-     * @param genres     내 장르, 고른 순서. 첫 번째가 주 장르이고 부원에게는 그것만 나간다
+     * @param genres     내 장르, 고른 순서로 셋까지. 첫 번째가 주 장르이고 부원에게는 그것만 나간다
      */
     public record Position(@Nullable Boolean danceMajor, @Nullable Integer joinedYear, List<Genre> genres) {
     }

@@ -27,6 +27,7 @@ import scene.auth.AuthProperties;
 import scene.club.ClubPreview;
 import scene.club.ClubQueryService;
 import scene.club.JoinPolicy;
+import scene.common.code.Genre;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.web.ShareLinks;
@@ -139,7 +140,8 @@ class SharePageController {
         String line = String.join(", ", c.school() == null
                 ? List.of(ShareLabels.region(c.region()), ShareLabels.type(c.type()))
                 : List.of(ShareLabels.region(c.region()), c.school().name(), ShareLabels.type(c.type())));
-        List<String> genres = c.genres().stream().map(ShareLabels::genre).toList();
+        List<String> genres = c.allGenres() ? List.of(ShareLabels.genre(Genre.ALL))
+                : c.genres().stream().map(ShareLabels::genre).toList();
         String url = pageUrl(links.club(c.clubId()), request);
         String web = webUrl == null ? null : webUrl + "/clubs/" + c.clubId();
         String cover = c.coverPhoto() == null ? null : absolute(c.coverPhoto().url());

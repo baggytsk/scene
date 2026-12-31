@@ -1085,7 +1085,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "maxLength" : 64,
+            "maxLength" : 80,
             "minLength" : 0
           }
         }, {
@@ -6599,6 +6599,9 @@
       "ClubPreview" : {
         "type" : "object",
         "properties" : {
+          "allGenres" : {
+            "type" : "boolean"
+          },
           "clubId" : {
             "type" : "string",
             "format" : "uuid"
@@ -6658,7 +6661,7 @@
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "practiceTimes", "recruiting", "region", "type" ]
+        "required" : [ "allGenres", "clubId", "createdAt", "genres", "joinPolicy", "memberCount", "name", "practiceTimes", "recruiting", "region", "type" ]
       },
       "ClubProfileRequest" : {
         "type" : "object",
@@ -6683,6 +6686,12 @@
       "ClubSummary" : {
         "type" : "object",
         "properties" : {
+          "allGenres" : {
+            "type" : "boolean"
+          },
+          "byAllGenres" : {
+            "type" : "boolean"
+          },
           "clubId" : {
             "type" : "string",
             "format" : "uuid"
@@ -6726,11 +6735,14 @@
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "genres", "memberCount", "name", "recruiting", "region", "type" ]
+        "required" : [ "allGenres", "byAllGenres", "clubId", "genres", "memberCount", "name", "recruiting", "region", "type" ]
       },
       "ClubView" : {
         "type" : "object",
         "properties" : {
+          "allGenres" : {
+            "type" : "boolean"
+          },
           "clubId" : {
             "type" : "string",
             "format" : "uuid"
@@ -6774,7 +6786,7 @@
             "enum" : [ "CLUB", "CREW" ]
           }
         },
-        "required" : [ "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "type" ]
+        "required" : [ "allGenres", "clubId", "createdAt", "genres", "joinPolicy", "name", "recruiting", "region", "type" ]
       },
       "CohortRequest" : {
         "type" : "object",
@@ -9724,7 +9736,7 @@
               "type" : "string",
               "enum" : [ "HIPHOP", "BREAKING", "LOCKING", "WAACKING", "HOUSE", "POPPING", "KRUMP", "VOGUING", "CHOREOGRAPHY", "GIRLS_HIPHOP", "DANCEHALL", "SOUL", "TUTTING", "AFRO", "ALL" ]
             },
-            "maxItems" : 14,
+            "maxItems" : 3,
             "minItems" : 0
           },
           "joinedYear" : {

@@ -119,7 +119,9 @@ class ClubBrowseApiTest {
                 .andExpect(jsonPath("$.items[0].clubId").value(crew))
                 .andExpect(jsonPath("$.items[1].clubId").value(hype))
                 .andExpect(jsonPath("$.items[1].school.name").value("T-학교"))
-                .andExpect(jsonPath("$.items[1].genres[0]").value("POPPING"))
+                .andExpect(jsonPath("$.items[1].genres").isEmpty())
+                .andExpect(jsonPath("$.items[1].allGenres").value(true))
+                .andExpect(jsonPath("$.items[1].byAllGenres").value(false))
                 .andExpect(jsonPath("$.items[1].memberCount").value(1))
                 .andExpect(jsonPath("$.items[1].intro").isEmpty())
                 .andExpect(jsonPath("$.total").value(2))
@@ -156,6 +158,38 @@ class ClubBrowseApiTest {
         found("부산 락킹", crew);
         found("한빛대 웨이브");
         found("락");
+    }
+
+    @Test
+    void 장르로_찾으면_맞는_크루가_먼저이고_올장르_동아리는_뒤에_모인다() throws Exception {
+        TestTokens.Login owner = login();
+        UUID school = ClubTestSchools.create(jdbc, "T-한빛대학교");
+        String crew1 = create(owner, Map.of("type", "CREW", "name", "크루1", "region", "SEOUL", "genres", List.of("LOCKING")));
+        String club1 = create(owner, Map.of("type", "CLUB", "name", "동아리1", "schoolId", school.toString(), "region", "SEOUL"));
+        String crew2 = create(owner, Map.of("type", "CREW", "name", "크루2", "region", "SEOUL", "genres", List.of("LOCKING")));
+        create(owner, Map.of("type", "CREW", "name", "크루3", "region", "SEOUL", "genres", List.of("HOUSE")));
+        String club2 = create(owner, Map.of("type", "CLUB", "name", "동아리2", "schoolId", school.toString(), "region", "SEOUL"));
+        // 이름에 장르가 있는 동아리는 이름으로 맞은 것이라 앞에 있다
+        String named = create(owner, Map.of("type", "CLUB", "name", "락킹 모임", "schoolId", school.toString(), "region", "SEOUL"));
+
+        found("락킹", named, crew2, crew1, club2, club1);
+        mockMvc.perform(get("/clubs").param("q", "락킹"))
+                .andExpect(jsonPath("$.items[*].byAllGenres")
+                        .value(org.hamcrest.Matchers.contains(false, false, false, true, true)));
+
+        // 한 줄씩 넘겨도 묶음 사이에서 빠지거나 겹치지 않는다
+        List<String> seen = new ArrayList<>();
+        String cursor = null;
+        do {
+            MockHttpServletRequestBuilder request = get("/clubs").param("q", "락킹").param("size", "1");
+            if (cursor != null) {
+                request.param("cursor", cursor);
+            }
+            String body = mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            seen.add(com.jayway.jsonpath.JsonPath.read(body, "$.items[0].clubId"));
+            cursor = com.jayway.jsonpath.JsonPath.read(body, "$.nextCursor");
+        } while (cursor != null);
+        assertThat(seen).containsExactly(named, crew2, crew1, club2, club1);
     }
 
     /** 찾은 동아리(최신순)와 전체 수 */
@@ -307,7 +341,7 @@ class ClubBrowseApiTest {
                 .andExpect(jsonPath("$.myMembership").isEmpty())
                 // 비로그인에게 보이는 칸을 고정한다: 칸이 늘면 공개해도 되는지 보고 여기에 더한다
                 .andExpect(jsonPath("$.keys()").value(org.hamcrest.Matchers.containsInAnyOrder("clubId", "type", "name",
-                        "school", "region", "genres", "intro", "recruiting", "joinPolicy", "coverPhoto", "createdAt",
+                        "school", "region", "genres", "allGenres", "intro", "recruiting", "joinPolicy", "coverPhoto", "createdAt",
                         "memberCount", "myMembership", "shareUrl", "practiceTimes")));
 
         authed(get("/clubs/" + club), owner)
@@ -351,7 +385,7 @@ class ClubBrowseApiTest {
     void 운영진은_지역_장르_소개_모집을_통째로_바꾼다() throws Exception {
         TestTokens.Login owner = login();
         String club = create(owner, Map.of("type", "CREW", "name", "크루A", "region", "SEOUL",
-                "genres", List.of("POPPING", "HOUSE"), "intro", "옛 소개"));
+                "genres", List.of("POPPING"), "intro", "옛 소개"));
 
         update(owner, club, profile("BUSAN", List.of("BREAKING"), "새 소개", true, null))
                 .andExpect(status().isOk())
@@ -365,6 +399,24 @@ class ClubBrowseApiTest {
         update(owner, club, profile("BUSAN", List.of(), null, false, null))
                 .andExpect(jsonPath("$.genres").isEmpty())
                 .andExpect(jsonPath("$.intro").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM club_genres", Integer.class)).isZero();
+        expectProblem(update(owner, club, profile("BUSAN", List.of("BREAKING", "HOUSE"), null, false, null)),
+                400, "VALIDATION_FAILED");
+        expectProblem(update(owner, club, profile("BUSAN", List.of("ALL"), null, false, null)), 400, "VALIDATION_FAILED");
+    }
+
+    @Test
+    void 동아리는_장르를_무엇으로_보내도_올장르다() throws Exception {
+        TestTokens.Login owner = login();
+        UUID school = ClubTestSchools.create(jdbc, "T-한빛대학교");
+        String club = create(owner, Map.of("type", "CLUB", "name", "Hype", "schoolId", school.toString(), "region", "SEOUL"));
+
+        for (List<String> genres : List.of(List.of("ALL"), List.of("BREAKING", "HOUSE"), List.<String>of())) {
+            update(owner, club, profile("SEOUL", genres, null, false, null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.genres").isEmpty())
+                    .andExpect(jsonPath("$.allGenres").value(true));
+        }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM club_genres", Integer.class)).isZero();
     }
 

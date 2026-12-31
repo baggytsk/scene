@@ -8,7 +8,7 @@ import { loginThenReturn } from '../../../auth/returnTo';
 import { useMe } from '../../../auth/session';
 import { isGone } from '../../../board/labels';
 import { useClub, useMyApplication } from '../../../club/api';
-import { clubPlace, GENRES, REGIONS } from '../../../club/codes';
+import { clubGenreLabels, clubPlace, REGIONS } from '../../../club/codes';
 import { practiceLabel } from '../../../club/PracticeTimes';
 import { useEventsOfClub } from '../../../event/api';
 import { EventLine } from '../../../event/ExploreRow';
@@ -65,6 +65,7 @@ export default function ClubPreviewScreen() {
     }
   };
 
+  const genres = clubGenreLabels(c);
   const action =
         status === 'ACTIVE' ? (
           <Button label="동아리 홈으로 가기" onPress={() => router.dismissTo(`/club?clubId=${clubId}`)} />
@@ -103,10 +104,10 @@ export default function ClubPreviewScreen() {
             onPhoto={() => setViewing(true)}
           />
           {rejected ? <MenuRow last icon="alert" title="가입 신청이 거절됐어요" sub="사유와 신청 현황 보기" onPress={() => router.push(mine)} /> : null}
-          {c.genres.length ? (
+          {genres.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {c.genres.map((g) => (
-                <Badge key={g} label={GENRES[g]} />
+              {genres.map((g) => (
+                <Badge key={g} label={g} />
               ))}
             </View>
           ) : null}

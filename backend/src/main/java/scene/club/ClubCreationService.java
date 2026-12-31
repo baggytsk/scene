@@ -138,7 +138,7 @@ public class ClubCreationService {
         List<Genre> sorted = genreSet.stream().sorted(Comparator.naturalOrder()).toList();
         return new ClubView(club.getPublicId(), club.getType(), club.getName(),
                 school == null ? null : new ClubView.SchoolRef(school.getPublicId(), school.getName()),
-                club.getRegion(), sorted, club.getIntro(), club.isRecruiting(), club.getJoinPolicy(), cover,
+                club.getRegion(), sorted, club.getType() == ClubType.CLUB, club.getIntro(), club.isRecruiting(), club.getJoinPolicy(), cover,
                 club.getCreatedAt());
     }
 }

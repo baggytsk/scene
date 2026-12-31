@@ -2625,6 +2625,7 @@ export interface components {
             name: string;
         };
         ClubPreview: {
+            allGenres: boolean;
             /** Format: uuid */
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];
@@ -2655,6 +2656,8 @@ export interface components {
             removePhoto?: boolean;
         };
         ClubSummary: {
+            allGenres: boolean;
+            byAllGenres: boolean;
             /** Format: uuid */
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];
@@ -2673,6 +2676,7 @@ export interface components {
             type: "CLUB" | "CREW";
         };
         ClubView: {
+            allGenres: boolean;
             /** Format: uuid */
             clubId: string;
             coverPhoto?: components["schemas"]["Cover"];

@@ -624,6 +624,7 @@ textarea.input { min-height: 120px; line-height: 1.6; resize: none; }
 .search-sec { margin-top: 36px; }
 .search-sec .section-head { margin-bottom: 8px; }
 .search-count { color: var(--muted); font-size: 14px; font-weight: 600; }
+.search-group { margin: 24px 0 8px; font-size: 16px; }
 .recent-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 24px 0 12px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .notif-list { display: grid; }
 .notif-row { display: flex; gap: 14px; align-items: flex-start; padding: 16px 4px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; text-align: left; width: 100%; border-top: 0; border-left: 0; border-right: 0; background: none; }

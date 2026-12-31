@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMe } from '../auth/session';
 import { useClubSearch, useMyClubs } from '../club/api';
+import { ALL_GENRE_CLUBS } from '../club/codes';
 import { useAppliedEvents, useEventSearch, type EventCard as EventItem } from '../event/api';
 import { isClass } from '../event/codes';
 import { clearRecent, recentSearches, rememberSearch } from '../search/recent';
@@ -167,14 +168,22 @@ export default function Search() {
                 ) : null}
               </div>
               {foundClubs.length ? (
-                <div className="club-grid" onClick={remember}>
-                  {foundClubs.slice(0, MAX_CLUBS).map((c) => (
-                    <div key={c.clubId}>
-                      <ClubCard club={c} />
-                      {mine.has(c.clubId) ? <span className="badge soft">가입됨</span> : null}
-                    </div>
-                  ))}
-                </div>
+                [false, true].map((all) => {
+                  const rows = foundClubs.slice(0, MAX_CLUBS).filter((c) => !!c.byAllGenres === all);
+                  return rows.length ? (
+                    <Fragment key={String(all)}>
+                      {all ? <h3 className="search-group">{ALL_GENRE_CLUBS}</h3> : null}
+                      <div className="club-grid" onClick={remember}>
+                        {rows.map((c) => (
+                          <div key={c.clubId}>
+                            <ClubCard club={c} />
+                            {mine.has(c.clubId) ? <span className="badge soft">가입됨</span> : null}
+                          </div>
+                        ))}
+                      </div>
+                    </Fragment>
+                  ) : null;
+                })
               ) : (
                 <p className="hint">찾은 동아리가 없어요.</p>
               )}
