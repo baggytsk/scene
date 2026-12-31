@@ -5,10 +5,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -55,6 +59,11 @@ class SharePageController {
     static final String CONTACT = "we@thescene.co.kr";
     /** 취소 표시가 5분 안에 반영되게. 카톡 말풍선 카드는 카카오가 따로 캐시한다 */
     static final String CACHE = "public, max-age=300";
+
+    private static final String COPY_SCRIPT_HASH = cspHash(SharePage.COPY_SCRIPT);
+    /** 자체 브라우저로 링크를 여는 앱: User-Agent에 든 글자와 이름 */
+    private static final Map<String, String> IN_APP = Map.of("KAKAOTALK", "카카오톡", "Instagram", "인스타그램",
+            "FBAN/", "페이스북", "FBAV/", "페이스북", "NAVER(inapp", "네이버", " Line/", "라인");
 
     private final EventQueryService events;
     private final ClubQueryService clubs;
@@ -104,7 +113,8 @@ class SharePageController {
                 ShareLabels.cut(when + ", " + e.placeName(), OG_DESCRIPTION_MAX), posters.isEmpty() ? null : posters.getFirst(),
                 url, openApp("e", e.eventId(), web, request), webUrl,
                 canceled || ended ? more : link(open ? "웹에서 신청하기" : "웹에서 보기", web), null,
-                links(canceled || ended ? link("웹에서 계속 보기", web) : more), share.appStoreUrl(), share.playStoreUrl());
+                links(canceled || ended ? link("웹에서 계속 보기", web) : more), share.appStoreUrl(), share.playStoreUrl(),
+                inApp(url, request));
         SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + ", " + e.address(),
                 ShareLabels.kinds(e.kinds()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
                 price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply),
@@ -143,7 +153,8 @@ class SharePageController {
                 c.recruiting() ? link(c.joinPolicy() == JoinPolicy.AUTO ? "웹에서 바로 가입하기" : "웹에서 가입 신청하기", web) : null,
                 c.recruiting() ? null : "모집하지 않아요",
                 c.recruiting() ? List.of() : links(link("다른 동아리 보기", webUrl == null ? null : webUrl + "/clubs"),
-                        link("웹에서 계속 보기", web)), share.appStoreUrl(), share.playStoreUrl());
+                        link("웹에서 계속 보기", web)), share.appStoreUrl(), share.playStoreUrl(),
+                inApp(url, request));
         SharePage.Club page = new SharePage.Club(meta, c.name(), line, genres, c.recruiting(),
                 ShareLabels.cut(c.intro(), INTRO_MAX), cover, upcoming);
         headers(response, CACHE);
@@ -170,7 +181,7 @@ class SharePageController {
         response.setHeader(HttpHeaders.VARY, HttpHeaders.USER_AGENT);
         response.setHeader("Content-Security-Policy", "default-src 'none'; img-src " + imageOrigin
                 // 탭 아이콘은 웹 앱의 파일을 쓴다
-                + (webUrl == null ? "" : " " + origin(webUrl)) + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+                + (webUrl == null ? "" : " " + origin(webUrl)) + "; script-src " + COPY_SCRIPT_HASH + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     /**
@@ -188,6 +199,18 @@ class SharePageController {
                 : web != null ? web : request.getRequestURL().toString();
         return "intent://" + path + "#Intent;scheme=" + share.appScheme() + ";package=" + share.androidPackage()
                 + ";S.browser_fallback_url=" + URLEncoder.encode(fallback, StandardCharsets.UTF_8) + ";end";
+    }
+
+    /** 앱 안 브라우저에서는 앱 열기나 로그인이 막힐 때가 있어 기본 브라우저로 여는 길을 알린다 */
+    static SharePage.@Nullable InApp inApp(String url, HttpServletRequest request) {
+        String agent = request.getHeader(HttpHeaders.USER_AGENT);
+        if (agent == null) {
+            return null;
+        }
+        return IN_APP.entrySet().stream().filter(app -> agent.contains(app.getKey())).findFirst()
+                .map(app -> new SharePage.InApp(app.getValue(), app.getKey().equals("KAKAOTALK")
+                        ? "kakaotalk://web/openExternal?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8) : null))
+                .orElse(null);
     }
 
     private static String pageUrl(@Nullable String link, HttpServletRequest request) {
@@ -275,6 +298,15 @@ class SharePageController {
             return value.length() == 36 ? UUID.fromString(value) : null;
         } catch (IllegalArgumentException e) {
             return null;
+        }
+    }
+
+    private static String cspHash(String script) {
+        try {
+            return "'sha256-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                    .digest(script.getBytes(StandardCharsets.UTF_8))) + "'";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

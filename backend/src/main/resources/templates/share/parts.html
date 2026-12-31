@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="ko">
-<!--/* 공유 페이지 공통 조각. 색은 앱 ui/tokens.ts, 웹 web/theme.ts와 같은 값. 자바스크립트 · 외부 파일 없음 */-->
+<!--/* 공유 페이지 공통 조각. 색은 앱 ui/tokens.ts, 웹 web/theme.ts와 같은 값. 자바스크립트는 링크 복사 하나뿐이고 외부 파일은 없음 */-->
 <head th:fragment="head(meta)">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,6 +59,12 @@
   .actions { display: grid; gap: 8px; }
   .btn { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px 16px; border: 1px solid var(--control);
     border-radius: 12px; background: var(--bg); font-weight: 600; text-align: center; text-decoration: none; }
+  button.btn { width: 100%; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  button.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .btn[hidden] { display: none; }
+  .inapp { display: grid; gap: 4px; padding: 14px 16px; border-radius: 12px; background: var(--fill); font-size: 14px; color: var(--body); }
+  .inapp a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--ink); }
+  .offscreen { position: fixed; top: 0; left: -9999px; }
   .btn.primary { border-color: var(--ink); background: var(--ink); color: var(--bg); }
   .btn.closed { border-color: var(--fill); background: var(--fill); color: var(--muted); }
   .empty { display: grid; justify-items: center; gap: 12px; max-width: 480px; padding: 120px 20px 48px; text-align: center; }
@@ -81,9 +87,17 @@
   <a class="btn primary" th:if="${meta.primary() != null}" th:href="${meta.primary().url()}" th:text="${meta.primary().label()}">웹에서 보기</a>
   <p class="btn closed" th:if="${meta.closed() != null}" th:text="${meta.closed()}">모집하지 않아요</p>
   <a class="btn" th:each="link : ${meta.others()}" th:href="${link.url()}" th:text="${link.label()}">다른 행사 보기</a>
+  <button class="btn" id="copy" type="button" hidden th:data-url="${meta.url()}">링크 복사</button>
+  <p class="note" id="copied" role="status"></p>
+  <div class="inapp" th:if="${meta.inApp() != null}">
+    <p th:text="|지금 ${meta.inApp().name()} 안에서 보고 있어요. 앱이 열리지 않거나 로그인이 안 되면 다른 브라우저로 열어 주세요.|">지금 카카오톡 안에서 보고 있어요.</p>
+    <a th:if="${meta.inApp().open() != null}" th:href="${meta.inApp().open()}">다른 브라우저로 열기</a>
+    <p th:if="${meta.inApp().open() == null}">화면의 메뉴에서 '브라우저로 열기'를 누르거나 링크를 복사해 붙여 넣어 주세요.</p>
+  </div>
   <p class="note">앱이 없나요? 설치한 뒤 링크를 다시 눌러 주세요.
     <a th:if="${meta.appStore() != null}" th:href="${meta.appStore()}">App Store</a>
     <a th:if="${meta.playStore() != null}" th:href="${meta.playStore()}">Google Play</a></p>
+  <script th:utext="${meta.script()}"></script>
 </div>
 </body>
 </html>

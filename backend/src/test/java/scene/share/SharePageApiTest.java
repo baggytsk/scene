@@ -1,5 +1,6 @@
 package scene.share;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -12,8 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -103,7 +107,17 @@ class SharePageApiTest {
                 .andExpect(content().string(containsString("href=\"scene://e/" + id + "\"")))
                 .andExpect(content().string(containsString("href=\"https://thescene.test/events/" + id + "\"")))
                 .andExpect(content().string(containsString("https://apps.apple.com/app/id1")))
-                .andExpect(content().string(not(containsString("<script>"))))
+                // 스크립트는 링크 복사 하나. 실린 글과 CSP의 해시가 같아야 브라우저가 돌린다
+                .andExpect(result -> {
+                    String html = result.getResponse().getContentAsString();
+                    assertThat(html.split("<script", -1)).hasSize(2);
+                    String script = html.substring(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+                    assertThat(result.getResponse().getHeader("Content-Security-Policy")).contains("script-src 'sha256-"
+                            + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                                    .digest(script.getBytes(StandardCharsets.UTF_8))) + "';");
+                })
+                .andExpect(content().string(containsString("data-url=\"https://link.scene.test/e/" + id + "\"")))
+                .andExpect(content().string(not(containsString("안에서 보고 있어요"))))
                 .andExpect(content().string(not(containsString("Google Play"))));
         // 미리보기 봇 · 링크 검사기의 HEAD
         mockMvc.perform(head("/e/" + id)).andExpect(status().isOk());
@@ -191,6 +205,8 @@ class SharePageApiTest {
                 .andExpect(content().string(containsString("<meta property=\"og:title\" content=\"Dance P.O.zz\">")))
                 .andExpect(content().string(containsString("<meta property=\"og:image\" content=\"https://cdn.scene.test/")))
                 .andExpect(content().string(containsString("서울, 크루")))
+                .andExpect(content().string(containsString("지금 카카오톡 안에서 보고 있어요")))
+                .andExpect(content().string(containsString("href=\"kakaotalk://web/openExternal?url=https%3A%2F%2Flink.scene.test%2Fc%2F" + club + "\"")))
                 .andExpect(content().string(containsString("공개 정보만 보여요")))
                 .andExpect(content().string(containsString("락킹 세션 vol.4")))
                 .andExpect(content().string(containsString("href=\"https://link.scene.test/e/" + upcoming + "\"")))
@@ -200,7 +216,10 @@ class SharePageApiTest {
                         + "https%3A%2F%2Fthescene.test%2Fclubs%2F" + club + ";end")))
                 .andExpect(content().string(containsString("href=\"https://thescene.test/clubs/" + club + "\"")));
         mockMvc.perform(get("/clubs/" + club)).andExpect(jsonPath("$.shareUrl").value("https://link.scene.test/c/" + club));
-        mockMvc.perform(get("/e/" + past)).andExpect(status().isOk());
+        mockMvc.perform(get("/e/" + past).header(HttpHeaders.USER_AGENT, "Mozilla/5.0 (iPhone) Instagram 300.0"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("지금 인스타그램 안에서 보고 있어요")))
+                .andExpect(content().string(not(containsString("openExternal"))));
     }
 
     @Test
