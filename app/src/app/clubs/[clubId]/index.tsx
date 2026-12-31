@@ -18,6 +18,7 @@ import { ShareSheet } from '../../../share/ShareSheet';
 import { ClubHead, Finished, InfoBox, MenuRow, wide } from '../../../ui/blocks';
 import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Text } from '../../../ui/kit';
 import { color, radius, space, type } from '../../../ui/tokens';
+import { PENDING_LABEL } from '../../../ui/words';
 
 /** S-31 동아리 미리보기. 비로그인도 본다. 버튼은 내 가입 상태로 정한다. '공유'는 부원 초대 링크 겸용 (FN-63) */
 export default function ClubPreviewScreen() {
@@ -98,7 +99,7 @@ export default function ClubPreviewScreen() {
           <ClubHead
             name={c.name}
             sub={`${clubPlace(c)}, 부원 ${c.memberCount}명`}
-            right={pending ? <Badge label="승인 대기 중" /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
+            right={pending ? <Badge label={PENDING_LABEL} /> : c.recruiting ? <Badge label="모집 중" tone="applied" /> : undefined}
             photo={c.coverPhoto?.url}
             preview={c.coverPhoto?.thumbUrl}
             onPhoto={() => setViewing(true)}

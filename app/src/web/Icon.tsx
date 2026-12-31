@@ -46,6 +46,7 @@ import Trash2 from 'lucide-react/icons/trash-2';
 import Upload from 'lucide-react/icons/upload';
 import User from 'lucide-react/icons/user';
 import UserCheck from 'lucide-react/icons/user-check';
+import UserPlus from 'lucide-react/icons/user-plus';
 import Users from 'lucide-react/icons/users';
 import X from 'lucide-react/icons/x';
 import type { IconName } from '../ui/kit';
@@ -100,6 +101,7 @@ const APP: Record<IconName, LucideIcon> = {
   chart: ChartColumn,
   logout: LogOut,
   joined: UserCheck,
+  joining: UserPlus,
   mail: Mail,
   review: ClipboardCheck,
   upload: Upload,

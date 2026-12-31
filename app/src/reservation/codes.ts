@@ -1,12 +1,13 @@
 import type { components } from '../api/schema';
 import { label, monthDay } from './seoul';
+import { PENDING_LABEL } from '../ui/words';
 
 type View = components['schemas']['ReservationView'];
 export type ReservationStatus = View['status'];
 export type EndReason = NonNullable<View['endReason']>;
 
 export const STATUSES: Record<ReservationStatus, string> = {
-  PENDING: '승인 대기 중',
+  PENDING: PENDING_LABEL,
   CONFIRMED: '예약 확정',
   REJECTED: '거절됨',
   CANCELED: '취소됨',

@@ -244,8 +244,9 @@ export function whereApplied(e: EventDetail): string | undefined {
   return (dm?.only ? dm.url : links.length === 1 ? links[0].url : undefined) ?? originOf(e) ?? e.externalUrl;
 }
 
-/** 구글폼 · 네이버폼 주소 */
-const isForm = (url: string) => /^https?:\/\/(docs\.google\.com\/forms|forms\.gle|(m\.)?form\.naver\.com|form\.office\.naver\.com)([/?#]|$)/i.test(url);
+/** 구글폼 · 네이버폼으로 가는 링크. 네이버의 짧은 주소는 지도에도 쓰여 이름까지 본다 */
+const isForm = ({ label, url }: { label: string; url: string }) =>
+  (/^https?:\/\/naver\.me\//i.test(url) && label.includes('네이버폼')) || /^https?:\/\/(docs\.google\.com\/forms|forms\.gle|(m\.)?form\.naver\.com|form\.office\.naver\.com)([/?#]|$)/i.test(url);
 
 /** 상세 아래 바: 왼쪽 두 줄과 버튼. 앱과 웹이 같이 쓴다. 앱 안에서 신청하는 행사, 현장에서만 받는 행사, 공개 전이면 undefined */
 export type ApplyTarget = {
@@ -289,7 +290,7 @@ export function applyTarget(e: EventDetail): ApplyTarget | undefined {
     const url = dm ? (originOf(e) ?? dm.url ?? links[0]?.url) : links[0].url;
     return marked({ title, note: `${topic} 주최 인스타그램${dm ? ' DM으로' : '에서'} 해요`, label: '원본 공지 보기', ...(links.length > 1 && !dm ? { go: 'pick' } : { go: 'notice', url }) });
   }
-  const form = links.every((l) => isForm(l.url));
+  const form = links.every(isForm);
   const where = isShow(e.kinds)
     ? { label: '예매하러 가기', note: `예매는 외부 ${form ? '예매 폼' : '예매처'}에서 해요` }
     : form

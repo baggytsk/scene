@@ -10,6 +10,7 @@ import { useClubSearch, useMyClubs, type MyClub } from './api';
 import { ClubRow, recruitBadge } from './ClubRow';
 import { ALL_GENRE_CLUBS, clubPlace, REGIONS } from './codes';
 import { newPostsText, roleOf } from './members';
+import { PENDING_LABEL } from '../ui/words';
 
 /** 다른 동아리는 여기까지. 더 보거나 거르는 것은 동아리 찾기에서 */
 const MAX_OTHERS = 10;
@@ -62,7 +63,7 @@ export function ClubList({ items, onOpen }: { items: MyClub[]; onOpen: (clubId: 
                   name={c.name}
                   photo={c.coverThumbUrl}
                   sub={[clubPlace(c), roleOf(c), c.lastActiveAt && ago(c.lastActiveAt)].filter(Boolean).join(', ')}
-                  {...(c.pendingApprovals ? { badge: `승인 대기 중 ${c.pendingApprovals}건`, tone: 'strong' as const } : { badge: newPostsText(c) })}
+                  {...(c.pendingApprovals ? { badge: `${PENDING_LABEL} ${c.pendingApprovals}건`, tone: 'strong' as const } : { badge: newPostsText(c) })}
                   onPress={() => onOpen(c.clubId)}
                 />
               ),

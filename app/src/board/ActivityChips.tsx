@@ -3,8 +3,8 @@ import { isWeb } from '../auth/tokens';
 import { ChipGroup } from '../ui/kit';
 
 const KINDS = [
-  { value: 'posts', label: '쓴 글' },
-  { value: 'comments', label: '쓴 댓글' },
+  { value: 'posts', label: isWeb ? '쓴 글' : '글' },
+  { value: 'comments', label: isWeb ? '쓴 댓글' : '댓글' },
   { value: 'liked', label: '좋아요한 게시글' },
 ] as const;
 

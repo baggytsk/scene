@@ -12,6 +12,7 @@ import { Finished, ListLoading, RetryLine } from '../../ui/blocks';
 import { Button, ErrorState, Header, Loading, Note, Screen, Section } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 import { ProfileShell, useWebWide } from '../../me/ProfileShell';
+import { PENDING_LABEL } from '../../ui/words';
 
 /** S-68 가입 신청 현황: 기다리는 신청과 거절된 신청. 누르면 하나씩 본다 */
 export default function MyClubApplications() {
@@ -41,7 +42,7 @@ function Applications() {
             <View style={wide ? { flexBasis: 300, flexGrow: 1 } : undefined}>
               <Section title="신청 중" />
               {pending.map((c) => (
-                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[clubPlace(c), c.appliedAt && `${monthDay(seoulDate(c.appliedAt))} 신청`].filter(Boolean).join(', ')} badge="승인 대기 중" onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
+                <ClubRow key={c.clubId} name={c.name} photo={c.coverThumbUrl} sub={[clubPlace(c), c.appliedAt && `${monthDay(seoulDate(c.appliedAt))} 신청`].filter(Boolean).join(', ')} badge={PENDING_LABEL} onPress={() => router.push(`/clubs/${c.clubId}/application`)} />
               ))}
               <Note>승인 결과는 알림으로 알려드려요.</Note>
             </View>

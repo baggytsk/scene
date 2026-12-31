@@ -18,7 +18,7 @@ export default function MyClubPosts() {
   if (!me.data) return <Redirect href="/login" />;
   return (
     <Screen>
-      <Header title="내 활동" onBack={() => goBackOr(`/clubs/${clubId}/activity`)} />
+      <Header title={isWeb ? '내 활동' : '내 글'} onBack={() => goBackOr(`/clubs/${clubId}/activity`)} />
       <ActivityChips clubId={clubId} on="posts" />
       {mine.isPending ? (
         <ListLoading what="글을" />

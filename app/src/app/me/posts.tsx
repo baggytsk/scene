@@ -33,7 +33,7 @@ export default function MyPostsScreen() {
   if (!me.data && me.isError)
     return (
       <ProfileShell><Screen wide={isWeb}>
-        <Header title="내 활동" />
+        <Header title={isWeb ? '내 활동' : '내 글 활동'} />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
       </Screen></ProfileShell>
     );
@@ -53,7 +53,7 @@ function MyPosts() {
   const showLikedComments = isWeb && kind === 'LIKED' && likedKind === 'COMMENTS';
   return (
     <ProfileShell><Screen wide={isWeb}>
-      <Header title="내 활동" />
+      <Header title={isWeb ? '내 활동' : '내 글 활동'} />
       <ChipGroup
         options={isWeb ? [...TYPES, { value: 'JOINS' as const, label: '가입 신청 현황' }] : TYPES.filter((t) => t.value !== 'LIKED')}
         selected={[kind]}
