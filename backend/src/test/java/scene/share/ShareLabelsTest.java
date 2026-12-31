@@ -17,9 +17,9 @@ class ShareLabelsTest {
     @Test
     void 날짜는_서울_기준() {
         // 2026-12-19 05:00Z = 서울 14:00 토요일
-        assertThat(ShareLabels.startsAt(Instant.parse("2026-12-19T05:00:00Z"))).isEqualTo("12.19 토 오후 2시");
-        assertThat(ShareLabels.startsAt(Instant.parse("2026-12-18T15:30:00Z"))).isEqualTo("12.19 토 오전 12시 30분");
-        assertThat(ShareLabels.dayTime(Instant.parse("2026-12-18T14:59:00Z"))).isEqualTo("12.18 23:59");
+        assertThat(ShareLabels.dayTime(Instant.parse("2026-12-19T05:00:00Z"))).isEqualTo("12월 19일 토요일 14:00");
+        assertThat(ShareLabels.day(Instant.parse("2026-12-18T15:30:00Z"))).isEqualTo("12월 19일 토요일");
+        assertThat(ShareLabels.dayTime(Instant.parse("2026-12-18T14:59:00Z"))).isEqualTo("12월 18일 금요일 23:59");
         assertThat(ShareLabels.won(12000)).isEqualTo("12,000원");
         assertThat(ShareLabels.won(0)).isEqualTo("무료");
     }

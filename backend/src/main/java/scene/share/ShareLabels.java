@@ -2,7 +2,6 @@ package scene.share;
 
 import java.text.NumberFormat;
 import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.List;
@@ -22,8 +21,10 @@ import scene.event.TimeKnown;
  */
 final class ShareLabels {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M.d E", Locale.KOREAN);
-    private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("M.d HH:mm", Locale.KOREAN);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN);
+    private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("M월 d일 EEEE HH:mm", Locale.KOREAN);
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREAN);
 
     private ShareLabels() {
     }
@@ -37,42 +38,31 @@ final class ShareLabels {
     }
 
     static String kinds(List<EventKind> kinds) {
-        return String.join(" · ", kinds.stream().map(EventKind::label).toList());
+        return String.join(", ", kinds.stream().map(EventKind::label).toList());
     }
 
     static String type(ClubType type) {
         return type == ClubType.CLUB ? "동아리" : "크루";
     }
 
-    /** {@code 12.19 토 오후 2시} · {@code 12.19 토 오후 2시 30분} (서울 기준) */
-    static String startsAt(Instant instant) {
-        ZonedDateTime t = instant.atZone(SceneTime.ZONE);
-        int hour = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
-        String time = (t.getHour() < 12 ? "오전 " : "오후 ") + hour + "시"
-                + (t.getMinute() == 0 ? "" : " " + t.getMinute() + "분");
-        return DAY.format(t) + " " + time;
-    }
-
-    /** 모은 행사는 시각을 모를 수 있고, 매주 하는 수업은 요일을 함께 적는다: {@code 1.9 토, 시간 미정} · {@code 1.4 월 오후 3시부터} */
+    /** 모은 행사는 시각을 모를 수 있고, 매주 하는 수업은 요일을 함께 적는다: {@code 1월 9일 토요일, 시간 미정} · {@code 1월 4일 월요일 15:00부터} */
     static String startsAt(EventDetail e) {
         boolean dayOnly = e.source() != null && e.source().timeKnown() == TimeKnown.DATE_ONLY;
         if (e.weekly() != null) {
             String days = e.weekly().days().stream().map(d -> d.getDisplayName(TextStyle.SHORT, Locale.KOREAN))
                     .collect(Collectors.joining(", "));
-            String first = startsAt(e.startsAt());
-            String time = first.substring(day(e.startsAt()).length() + 1);
-            return "매주 " + days + (dayOnly ? "" : " " + time) + ", " + day(e.startsAt()) + "부터" + (dayOnly ? ", 시간 미정" : "");
+            return "매주 " + days + (dayOnly ? "" : " " + TIME.format(e.startsAt().atZone(SceneTime.ZONE))) + ", " + day(e.startsAt()) + "부터" + (dayOnly ? ", 시간 미정" : "");
         }
-        return (dayOnly ? day(e.startsAt()) : startsAt(e.startsAt())) + (EventKind.ongoing(e.kinds()) ? "부터" : "")
+        return (dayOnly ? day(e.startsAt()) : dayTime(e.startsAt())) + (EventKind.ongoing(e.kinds()) ? "부터" : "")
                 + (dayOnly ? ", 시간 미정" : "");
     }
 
-    /** {@code 1.10 토} (서울 기준) */
+    /** {@code 1월 10일 토요일} (서울 기준) */
     static String day(Instant instant) {
         return DAY.format(instant.atZone(SceneTime.ZONE));
     }
 
-    /** {@code 12.18 23:59} (서울 기준) */
+    /** {@code 12월 18일 금요일 23:59} (서울 기준) */
     static String dayTime(Instant instant) {
         return DAY_TIME.format(instant.atZone(SceneTime.ZONE));
     }

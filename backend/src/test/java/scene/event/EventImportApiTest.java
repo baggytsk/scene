@@ -130,7 +130,7 @@ class EventImportApiTest {
                 .andExpect(content().string(containsString("참가 2만원, 관람 1만원")))
                 .andExpect(content().string(containsString("mailto:")));
         mockMvc.perform(get("/e/" + dayOnly)).andExpect(content().string(containsString("시간 미정")))
-                .andExpect(content().string(not(containsString("오전 12시"))));
+                .andExpect(content().string(not(containsString("00:00"))));
     }
 
     @Test
@@ -139,7 +139,7 @@ class EventImportApiTest {
         row.put("kind", "CLASS");
         source(row).put("timeKnown", "START_ONLY");
         String id = insert(row);
-        mockMvc.perform(get("/e/" + id)).andExpect(content().string(containsString("오후 7시부터")))
+        mockMvc.perform(get("/e/" + id)).andExpect(content().string(containsString("19:00부터")))
                 .andExpect(content().string(containsString("클래스")));
         mockMvc.perform(get("/events?kind=CLASS&from=" + TODAY + "&to=" + TODAY.plusDays(10)))
                 .andExpect(jsonPath("$.items.length()").value(1));

@@ -17,11 +17,17 @@ final class SharePage {
      *
      * @param ogImage   절대 주소(http/https)일 때만. 상대 주소는 카톡이 무시한다
      * @param openApp   '앱에서 열기' (iOS 앱 주소 · Android intent 주소)
-     * @param web       큰 버튼이 가는 웹 앱 주소 (웹 주소 설정이 없으면 비움 → 버튼 없음)
-     * @param cta       큰 버튼 글
+     * @param home      웹 앱 첫 화면 (웹 주소 설정이 없으면 비움)
+     * @param primary   큰 버튼 (웹 주소 설정이 없으면 비움)
+     * @param closed    누를 수 없는 큰 버튼 글 (모집하지 않는 동아리)
+     * @param others    '앱에서 보기' 옆의 다른 길
      */
     record Meta(String title, String ogTitle, String ogDescription, @Nullable String ogImage, String url,
-            String openApp, @Nullable String web, String cta, @Nullable String appStore, @Nullable String playStore) {
+            String openApp, @Nullable String home, @Nullable Link primary, @Nullable String closed, List<Link> others,
+            @Nullable String appStore, @Nullable String playStore) {
+    }
+
+    record Link(String label, String url) {
     }
 
     record Event(Meta meta, String title, String when, String place, String kind, List<String> genres, String host,

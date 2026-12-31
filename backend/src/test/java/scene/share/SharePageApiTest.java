@@ -96,7 +96,7 @@ class SharePageApiTest {
                         "<meta property=\"og:title\" content=\"&lt;script&gt;alert(1)&lt;/script&gt;&quot;배틀\">")))
                 .andExpect(content().string(containsString("<meta property=\"og:url\" content=\"https://link.scene.test/e/" + id + "\">")))
                 .andExpect(content().string(containsString("<meta property=\"og:image\" content=\"https://cdn.scene.test/")))
-                .andExpect(content().string(containsString("오후 7시 · 연습실")))
+                .andExpect(content().string(containsString("19:00, 연습실")))
                 .andExpect(content().string(containsString("소개 &lt;b&gt;굵게&lt;/b&gt;")))
                 .andExpect(content().string(containsString("락킹")))
                 .andExpect(content().string(containsString("href=\"scene://e/" + id + "\"")))
@@ -111,7 +111,7 @@ class SharePageApiTest {
     }
 
     @Test
-    void 취소된_행사와_끝난_행사는_띠를_달고_큰_버튼은_웹에서_보기() throws Exception {
+    void 취소된_행사와_끝난_행사는_띠를_달고_큰_버튼은_다른_행사_보기() throws Exception {
         TestTokens.Login admin = admin();
         String canceled = publish(admin, event("JAM", "취소 잼", at(1, 19), at(1, 22)), null);
         authed(post("/events/" + canceled + "/cancel"), admin).andExpect(status().isNoContent());
@@ -120,10 +120,13 @@ class SharePageApiTest {
         mockMvc.perform(get("/e/" + canceled)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("취소된 행사예요")))
                 .andExpect(content().string(containsString("content=\"[취소] 취소 잼\"")))
-                .andExpect(content().string(containsString(">웹에서 보기<")));
+                .andExpect(content().string(containsString("<a class=\"btn primary\" href=\"https://thescene.test/events\">다른 행사 보기</a>")))
+                .andExpect(content().string(containsString(">웹에서 계속 보기<")))
+                .andExpect(content().string(not(containsString("웹에서 신청하기"))));
         clock.advance(Duration.ofDays(2));
         mockMvc.perform(get("/e/" + ended)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("끝난 행사예요")));
+                .andExpect(content().string(containsString("지난 행사예요")))
+                .andExpect(content().string(containsString(">다른 행사 보기<")));
     }
 
     @Test
@@ -134,12 +137,14 @@ class SharePageApiTest {
         body.put("externalUrl", "https://forms.example.com/a");
         body.put("externalClosesAt", at(1, 12));
         String closing = publish(admin, body, null);
-        mockMvc.perform(get("/e/" + closing)).andExpect(content().string(containsString("신청 마감 · ")));
+        mockMvc.perform(get("/e/" + closing)).andExpect(content().string(containsString("신청 마감 ")))
+                .andExpect(content().string(containsString(">웹에서 신청하기<")));
 
         body.put("externalClosesAt", at(-1, 12));
         String closed = publish(admin, body, null);
         mockMvc.perform(get("/e/" + closed)).andExpect(content().string(containsString("사전 예매 종료")))
-                .andExpect(content().string(not(containsString("현장 접수만"))));
+                .andExpect(content().string(not(containsString("현장 접수만"))))
+                .andExpect(content().string(containsString(">웹에서 보기<")));
         body.put("onsiteAlso", true);
         String onsite = publish(admin, body, null);
         mockMvc.perform(get("/e/" + onsite)).andExpect(content().string(containsString("현장 접수만 가능해요")));
@@ -160,7 +165,7 @@ class SharePageApiTest {
                 "/c/" + UUID.randomUUID(), "/c/not-a-uuid")) {
             mockMvc.perform(get(path)).andExpect(status().isNotFound())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                    .andExpect(content().string(containsString("볼 수 없는 내용입니다")))
+                    .andExpect(content().string(containsString("볼 수 없는 내용이에요")))
                     .andExpect(content().string(not(containsString("og:"))));
         }
         // 서비스 관리자 토큰을 보내도 공유 페이지는 Access를 읽지 않아 같다
@@ -184,8 +189,8 @@ class SharePageApiTest {
                 .andExpect(header().string(HttpHeaders.VARY, containsString("User-Agent")))
                 .andExpect(content().string(containsString("<meta property=\"og:title\" content=\"Dance P.O.zz\">")))
                 .andExpect(content().string(containsString("<meta property=\"og:image\" content=\"https://cdn.scene.test/")))
-                .andExpect(content().string(containsString("서울 · 크루")))
-                .andExpect(content().string(containsString("공개 정보만 보입니다")))
+                .andExpect(content().string(containsString("서울, 크루")))
+                .andExpect(content().string(containsString("공개 정보만 보여요")))
                 .andExpect(content().string(containsString("락킹 세션 vol.4")))
                 .andExpect(content().string(containsString("href=\"https://link.scene.test/e/" + upcoming + "\"")))
                 .andExpect(content().string(not(containsString("지난 잼"))))
@@ -195,6 +200,20 @@ class SharePageApiTest {
                 .andExpect(content().string(containsString("href=\"https://thescene.test/clubs/" + club + "\"")));
         mockMvc.perform(get("/clubs/" + club)).andExpect(jsonPath("$.shareUrl").value("https://link.scene.test/c/" + club));
         mockMvc.perform(get("/e/" + past)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 동아리_버튼은_모집_상태와_가입_방식을_따른다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = club(owner, null, "버튼 크루");
+        for (var expected : Map.of("false,'APPROVAL'", ">모집하지 않아요<", "true,'APPROVAL'", ">웹에서 가입 신청하기<",
+                "true,'AUTO'", ">웹에서 바로 가입하기<").entrySet()) {
+            jdbc.update("UPDATE clubs SET (recruiting, join_policy) = (" + expected.getKey() + ") WHERE public_id = ?",
+                    UUID.fromString(club));
+            boolean closed = expected.getKey().startsWith("false");
+            mockMvc.perform(get("/c/" + club)).andExpect(content().string(containsString(expected.getValue())))
+                    .andExpect(content().string(closed ? containsString(">다른 동아리 보기<") : not(containsString(">다른 동아리 보기<"))));
+        }
     }
 
     @Test

@@ -6,7 +6,11 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -18,6 +22,7 @@ import org.springframework.web.servlet.ModelAndView;
 import scene.auth.AuthProperties;
 import scene.club.ClubPreview;
 import scene.club.ClubQueryService;
+import scene.club.JoinPolicy;
 import scene.common.error.ErrorCode;
 import scene.common.error.SceneException;
 import scene.common.web.ShareLinks;
@@ -26,6 +31,7 @@ import scene.event.ApplicationView;
 import scene.event.ApplyMethod;
 import scene.event.CollectedDetails;
 import scene.event.EventDetail;
+import scene.event.EventKind;
 import scene.event.EventQueryService;
 import scene.event.EventStatus;
 import scene.photo.PhotoProperties;
@@ -43,6 +49,8 @@ class SharePageController {
     static final int INTRO_MAX = 300;
     static final int OG_DESCRIPTION_MAX = 100;
     static final int CLUB_EVENTS = 3;
+    /** 웹 탐색의 클래스 탭에 나오는 형태 */
+    private static final Set<EventKind> LESSONS = EnumSet.of(EventKind.CLASS, EventKind.WORKSHOP);
     /** 앱의 CONTACT_EMAIL과 같은 주소 */
     static final String CONTACT = "we@thescene.co.kr";
     /** 취소 표시가 5분 안에 반영되게. 카톡 말풍선 카드는 카카오가 따로 캐시한다 */
@@ -82,19 +90,25 @@ class SharePageController {
         boolean canceled = e.status() == EventStatus.CANCELED;
         boolean ended = !canceled && !e.lastEndsAt().isAfter(clock.instant());
         ApplicationView.EventApply apply = e.apply();
-        boolean open = !canceled && apply != null && apply.state() == ApplicationView.ApplyState.OPEN;
+        boolean open = !canceled && !ended && (e.applyMethod() == ApplyMethod.EXTERNAL ? externalOpen(e)
+                : apply != null && apply.state() == ApplicationView.ApplyState.OPEN);
+        boolean lesson = LESSONS.containsAll(e.kinds());
+        SharePage.@Nullable Link more = link(lesson ? "다른 클래스 보기" : "다른 행사 보기",
+                webUrl == null ? null : webUrl + (lesson ? "/events?tab=class" : "/events"));
         String when = ShareLabels.startsAt(e);
         String url = pageUrl(links.event(e.eventId()), request);
         String web = webUrl == null ? null : webUrl + "/events/" + e.eventId();
         List<String> posters = e.posters().stream().map(p -> absolute(p.url())).filter(p -> p != null).toList();
         SharePage.Meta meta = new SharePage.Meta(e.title() + " · SCENE",
                 canceled ? "[취소] " + e.title() : e.title(),
-                ShareLabels.cut(when + " · " + e.placeName(), OG_DESCRIPTION_MAX), posters.isEmpty() ? null : posters.getFirst(),
-                url, openApp("e", e.eventId(), web, request), web, open ? "로그인하고 신청하기" : "웹에서 보기",
-                share.appStoreUrl(), share.playStoreUrl());
-        SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + " · " + e.address(),
+                ShareLabels.cut(when + ", " + e.placeName(), OG_DESCRIPTION_MAX), posters.isEmpty() ? null : posters.getFirst(),
+                url, openApp("e", e.eventId(), web, request), webUrl,
+                canceled || ended ? more : link(open ? "웹에서 신청하기" : "웹에서 보기", web), null,
+                links(canceled || ended ? link("웹에서 계속 보기", web) : more), share.appStoreUrl(), share.playStoreUrl());
+        SharePage.Event page = new SharePage.Event(meta, e.title(), when, e.placeName() + ", " + e.address(),
                 ShareLabels.kinds(e.kinds()), e.genres().stream().map(ShareLabels::genre).toList(), host(e.host()),
-                price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply), ShareLabels.cut(e.description(), INTRO_MAX),
+                price(e, apply), canceled || ended ? null : e.applyMethod() == ApplyMethod.EXTERNAL ? externalLine(e) : applyLine(apply),
+                ShareLabels.cut(e.description(), INTRO_MAX),
                 posters, canceled, ended, source(e));
         headers(response, CACHE);
         return new ModelAndView("share/event", "page", page);
@@ -112,7 +126,7 @@ class SharePageController {
         } catch (SceneException ex) {
             return notFound(ex, ErrorCode.CLUB_NOT_FOUND, response);
         }
-        String line = String.join(" · ", c.school() == null
+        String line = String.join(", ", c.school() == null
                 ? List.of(ShareLabels.region(c.region()), ShareLabels.type(c.type()))
                 : List.of(ShareLabels.region(c.region()), c.school().name(), ShareLabels.type(c.type())));
         List<String> genres = c.genres().stream().map(ShareLabels::genre).toList();
@@ -124,9 +138,12 @@ class SharePageController {
                         pageUrl(links.event(ev.eventId()), ShareLinks.EVENT_PATH + ev.eventId())))
                 .toList();
         SharePage.Meta meta = new SharePage.Meta(c.name() + " · SCENE", c.name(),
-                ShareLabels.cut(genres.isEmpty() ? line : line + " · " + String.join(" · ", genres), OG_DESCRIPTION_MAX),
-                cover, url, openApp("c", c.clubId(), web, request), web,
-                c.recruiting() ? "로그인하고 가입 신청" : "웹에서 보기", share.appStoreUrl(), share.playStoreUrl());
+                ShareLabels.cut(genres.isEmpty() ? line : line + ", " + String.join(", ", genres), OG_DESCRIPTION_MAX),
+                cover, url, openApp("c", c.clubId(), web, request), webUrl,
+                c.recruiting() ? link(c.joinPolicy() == JoinPolicy.AUTO ? "웹에서 바로 가입하기" : "웹에서 가입 신청하기", web) : null,
+                c.recruiting() ? null : "모집하지 않아요",
+                c.recruiting() ? List.of() : links(link("다른 동아리 보기", webUrl == null ? null : webUrl + "/clubs"),
+                        link("웹에서 계속 보기", web)), share.appStoreUrl(), share.playStoreUrl());
         SharePage.Club page = new SharePage.Club(meta, c.name(), line, genres, c.recruiting(),
                 ShareLabels.cut(c.intro(), INTRO_MAX), cover, upcoming);
         headers(response, CACHE);
@@ -149,14 +166,14 @@ class SharePageController {
 
     private void headers(HttpServletResponse response, String cache) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, cache);
-        // '앱에서 열기'가 기기(iOS · Android)에 따라 다르다
+        // '앱에서 보기'가 기기(iOS · Android)에 따라 다르다
         response.setHeader(HttpHeaders.VARY, HttpHeaders.USER_AGENT);
         response.setHeader("Content-Security-Policy", "default-src 'none'; img-src " + imageOrigin
                 + "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     }
 
     /**
-     * '앱에서 열기'. 카톡 안 브라우저에서는 유니버설 링크가 잘 걸리지 않아 이 버튼이 앱으로 가는 주된 길이다.
+     * '앱에서 보기'. 카톡 안 브라우저에서는 유니버설 링크가 잘 걸리지 않아 이 버튼이 앱으로 가는 주된 길이다.
      * iOS = 앱 주소(같은 도메인 안 이동은 유니버설 링크가 걸리지 않으므로). Android = intent 주소 + 앱이 없을 때 갈 곳
      * (Play 주소, 없으면 웹, 그것도 없으면 이 페이지)
      */
@@ -189,7 +206,7 @@ class SharePageController {
 
     private static String price(EventDetail e, ApplicationView.@Nullable EventApply apply) {
         if (apply != null && !apply.tickets().isEmpty()) {
-            return String.join(" · ", apply.tickets().stream()
+            return String.join(", ", apply.tickets().stream()
                     .map(t -> t.name() + " " + ShareLabels.won(t.price())).toList());
         }
         if (e.source() != null && e.source().priceNote() != null) {
@@ -213,11 +230,26 @@ class SharePageController {
             return null;
         }
         return switch (apply.state()) {
-            case OPEN -> apply.closesAt() == null ? "앱에서 신청" : "신청 마감 · " + ShareLabels.dayTime(apply.closesAt());
+            case OPEN -> apply.closesAt() == null ? "앱에서 신청" : "신청 마감 " + ShareLabels.dayTime(apply.closesAt());
             case FULL -> "정원이 찼어요";
             case CLOSED -> "신청을 마감했어요";
             case PREPARING -> null;
         };
+    }
+
+    /** 외부 신청을 받는 중인지. 마감을 모르면 받는 중으로 본다 */
+    private boolean externalOpen(EventDetail e) {
+        CollectedDetails details = e.source() == null ? null : e.source().details();
+        return (details == null || !details.closed())
+                && (e.externalClosesAt() == null || e.externalClosesAt().isAfter(clock.instant()));
+    }
+
+    private static SharePage.@Nullable Link link(String label, @Nullable String url) {
+        return url == null ? null : new SharePage.Link(label, url);
+    }
+
+    private static List<SharePage.Link> links(SharePage.@Nullable Link... links) {
+        return Arrays.stream(links).filter(Objects::nonNull).toList();
     }
 
     /** 외부 신청: 마감을 모르면 줄을 넣지 않는다 */
@@ -227,10 +259,10 @@ class SharePageController {
         if (e.externalClosesAt() == null && !closed) {
             return details == null ? null : details.closesNote();
         }
-        if (!closed && e.externalClosesAt().isAfter(clock.instant())) {
-            return "신청 마감 · " + ShareLabels.dayTime(e.externalClosesAt());
+        if (externalOpen(e)) {
+            return "신청 마감 " + ShareLabels.dayTime(e.externalClosesAt());
         }
-        return e.onsiteAlso() ? "사전 예매 종료 · 현장 접수만 가능해요" : "사전 예매 종료";
+        return e.onsiteAlso() ? "사전 예매 종료, 현장 접수만 가능해요" : "사전 예매 종료";
     }
 
     private static @Nullable String absolute(@Nullable String url) {
