@@ -33,6 +33,8 @@ import { useWide } from './wide';
  * 화면은 react-native의 Text · TextInput 대신 여기 Text · TextInput을 쓴다 (Pretendard를 붙이려고).
  */
 
+const WEB = Platform.OS === 'web';
+
 /** 웹은 브라우저가 한다. Android는 화면이 끝까지 그려져(edge-to-edge) adjustResize가 자리를 줄여 주지 않는다 */
 const AVOID_KEYBOARD = Platform.OS === 'web' ? undefined : 'padding';
 
@@ -162,7 +164,7 @@ export function ErrorText({ children }: { children?: ReactNode }) {
 
 const BUTTON = {
   primary: { box: { backgroundColor: color.primary }, text: color.onPrimary },
-  secondary: { box: { backgroundColor: color.fill }, text: color.text },
+  secondary: { box: WEB ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }, text: color.text },
   kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
   plain: { box: { backgroundColor: 'transparent', minHeight: 44 }, text: color.sub },
@@ -189,7 +191,7 @@ export function Button({
 }) {
   const off = disabled || busy;
   // 조건이 안 찬 버튼은 흐리게 하지 않고 회색 면으로 (글이 읽혀야 무엇이 모자란지 안다). 글자도 옅게 해 회색 버튼과 가른다
-  const look = disabled && variant !== 'plain' ? { box: BUTTON.secondary.box, text: color.sub } : BUTTON[variant];
+  const look = disabled && variant !== 'plain' ? { box: { backgroundColor: color.fill }, text: color.sub } : BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -258,7 +260,28 @@ export function Check({ label, sub, checked, onToggle, left, right, children }: 
   );
 }
 
+/** 목록을 기다리는 줄 자리 (웹) */
+export function BoneRows({ count = 3 }: { count?: number }) {
+  return (['72%', '54%', '64%', '46%'] as const).slice(0, count).map((width) => (
+    <View key={width} style={{ gap: space.sm, paddingVertical: space.xs }}>
+      <View style={[styles.bone, { width, height: 18 }]} />
+      <View style={[styles.bone, { width: '32%', height: 14 }]} />
+    </View>
+  ));
+}
+
+/** 화면 전체를 기다리는 자리. 웹은 이동할 때 본문이 비어 보이지 않게 제목과 줄 자리를 그린다 */
 export function Loading() {
+  if (WEB) {
+    return (
+      <Screen>
+        <View accessibilityLabel="화면을 불러오고 있어요" accessibilityState={{ busy: true }} style={{ gap: space.xl, paddingTop: space.md }}>
+          <View style={[styles.bone, { width: 160, height: 24 }]} />
+          <BoneRows count={4} />
+        </View>
+      </Screen>
+    );
+  }
   return (
     <View style={styles.center}>
       <ActivityIndicator color={color.sub} />
@@ -859,7 +882,7 @@ const styles = StyleSheet.create({
   // 한 줄 입력에 lineHeight를 주면 iOS에서 글이 위로 붙는다
   inputText: { fontFamily: type.input.fontFamily, fontSize: type.input.fontSize, letterSpacing: type.input.letterSpacing, color: color.text },
   field: { gap: space.sm },
-  input: { height: size.field, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: 18, borderWidth: 1.5, borderColor: color.fill },
+  input: { height: size.field, borderRadius: radius.field, paddingHorizontal: 18, ...(WEB ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill, borderWidth: 1.5, borderColor: color.fill }) },
   // 더 길어지면 칸 안에서 스크롤한다 (끝없이 자라면 쓰는 줄이 키보드 뒤로 숨는다)
   count: { ...type.tinySub, position: 'absolute', right: space.lg, bottom: 10, color: color.sub },
   inputMulti: { height: undefined, minHeight: 112, maxHeight: 240, paddingTop: space.lg, paddingBottom: 30, textAlignVertical: 'top', lineHeight: 24 },
@@ -900,6 +923,7 @@ const styles = StyleSheet.create({
 
   info: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 54, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   infoValue: { ...type.label, lineHeight: 20, color: color.sub, flex: 1, textAlign: 'right' },
+  bone: { borderRadius: radius.sm, backgroundColor: color.fill },
   menuCard: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: space.lg, overflow: 'hidden' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.md },
   track: { width: 48, height: 28, borderRadius: radius.pill, backgroundColor: color.fillStrong, padding: 3, alignItems: 'flex-start' },

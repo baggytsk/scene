@@ -31,6 +31,15 @@ thescene.co.kr {
 	}
 	handle {
 		root * /srv/web
+		# 이름에 내용 해시가 든 파일은 다시 묻지 않게 한다. 없는 파일(아래에서 index.html로 바뀜)에는 붙이지 않는다
+		@hashed {
+			path /_expo/static/* /assets/*
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@page not file
+		header @page Cache-Control no-cache
+		header / Cache-Control no-cache
 		# 웹 앱 경로(/login · /clubs/…)를 새로고침해도 index.html
 		try_files {path} /index.html
 		file_server

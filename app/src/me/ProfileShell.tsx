@@ -1,6 +1,7 @@
 import { router, usePathname, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { usePendingCounts } from '../admin/pendingCounts';
 import { useMe } from '../auth/session';
 import { contactUs } from '../contact';
 import { Avatar, Icon, Text, type IconName } from '../ui/kit';
@@ -8,6 +9,13 @@ import { color, radius, space, type } from '../ui/tokens';
 
 /** 웹 넓은 화면(왼쪽 네비와 본문이 나란히 설 때)인지. 앱에서는 늘 false라 앱 모양은 그대로다 */
 export const useWebWide = () => Platform.OS === 'web' && useWindowDimensions().width >= 1100;
+
+/** 왼쪽 네비가 보이는지. 보이면 본문에 같은 메뉴를 또 두지 않는다 */
+export const useProfileNav = () => {
+  const { width } = useWindowDimensions();
+  const me = useMe().data;
+  return Platform.OS === 'web' && width >= 768 && !!me;
+};
 
 type Item = { href: string; label: string; icon: IconName; on: (path: string) => boolean; danger?: boolean };
 
@@ -33,7 +41,10 @@ export function ProfileShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const path = usePathname();
   const me = useMe().data;
-  if (Platform.OS !== 'web' || width < 768 || !me) return <>{children}</>;
+  const nav = useProfileNav();
+  const waiting = usePendingCounts(nav && me?.status === 'ACTIVE' && me.serviceAdmin).data;
+  const pending = waiting ? waiting.reviews + waiting.reports : 0;
+  if (!nav || !me) return <>{children}</>;
   const navWidth = width >= 1024 ? 240 : 200;
   return (
     <View style={{ flex: 1, width: '100%', maxWidth: 1180, alignSelf: 'center', flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: space.page }}>
@@ -65,7 +76,7 @@ export function ProfileShell({ children }: { children: ReactNode }) {
           <NavRow key={item.href} item={item} active={item.on(path)} />
         ))}
         <NavRow item={{ href: '', label: '문의하기', icon: 'mail', on: () => false }} active={false} onPress={() => contactUs('SCENE 문의')} />
-        {me.serviceAdmin ? <NavRow item={{ href: '/admin', label: '관리자 처리할 일', icon: 'review', on: (p) => p.startsWith('/admin') }} active={path.startsWith('/admin')} /> : null}
+        {me.serviceAdmin ? <NavRow item={{ href: '/admin', label: pending ? `관리자 처리할 일 ${pending}건` : '관리자 처리할 일', icon: 'review', on: (p) => p.startsWith('/admin') }} active={path.startsWith('/admin')} /> : null}
         {me.status === 'ACTIVE' ? (
           <>
             <View style={{ height: 1, backgroundColor: color.lineStrong, marginVertical: space.md }} />
@@ -93,6 +104,8 @@ function NavRow({ item, active, onPress }: { item: Item; active: boolean; onPres
         paddingHorizontal: space.md,
         borderRadius: radius.md,
         backgroundColor: active ? color.fill : pressed ? color.surface : 'transparent',
+        borderWidth: 1,
+        borderColor: active ? color.text : 'transparent',
       })}
     >
       <Icon name={item.icon} size={20} color={active || item.danger ? tint : color.sub} />

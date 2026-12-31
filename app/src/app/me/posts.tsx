@@ -1,13 +1,15 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { isWeb } from '../../auth/tokens';
 import { useLikedComments, useMyPosts, type LikedComment, type PostSummary } from '../../board/api';
+import { useMyClubs } from '../../club/api';
 import { ago } from '../../reservation/seoul';
 import { ListLoading, RetryLine } from '../../ui/blocks';
 import { Badge, Button, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
+import { space } from '../../ui/tokens';
 import { ProfileShell } from '../../me/ProfileShell';
 
 const TYPES = [
@@ -82,12 +84,7 @@ function MyPosts() {
               icon="post"
               title={EMPTY[kind]}
               action={
-                isWeb ? (
-                  <Button
-                    label={kind === 'COMMENTED' ? '탐색에서 찾기' : '게시판 보기'}
-                    onPress={() => router.navigate(kind === 'COMMENTED' ? '/events' : '/club')}
-                  />
-                ) : undefined
+                isWeb ? <ToBoard /> : undefined
               }
             >
               동아리 게시판의 글이 여기에 모여요.
@@ -107,6 +104,20 @@ function MyPosts() {
         />
       )}
     </Screen></ProfileShell>
+  );
+}
+
+/** 빈 목록에서 동아리 게시판으로. 동아리가 여럿이면 어느 게시판인지 고른다 (웹) */
+function ToBoard() {
+  const clubs = useMyClubs(true).data?.items?.filter((c) => c.status === 'ACTIVE');
+  if (!clubs) return null;
+  if (!clubs.length) return <Button label="동아리 찾기" onPress={() => router.navigate('/clubs')} />;
+  return (
+    <View style={{ gap: space.sm }}>
+      {clubs.map((c) => (
+        <Button key={c.clubId} variant={clubs.length > 1 ? 'secondary' : 'primary'} label={clubs.length > 1 ? `${c.name} 게시판 보기` : '게시판 보기'} onPress={() => router.push(`/clubs/${c.clubId}/board`)} />
+      ))}
+    </View>
   );
 }
 
@@ -143,7 +154,7 @@ function LikedComments() {
       )}
       contentContainerStyle={{ flexGrow: 1 }}
       ListEmptyComponent={
-        <Empty icon="post" title="아직 좋아요한 댓글이 없어요" action={<Button label="게시판 보기" onPress={() => router.navigate('/club')} />}>
+        <Empty icon="post" title="아직 좋아요한 댓글이 없어요" action={<ToBoard />}>
           마음에 드는 댓글에 좋아요를 눌러 보세요.
         </Empty>
       }

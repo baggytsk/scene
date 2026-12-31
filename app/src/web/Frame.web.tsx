@@ -116,7 +116,7 @@ function Bell() {
       <Icon name="bell" />
       {count ? (
         <span className="numbadge" aria-hidden="true">
-          {count > 99 ? '99+' : count}
+          {count > 9 ? '9+' : count}
         </span>
       ) : null}
     </Go>
@@ -159,7 +159,7 @@ function BottomTabs() {
           <span>{t.label}</span>
           {t.label === '프로필' && count ? (
             <span className="numbadge" aria-hidden="true">
-              {count > 99 ? '99+' : count}
+              {count > 9 ? '9+' : count}
             </span>
           ) : null}
         </Go>

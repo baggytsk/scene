@@ -5,6 +5,15 @@
  * 지금 값은 그레이스케일 화면 새 판(12/24)이다. 보조 글은 흰 면 · 회색 면 모두에서 대비 4.5:1을 넘는다.
  * 라이트 고정 (다크 모드 없음, app.json userInterfaceStyle: light).
  */
+import { Platform } from 'react-native';
+
+/**
+ * 회색 바탕 규칙 (웹은 scene.css도 같다)
+ * - surface(옅은 회색): 정보를 묶는 상자
+ * - fill(회색): 고른 메뉴 · 칩 · 아이콘 칸 · 검색 칸 · 자리 표시 · 누를 수 없는 버튼
+ * - 웹의 입력 칸과 보조 버튼은 흰 바탕에 테두리(control)
+ */
+const web = Platform.OS === 'web';
 
 export const palette = {
   white: '#FFFFFF',
@@ -12,6 +21,7 @@ export const palette = {
   grey100: '#F2F4F6',
   grey200: '#E5E8EB',
   grey300: '#D1D6DB',
+  grey400: '#8B95A1',
   grey500: '#7A8494',
   grey600: '#5C6775',
   grey700: '#4E5968',
@@ -41,12 +51,16 @@ export const color = {
   fillStrong: palette.grey200,
   /** 큰 사진 자리 (포스터 · 대표 사진) */
   photo: palette.grey300,
+  /** 아직 고르지 않은 사진 · 없는 대표 사진 자리 */
+  photoEmpty: web ? palette.grey100 : palette.grey300,
   /** 목록 구분선 · 시간표 칸 선 */
   line: palette.grey100,
   /** 탭 바 위 선 */
   lineStrong: palette.grey200,
   /** 안 고른 동그라미 · 필터 칩 · 시트 손잡이 */
   outline: palette.grey300,
+  /** 웹의 입력 칸 · 보조 버튼 테두리 */
+  control: palette.grey400,
   text: palette.grey900,
   /** 보조 글 */
   sub: palette.grey600,
@@ -88,16 +102,19 @@ export const font = {
   bold: 'Pretendard-Bold',
 } as const;
 
+/** 웹은 글꼴을 받는 동안 기기 글꼴로 보인다 */
+const family = (name: string) => (web ? `${name}, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif` : name);
+
 /** fontWeight 값 → 글꼴 이름 (kit Text가 빠뜨린 fontWeight를 바꿀 때) */
 export function fontFor(weight: string | number | undefined): string {
   const w = weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 500 : Number(weight);
-  if (w >= 700) return font.bold;
-  if (w >= 600) return font.semibold;
-  return font.medium;
+  if (w >= 700) return family(font.bold);
+  if (w >= 600) return family(font.semibold);
+  return family(font.medium);
 }
 
 /** 자간은 모두 글자 크기의 -2% */
-const t = (fontFamily: string, fontSize: number, lineHeight: number) => ({ fontFamily, fontSize, lineHeight, letterSpacing: -0.02 * fontSize });
+const t = (fontFamily: string, fontSize: number, lineHeight: number) => ({ fontFamily: family(fontFamily), fontSize, lineHeight, letterSpacing: -0.02 * fontSize });
 
 /** 글자 단계 (Figma 값 그대로) */
 export const type = {

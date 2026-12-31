@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { isWeb } from '../auth/tokens';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { Avatar, Badge, Icon, Sheet, SheetMenuRow, Text, TextInput, afterSheet, confirm } from '../ui/kit';
 import { ReportRows, type Reportable } from '../report/ReportMenu';
@@ -249,7 +250,7 @@ export function CommentInput({ replyTo, onCancelReply, onSend }: { replyTo: Comm
           maxLength={MAX}
           multiline
           rows={1}
-          style={{ flex: 1, minHeight: size.buttonMd, maxHeight: 120, borderRadius: radius.field, backgroundColor: color.fill, paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 14, fontSize: type.label.fontSize }}
+          style={{ flex: 1, minHeight: size.buttonMd, maxHeight: 120, borderRadius: radius.field, ...(isWeb ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }), paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 14, fontSize: type.label.fontSize }}
         />
         <Pressable
           accessibilityRole="button"
