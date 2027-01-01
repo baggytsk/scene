@@ -7,7 +7,7 @@ import { useMarkBoardSeen, usePostCategories, usePosts, type BoardFilter } from 
 import { PinnedPost, PostRow, PostTableHead, PostTableRow } from '../../../../board/PostRow';
 import { useBoard } from '../../../../board/useBoard';
 import { useKnowsNewFields } from '../../../../club/api';
-import { Finished, ListLoading } from '../../../../ui/blocks';
+import { Finished, ListLoading, UnderTabs } from '../../../../ui/blocks';
 import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, HeaderAction, IconButton, Note, Screen, SearchField, goBackOr, useDebounced } from '../../../../ui/kit'; 
 import { space } from '../../../../ui/tokens';
 import { RESET_SEARCH } from '../../../../ui/words';
@@ -21,7 +21,7 @@ const KINDS = [
 /** 서버 하한 */
 const MIN_SEARCH = 2;
 
-/** S-37 동아리 게시판. 고정 공지가 맨 위, 나머지는 최신순. 카테고리는 칩으로 거른다 */
+/** S-37 동아리 게시판. 고정 공지가 맨 위, 나머지는 최신순. 카테고리는 밑줄 탭으로 거른다 (웹은 칩) */
 export default function BoardScreen() {
   const { clubId, active, blocked, canWrite, canNotice } = useBoard('게시판');
   // 표는 서브 사이드바를 빼고도 제목이 들어가는 웹 넓은 화면에서만
@@ -62,11 +62,15 @@ export default function BoardScreen() {
       <Header title="게시판" onBack={() => goBackOr('/club')} right={<View style={{ flexDirection: 'row', alignItems: 'center' }}>{searchable ? <IconButton icon={q === undefined ? 'search' : 'close'} name={q === undefined ? '글 찾기' : '찾기 닫기'} onPress={() => setQ(q === undefined ? '' : undefined)} /> : null}{isWeb && write ? <HeaderAction label="글쓰기" onPress={compose} /> : null}</View>} />
       {q === undefined ? null : <SearchField autoFocus value={q} onChangeText={setQ} placeholder="제목, 본문" accessibilityLabel="제목, 본문으로 찾기" maxLength={50} />}
       {typed.length === 1 ? <Note>두 글자부터 찾을 수 있어요.</Note> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: -space.page }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.page }}>
-        {filters.map((f) => (
-          <Chip key={f.value} label={f.label} on={f.value === kind} onPress={() => setPicked(f.value)} />
-        ))}
-      </ScrollView>
+      {isWeb ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, marginHorizontal: -space.page }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.page }}>
+          {filters.map((f) => (
+            <Chip key={f.value} label={f.label} on={f.value === kind} onPress={() => setPicked(f.value)} />
+          ))}
+        </ScrollView>
+      ) : (
+        <UnderTabs items={filters} value={kind} onChange={setPicked} />
+      )}
       {posts.isPending ? (
         <ListLoading what="글을" />
       ) : !posts.data ? (
@@ -114,7 +118,7 @@ export default function BoardScreen() {
           onRefresh={() => void posts.refetch()}
         />
       )}
-      {!isWeb && write && rows.length + pinned.length ? <FloatingButton label="글쓰기" onPress={compose} /> : null}
+      {!isWeb && write && rows.length + pinned.length ? <FloatingButton icon="edit" label="글쓰기" onPress={compose} /> : null}
     </Screen>
   );
 }

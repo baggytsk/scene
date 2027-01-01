@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { isWeb } from '../auth/tokens';
 import { Text } from '../ui/kit';
 import { color, radius, space, type } from '../ui/tokens';
 import type { Reservation } from './api';
@@ -31,7 +32,9 @@ function piecesOf(items: Reservation[], date: string): Piece[] {
 /** 블록 안 글자: 제목(없으면 이름). 시각은 왼쪽 눈금에 있다 */
 function textOf(r: Reservation): string {
   if (r.kind === 'BLOCK') return r.maintenance ? '점검' : '차단';
-  if (r.status === 'PENDING') return '대기';
+  if (r.status === 'PENDING') return isWeb ? '대기' : '승인 대기';
+  // 앱은 아래 색 설명이 없어 칸에 내 예약이라고 적는다
+  if (r.mine && !isWeb) return '내 예약';
   return r.memo || (r.mine ? '내 예약' : (r.owner ? personName(r.owner) : ''));
 }
 
@@ -88,7 +91,8 @@ export function WeekGrid({
         <View style={styles.hourCol} />
         {days.map((d) => (
           <Text key={d} maxFontSizeMultiplier={MAX_SCALE} style={[styles.head, d === today && styles.todayHead]}>
-            {weekdayName(weekday(d))}
+            {`${weekdayName(weekday(d))}\n`}
+            <Text style={[type.labelStrong, d === today ? { color: color.able } : null]}>{String(Number(d.slice(8)))}</Text>
           </Text>
         ))}
       </View>
@@ -143,8 +147,8 @@ export function WeekGrid({
 
 const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', paddingBottom: space.sm },
-  head: { ...type.captionStrong, flex: 1, textAlign: 'center', color: color.sub },
-  todayHead: { color: color.text, fontFamily: type.headerTitle.fontFamily },
+  head: { ...type.tiny, flex: 1, textAlign: 'center', color: color.sub },
+  todayHead: { color: color.able },
   hourCol: { width: 38 },
   hour: { ...type.meta, height: ROW, color: color.sub, paddingTop: 4 },
   col: { flex: 1, position: 'relative' },

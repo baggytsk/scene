@@ -1,23 +1,20 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { usePendingCounts } from '../../admin/pendingCounts';
 import { ApiError, messageOf } from '../../api/errors';
 import { useMe, type Me } from '../../auth/session';
-import { signOut } from '../../auth/signOut';
 import { isWeb } from '../../auth/tokens';
 import { useClubActivity } from '../../board/api';
 import { useMyClubs, type MyClub } from '../../club/api';
 import { ClubRow } from '../../club/ClubRow';
+import { GENRES } from '../../club/codes';
 import { roleOf } from '../../club/members';
-import { CONTACT_EMAIL, contactUs } from '../../contact';
 import { useHostedEvents, useMarkedEvents, useMyApplications, useScraps } from '../../event/api';
 import { useManagedRows } from '../../event/creation';
-import { useNotificationSettings } from '../../notification/api';
-import { useBlocks } from '../../report/api';
-import { useShortcut } from '../../reservation/useShortcut';
-import { IconRow, ListLoading, RetryLine } from '../../ui/blocks';
-import { Avatar, Button, Empty, ErrorState, Note, Screen, Section, Sheet, Text, TopBar, afterSheet, useStacked } from '../../ui/kit';
+import { useLogout } from '../../me/LogoutSheet';
+import { Divider, IconRow, LinkRow, ListLoading, RetryLine } from '../../ui/blocks';
+import { Avatar, Button, Empty, ErrorState, IconButton, Note, Screen, Section, Text, TopBar, useStacked } from '../../ui/kit';
 import { color, radius, space, type } from '../../ui/tokens';
 import { ProfileShell, useProfileNav, useWebWide } from '../../me/ProfileShell';
 
@@ -42,8 +39,7 @@ export default function My() {
 }
 
 function Profile({ me }: { me: Me }) {
-  const [busy, setBusy] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const logout = useLogout();
   const stacked = useStacked();
   const wide = useWebWide();
   // 왼쪽 네비가 있으면 같은 메뉴(내 활동 · 설정 · 관리자 · 탈퇴)를 본문에 또 두지 않고 수치만 보인다
@@ -58,7 +54,6 @@ function Profile({ me }: { me: Me }) {
   const hosted = useHostedEvents('UPCOMING', signedIn).data?.items.length;
   const activityQuery = useClubActivity(signedIn);
   const activity = activityQuery.data?.items;
-  const blocksQuery = useBlocks(signedIn);
   const waiting = usePendingCounts(signedIn && me.serviceAdmin).data;
   const { hasNextPage, isFetchingNextPage, isError: applicationsError, fetchNextPage } = applications;
   // 첫 쪽만 세면 상한에 걸린다. 끝까지 받아 직접 표시한 행사와 겹치는 것을 빼고 센다
@@ -75,7 +70,6 @@ function Profile({ me }: { me: Me }) {
   const appliedReady = signedIn && !!applications.data && !applications.hasNextPage && !!marked.data;
   const applied = appliedReady ? appliedIds.size : undefined;
   const scrapped = scraps.data?.items.length;
-  const blocks = blocksQuery.data?.items.length;
   const inactiveReason =
     me.status === 'SUSPENDED'
       ? '이용이 정지된 동안에는 프로필 수정과 신청, 스크랩, 글 활동을 이용할 수 없어요.'
@@ -84,6 +78,9 @@ function Profile({ me }: { me: Me }) {
         : me.status === 'WITHDRAWN'
           ? '탈퇴한 계정이라 프로필 수정과 신청, 스크랩, 글 활동을 이용할 수 없어요.'
           : undefined;
+  // 한 줄 소개, 장르, 동아리. 비어 있으면 그 줄이 없다
+  const genres = me.position?.genres ?? [];
+  const about = [me.bio, me.position && (genres.map((g) => GENRES[g]).join(', ') || '장르를 아직 고르지 않았어요'), active.map((c) => c.name).join(', ')].filter((v): v is string => !!v);
   /** 역할, 동아리 닉네임 / 예약과 글과 댓글 수 */
   const subOf = (c: MyClub) => {
     const a = activity?.find((x) => x.clubId === c.clubId);
@@ -91,18 +88,26 @@ function Profile({ me }: { me: Me }) {
   };
   return (
     <ProfileShell><Screen wide={isWeb} tab>
-      <TopBar title="프로필" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingBottom: space.page }}>
+      <TopBar title="프로필" right={nav ? undefined : <IconButton icon="gear" name="설정" onPress={() => router.push('/me/settings')} />} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: nav ? space.md : space.lg, paddingBottom: space.xxl }}>
         <View style={{ gap: space.lg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-            <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={wide ? 80 : 64} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text accessibilityRole="header" style={type.personName}>
+            <Avatar uri={me.profilePhoto?.thumbUrl} name={me.nickname} size={nav ? (wide ? 80 : 64) : 72} />
+            <View style={{ flex: 1, gap: nav ? 4 : 2 }}>
+              <Text accessibilityRole="header" style={nav ? type.personName : type.title}>
                 {me.nickname}
               </Text>
-              <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={stacked ? undefined : 3}>
-                {me.bio || (active[0] ? `${active[0].name} ${roleOf(active[0])}` : '프로필을 채워 보세요')}
-              </Text>
+              {nav ? (
+                <Text style={[type.rowSub, { color: color.sub }]} numberOfLines={stacked ? undefined : 3}>
+                  {me.bio || (active[0] ? `${active[0].name} ${roleOf(active[0])}` : '프로필을 채워 보세요')}
+                </Text>
+              ) : (
+                about.map((line) => (
+                  <Text key={line} style={[type.rowSub, { color: color.sub }]} numberOfLines={stacked ? undefined : 2}>
+                    {line}
+                  </Text>
+                ))
+              )}
             </View>
           </View>
           <View style={wide ? { width: 180 } : undefined}>
@@ -110,6 +115,7 @@ function Profile({ me }: { me: Me }) {
           </View>
           {inactiveReason ? <Note>{inactiveReason}</Note> : null}
         </View>
+        {nav ? null : <View style={{ paddingTop: space.xs }}><Divider flat /></View>}
         {nav && signedIn ? (
           <View style={{ flexDirection: 'row', gap: space.md }}>
             <StatCard label="신청한 행사와 클래스" value={applied} unit="건" onPress={() => router.push('/me/applications')} />
@@ -119,35 +125,22 @@ function Profile({ me }: { me: Me }) {
           </View>
         ) : null}
         <View>
-          {nav && !managed.mine ? null : <Section title="내 활동" />}
-          {nav ? null : (
-            <IconRow
-              icon="events"
-              title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'}
-              value={!signedIn ? '이용할 수 없어요' : applied && marked.data?.truncated ? `${applied}건 이상` : count(applied)}
-              onPress={() => signedIn && router.push('/me/applications')}
-            />
-          )}
+          {nav && managed.mine ? <Section title="내 활동" /> : null}
+          {nav ? null : <LinkRow title="신청한 행사" value={!signedIn ? '이용할 수 없어요' : applied && marked.data?.truncated ? `${applied} 이상` : count(applied, '')} onPress={() => signedIn && router.push('/me/applications')} />}
           {signedIn && applications.isError && !unsupported(applications.error) ? (
             <RetryLine what="신청한 행사를" onRetry={() => void (applications.hasNextPage ? applications.fetchNextPage() : applications.refetch())} />
           ) : null}
           {signedIn && marked.isError && !unsupported(marked.error) ? <RetryLine what="직접 표시한 행사를" onRetry={() => void marked.refetch()} /> : null}
-          {nav ? null : (
-            <IconRow
-              icon="scrap"
-              title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'}
-              value={!signedIn ? '이용할 수 없어요' : scrapped && scraps.data?.truncated ? `${scrapped}건 이상` : count(scrapped)}
-              onPress={() => signedIn && router.push('/me/scraps')}
-            />
-          )}
+          {nav ? null : <LinkRow title="스크랩한 행사" value={!signedIn ? '이용할 수 없어요' : scrapped && scraps.data?.truncated ? `${scrapped} 이상` : count(scrapped, '')} onPress={() => signedIn && router.push('/me/scraps')} />}
           {signedIn && scraps.isError && !unsupported(scraps.error) ? <RetryLine what="스크랩한 행사를" onRetry={() => void scraps.refetch()} /> : null}
-          {managed.mine ? <IconRow icon="ticket" title="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} /> : null}
-          {nav ? null : <IconRow icon="post" title={isWeb ? '내 활동' : '내 글 활동'} value={!signedIn ? '이용할 수 없어요' : count(posts, '개')} onPress={() => signedIn && router.push('/me/posts')} />}
+          {!managed.mine ? null : nav ? <IconRow icon="ticket" title="내가 연 행사" value={count(hosted)} onPress={() => router.push('/me/events')} /> : <LinkRow title="내가 연 행사" value={count(hosted, '')} onPress={() => router.push('/me/events')} />}
+          {nav ? null : <LinkRow title="내 글과 댓글" value={!signedIn ? '이용할 수 없어요' : count(posts, '')} onPress={() => signedIn && router.push('/me/posts')} />}
           {signedIn && activityQuery.isError && !unsupported(activityQuery.error) ? <RetryLine what="글 활동을" onRetry={() => void activityQuery.refetch()} /> : null}
-          {nav ? null : <IconRow icon="joined" title="가입 신청 현황" value={count(pending)} onPress={() => router.push('/me/clubs')} />}
+          {nav ? null : <LinkRow title="가입 신청 현황" value={count(pending, '')} onPress={() => router.push('/me/clubs')} />}
           {signedIn && mine.isError && !clubs && !unsupported(mine.error) ? <RetryLine what="가입 신청 현황을" onRetry={() => void mine.refetch()} /> : null}
+          {me.serviceAdmin && !nav ? <LinkRow hot title="관리자" value={waiting ? count(waiting.reviews + waiting.reports, '') : undefined} onPress={() => router.push('/admin')} /> : null}
         </View>
-        {active.length ? (
+        {nav && active.length ? (
           <View>
             <Section title="내 동아리" />
             <View style={wide ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl } : undefined}>
@@ -159,43 +152,13 @@ function Profile({ me }: { me: Me }) {
             </View>
           </View>
         ) : null}
-        {nav ? null : (
-          <>
-            <View>
-              <Section title="설정" />
-              <NotificationRow on={me.pushEnabled} />
-              {active.length && !isWeb ? <ShortcutRow clubs={active} /> : null}
-              <IconRow icon="block" title="차단 목록" value={count(blocks, '명')} onPress={() => router.push('/me/blocks')} />
-              {signedIn && blocksQuery.isError && !unsupported(blocksQuery.error) ? <RetryLine what="차단 목록을" onRetry={() => void blocksQuery.refetch()} /> : null}
-              <IconRow icon="shield" title="약관과 정책" onPress={() => router.push('/me/policies')} />
-              <IconRow icon="mail" title="문의하기" value={CONTACT_EMAIL} onPress={() => contactUs('SCENE 문의')} />
-            </View>
-            {me.serviceAdmin ? (
-              <View>
-                <Section title="관리자" />
-                <IconRow icon="review" title="처리할 일" value={waiting ? count(waiting.reviews + waiting.reports) : undefined} onPress={() => router.push('/admin')} />
-              </View>
-            ) : null}
-          </>
-        )}
-        <View style={{ paddingTop: space.lg }}>
-          <IconRow icon="logout" title="로그아웃" onPress={() => !busy && setLeaving(true)} />
-          {signedIn && !nav ? <IconRow danger icon="trash" title="회원 탈퇴" onPress={() => router.push('/me/withdraw')} /> : null}
-        </View>
+        {nav ? (
+          <View style={{ paddingTop: space.lg }}>
+            <IconRow icon="logout" title="로그아웃" onPress={logout.ask} />
+          </View>
+        ) : null}
       </ScrollView>
-      {leaving ? (
-        <Sheet title="로그아웃할까요?" message="다시 로그인하면 신청과 동아리 활동을 이어서 볼 수 있어요." onClose={() => setLeaving(false)}>
-          <Button
-            label="로그아웃하기"
-            onPress={() => {
-              setLeaving(false);
-              setBusy(true);
-              afterSheet(() => void signOut());
-            }}
-          />
-          <Button variant="plain" label="계속 이용하기" onPress={() => setLeaving(false)} />
-        </Sheet>
-      ) : null}
+      {logout.sheet}
     </Screen></ProfileShell>
   );
 }
@@ -216,17 +179,6 @@ function StatCard({ label, value, unit, onPress }: { label: string; value?: numb
       <Text style={[type.captionStrong, { color: color.sub }]}>보기</Text>
     </Pressable>
   );
-}
-
-/** 알림을 다 켰는지, 일부만 켰는지. 웹에서는 폰 알림을 받지 않아 적지 않는다 */
-function NotificationRow({ on }: { on: boolean }) {
-  const items = useNotificationSettings().data?.items;
-  const value = isWeb ? undefined : !on ? '꺼짐' : items && (items.every((i) => i.enabled) ? '켜짐' : items.some((i) => i.enabled) ? '일부 켜짐' : '꺼짐');
-  return <IconRow icon="bell" title="알림 설정" value={value} onPress={() => router.push('/me/notifications')} />;
-}
-
-function ShortcutRow({ clubs }: { clubs: MyClub[] }) {
-  return <IconRow icon="home" title="홈 바로가기 설정" value={useShortcut(clubs).target?.label} onPress={() => router.push('/me/shortcut')} />;
 }
 
 /** 0이거나 아직 모르면 적지 않는다 */

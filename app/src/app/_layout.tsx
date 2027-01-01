@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { FontDisplay, useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,6 +22,15 @@ import { Frame } from '../web/Frame';
 
 // 지난번에 내려받은 참가자 명단 파일을 앱을 켤 때 지운다
 clearExports();
+
+// 첫 화면을 그릴 때까지 로고를 그대로 둔다 (사이에 흰 화면이 끼지 않게)
+if (!isWeb) {
+  void SplashScreen.preventAutoHideAsync();
+  SplashScreen.setOptions({ fade: true, duration: 200 });
+}
+
+/** 처음 여는 화면은 옆에서 밀려오지 않고 로고에서 서서히 바뀐다 */
+const FADE = ['(tabs)', 'login'];
 
 /** 주소 · 새로고침 · 링크로 /clubs/… 에 바로 들어와도 아래에 탭이 깔려 뒤로 갈 곳이 있다 */
 export const unstable_settings = { anchor: '(tabs)' };
@@ -48,11 +58,11 @@ export default function RootLayout() {
         <AppleBridge />
         <ShownPath />
         {/* 줄이 나오면 아래 화면이 위 안전 영역을 다시 재도록 따로 감싼다 */}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }} onLayout={isWeb ? undefined : () => SplashScreen.hide()}>
           <OfflineBanner />
           <SafeAreaProvider>
             <Frame>
-              <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => (
+              <Stack screenOptions={({ route }) => ({ headerShown: false, ...(!isWeb && FADE.includes(route.name) ? { animation: 'fade' as const } : null) })} screenLayout={({ route, children }) => (
                   <MemberScreen start={route.name === 'index'}>
                     <ScreenFrame name={route.name} params={route.params}>
                       {children}

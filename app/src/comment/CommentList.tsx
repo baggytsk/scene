@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { isWeb } from '../auth/tokens';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
-import { Avatar, Badge, Icon, Sheet, SheetMenuRow, Text, TextInput, afterSheet, confirm } from '../ui/kit';
+import { Avatar, Icon, Sheet, SheetMenuRow, Text, TextInput, afterSheet, confirm } from '../ui/kit';
 import { ReportRows, type Reportable } from '../report/ReportMenu';
 import { ago } from '../reservation/seoul';
 import { color, radius, size, space, type } from '../ui/tokens';
@@ -151,9 +151,9 @@ function CommentRow({ comment: c, small, open, onReply, onLike, onMenu, onToggle
           </Text>
           {/* 역할 이름은 스무 자까지라, 이름과 시간을 밀어내지 않게 */}
           {c.tag ? (
-            <View style={{ maxWidth: 96 }}>
-              <Badge small label={c.tag} />
-            </View>
+            <Text style={[type.tiny, { maxWidth: 96, color: color.subStrong }]} numberOfLines={1}>
+              {c.tag}
+            </Text>
           ) : null}
           <Text style={[type.tinySub, { color: color.sub }]}>{ago(c.createdAt)}</Text>
         </View>
@@ -173,7 +173,7 @@ function CommentRow({ comment: c, small, open, onReply, onLike, onMenu, onToggle
         hitSlop={4}
         style={{ width: 40, minHeight: size.touch, alignItems: 'center', paddingTop: 2, marginRight: -10, gap: 1 }}
       >
-        <Icon name={c.likedByMe ? 'heartOn' : 'heart'} size={16} color={c.likedByMe ? color.text : color.sub} />
+        <Icon name={c.likedByMe ? 'heartOn' : 'heart'} size={16} color={c.likedByMe ? color.like : color.sub} />
         {c.likeCount ? <Text style={[type.micro, { color: color.subStrong }]}>{String(c.likeCount)}</Text> : null}
       </Pressable>
     </View>

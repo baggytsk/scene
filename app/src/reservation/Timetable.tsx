@@ -27,8 +27,8 @@ import {
 import { HoursPicker, longestFrom } from './HoursPicker';
 import { hoursLabel } from './recurrence';
 import { WeekGrid } from './WeekGrid';
-import { More } from '../ui/blocks';
-import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Sheet, Text, goBackOr, useStacked } from '../ui/kit';
+import { More, UnderTabs } from '../ui/blocks';
+import { Button, Chip, Empty, ErrorText, Header, HeaderAction, IconButton, Loading, Note, Row, Screen, Sheet, SheetMenuRow, Text, goBackOr, useStacked } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens'; 
 
 type Slot = { date: string; hour: number };
@@ -47,6 +47,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   const table = useTimetable(clubId, resourceId, monday, addDays(monday, 6));
   const todays = useTodayReservations(clubId).data?.items.length;
   const waiting = usePendingReservations(clubId, myPermissions(club.data).has('RESERVATION_APPROVE')).data?.items?.length ?? 0;
+  const [menu, setMenu] = useState(false);
   const [hours, setHours] = useState(1);
   /** 예약하려고 고른 빈 칸 */
   const [picked, setPicked] = useState<Slot | null>(null);
@@ -81,7 +82,7 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
   if (!resource) {
     return (
       <Screen>
-        <Header title="연습실 시간표" />
+        <Header title="연습실 예약" />
         <ErrorText>{resources.error ? messageOf(resources.error) : undefined}</ErrorText>
         {resources.data ? <Empty title="볼 수 없는 공간이에요" /> : null}
       </Screen>
@@ -100,6 +101,10 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
       setPicked(null);
       setSlot({ date: d, hour: h });
     }
+  };
+  const pickSpace = (id: string) => {
+    setPicked(null);
+    setResourceId(id);
   };
   const goWeek = (to: string) => {
     setPicked(null);
@@ -129,19 +134,24 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
         )
       }
     >
-      <Header title="연습실 시간표" onBack={() => goBackOr(`/club?clubId=${clubId}`)} right={stacked ? <IconButton icon="list" name="내 예약" onPress={toMine} /> : <HeaderAction label="내 예약" onPress={toMine} />} />
+      <Header title="연습실 예약" onBack={() => goBackOr(`/club?clubId=${clubId}`)} right={
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {stacked ? <IconButton icon="list" name="내 예약" onPress={toMine} /> : <HeaderAction label="내 예약" onPress={toMine} />}
+            {isWeb ? null : <IconButton icon="more" name="연습실 메뉴" onPress={() => setMenu(true)} />}
+          </View>
+        }
+      />
       <Body scroll={stacked}>
-        {spaces.length > 1 ? (
+        {spaces.length > 1 && !isWeb ? (
+          <UnderTabs items={spaces.map((r) => ({ value: r.resourceId, label: r.maintenance ? `${r.name}, ${maintenanceState(r.maintenance)}` : r.name }))} value={resourceId} onChange={pickSpace} />
+        ) : spaces.length > 1 ? (
           <Chips>
             {spaces.map((r) => (
               <Chip
                 key={r.resourceId}
                 label={r.maintenance ? `${r.name}, ${maintenanceState(r.maintenance)}` : r.name}
                 on={r.resourceId === resourceId}
-                onPress={() => {
-                  setPicked(null);
-                  setResourceId(r.resourceId);
-                }}
+                onPress={() => pickSpace(r.resourceId)}
               />
             ))}
           </Chips>
@@ -153,13 +163,13 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
           <IconButton quiet icon="back" name="지난주" onPress={() => goWeek(addDays(monday, -7))} />
           <IconButton quiet icon="next" name="다음 주" onPress={() => goWeek(addDays(monday, 7))} />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.sm }}>
+        {isWeb ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.sm }}>
           {waiting ? <More label={`승인 대기 ${waiting}건`} onPress={() => router.push(`/clubs/${clubId}/reservations/requests`)} /> : null}
           {todays === undefined ? null : <More label={todays ? `오늘 전체 ${todays}건` : '오늘 전체 예약'} onPress={() => router.push(`/clubs/${clubId}/reservations/today`)} />}
           {approver ? <More label="점검, 차단 관리" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/closures`)} /> : null}
-        </View>
+        </View> : null}
         {resource.maintenance ? <Note>{maintenanceText(resource.maintenance)}</Note> : null}
-        {resource.notice ? <Note>{resource.notice}</Note> : null}
+        {resource.notice && isWeb ? <Note>{resource.notice}</Note> : null}
         {deviceIsNotSeoul() ? <Note>시각은 모두 서울 기준이에요</Note> : null}
         <ErrorText>{table.error ? messageOf(table.error) : undefined}</ErrorText>
         <View style={columns && !stacked ? { flex: 1, flexDirection: 'row', alignItems: 'stretch', gap: space.xxl } : { flex: stacked ? undefined : 1, gap: space.md }}>
@@ -174,11 +184,34 @@ export function Timetable({ clubId, resourceId: firstId, date: firstDate }: { cl
               {columns && !stacked && approver ? <Button variant="plain" label="이 시간 차단하기" onPress={() => router.push(`/clubs/${clubId}/reservations/spaces/${resourceId}/block?date=${picked.date}&hour=${picked.hour}`)} /> : null}
               {columns && !stacked && canCreate ? <Button label="예약 신청하기" onPress={() => router.push(`/clubs/${clubId}/reservations/new?resourceId=${resourceId}&date=${picked.date}&hour=${picked.hour}&hours=${hours}`)} /> : null}
             </View>
-          ) : (
+          ) : isWeb ? (
             <Legend />
-          )}
+          ) : null}
         </View> 
       </Body>
+      {menu ? (
+        <Sheet title={resource.name} message={resource.notice || undefined} onClose={() => setMenu(false)}>
+          <View>
+            {[
+              ...(approver ? [{ label: '승인 대기', value: waiting ? `${waiting}건` : undefined, path: 'requests' }] : []),
+              { label: '오늘 전체 예약', value: todays ? `${todays}건` : undefined, path: 'today' },
+              ...(approver ? [{ label: '점검, 차단 관리', value: undefined, path: `spaces/${resourceId}/closures` }] : []),
+            ].map((m) => (
+              <SheetMenuRow
+                key={m.path}
+                label={m.label}
+                value={m.value}
+                icon="next"
+                onPress={() => {
+                  setMenu(false);
+                  router.push(`/clubs/${clubId}/reservations/${m.path}` as '/clubs');
+                }}
+              />
+            ))}
+            <SheetMenuRow last label="닫기" onPress={() => setMenu(false)} />
+          </View>
+        </Sheet>
+      ) : null}
       <SlotSheet
         slot={slot}
         items={items}

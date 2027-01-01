@@ -1,12 +1,11 @@
 import { Redirect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { takeReturn } from '../auth/returnTo';
 import { useMe, useMemberKnown } from '../auth/session';
 import { MemberError } from '../auth/WithdrawalGate';
-import { Text } from '../ui/kit';
-import { color, space, type } from '../ui/tokens';
+import { color, size } from '../ui/tokens';
+import { useLightStatusBar } from '../ui/useLightStatusBar';
 
 /**
  * S-01 시작: 저장된 로그인으로 회원을 읽어 홈 또는 로그인으로.
@@ -24,24 +23,32 @@ export default function Start() {
     return <MemberError me={me} />;
   }
   if (!me.data) {
-    return <Redirect href="/login" />;
+    return <Leave to="/login" />;
   }
   target.current ??= takeReturn(me.data) ?? '/home';
-  return <Redirect href={target.current as '/home'} />;
+  return <Leave to={target.current as '/home'} />;
+}
+
+/** 다음 화면이 뜰 때까지 로고를 남겨 둔다 */
+function Leave({ to }: { to: '/home' | '/login' }) {
+  return (
+    <>
+      <Splash />
+      <Redirect href={to} />
+    </>
+  );
 }
 
 function Splash() {
+  useLightStatusBar();
   return (
-    <View style={styles.splash}>
-      <StatusBar style="light" />
-      <Text style={styles.brand}>SCENE.</Text>
-      <Text style={styles.line}>대학 댄스씬을 한 곳에서</Text>
+    <View accessibilityState={{ busy: true }} style={styles.splash}>
+      <Image source={require('../../assets/logo.png')} accessibilityLabel="SCENE" style={styles.logo} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.page, backgroundColor: color.primary },
-  brand: { ...type.splash, color: color.onPrimary },
-  line: { ...type.label, color: color.fillStrong },
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: color.stage },
+  logo: { width: size.logo, height: size.logo },
 });

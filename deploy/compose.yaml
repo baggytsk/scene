@@ -63,6 +63,8 @@ services:
       # 인증서를 남겨 Let's Encrypt 발급 한도에 걸리지 않게
       - caddy_data:/data
       - caddy_config:/config
+      # 로그인 화면의 동아리 로고 (deploy/wall.sh)
+      - /opt/scene/wall:/srv/wall:ro
     mem_limit: 128m
     restart: unless-stopped
     logging:

@@ -17,6 +17,7 @@ const web = Platform.OS === 'web';
 
 export const palette = {
   white: '#FFFFFF',
+  black: '#0A0A0A',
   grey50: '#F9FAFB',
   grey100: '#F2F4F6',
   grey200: '#E5E8EB',
@@ -123,6 +124,14 @@ export const color = {
   overPhoto: 'rgba(0, 0, 0, 0.28)',
   overPhotoStrong: 'rgba(0, 0, 0, 0.5)',
   posterShade: 'rgba(0, 0, 0, 0.38)',
+  /** 대표 사진 위쪽. 밝은 사진에서도 시계와 버튼이 보이게 */
+  /** 시작 · 로그인 바탕 (앱 아이콘과 같은 검정) · 그 위의 보조 글 · 오류 글 */
+  stage: palette.black,
+  onStageSub: palette.grey300,
+  onStageError: palette.pinkLight,
+  /** 로그인 배경이 아래로 갈수록 바탕에 묻힌다 */
+  stageFade: 'linear-gradient(rgba(10, 10, 10, 0.55), rgba(10, 10, 10, 0.2) 35%, rgba(10, 10, 10, 1))',
+  coverShade: 'linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0))',
   kakao: palette.kakao,
   onKakao: palette.grey900,
   /** 시트 · 확인 창 뒤 */
@@ -153,10 +162,11 @@ const t = (fontFamily: string, fontSize: number, lineHeight: number) => ({ fontF
 /** 글자 단계 (Figma 값 그대로) */
 export const type = {
   title: t(font.bold, 24, 32),
-  splash: t(font.bold, 40, 48),
   /** 로그인 화면 'SCENE.' · 문구 */
   logo: t(font.bold, 32, 40),
   slogan: t(font.bold, 26, 35),
+  /** 로그인 화면의 큰 문구 */
+  stage: t(font.bold, 30, 40),
   /** 탭 화면 위 이름 ('SCENE.' · 동아리 이름) */
   brand: t(font.bold, 25, 32),
   pageTitle: t(font.bold, 21, 26),
@@ -164,6 +174,8 @@ export const type = {
   eventTitle: t(font.bold, 24, 32),
   /** 행사 상세의 가격 */
   amount: t(font.bold, 17, 22),
+  /** 홈의 오늘 일정 시각 */
+  clock: t(font.bold, 30, 38),
   section: t(font.semibold, 17, 22),
   /** 홈과 검색 결과의 묶음 제목 */
   sectionLarge: t(font.bold, 19, 24),
@@ -208,9 +220,9 @@ export const type = {
   meta: t(font.medium, 11, 15),
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, /** 탐색 쪽 화면의 좌우 여백 */ explore: 20, page: 24, xxl: 32 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, /** 탐색 쪽 화면의 좌우 여백 */ explore: 20, /** 웹은 넓은 화면의 여백 */ page: web ? 24 : 20, /** 홈과 동아리의 묶음 사이 */ part: 24, xxl: 32 } as const;
 
 export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, /** 아래 바의 버튼 */ buttonBar: 52, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, avatarLg: 96 } as const;
+export const size = { button: 56, /** 아래 바의 버튼 */ buttonBar: 52, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, /** 홈의 가로 줄 포스터 */ posterRail: 150, /** 시작 화면 · 로그인 화면의 로고 */ logo: 132, logoSm: 52, /** 동아리 대표 사진 */ cover: 256, avatarLg: 96 } as const;

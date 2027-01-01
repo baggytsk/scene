@@ -9,14 +9,15 @@ import { useMe } from '../../../auth/session';
 import { isGone } from '../../../board/labels';
 import { useClub, useMyApplication } from '../../../club/api';
 import { clubGenreLabels, clubPlace, REGIONS } from '../../../club/codes';
+import { HeroPage } from '../../../club/HeroPage';
 import { practiceLabel } from '../../../club/PracticeTimes';
 import { useEventsOfClub } from '../../../event/api';
 import { EventLine } from '../../../event/ExploreRow';
 import { monthDay, seoulDate } from '../../../reservation/seoul';
 import { ReportSheet } from '../../../report/ReportMenu';
 import { ShareSheet } from '../../../share/ShareSheet';
-import { ClubHead, Finished, InfoBox, MenuRow, wide } from '../../../ui/blocks';
-import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Text } from '../../../ui/kit';
+import { ClubHead, Divider, Facts, Finished, InfoBox, LinkRow, MenuRow, StateText, wide } from '../../../ui/blocks';
+import { Badge, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Text, goBackOr } from '../../../ui/kit';
 import { color, radius, space, type } from '../../../ui/tokens';
 import { PENDING_LABEL } from '../../../ui/words';
 
@@ -81,6 +82,59 @@ export default function ClubPreviewScreen() {
           <Button label="다른 동아리 찾기" onPress={() => router.push('/clubs')} />
         );
 
+  const share = c.shareUrl ? () => setSharing(true) : undefined;
+  const report = c.myMembership?.owner ? undefined : () => (me.data ? setReporting(true) : loginThenReturn(`/clubs/${clubId}`));
+  const overlays = (
+    <>
+      {sharing && c.shareUrl ? <ShareSheet what="CLUB" title={c.name} url={c.shareUrl} onClose={() => setSharing(false)} /> : null}
+      {reporting ? <ReportSheet title={c.name} target={{ type: 'CLUB', id: clubId }} onClose={() => setReporting(false)} /> : null}
+      {viewing && c.coverPhoto ? <PhotoViewer photos={[c.coverPhoto]} label={`${c.name} 대표 사진`} onClose={() => setViewing(false)} /> : null}
+    </>
+  );
+  if (!isWeb) {
+    const state = status === 'ACTIVE' ? undefined : pending ? { label: PENDING_LABEL } : c.recruiting ? { label: '모집 중', tone: 'able' as const } : undefined;
+    return (
+      <HeroPage
+        photo={c.coverPhoto?.url}
+        preview={c.coverPhoto?.thumbUrl}
+        name={c.name}
+        sub={
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm }}>
+            <Text style={[type.rowSub, { color: color.sub }]}>{`${clubPlace(c)}, 부원 ${c.memberCount}명`}</Text>
+            {state ? <StateText {...state} /> : null}
+          </View>
+        }
+        onBack={() => goBackOr('/clubs')}
+        actions={[...(share ? [{ icon: 'share' as const, label: '공유', onPress: share }] : []), ...(report ? [{ icon: 'more' as const, label: '더보기', onPress: report }] : [])]}
+        footer={action}
+        onPhoto={() => setViewing(true)}
+        onRefresh={() => void club.refetch()}
+      >
+        {rejected ? <LinkRow title="가입 신청이 거절됐어요" value="사유 보기" onPress={() => router.push(mine)} /> : null}
+        {c.intro ? <Text style={type.body}>{c.intro}</Text> : null}
+        {c.intro ? <Divider flat /> : null}
+        <Facts
+          items={[
+            ...(c.practiceTimes?.length ? [{ label: '정기 연습', value: c.practiceTimes.map(practiceLabel).join('\n') }] : []),
+            { label: '활동 지역', value: [REGIONS[c.region], c.school?.name].filter(Boolean).join(', ') },
+            ...(genres.length ? [{ label: '장르', value: genres.join(', ') }] : []),
+            ...(status === 'ACTIVE' ? [] : [{ label: '가입', value: !c.recruiting ? '지금은 모집하지 않아요' : c.joinPolicy === 'AUTO' ? '바로 가입' : '운영진이 확인한 뒤 가입' }]),
+          ]}
+        />
+        {me.data || me.isPending ? null : <Note>부원, 게시판, 예약은 로그인 뒤에 볼 수 있어요.</Note>}
+        {events.items.length ? <Divider /> : null}
+        {events.items.length ? (
+          <View>
+            <Section large title="공개 행사" />
+            {events.items.map((e) => (
+              <EventLine key={e.eventId} event={e} place />
+            ))}
+          </View>
+        ) : null}
+        {overlays}
+      </HeroPage>
+    );
+  }
   return (
     <Screen full footer={columns ? undefined : action}>
       <Header
@@ -140,9 +194,7 @@ export default function ClubPreviewScreen() {
           </View>
         </ScrollView>
       </View>
-      {sharing && c.shareUrl ? <ShareSheet what="CLUB" title={c.name} url={c.shareUrl} onClose={() => setSharing(false)} /> : null}
-      {reporting ? <ReportSheet title={c.name} target={{ type: 'CLUB', id: clubId }} onClose={() => setReporting(false)} /> : null}
-      {viewing && c.coverPhoto ? <PhotoViewer photos={[c.coverPhoto]} label={`${c.name} 대표 사진`} onClose={() => setViewing(false)} /> : null}
+      {overlays}
     </Screen>
   );
 }
