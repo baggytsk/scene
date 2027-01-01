@@ -8,7 +8,8 @@ import { newPostsText, roleOf } from '../club/members';
 import { useAppliedEvents, useAppliedStatus, useEventWindow, useInvalidateEvents } from '../event/api';
 import { EventLine } from '../event/ExploreRow';
 import { NO_FILTER, withTab } from '../event/filter';
-import { closingSoon, firstBadge, type EventBadge } from '../event/sections';
+import { marksOf, type Mark } from '../event/display';
+import { closingSoon } from '../event/sections';
 import { Shortcuts } from '../home/Shortcuts';
 import { TodayPlan, todayPlan } from '../home/TodayPlan';
 import { Bell } from '../notification/Bell';
@@ -181,7 +182,7 @@ const EVENTS = withTab(NO_FILTER, 'event');
 const useSoon = () => useEventWindow(todaySeoul(), SOON_DAYS, EVENTS);
 
 /** 홈의 줄은 좁아서 '오늘 신청 마감'을 줄여 쓴다 */
-const shortToday = (b?: EventBadge) => (b?.label === '오늘 신청 마감' ? { ...b, label: '오늘 마감' } : b);
+const shortToday = (b?: Mark) => (b?.label === '오늘 신청 마감' ? { ...b, label: '오늘 마감' } : b);
 
 /** 신청 마감이 가까운 행사 몇 개. 손님에게는 배지 대신 장소 */
 function SoonEvents({ applied = [], guest }: { applied?: string[]; guest?: boolean }) {
@@ -190,5 +191,5 @@ function SoonEvents({ applied = [], guest }: { applied?: string[]; guest?: boole
   if (!soon.data) return <RetryLine what="행사를" onRetry={() => void soon.refetch()} />;
   const items = closingSoon(soon.data.items ?? [], applied, MAX_ROWS);
   if (!items.length) return <Note>지금 신청할 수 있는 행사가 없어요.</Note>;
-  return items.map((e) => <EventLine key={e.eventId} event={e} place={guest} plain={guest} mark={guest ? undefined : shortToday(firstBadge(e))} />);
+  return items.map((e) => <EventLine key={e.eventId} event={e} place={guest} plain={guest} mark={guest ? undefined : shortToday(marksOf(e)[0])} />);
 }

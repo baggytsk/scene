@@ -7,7 +7,7 @@ import { isWeb } from '../auth/tokens';
 import { useClubSearch, useMyClubs } from '../club/api';
 import { ALL_GENRE_CLUBS, REGIONS } from '../club/codes';
 import { useAppliedEvents, useEventSearch, type EventCard } from '../event/api';
-import { isClass } from '../event/codes';
+import { tabOfKinds } from '../event/codes';
 import { EventLine } from '../event/ExploreRow';
 import { clearRecent, recentSearches, rememberSearch } from '../search/recent';
 import { ListLoading, More } from '../ui/blocks';
@@ -69,8 +69,8 @@ export default function Search() {
   const clubsFailed = !onlyEvents && clubs.isError;
   const foundClubs = onlyEvents || clubsFailed ? [] : (clubs.data?.pages[0]?.items ?? []);
   const found = events.isError ? [] : (events.data?.items ?? []);
-  const lessons = found.filter((e) => isClass(e.kinds));
-  const shows = found.filter((e) => !isClass(e.kinds));
+  const lessons = found.filter((e) => tabOfKinds(e.kinds) === 'class');
+  const shows = found.filter((e) => tabOfKinds(e.kinds) === 'event');
   // 글자를 치는 동안의 앞 결과로 '없어요'라고 하지 않는다
   const waiting = typed !== settled || events.isPending || events.isPlaceholderData || (!onlyEvents && (clubs.isPending || clubs.isPlaceholderData));
   const any = foundClubs.length + found.length > 0;

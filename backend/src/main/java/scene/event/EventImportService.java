@@ -424,6 +424,14 @@ public class EventImportService {
         return text.isEmpty() ? null : text;
     }
 
+    private static String priceLine(CollectedDetails.CollectedPrice p) {
+        CollectedDetails.CollectedSale s = p.sale();
+        return s == null ? joined(p.group(), p.label(), p.amount())
+                : joined(p.group(), p.label(), p.amount(), s.condition(), s.opensOn() == null ? null : s.opensOn() + "부터",
+                        s.closesOn() == null ? null : s.closesOn() + "까지", s.closesAt(), s.state() == null ? null : s.state().name(),
+                        s.onsite() ? "현장" : null, s.via(), s.url(), s.pickDate() ? "날짜 고르기" : null);
+    }
+
     private static String joined(@Nullable String... parts) {
         return Stream.of(parts).filter(Objects::nonNull).collect(Collectors.joining(" "));
     }
@@ -452,8 +460,8 @@ public class EventImportService {
             compare(changes, "priceNote", now.source().priceNote(), file.source().priceNote());
         } else if (!after.equals(before)) {
             // 가격 글은 가격 줄에서 만든 것이라 따로 보이지 않는다
-            compare(changes, "prices", lines(before, d -> d.prices().stream().map(p -> joined(p.group(), p.label(), p.amount()))),
-                    lines(after, d -> d.prices().stream().map(p -> joined(p.group(), p.label(), p.amount()))));
+            compare(changes, "prices", lines(before, d -> d.prices().stream().map(EventImportService::priceLine)),
+                    lines(after, d -> d.prices().stream().map(EventImportService::priceLine)));
             compare(changes, "hosts", lines(before, d -> d.hosts().stream().map(h -> joined(h.name(), h.url()))),
                     lines(after, d -> d.hosts().stream().map(h -> joined(h.name(), h.url()))));
             compare(changes, "links", lines(before, d -> d.links().stream().map(l -> joined(l.label(), l.url()))),
@@ -467,6 +475,17 @@ public class EventImportService {
             compare(changes, "opensOn", before == null ? null : before.opensOn(), after.opensOn());
             compare(changes, "earlyBirdOn", before == null ? null : before.earlyBirdOn(), after.earlyBirdOn());
             compare(changes, "contact", before == null ? null : before.contact(), after.contact());
+            CollectedDetails.CollectedPage old = before == null ? null : before.page();
+            CollectedDetails.CollectedPage page = after.page();
+            compare(changes, "mainKind", old == null ? null : old.mainKind(), page == null ? null : page.mainKind());
+            compare(changes, "dates", old == null ? null : old.dates(), page == null ? null : page.dates());
+            compare(changes, "entry", old == null ? null : old.entry(), page == null ? null : page.entry());
+            compare(changes, "placeNote", old == null ? null : old.placeNote(), page == null ? null : page.placeNote());
+            compare(changes, "qualify", old == null ? null : old.qualify(), page == null ? null : page.qualify());
+            if (changes.isEmpty() && Objects.equals(now.description(), file.description())) {
+                // 글은 같고 나눠 둔 모양만 다르다: 바뀐 것이 없다고 하면 반영되지 않는다
+                changes.add(new ImportChange("page", null, null));
+            }
         }
         compare(changes, "applyMethod", a.applyMethod(), b.applyMethod());
         compare(changes, "externalUrl", a.externalUrl(), b.externalUrl());

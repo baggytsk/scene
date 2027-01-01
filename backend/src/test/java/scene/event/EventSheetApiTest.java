@@ -123,7 +123,7 @@ class EventSheetApiTest {
                 .andExpect(jsonPath("$.rejected[0].reason").value("유형 기타"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("메모");
-        String read = GOOGLE.requests.stream().filter(r -> r.contains("/v4/")).findFirst().orElseThrow();
+        String read = GOOGLE.requests.stream().filter(r -> r.contains("ranges=")).findFirst().orElseThrow();
         assertThat(read).contains("!A1:A", "!C1:H", "!J1:L", "!N1:AD").doesNotContain("userEnteredValue");
 
         SignedJWT jwt = SignedJWT.parse(GOOGLE.assertion);
@@ -596,6 +596,64 @@ class EventSheetApiTest {
     }
 
     // ── 도우미 ──
+
+    // ── 행사 탭과 가격 탭 ──
+
+    @Test
+    void 행사와_가격_두_탭을_읽어_넣고_결과를_제_칸에_적는다() throws Exception {
+        GOOGLE.twoTabs();
+        LocalDate day = TODAY.plusDays(5);
+        int row = page("E1", "가상 워크샵", "워크샵, 배틀", day.toString(), "a");
+        GOOGLE.put(row, 30, "비밀 메모");
+        GOOGLE.prices.add(FakeGoogle.cells(List.of("E1", "수강료", "1차", "10,000", "", "", TODAY.minusDays(1), "", "", "", "구글폼", "https://forms.example.com/a", "", "")));
+        GOOGLE.prices.add(FakeGoogle.cells(List.of("E1", "수강료", "2차", "12000", "음료 포함", TODAY, TODAY.plusDays(2), "18:00", "", "", "구글폼", "https://forms.example.com/a", "", "")));
+        GOOGLE.prices.add(FakeGoogle.cells(List.of("E9", "참가", "주인 없는 줄", "1000", "", "", "", "", "", "", "", "", "", "")));
+
+        String body = load().andExpect(jsonPath("$.events.length()").value(1))
+                .andExpect(jsonPath("$.rejected.length()").value(1))
+                .andExpect(jsonPath("$.rejected[0].reason").value("행사 탭에 없는 행사 ID: E9"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("비밀 메모");
+        String id = apply(null, event(0), null);
+
+        mockMvc.perform(get("/events/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.source.details.page.mainKind").value("WORKSHOP"))
+                .andExpect(jsonPath("$.source.details.page.dates").value(contains(day.toString())))
+                .andExpect(jsonPath("$.source.details.page.rule").value("예선: 가상 규칙"))
+                .andExpect(jsonPath("$.source.details.prices[1].sale.won").value(12000))
+                .andExpect(jsonPath("$.source.details.prices[1].sale.closesAt").value("18:00"))
+                .andExpect(jsonPath("$.source.timeKnown").value("FULL"))
+                .andExpect(jsonPath("$.description").value("[소개]\n가상 소개\n[룰]\n예선: 가상 규칙"));
+        mockMvc.perform(get("/events").param("from", TODAY.toString()).param("to", TODAY.plusDays(20).toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].source.details.page.mainKind").value("WORKSHOP"))
+                .andExpect(jsonPath("$.items[0].source.details.prices[1].sale.won").value(12000))
+                .andExpect(jsonPath("$.items[0].source.details.prices[1].sale.url").doesNotExist());
+
+        results(List.of(handled("가상 워크샵", 5, id, null))).andExpect(jsonPath("$.written").value(1))
+                .andExpect(jsonPath("$.misplaced.length()").value(0));
+        assertThat(GOOGLE.value(row, 1)).isEqualTo("등록 완료");
+        assertThat(GOOGLE.value(row, 31)).isInstanceOf(Double.class);
+        assertThat(GOOGLE.value(row, 30)).isEqualTo("비밀 메모");
+
+        // 가격 줄의 상태만 바뀌어도 바뀐 것으로 본다
+        GOOGLE.prices.get(2).put(8, new FakeGoogle.Cell("매진", null, false));
+        line(0).andExpect(jsonPath("$.lines[0].state").value("CHANGED")).andExpect(jsonPath("$.lines[0].changes[0].field").value("prices"));
+        apply(id, event(0), null);
+        line(0).andExpect(jsonPath("$.lines[0].state").value("SAME"));
+    }
+
+    private static int page(String id, String title, String kinds, String dates, String post) {
+        List<String> values = new ArrayList<>(java.util.Collections.nCopies(EventSheet.TWO_TABS.header().size(), ""));
+        Map<String, String> cells = Map.ofEntries(Map.entry("행사 ID", id), Map.entry("등록 판단", "등록 예정"), Map.entry("유형", kinds),
+                Map.entry("행사명", title), Map.entry("장르", "올장르"), Map.entry("날짜", dates), Map.entry("시작", "15:00"),
+                Map.entry("끝", "20:00"), Map.entry("지역", "서울 가상구"), Map.entry("장소명", "가상홀"), Map.entry("주소", "없음"),
+                Map.entry("참가 자격", "없음"), Map.entry("자격 조건", "없음"), Map.entry("소개", "가상 소개"), Map.entry("룰", "예선: 가상 규칙"),
+                Map.entry("주최", "가상 크루 @crew.virtual"), Map.entry("인스타 원본", POST + post + "/"),
+                Map.entry("마지막 확인", TODAY.toString()));
+        cells.forEach((name, value) -> values.set(EventSheet.TWO_TABS.header().indexOf(name), value));
+        GOOGLE.rows.add(FakeGoogle.cells(values));
+        return GOOGLE.rows.size();
+    }
 
     private record Poster(String photoId, String md5) {
     }

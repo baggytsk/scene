@@ -29,17 +29,17 @@ import scene.common.time.SceneTime;
 /** 행사 시트의 한 행을 행사 칸으로 바꾼다. 시트의 글자 모양은 여기만 안다. 시트가 기준이라 글은 고치지 않고 옮긴다 */
 final class SheetEventConverter {
 
-    private static final Map<String, EventKind> KINDS = Map.of("배틀", EventKind.BATTLE, "경연", EventKind.COMPETITION,
+    static final Map<String, EventKind> KINDS = Map.of("배틀", EventKind.BATTLE, "경연", EventKind.COMPETITION,
             "쇼케이스", EventKind.SHOWCASE, "정기공연", EventKind.REGULAR_SHOW, "파티", EventKind.PARTY,
             "세션", EventKind.MEETUP, "클래스", EventKind.CLASS, "워크샵", EventKind.WORKSHOP);
-    private static final Map<String, Genre> GENRES = Map.ofEntries(Map.entry("힙합", Genre.HIPHOP),
+    static final Map<String, Genre> GENRES = Map.ofEntries(Map.entry("힙합", Genre.HIPHOP),
             Map.entry("브레이킹", Genre.BREAKING), Map.entry("락킹", Genre.LOCKING), Map.entry("왁킹", Genre.WAACKING),
             Map.entry("하우스", Genre.HOUSE), Map.entry("팝핑", Genre.POPPING), Map.entry("크럼프", Genre.KRUMP),
             Map.entry("보깅", Genre.VOGUING), Map.entry("코레오그래피", Genre.CHOREOGRAPHY),
             Map.entry("걸스힙합", Genre.GIRLS_HIPHOP), Map.entry("댄스홀", Genre.DANCEHALL),
             Map.entry("소울", Genre.SOUL), Map.entry("텃팅", Genre.TUTTING), Map.entry("아프로", Genre.AFRO),
             Map.entry("올장르", Genre.ALL));
-    private static final Map<String, Region> REGIONS = Map.ofEntries(Map.entry("서울", Region.SEOUL),
+    static final Map<String, Region> REGIONS = Map.ofEntries(Map.entry("서울", Region.SEOUL),
             Map.entry("부산", Region.BUSAN), Map.entry("대구", Region.DAEGU), Map.entry("인천", Region.INCHEON),
             Map.entry("광주", Region.GWANGJU), Map.entry("대전", Region.DAEJEON), Map.entry("울산", Region.ULSAN),
             Map.entry("세종", Region.SEJONG), Map.entry("경기", Region.GYEONGGI), Map.entry("강원", Region.GANGWON),
@@ -50,15 +50,15 @@ final class SheetEventConverter {
             "관람 불가", CollectedDetails.Viewing.NO, "문의 필요", CollectedDetails.Viewing.ASK);
 
     private static final String NONE = "해당 없음";
-    private static final String ONSITE = "현장 신청";
+    static final String ONSITE = "현장 신청";
     static final String NO_APPLY = "신청 없음";
     /** 정리하면서 적은 우리끼리의 말. 공개되기 전에 사람이 보게 한다 */
-    private static final Pattern INTERNAL = regex("[^,\\n]*(?:미확인|안내 없음|확인 필요|미공지|원글|원본 캡션|원본 표기)[^,\\n]*");
+    static final Pattern INTERNAL = regex("[^,\\n]*(?:미확인|안내 없음|확인 필요|미공지|원글|원본 캡션|원본 표기)[^,\\n]*");
     private static final Pattern HEADING = regex("\\[[^\\]]+\\]");
     private static final Pattern DATE = regex("(\\d{4})년 (\\d+)월 (\\d+)일 \\((.)\\)(?: (\\d{1,2}):(\\d\\d))?");
     private static final Pattern DAY = regex("(\\d{4})[-/.] ?(\\d{1,2})[-/.] ?(\\d{1,2})\\.?(?:[ T].*)?");
     private static final Pattern CLOSED = regex("(?:신청|인원|접수|예매)?\\s*마감");
-    private static final Pattern PHONE = regex("(?<![\\d.])(?:\\+82[-. ]?1\\d|0\\d{1,2})[-. )]?\\d{3,4}[-. ]?\\d{4}(?!\\d)");
+    static final Pattern PHONE = regex("(?<![\\d.])(?:\\+82[-. ]?1\\d|0\\d{1,2})[-. )]?\\d{3,4}[-. ]?\\d{4}(?!\\d)");
     /** 주소가 없어도 되는 신청 링크 칸의 글 */
     private static final Pattern NO_LINK = Pattern.compile("DM|공지|입금|현장|프로필|" + NONE + "|" + NO_APPLY, Pattern.CASE_INSENSITIVE);
     private static final String WON = "(?:원|₩|￦|krw|won)";
@@ -71,7 +71,7 @@ final class SheetEventConverter {
             "(?:SPECIAL\\s+)?GUESTS?(?:\\s+SHOW(?:CASE)?)?(?:\\s*\\(.*\\))?|SHOWCASE|게스트(?:\\s*쇼)?", Pattern.CASE_INSENSITIVE);
     private static final List<String> LINEUP_ORDER = List.of("JUDGE", "DJ", "MC", "GUEST SHOW");
     private static final int PRICE_NOTE_MAX = 100;
-    private static final String DAYS = "월화수목금토일";
+    static final String DAYS = "월화수목금토일";
     private static final Pattern WEEKLY = regex("(?:매주\\s*)?([" + DAYS + "](?:요일)?(?:[,\\s]+[" + DAYS + "](?:요일)?)*)"
             + "(?:[,\\s]+(\\d{4}[-/.] ?\\d+[-/.] ?\\d+|\\d{4}년 \\d+월 \\d+일)\\.?(?: \\(.\\))?\\s*까지)?");
 
@@ -86,6 +86,9 @@ final class SheetEventConverter {
     }
 
     static Converted convert(EventSheet.Row row) {
+        if (row.prices() != null) {
+            return SheetPageConverter.convert(row, row.prices());
+        }
         List<String> bad = new ArrayList<>();
         List<String> look = new ArrayList<>();
 
@@ -223,6 +226,9 @@ final class SheetEventConverter {
 
     /** 그 행의 날짜. 칸의 모양이 다르면 null */
     static @Nullable LocalDate date(EventSheet.Row row) {
+        if (row.prices() != null) {
+            return day(row.text(EventSheet.WHEN).split(",", 2)[0].strip());
+        }
         Matcher m = DATE.matcher(row.text(EventSheet.WHEN));
         return m.matches() ? date(m) : null;
     }
@@ -277,7 +283,7 @@ final class SheetEventConverter {
                 .map(d -> DayOfWeek.of(DAYS.indexOf(d.charAt(0)) + 1)).toList(), until);
     }
 
-    private static Instant at(LocalDate date, Duration time) {
+    static Instant at(LocalDate date, Duration time) {
         return SceneTime.startOf(date).plus(time);
     }
 
@@ -287,11 +293,11 @@ final class SheetEventConverter {
         return text.equals(NONE) ? "" : text;
     }
 
-    private static List<String> list(String text) {
+    static List<String> list(String text) {
         return Arrays.stream(text.split("[,\\n]")).map(String::strip).filter(v -> !v.isEmpty()).distinct().toList();
     }
 
-    private static <T extends Enum<T>> TreeSet<T> codes(String name, String text, Map<String, T> names, List<String> bad) {
+    static <T extends Enum<T>> TreeSet<T> codes(String name, String text, Map<String, T> names, List<String> bad) {
         TreeSet<T> codes = new TreeSet<>();
         for (String value : list(text)) {
             T code = names.get(value);
@@ -337,13 +343,13 @@ final class SheetEventConverter {
         return MONEY_IN_TEXT.matcher(text).replaceAll(m -> won(m.group(1) != null ? m.group(1) : m.group(2)));
     }
 
-    private static String won(String digits) {
+    static String won(String digits) {
         String number = digits.replace(",", "");
         return number.length() > 9 ? digits + "원" : "%,d원".formatted(Integer.parseInt(number));
     }
 
     /** 가격 줄을 모르는 앱과 공유 페이지에 보일 한 줄 */
-    private static String priceNote(List<CollectedDetails.CollectedPrice> prices) {
+    static String priceNote(List<CollectedDetails.CollectedPrice> prices) {
         if (prices.isEmpty()) {
             return "가격 미공개";
         }
@@ -360,7 +366,7 @@ final class SheetEventConverter {
     }
 
     /** '[머리글]'과 '- 항목' 줄들. '해당 없음'인 항목과 그것만 있던 머리글, 전화번호를 뺀다 */
-    private static @Nullable String blocks(String text) {
+    static @Nullable String blocks(String text) {
         List<String> kept = new ArrayList<>();
         String heading = null;
         for (String raw : text.split("\n")) {
@@ -449,7 +455,7 @@ final class SheetEventConverter {
     }
 
     /** '2026-12-24' · '2026/12/24' · '2026. 12. 24' · '2026-12-24 17:17' */
-    private static @Nullable LocalDate day(String text) {
+    static @Nullable LocalDate day(String text) {
         Matcher m = DAY.matcher(text);
         return m.matches() ? date(m) : null;
     }
@@ -462,13 +468,13 @@ final class SheetEventConverter {
         return day;
     }
 
-    private static void tooLong(String name, @Nullable String text, int max, List<String> bad) {
+    static void tooLong(String name, @Nullable String text, int max, List<String> bad) {
         if (text != null && text.length() > max) {
             bad.add(name + " " + text.length() + "자");
         }
     }
 
-    private static @Nullable String blankToNull(@Nullable String text) {
+    static @Nullable String blankToNull(@Nullable String text) {
         return text == null || text.isBlank() ? null : text.strip();
     }
 

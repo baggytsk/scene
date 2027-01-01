@@ -6,12 +6,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import scene.common.error.ErrorCode;
@@ -19,7 +21,10 @@ import scene.common.error.SceneException;
 import scene.common.time.SceneTime;
 import tools.jackson.databind.JsonNode;
 
-/** 행사 시트의 '진행 중' 탭 읽기 · 쓰기. 쓰는 칸은 등록 판단 · 메모 · 등록 일시 셋뿐이다 */
+/**
+ * 행사 시트 읽기 · 쓰기. '행사'와 '가격' 탭이 있으면 그 둘을, 없으면 '행사 (진행 중)' 탭을 읽는다. 어느 쪽이든 칸은 같은 번호로 부른다.
+ * 쓰는 칸은 등록 판단 · 메모 · 등록 일시 셋뿐이다
+ */
 @Component
 class EventSheet {
 
@@ -51,6 +56,21 @@ class EventSheet {
     static final int OPENS = 27;
     static final int EARLY_BIRD = 28;
     static final int WEEKLY = 29;
+    // '행사' 탭에만 있는 칸. 시트의 자리가 아니라 부르는 번호다
+    static final int ID = 100;
+    static final int START = 101;
+    static final int END = 102;
+    static final int ENTRY = 103;
+    static final int PLACE_NOTE = 104;
+    static final int QUALIFY = 105;
+    static final int INTRO = 106;
+    static final int TIMETABLE = 107;
+    static final int PRIZE = 108;
+    static final int INSTAGRAM = 109;
+    private static final int CHECKED_AT = 110;
+    static final int UNKNOWN = 111;
+    /** 시트에 없는 칸: 같은 행사 ID가 또 있으면 글자가 있다 */
+    static final int SAME_ID = 112;
 
     /** 넣기로 한 판단. '공지 대기' 같은 나머지는 읽지 않는다 */
     static final String PLANNED = "등록 예정";
@@ -61,13 +81,67 @@ class EventSheet {
     static final String STALE = "최신화 필요";
     /** 앱에 쓰지 않아 달라고 하지 않는 칸: 구분 · 장소(지역 · 장소명 · 주소가 정본) */
     private static final Set<Integer> UNUSED = Set.of(1, 8);
+    private static final String READ_FIELDS = "formattedValue,hyperlink,textFormatRuns(startIndex,format(link))";
     private static final String FAILED = "등록 실패: ";
-    private static final String TAB = "'행사 (진행 중)'!";
     static final List<String> HEADER = List.of("등록 판단", "구분", "행사명", "신청 링크", "유형", "주최", "장르",
             "날짜와 시작 시간", "장소", "사이드와 룰", "가격", "신청 마감일", "메모", "마지막 확인", "포스터", "등록 일시",
             "형식 문구", "관람 가능", "출처 계정", "지역", "장소명", "주소", "참가 자격", "라인업", "안내", "문의", "신청 방식",
             "신청 시작일", "얼리버드 마감일", "매주 요일");
+    /** '가격' 탭의 칸. 여기서는 시트의 자리 그대로다 */
+    static final List<String> PRICE_HEADER = List.of("행사 ID", "구분", "이름", "금액", "조건", "신청 시작일", "신청 마감일",
+            "마감 시각", "판매 상태", "현장", "신청 방법", "신청 링크", "날짜 고르기", "확인한 곳");
+    static final int PRICE_GROUP = 1;
+    static final int PRICE_NAME = 2;
+    static final int PRICE_AMOUNT = 3;
+    static final int PRICE_CONDITION = 4;
+    static final int PRICE_OPENS = 5;
+    static final int PRICE_CLOSES = 6;
+    static final int PRICE_CLOSES_AT = 7;
+    static final int PRICE_STATE = 8;
+    static final int PRICE_ONSITE = 9;
+    static final int PRICE_VIA = 10;
+    static final int PRICE_URL = 11;
+    static final int PRICE_PICK_DATE = 12;
+    private static final String PRICE_TAB = "가격";
     private static final LocalDate SHEET_EPOCH = LocalDate.of(1899, 12, 30);
+
+    /** @param keys 시트의 자리마다 부르는 번호 */
+    record Layout(String tab, List<String> header, List<Integer> keys) {
+
+        private String range(int from, int to) {
+            return "'" + tab + "'!" + letters(from) + "1:" + letters(to);
+        }
+
+        /** 읽지 않는 칸을 건너뛴 범위들 */
+        private List<String> ranges(Set<Integer> skipped) {
+            List<String> ranges = new ArrayList<>();
+            for (int from = 0; from < keys.size(); from++) {
+                int to = from;
+                while (to < keys.size() && !skipped.contains(keys.get(to))) {
+                    to++;
+                }
+                if (to > from) {
+                    ranges.add(range(from, to - 1));
+                }
+                from = to;
+            }
+            return ranges;
+        }
+
+        private static String letters(int column) {
+            return (column < 26 ? "" : String.valueOf((char) ('A' + column / 26 - 1))) + (char) ('A' + column % 26);
+        }
+    }
+
+    static final Layout ONE_TAB = new Layout("행사 (진행 중)", HEADER, IntStream.range(0, HEADER.size()).boxed().toList());
+    static final Layout TWO_TABS = new Layout("행사", List.of("행사 ID", "등록 판단", "유형", "행사명", "형식 문구", "장르", "날짜",
+            "시작", "끝", "입장 · 접수", "지역", "장소명", "주소", "장소 안내", "참가 자격", "자격 조건", "라인업", "소개", "룰",
+            "타임테이블", "상금", "안내", "주최", "문의", "포스터", "인스타 원본", "출처 계정", "확인한 곳", "마지막 확인",
+            "못 찾은 정보", "메모", "등록 일시"),
+            List.of(ID, JUDGMENT, KIND, TITLE, FORMAT, GENRE, WHEN, START, END, ENTRY, AREA, PLACE_NAME, ADDRESS, PLACE_NOTE,
+                    ELIGIBILITY, QUALIFY, LINEUP, INTRO, RULE, TIMETABLE, PRIZE, INFO, HOST, CONTACT, POSTER, INSTAGRAM,
+                    ACCOUNT, CHECKED_AT, CHECKED, UNKNOWN, MEMO, REGISTERED));
+    private static final Layout PRICES = new Layout(PRICE_TAB, PRICE_HEADER, IntStream.range(0, PRICE_HEADER.size()).boxed().toList());
 
     private final GoogleClient google;
 
@@ -90,14 +164,24 @@ class EventSheet {
     record Line(String text, @Nullable String url) {
     }
 
-    /** 시트의 한 행. {@code number}는 시트에 보이는 행 번호 */
-    record Row(int number, Map<Integer, Cell> cells) {
+    /**
+     * 시트의 한 행.
+     *
+     * @param number 시트에 보이는 행 번호
+     * @param prices 이 행사의 '가격' 탭 줄들. 탭이 하나인 시트면 없다
+     */
+    record Row(int number, Map<Integer, Cell> cells, @Nullable List<Row> prices) {
 
         /** 테스트용 */
         static Row of(int number, Map<Integer, String> texts, Map<Integer, String> links) {
             Map<Integer, Cell> cells = new TreeMap<>();
             texts.forEach((column, text) -> cells.put(column, new Cell(text, links.get(column), List.of(), true)));
-            return new Row(number, cells);
+            return new Row(number, cells, null);
+        }
+
+        /** 테스트용 */
+        Row with(List<Row> lines) {
+            return new Row(number, cells, lines);
         }
 
         String text(int column) {
@@ -106,6 +190,9 @@ class EventSheet {
         }
 
         @Nullable String link(int column) {
+            if (column == TITLE && prices != null) {
+                return link(INSTAGRAM) == null ? text(INSTAGRAM) : link(INSTAGRAM);
+            }
             Cell cell = cells.get(column);
             if (cell == null || cell.link() != null) {
                 return cell == null ? null : cell.link();
@@ -154,41 +241,79 @@ class EventSheet {
         }
     }
 
+    /** @param strays 행사 ID가 행사 탭에 없는 가격 줄 */
+    record Read(List<Row> rows, List<Row> strays) {
+    }
+
     /** 불러오기: 구분 · 장소 · 메모 칸은 구글에 달라고 하지 않는다 */
-    List<Row> read() {
-        return rows(google.readSheet(List.of(TAB + "A1:A", TAB + "C1:H", TAB + "J1:L", TAB + "N1:AD"),
-                "formattedValue,hyperlink,textFormatRuns(startIndex,format(link))"), false);
+    Read read() {
+        Layout layout = layout();
+        return withPrices(layout, rows(layout, google.readSheet(layout.ranges(skipped(layout)), READ_FIELDS), false));
+    }
+
+    private static Set<Integer> skipped(Layout layout) {
+        return layout == ONE_TAB ? Set.of(1, 8, MEMO) : Set.of(MEMO);
+    }
+
+    private Layout layout() {
+        return google.tabs().containsAll(List.of(TWO_TABS.tab(), PRICE_TAB)) ? TWO_TABS : ONE_TAB;
+    }
+
+    private Read withPrices(Layout layout, List<Row> rows) {
+        if (layout == ONE_TAB) {
+            return new Read(rows, List.of());
+        }
+        Map<String, List<Row>> prices = rows(PRICES, google.readSheet(PRICES.ranges(Set.of()), READ_FIELDS), true).stream()
+                .collect(Collectors.groupingBy(p -> p.text(0)));
+        Map<String, Long> count = rows.stream().collect(Collectors.groupingBy(r -> r.text(ID), Collectors.counting()));
+        List<Row> joined = rows.stream().map(r -> {
+            if (count.get(r.text(ID)) > 1) {
+                r.cells().put(SAME_ID, new Cell(r.text(ID), null, List.of(), true));
+            }
+            return r.with(prices.getOrDefault(r.text(ID), List.of()));
+        }).toList();
+        return new Read(joined, prices.entrySet().stream().filter(e -> !count.containsKey(e.getKey()))
+                .flatMap(e -> e.getValue().stream()).sorted(Comparator.comparingInt(Row::number)).toList());
     }
 
     /** 적기 바로 앞에 새로 읽은 시트 */
-    record Snapshot(int sheetId, List<Row> rows) {
+    record Snapshot(int sheetId, Layout layout, List<Row> rows) {
     }
 
     /** 메모까지. 이 값은 밖으로 내보내지 않는다 */
     Snapshot readToWrite() {
-        JsonNode sheet = google.readSheet(List.of(TAB + "A1:A", TAB + "C1:H", TAB + "J1:AD"),
+        Layout layout = layout();
+        JsonNode sheet = google.readSheet(layout.ranges(layout == ONE_TAB ? UNUSED : Set.of()),
                 "formattedValue,hyperlink,userEnteredValue,textFormatRuns,chipRuns");
-        return new Snapshot(sheet.path("properties").path("sheetId").asInt(0), rows(sheet, true));
+        return new Snapshot(sheet.path("properties").path("sheetId").asInt(0), layout,
+                withPrices(layout, rows(layout, sheet, true)).rows());
     }
 
-    private static List<Row> rows(JsonNode sheet, boolean memo) {
+    private static List<Row> rows(Layout layout, JsonNode sheet, boolean memo) {
         Map<Integer, Map<Integer, Cell>> grid = new TreeMap<>();
         for (JsonNode part : sheet.path("data")) {
             int number = part.path("startRow").asInt(0) + 1;
             for (JsonNode row : part.path("rowData")) {
                 int column = part.path("startColumn").asInt(0);
                 for (JsonNode cell : row.path("values")) {
-                    grid.computeIfAbsent(number, n -> new TreeMap<>()).put(column++, cell(cell));
+                    grid.computeIfAbsent(number, n -> new TreeMap<>())
+                            .put(column < layout.keys().size() ? layout.keys().get(column) : -1, cell(cell));
+                    column++;
                 }
                 number++;
             }
         }
-        List<Row> rows = new ArrayList<>(grid.entrySet().stream().map(e -> new Row(e.getKey(), e.getValue())).toList());
-        Row header = rows.isEmpty() || rows.getFirst().number() != 1 ? new Row(1, Map.of()) : rows.removeFirst();
-        for (int i = 0; i < HEADER.size(); i++) {
-            if (!UNUSED.contains(i) && (memo || i != MEMO) && !header.text(i).equals(HEADER.get(i))) {
+        List<Row> rows = new ArrayList<>(grid.entrySet().stream().map(e -> new Row(e.getKey(), e.getValue(), null)).toList());
+        Row header = rows.isEmpty() || rows.getFirst().number() != 1 ? new Row(1, Map.of(), null) : rows.removeFirst();
+        for (int i = 0; i < layout.keys().size(); i++) {
+            int key = layout.keys().get(i);
+            if (!(layout == ONE_TAB && UNUSED.contains(key)) && (memo || key != MEMO)
+                    && !header.text(key).equals(layout.header().get(i))) {
                 throw new SceneException(ErrorCode.EVENT_SHEET_LAYOUT);
             }
+        }
+        if (layout == PRICES) {
+            return rows.stream().filter(r -> !r.text(0).isEmpty() || !r.text(PRICE_NAME).isEmpty()).toList();
         }
         return rows.stream().filter(r -> !r.title().isEmpty() || r.target()).toList();
     }
@@ -210,11 +335,13 @@ class EventSheet {
     static final class Changes {
 
         private final int sheetId;
+        private final Layout layout;
         private final List<Map<String, Object>> requests = new ArrayList<>();
         private final Map<Integer, String> titles = new TreeMap<>();
 
-        Changes(int sheetId) {
-            this.sheetId = sheetId;
+        Changes(Snapshot now) {
+            this.sheetId = now.sheetId();
+            this.layout = now.layout();
         }
 
         int rowCount() {
@@ -273,7 +400,8 @@ class EventSheet {
                     : Map.of("userEnteredValue", value, "userEnteredFormat",
                             Map.of("numberFormat", Map.of("type", "DATE_TIME", "pattern", datePattern)));
             requests.add(Map.of("updateCells", Map.of(
-                    "start", Map.of("sheetId", sheetId, "rowIndex", row.number() - 1, "columnIndex", column),
+                    "start", Map.of("sheetId", sheetId, "rowIndex", row.number() - 1,
+                            "columnIndex", layout.keys().indexOf(column)),
                     "rows", List.of(Map.of("values", List.of(cell))),
                     "fields", datePattern == null ? "userEnteredValue" : "userEnteredValue,userEnteredFormat.numberFormat")));
             titles.put(row.number(), row.title());
@@ -290,8 +418,9 @@ class EventSheet {
             return List.of();
         }
         google.updateSheet(changes.requests);
+        int title = changes.layout.keys().indexOf(TITLE);
         Map<Integer, String> now = new TreeMap<>();
-        for (JsonNode part : google.readSheet(List.of(TAB + "C1:C"), "formattedValue").path("data")) {
+        for (JsonNode part : google.readSheet(List.of(changes.layout.range(title, title)), "formattedValue").path("data")) {
             int number = part.path("startRow").asInt(0) + 1;
             for (JsonNode row : part.path("rowData")) {
                 now.put(number++, SheetEventConverter.clean(row.path("values").path(0).path("formattedValue").asString("")));

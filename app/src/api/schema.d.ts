@@ -2712,6 +2712,7 @@ export interface components {
             links?: components["schemas"]["CollectedLink"][];
             /** Format: date */
             opensOn?: string;
+            page?: components["schemas"]["CollectedPage"];
             prices?: components["schemas"]["CollectedPrice"][];
             /** @enum {string} */
             viewing?: "YES" | "NO" | "ASK";
@@ -2724,10 +2725,39 @@ export interface components {
             label: string;
             url: string;
         };
+        CollectedPage: {
+            dates?: string[];
+            entry?: string;
+            intro?: string;
+            /** @enum {string} */
+            mainKind?: "BATTLE" | "COMPETITION" | "SHOWCASE" | "REGULAR_SHOW" | "PARTY" | "MEETUP" | "CLASS" | "WORKSHOP";
+            placeNote?: string;
+            prize?: string;
+            qualify?: ("NONE" | "RECOMMENDED" | "MAJOR" | "GENRE" | "TEAM" | "AGE" | "FIRST_COME")[];
+            rule?: string;
+            timetable?: string;
+        };
         CollectedPrice: {
             amount: string;
             group: string;
             label?: string;
+            sale?: components["schemas"]["CollectedSale"];
+        };
+        CollectedSale: {
+            closesAt?: string;
+            /** Format: date */
+            closesOn?: string;
+            condition?: string;
+            onsite: boolean;
+            /** Format: date */
+            opensOn?: string;
+            pickDate: boolean;
+            /** @enum {string} */
+            state?: "SOLD_OUT" | "CLOSED" | "NOT_SOLD";
+            url?: string;
+            via?: string;
+            /** Format: int32 */
+            won?: number;
         };
         CommentRequest: {
             body: string;

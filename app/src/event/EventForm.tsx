@@ -10,7 +10,7 @@ import { useFormScroll } from '../ui/keyboard';
 import { useConfirmLeave } from '../ui/leave';
 import { space } from '../ui/tokens';
 import type { EventBody, EventDetail } from './api';
-import { APPLY_METHODS, EVENT_KINDS, TAB_KINDS, applyMethods, isClass, kindCodes, type ApplyMethod, type EventKind, type EventTab } from './codes';
+import { APPLY_METHODS, EVENT_KINDS, TAB_KINDS, applyMethods, kindCodes, tabOfKinds, type ApplyMethod, type EventKind, type EventTab } from './codes';
 import { DateTimeField } from './DateTimeField';
 import { toggled } from './filter';
 import { WEEKDAY_CODES, weekdayOf, type Weekly } from './when';
@@ -148,7 +148,7 @@ export function EventForm({
   onSubmit: (body: EventBody, hostClubId?: string) => Promise<() => void>;
 }) {
   const [draft, setDraft] = useState<Draft>(() => (event ? draftOf(event) : blank(picked, hostClubId)));
-  const tab: EventTab = event ? (isClass(event.kinds) ? 'class' : 'event') : picked;
+  const tab: EventTab = event ? tabOfKinds(event.kinds) : picked;
   const lesson = tab === 'class';
   // 워크샵이 딸린 배틀처럼 두 갈래에 걸친 행사는 모두 보인다
   const kinds = (event?.kinds.every((k) => TAB_KINDS[tab].includes(k)) ?? true) ? TAB_KINDS[tab] : kindCodes;

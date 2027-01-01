@@ -36,6 +36,7 @@ import Megaphone from 'lucide-react/icons/megaphone';
 import MessageSquare from 'lucide-react/icons/message-square';
 import Package from 'lucide-react/icons/package';
 import Pin from 'lucide-react/icons/pin';
+import Pencil from 'lucide-react/icons/pencil';
 import Plus from 'lucide-react/icons/plus';
 import Search from 'lucide-react/icons/search';
 import Send from 'lucide-react/icons/send';
@@ -108,6 +109,10 @@ const APP: Record<IconName, LucideIcon> = {
   mail: Mail,
   review: ClipboardCheck,
   upload: Upload,
+  // 웹 아이콘 세트에는 상표 그림이 없다
+  instagram: Camera,
+  edit: Pencil,
+  settings: SlidersHorizontal,
 };
 
 /** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */

@@ -5,7 +5,7 @@ import { ApiError, messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useMarkedEvents, useMyApplications, type AppliedEvent, type MyApplication, type When } from '../../event/api';
 import { EventLine } from '../../event/ExploreRow';
-import { APPLIED, type EventBadge } from '../../event/sections';
+import type { Mark } from '../../event/display';
 import { ListLoading, RetryLine } from '../../ui/blocks';
 import { Button, Empty, ErrorState, Header, Loading, Note, Screen, Segmented } from '../../ui/kit';
 import { ProfileShell, useWebWide } from '../../me/ProfileShell';
@@ -157,7 +157,7 @@ function Applications() {
 const unsupported = (error: unknown) => error instanceof ApiError && error.problem.status === 404;
 
 function ApplicationRow({ application: a, onPress }: { application: MyApplication; onPress?: () => void }) {
-  return <EventLine event={a.event} place onPress={onPress} mark={a.status === 'CANCELED' && a.event.status !== 'CANCELED' ? { label: '신청 취소', tone: 'soft' } : markOf(a.event)} />;
+  return <EventLine event={a.event} place onPress={onPress} mark={a.status === 'CANCELED' && a.event.status !== 'CANCELED' ? { label: '신청 취소', tone: 'off' } : markOf(a.event)} />;
 }
 
-const markOf = (e: AppliedEvent): EventBadge => (e.status === 'CANCELED' ? { label: '행사 취소', tone: 'soft' } : APPLIED);
+const markOf = (e: AppliedEvent): Mark => (e.status === 'CANCELED' ? { label: '행사 취소', tone: 'off' } : { label: '신청했어요', tone: 'mark' });

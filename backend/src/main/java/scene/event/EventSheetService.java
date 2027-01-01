@@ -71,7 +71,8 @@ public class EventSheetService {
 
     @RequiresServiceAdmin
     public SheetImport load() {
-        List<EventSheet.Row> rows = sheet.read();
+        EventSheet.Read read = sheet.read();
+        List<EventSheet.Row> rows = read.rows();
         List<EventSheet.Row> targets = rows.stream().filter(EventSheet.Row::target).toList();
         if (targets.isEmpty()) {
             throw new SceneException(ErrorCode.EVENT_SHEET_EMPTY);
@@ -103,6 +104,8 @@ public class EventSheetService {
                     converted.look(), converted.event()));
             lines.add(line(row, date));
         }
+        read.strays().forEach(p -> rejected.add(new SheetRejected(p.number(), "가격 탭, " + p.text(EventSheet.PRICE_NAME), null,
+                "행사 탭에 없는 행사 ID: " + p.text(0))));
         List<EventImportService.Judged> judged = rows.stream().filter(r -> !r.target())
                 .filter(r -> SheetEventConverter.date(r) != null)
                 .map(r -> new EventImportService.Judged(line(r, SheetEventConverter.date(r)), r.text(EventSheet.JUDGMENT)))
@@ -183,7 +186,7 @@ public class EventSheetService {
         Map<UUID, Instant> registered = imports.registered(handled.stream().map(Handled::event)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
 
-        EventSheet.Changes changes = new EventSheet.Changes(now.sheetId());
+        EventSheet.Changes changes = new EventSheet.Changes(now);
         List<Skipped> skipped = new ArrayList<>();
         Set<Integer> used = new HashSet<>();
         // 앱에 있는 행사부터 제 줄을 찾는다: 이름과 날짜가 같은 두 줄이 있어도 섞이지 않게

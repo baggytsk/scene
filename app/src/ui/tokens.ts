@@ -38,6 +38,18 @@ export const palette = {
   amberSoft: '#FFF4E5',
   greyBlue: '#EEF1F4',
   kakao: '#FEE500',
+  blue: '#1B58B8',
+  blueBright: '#1B64DA',
+  blueSoft: '#E8F1FD',
+  scarlet: '#C4281F',
+  heart: '#E5484D',
+  greenBright: '#1E9E4A',
+  yellow: '#C98A00',
+  yellowSoft: '#FFF6DB',
+  yellowDeep: '#805300',
+  pink: '#E1306C',
+  pinkSoft: '#FDEEF4',
+  pinkLight: '#FF8AB5',
 } as const;
 
 export const color = {
@@ -89,6 +101,28 @@ export const color = {
   soon: palette.amber,
   soonSoft: palette.amberSoft,
   badgeSoft: palette.greyBlue,
+  /** 행사: 지금 되는 것 · 7일 안에 끝나는 것 */
+  able: palette.blue,
+  ableSoft: palette.blueSoft,
+  hot: palette.scarlet,
+  hotSoft: palette.redSoft,
+  /** 켠 스위치 · 켠 스크랩 */
+  on: palette.blueBright,
+  like: palette.heart,
+  /** 참가 자격: 맞음 · 확인 필요 */
+  fit: palette.greenBright,
+  fitSoft: palette.greenSoft,
+  ask: palette.yellow,
+  askSoft: palette.yellowSoft,
+  onAsk: palette.yellowDeep,
+  /** 인스타그램으로 가는 곳의 아이콘 */
+  instagram: palette.pink,
+  instagramSoft: palette.pinkSoft,
+  onPrimaryInstagram: palette.pinkLight,
+  /** 사진 위의 버튼과 포스터 뒤 흐린 바탕 */
+  overPhoto: 'rgba(0, 0, 0, 0.28)',
+  overPhotoStrong: 'rgba(0, 0, 0, 0.5)',
+  posterShade: 'rgba(0, 0, 0, 0.38)',
   kakao: palette.kakao,
   onKakao: palette.grey900,
   /** 시트 · 확인 창 뒤 */
@@ -127,7 +161,9 @@ export const type = {
   brand: t(font.bold, 25, 32),
   pageTitle: t(font.bold, 21, 26),
   /** 행사 상세의 이름 */
-  eventTitle: t(font.bold, 26, 33),
+  eventTitle: t(font.bold, 24, 32),
+  /** 행사 상세의 가격 */
+  amount: t(font.bold, 17, 22),
   section: t(font.semibold, 17, 22),
   /** 홈과 검색 결과의 묶음 제목 */
   sectionLarge: t(font.bold, 19, 24),

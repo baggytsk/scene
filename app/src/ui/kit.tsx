@@ -109,6 +109,9 @@ const ICONS = {
   mail: 'mail',
   review: 'clipboard',
   upload: 'upload',
+  instagram: 'instagram',
+  edit: 'edit-2',
+  settings: 'sliders',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
@@ -183,8 +186,11 @@ export function Button({
   variant = 'primary',
   small,
   bar,
+  icon,
 }: {
   label: string;
+  /** 글 앞의 인스타그램 아이콘 */
+  icon?: 'instagram';
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -200,12 +206,14 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: off, busy }}
       hitSlop={small ? 4 : undefined}
       onPress={off ? undefined : onPress}
       style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, bar && styles.buttonBar, disabled && variant === 'plain' && styles.off, pressed && !off && styles.pressed]}
     >
-      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center' }]}>{label}</Text>}
+      {icon && !busy ? <Icon name={icon} size={18} color={variant === 'primary' ? color.onPrimaryInstagram : color.instagram} /> : null}
+      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -570,10 +578,11 @@ export function Sheet({ title, message, pinned, onClose, children }: { title: st
 }
 
 /** 시트 안의 할 일 한 줄 (앨범에서 선택 · 신고하기). 마지막 줄은 '닫기' */
-export function SheetMenuRow({ label, icon, danger, last, onPress }: { label: string; /** 줄 끝 */ icon?: IconName; danger?: boolean; last?: boolean; onPress: () => void }) {
+export function SheetMenuRow({ label, value, icon, danger, last, onPress }: { label: string; /** 오른쪽 작은 글 */ value?: string; /** 줄 끝 */ icon?: IconName; danger?: boolean; last?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.sheetRow, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} onPress={onPress} style={({ pressed }) => [styles.sheetRow, last && { borderBottomWidth: 0 }, pressed && styles.pressed]}>
       <Text style={[type.bodyStrong, { flex: 1 }, danger && { color: color.danger }]}>{label}</Text>
+      {value ? <Text style={[type.caption, { color: color.subStrong, flexShrink: 1, textAlign: 'right' }]}>{value}</Text> : null}
       {icon ? <Icon name={icon} size={18} color={color.sub} /> : null}
     </Pressable>
   );
@@ -879,7 +888,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   // 큰 글자에서는 글을 따라 높아진다
-  button: { minHeight: size.button, paddingVertical: space.sm, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  button: { minHeight: size.button, flexDirection: 'row', gap: space.sm, paddingVertical: space.sm, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
 
   buttonSm: { minHeight: size.buttonMd, borderRadius: radius.field },
   buttonBar: { minHeight: size.buttonBar, borderRadius: 14 },

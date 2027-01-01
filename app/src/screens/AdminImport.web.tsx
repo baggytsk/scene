@@ -468,7 +468,7 @@ function Line({ line, row, plan, failed, checked, onToggle }: { line: ImportLine
   const details = [
     ...line.errors.map((e) => `${FIELDS[e.field] ?? e.field}: ${e.reason}`),
     // 끝을 모르는 행사의 끝은 서버가 채운 값이라 보이지 않는다
-    ...line.changes.filter((c) => c.field !== 'endsAt' || !event.source || event.source.timeKnown === 'FULL').map((c) => `${FIELDS[c.field] ?? c.field}: ${valueLabel(c.field, c.before)} → ${valueLabel(c.field, c.after)}`),
+    ...line.changes.filter((c) => c.field !== 'endsAt' || !event.source || event.source.timeKnown === 'FULL').map((c) => (c.before == null && c.after == null ? `${FIELDS[c.field] ?? c.field} 바뀜` : `${FIELDS[c.field] ?? c.field}: ${valueLabel(c.field, c.before)} → ${valueLabel(c.field, c.after)}`)),
     ...(line.eventId && onToggle && PLANS[plan] ? [PLANS[plan]] : []),
     ...(plan === 'removed' && onToggle ? [line.state === 'SAME' ? '앱에서 뺀 포스터예요. 고르면 다시 붙어요' : '앱에서 뺀 포스터는 붙이지 않아요'] : []),
     ...(ambiguous(plan, row) && onToggle

@@ -27,10 +27,11 @@ export const kindsLabel = (kinds: EventKind[]) => kinds.map((k) => EVENT_KINDS[k
 
 export const kindCodes = Object.keys(EVENT_KINDS) as EventKind[];
 
-/** 탐색 탭의 두 갈래. 배틀에 딸린 워크샵처럼 둘 다인 행사는 양쪽에 나온다 */
+/** 탐색 탭의 두 갈래. 하루만 하는 워크샵은 행사, 여러 번 하는 클래스는 클래스. 둘 다인 행사는 양쪽에 나온다 */
 export type EventTab = 'event' | 'class';
-export const CLASS_KINDS: EventKind[] = ['CLASS', 'WORKSHOP'];
-export const TAB_KINDS: Record<EventTab, EventKind[]> = { event: kindCodes.filter((k) => !CLASS_KINDS.includes(k)), class: CLASS_KINDS };
+export const TAB_KINDS: Record<EventTab, EventKind[]> = { event: kindCodes.filter((k) => k !== 'CLASS'), class: ['CLASS'] };
+export const tabOfKinds = (kinds: EventKind[]): EventTab => (kinds.length > 0 && kinds.every((k) => k === 'CLASS') ? 'class' : 'event');
+const CLASS_KINDS: EventKind[] = ['CLASS', 'WORKSHOP'];
 /** 공연만인가 (신청이 아니라 예매라고 읽는다) */
 const SHOW_KINDS: EventKind[] = ['REGULAR_SHOW', 'SHOWCASE'];
 export const isShow = (kinds: EventKind[]) => kinds.length > 0 && kinds.every((k) => SHOW_KINDS.includes(k));
