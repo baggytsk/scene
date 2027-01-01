@@ -29,6 +29,14 @@ thescene.co.kr {
 		try_files {path}.html {path}
 		file_server
 	}
+	# 로그인 화면에 올라가는 동아리 로고 (deploy/wall.sh가 서버 폴더에 놓는다). 아직 없으면 404
+	handle /wall/* {
+		root * /srv
+		header /wall/list.json Cache-Control "public, max-age=300"
+		header /wall/*.jpg Cache-Control "public, max-age=86400"
+		header /wall/*.png Cache-Control "public, max-age=86400"
+		file_server
+	}
 	handle {
 		root * /srv/web
 		# 이름에 내용 해시가 든 파일은 다시 묻지 않게 한다. 없는 파일(아래에서 index.html로 바뀜)에는 붙이지 않는다

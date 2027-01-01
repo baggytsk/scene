@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PhotoPager } from '../../../../../PhotoPager';
 import { messageOf } from '../../../../../api/errors';
 import type { components } from '../../../../../api/schema';
@@ -11,9 +11,9 @@ import { ReportRows, type Reportable } from '../../../../../report/ReportMenu';
 import { ago } from '../../../../../reservation/seoul';
 import { useBoard } from '../../../../../board/useBoard';
 import { CommentInput, CommentList, type CommentItem, type Sent } from '../../../../../comment/CommentList';
-import { CountAction, Finished } from '../../../../../ui/blocks';
-import { Avatar, Badge, Button, Card, CardSub, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Screen, Section, Sheet, SheetMenuRow, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
-import { color, space, type } from '../../../../../ui/tokens';
+import { Divider, Facts, Finished } from '../../../../../ui/blocks';
+import { Button, Empty, ErrorState, Header, Icon, IconButton, Loading, Note, Screen, Section, Sheet, SheetMenuRow, Text, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
+import { color, radius, size, space, type } from '../../../../../ui/tokens';
 
 const fail = (e: unknown) => notify('다시 해 주세요', messageOf(e));
 
@@ -117,36 +117,29 @@ export default function PostScreen() {
 function PostBody({ clubId, post: p, onPhotoError }: { clubId: string; post: PostDetail; onPhotoError: (url: string) => void }) {
   const { like } = usePostActions(clubId, p.postId);
   return (
-    <View style={{ gap: space.lg }}>
-      <View style={{ gap: space.md }}>
-        <Badge label={p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : (p.category?.name ?? '일반')} />
+    <View style={{ gap: space.xl }}>
+      <View style={{ gap: space.xs }}>
+        <Text style={[type.caption, { color: color.sub }]}>{p.pinned ? '고정 공지' : p.kind === 'NOTICE' ? '공지' : (p.category?.name ?? '일반')}</Text>
         <Title>{p.title}</Title>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar name={authorName(p.author)} size={44} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={type.bodyStrong}>{authorName(p.author)}</Text>
-            <Text style={[type.rowSub, { color: color.sub }]}>{[p.author.roleName, ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}</Text>
-          </View>
-        </View>
+        <Text style={[type.rowSub, { color: color.sub, paddingTop: space.xs }]}>{[[authorName(p.author), p.author.roleName].filter(Boolean).join(' '), ago(p.createdAt), p.editedAt ? '고침' : undefined].filter(Boolean).join(', ')}</Text>
       </View>
-      {p.schedule ? (
-        <Card>
-          <Text style={type.bodyStrong}>{scheduleLabel(p.schedule)}</Text>
-          {p.schedule.place ? <CardSub>{p.schedule.place}</CardSub> : null}
-        </Card>
-      ) : null}
-      <Text selectable style={[type.prose, { color: color.sub }]}>
+      {p.schedule ? <Facts items={[{ label: '일시', value: scheduleLabel(p.schedule) }, ...(p.schedule.place ? [{ label: '장소', value: p.schedule.place }] : [])]} /> : null}
+      <Text selectable style={type.body}>
         {p.body}
       </Text>
       <PhotoPager photos={p.photos} label="첨부 사진" onError={onPhotoError} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xl }}>
-        <CountAction icon="heart" label={String(p.likeCount)} name={`글 좋아요 ${p.likeCount}개${p.likedByMe ? ', 누름' : ''}`} on={p.likedByMe} onPress={() => like.mutate(!p.likedByMe, { onError: fail })} />
-        <View accessible accessibilityLabel={`댓글 ${p.commentCount}개`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Icon name="comment" size={18} />
-          <Text style={type.captionStrong}>{String(p.commentCount)}</Text>
-        </View>
-      </View>
-      <Section title={`댓글 ${p.commentCount}`} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`글 좋아요 ${p.likeCount}개${p.likedByMe ? ', 누름' : ''}`}
+        accessibilityState={{ selected: p.likedByMe }}
+        onPress={() => like.mutate(!p.likedByMe, { onError: fail })}
+        style={({ pressed }) => [{ alignSelf: 'flex-start', minWidth: 112, minHeight: size.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.md, backgroundColor: color.fill, paddingHorizontal: space.lg }, pressed && { opacity: 0.7 }]}
+      >
+        <Icon name={p.likedByMe ? 'heartOn' : 'heart'} size={18} color={p.likedByMe ? color.like : color.text} />
+        <Text style={type.labelStrong}>{p.likeCount ? String(p.likeCount) : '좋아요'}</Text>
+      </Pressable>
+      <Divider />
+      <Section title={p.commentCount ? `댓글 ${p.commentCount}` : '댓글'} />
     </View>
   );
 }

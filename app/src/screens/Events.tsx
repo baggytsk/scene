@@ -14,9 +14,9 @@ import { DayRow, LessonRow, PosterCard, RowsLoading } from '../event/ExploreRow'
 import { NO_FILTER, filterOf, filterQuery, tabOf, withTab, withoutMine, type FilterParams } from '../event/filter';
 import { GRID_DAYS, MonthGrid, gridStart } from '../event/MonthGrid';
 import { WEEKDAY_CODES, daysOf } from '../event/when';
-import { Bell } from '../notification/Bell';
 import { addDays, dayLabel, monthOf, seoulDate, timeLabel, todaySeoul, weekday, weekdayName } from '../reservation/seoul';
-import { Button, Empty, ErrorState, Icon, IconButton, Loading, Note, Screen, Segmented, Text, TopBar, useStacked } from '../ui/kit';
+import { UnderTabs } from '../ui/blocks';
+import { Button, Empty, ErrorState, Icon, IconButton, Loading, Note, Screen, Text, useStacked, useTopGap } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 
 const TABS = [
@@ -66,41 +66,37 @@ export default function Events() {
     </Empty>
   );
   const showCalendar = tab === 'event' && calendar;
-  const part = { today, tab, filter: withTab(filter, tab), applied: appliedIds, scrapped, empty };
+  const mine = myGenres.length ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="내 장르만 보기" accessibilityState={{ selected: mineOn }} onPress={() => setFilter({ ...filter, genres: mineOn ? others : [...others, ...myGenres] })} hitSlop={6} style={[styles.mine, mineOn && { backgroundColor: color.primary }]}>
+      <Text maxFontSizeMultiplier={1.4} style={[type.captionStrong, mineOn && { color: color.onPrimary }]}>내 장르만</Text>
+    </Pressable>
+  ) : undefined;
+  const part = { mine, today, tab, filter: withTab(filter, tab), applied: appliedIds, scrapped, empty };
 
   return (
     <Screen tab explore>
-      <TopBar
-        brand
-        tight
-        title="SCENE."
-        right={
-          <>
-            <IconButton icon="search" name="행사 검색" onPress={() => router.push('/search?only=events')} />
-            <Bell />
-            {creation.on ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="행사나 클래스 등록" onPress={register} hitSlop={4} style={({ pressed }) => [styles.plus, pressed && { opacity: 0.7 }]}>
-                <Icon name="plus" color={color.onPrimary} />
-              </Pressable>
-            ) : null}
-          </>
-        }
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <View style={{ flex: 1 }}>
-          <Segmented ink options={TABS} value={tab} onChange={(next) => router.setParams({ tab: next, kinds: '' })} />
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="필터" onPress={() => router.push(`/events/filter?${filterQuery(filter, tab)}`)} hitSlop={4} style={({ pressed }) => [styles.filter, pressed && { opacity: 0.7 }]}>
-          <Icon name="filter" size={18} />
-        </Pressable>
-      </View>
-      {(chosen.length || myGenres.length) && !(showCalendar && mineOnly) ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.explore }}>
-          {myGenres.length ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="내 장르만 보기" accessibilityState={{ selected: mineOn }} onPress={() => setFilter({ ...filter, genres: mineOn ? others : [...others, ...myGenres] })} hitSlop={6} style={[styles.chip, !mineOn && styles.chipOff]}>
-              <Text style={[type.tiny, mineOn && { color: color.onPrimary }]}>내 장르</Text>
+      <View style={[styles.top, { paddingTop: useTopGap() }]}>
+        <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: 'row', gap: space.lg }}>
+          {TABS.map((t) => (
+            <Pressable key={t.value} accessibilityRole="tab" accessibilityState={{ selected: t.value === tab }} onPress={() => router.setParams({ tab: t.value, kinds: '' })} hitSlop={{ left: 6, right: 6 }} style={{ minHeight: size.touch, justifyContent: 'center' }}>
+              <Text maxFontSizeMultiplier={1.6} style={[type.pageTitle, t.value !== tab && { color: color.faint }]}>{t.label}</Text>
             </Pressable>
-          ) : null}
+          ))}
+        </View>
+        <IconButton icon="search" name="행사 검색" onPress={() => router.push('/search?only=events')} />
+        <View>
+          <IconButton icon="filter" name={chosen.length ? `필터, ${chosen.length}개 고름` : '필터'} onPress={() => router.push(`/events/filter?${filterQuery(filter, tab)}`)} />
+          {chosen.length ? <View pointerEvents="none" style={styles.dot} /> : null}
+        </View>
+        {creation.on ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="행사나 클래스 등록" onPress={register} hitSlop={4} style={({ pressed }) => [styles.plus, pressed && { opacity: 0.7 }]}>
+            <Icon name="plus" color={color.onPrimary} />
+          </Pressable>
+        ) : null}
+      </View>
+      {(chosen.length || (showCalendar && mine)) && !(showCalendar && mineOnly) ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chips} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.explore }}>
+          {showCalendar ? mine : null}
           {chosen.map((c) => (
             <Pressable key={c.key} accessibilityRole="button" accessibilityLabel={`${c.label} 필터 빼기`} onPress={c.drop} hitSlop={6} style={styles.chip}>
               <Text style={[type.tiny, { color: color.onPrimary }]}>{c.label}</Text>
@@ -109,7 +105,7 @@ export default function Events() {
           ))}
         </ScrollView>
       ) : null}
-      {showCalendar ? <Calendar {...part} onList={() => setCalendar(false)} mine={applied} mineOnly={mineOnly} onMineOnly={me.data ? setMineOnly : () => loginThenReturn('/events')} /> : tab === 'class' ? <Classes {...part} /> : <List {...part} />}
+      {showCalendar ? <Calendar {...part} onList={() => setCalendar(false)} booked={applied} mineOnly={mineOnly} onMineOnly={me.data ? setMineOnly : () => loginThenReturn('/events')} /> : tab === 'class' ? <Classes {...part} /> : <List {...part} />}
       {tab === 'event' ? (
         <Pressable accessibilityRole="button" accessibilityLabel={calendar ? '목록으로 보기' : '달력으로 보기'} onPress={() => setCalendar(!calendar)} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.7 }]}>
           <Icon name={calendar ? 'list' : 'events'} size={size.iconSm} color={color.onPrimary} />
@@ -119,10 +115,10 @@ export default function Events() {
   );
 }
 
-type Part = { today: string; tab: EventTab; filter: EventFilter; applied: Set<string>; scrapped: Set<string>; empty: ReactNode };
+type Part = { /** '내 장르만' 버튼. 장르를 고른 사람만 */ mine?: ReactNode; today: string; tab: EventTab; filter: EventFilter; applied: Set<string>; scrapped: Set<string>; empty: ReactNode };
 
 /** 달력과 고른 날의 행사. '내 일정만 보기'는 신청한 행사와 클래스만 (매주 하는 수업은 요일마다) */
-function Calendar({ today, filter, applied, scrapped, mine, mineOnly, onMineOnly, onList }: Part & { onList: () => void; mine: AppliedEvent[]; mineOnly: boolean; onMineOnly: (on: boolean) => void }) {
+function Calendar({ today, filter, applied, scrapped, booked, mineOnly, onMineOnly, onList }: Part & { onList: () => void; booked: AppliedEvent[]; mineOnly: boolean; onMineOnly: (on: boolean) => void }) {
   const [month, setMonth] = useState(monthOf(today));
   const [selected, setSelected] = useState(today);
   const from = gridStart(month);
@@ -131,7 +127,7 @@ function Calendar({ today, filter, applied, scrapped, mine, mineOnly, onMineOnly
 
   const byDay = useMemo(() => {
     const map = new Map<string, AppliedEvent[]>();
-    const shown = mineOnly ? [...mine, ...past] : (events.data?.items ?? []);
+    const shown = mineOnly ? [...booked, ...past] : (events.data?.items ?? []);
     for (const event of shown) {
       for (const day of daysOf(event, from, addDays(from, GRID_DAYS))) {
         map.set(day, [...(map.get(day) ?? []), event]);
@@ -139,7 +135,7 @@ function Calendar({ today, filter, applied, scrapped, mine, mineOnly, onMineOnly
     }
     for (const list of map.values()) list.sort(closedLast);
     return map;
-  }, [events.data, from, mine, mineOnly, past]);
+  }, [events.data, from, booked, mineOnly, past]);
 
   const changeMonth = (next: string) => {
     setMonth(next);
@@ -210,7 +206,7 @@ function useRows(today: string, filter: EventFilter, all?: boolean) {
 }
 
 /** 행사: 주를 고르고 날짜로 묶어 한 줄에 포스터 셋 */
-function List({ today, filter, applied, scrapped, empty }: Part) {
+function List({ mine, today, filter, applied, scrapped, empty }: Part) {
   const { list, rows } = useRows(today, filter, true);
   const [picked, setPicked] = useState<string>();
   const weeks = useMemo(() => {
@@ -232,32 +228,22 @@ function List({ today, filter, applied, scrapped, empty }: Part) {
   const [week, days] = weeks.find(([w]) => w === picked) ?? weeks.find(([, d]) => d.size) ?? weeks[0];
   return (
     <ScrollView
-      stickyHeaderIndices={rows.length ? [0] : undefined}
+      stickyHeaderIndices={[0]}
       showsVerticalScrollIndicator={false}
       style={styles.wide}
       contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.explore, paddingBottom: LIST_END }}
       refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
     >
-      {rows.length ? (
-        <View style={styles.pickBar}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.wide} contentContainerStyle={{ gap: 6, paddingHorizontal: space.explore }}>
-            {weeks.map(([w]) => (
-              <Pressable key={w} accessibilityRole="tab" accessibilityState={{ selected: w === week }} onPress={() => setPicked(w)} style={[styles.week, w === week && { backgroundColor: color.primary }]}>
-                <Text style={[type.labelStrong, w === week && { color: color.onPrimary }]}>{weekLabel(w, today)}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      ) : list.hasNextPage ? (
-        <Loading />
-      ) : (
-        <>{empty}</>
-      )}
+      {/* 위에 붙는 줄은 자기 모양을 잃으므로 안쪽에 그린다 */}
+      <View style={styles.pickBar}>
+        <UnderTabs items={weeks.map(([w]) => ({ value: w, label: weekLabel(w, today) }))} value={week} onChange={setPicked} right={mine} />
+      </View>
+      {rows.length ? null : list.hasNextPage ? <Loading /> : <>{empty}</>}
       {rows.length && !days.size ? <Text style={[type.label, styles.none]}>이번 주에 남은 행사가 없어요</Text> : null}
       {[...days]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([day, events]) => (
-          <View key={day} style={{ gap: space.md, paddingBottom: 28 }}>
+          <View key={day} style={{ gap: space.md, paddingBottom: space.part }}>
             <Text accessibilityRole="header" style={type.sectionLarge}>
               {dayLabel(day)}
             </Text>
@@ -274,7 +260,7 @@ function List({ today, filter, applied, scrapped, empty }: Part) {
 }
 
 /** 클래스: 요일을 고르고 시작하는 시각 순으로 */
-function Classes({ today, filter, applied, scrapped, empty }: Part) {
+function Classes({ mine, today, filter, applied, scrapped, empty }: Part) {
   const { list, rows } = useRows(today, filter, true);
   const [picked, setPicked] = useState(weekday(today));
   if (list.isPending) return <RowsLoading />;
@@ -283,32 +269,24 @@ function Classes({ today, filter, applied, scrapped, empty }: Part) {
   const here = rows.filter((e) => on(e, picked)).sort((a, b) => closedLast(a, b) || timeLabel(a.startsAt).localeCompare(timeLabel(b.startsAt)));
   return (
     <ScrollView
-      stickyHeaderIndices={rows.length ? [0] : undefined}
+      stickyHeaderIndices={[0]}
       showsVerticalScrollIndicator={false}
       style={styles.wide}
       contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.explore, paddingBottom: space.xxl }}
       refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
     >
-      {rows.length ? (
-        <View style={styles.pickBar}>
-          {/* 위에 붙는 줄은 자기 모양을 잃으므로 가로 배치는 안쪽에 */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          {WEEKDAY_CODES.map((code, i) => {
-            const day = i + 1;
-            const some = rows.some((e) => on(e, day));
-            return (
-              <Pressable key={code} accessibilityRole="tab" accessibilityLabel={`${weekdayName(day)}요일${some ? '' : ', 수업 없음'}`} accessibilityState={{ selected: day === picked }} onPress={() => setPicked(day)} style={[styles.day, day === picked && { backgroundColor: color.primary }]}>
-                <Text maxFontSizeMultiplier={1.4} style={[type.labelStrong, day === picked ? { color: color.onPrimary } : !some && { color: color.faint }]}>{weekdayName(day)}</Text>
-              </Pressable>
-            );
+      <View style={styles.pickBar}>
+        <UnderTabs
+          items={WEEKDAY_CODES.map((_, i) => {
+            const some = rows.some((e) => on(e, i + 1));
+            return { value: i + 1, label: weekdayName(i + 1), name: `${weekdayName(i + 1)}요일${some ? '' : ', 수업 없음'}`, quiet: !some };
           })}
-          </View>
-        </View>
-      ) : list.hasNextPage ? (
-        <Loading />
-      ) : (
-        <>{empty}</>
-      )}
+          value={picked}
+          onChange={setPicked}
+          right={mine}
+        />
+      </View>
+      {rows.length ? null : list.hasNextPage ? <Loading /> : <>{empty}</>}
       {here.map((e) => (
         <LessonRow key={e.eventId} event={e} applied={applied.has(e.eventId)} scrapped={scrapped.has(e.eventId)} />
       ))}
@@ -321,16 +299,15 @@ const GAP = 10;
 
 const styles = StyleSheet.create({
   plus: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' },
-  filter: { width: size.filter, height: size.filter, borderRadius: radius.pill, borderWidth: 1, borderColor: color.outline, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { position: 'absolute', top: 9, right: 7, width: 7, height: 7, borderRadius: radius.pill, backgroundColor: color.hot },
+  mine: { minHeight: size.chipSm, justifyContent: 'center', paddingHorizontal: 11, borderRadius: radius.md, backgroundColor: color.fill },
   wide: { marginHorizontal: -space.explore },
   // 화면 끝까지 밀리게
   chips: { flexGrow: 0, flexShrink: 0, marginHorizontal: -space.explore },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: size.chipSm, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: color.primary },
-  chipOff: { backgroundColor: color.bg, borderWidth: 1, borderColor: color.outline },
   // 목록을 내려도 주와 요일은 위에 남는다
   pickBar: { backgroundColor: color.bg, paddingBottom: space.lg },
-  week: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, borderRadius: radius.pill, backgroundColor: color.fill },
-  day: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: color.fill },
   none: { color: color.sub, textAlign: 'center', paddingVertical: space.xxl },
   toggle: { position: 'absolute', right: space.xl, bottom: space.xl, width: size.fabRound, height: size.fabRound, borderRadius: radius.pill, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center', shadowColor: color.text, shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   track: { width: 36, height: 22, borderRadius: radius.pill, padding: 3, backgroundColor: color.fillStrong, alignItems: 'flex-start' },

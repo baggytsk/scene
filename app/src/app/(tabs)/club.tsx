@@ -1,12 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { BackHandler, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useClubSchedule, usePosts } from '../../board/api';
-import { scheduleLabel } from '../../board/labels';
+import { clockLabel, scheduleLabel } from '../../board/labels';
 import { PostLine } from '../../board/PostRow';
 import { ClubList } from '../../club/ClubList';
+import { HeroPage } from '../../club/HeroPage';
 import { ClubShell } from '../../club/ClubShell';
 import { isWeb } from '../../auth/tokens';
 import { WideProvider } from '../../ui/wide';
@@ -16,10 +17,10 @@ import { clubPlace } from '../../club/codes';
 import { useItems, useLoans } from '../../item/api';
 import { TodayCard } from '../../reservation/TodayCard';
 import { useMyReservations, usePendingReservations } from '../../reservation/api';
-import { isToday } from '../../reservation/seoul';
-import { ClubHead, Finished, MenuRow, More, RetryLine, RoundMenu, wide } from '../../ui/blocks';
-import { Badge, BoneRows, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, TopBar } from '../../ui/kit';
-import { space } from '../../ui/tokens';
+import { isToday, seoulDate, timeLabel } from '../../reservation/seoul';
+import { ClubHead, DateLine, Divider, Finished, LinkRow, MenuRow, More, RetryLine, TileMenu, nearDay, wide } from '../../ui/blocks';
+import { Badge, BoneRows, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Sheet, SheetMenuRow, Text, TopBar } from '../../ui/kit';
+import { color, space, type } from '../../ui/tokens';
 import { PENDING_LABEL } from '../../ui/words';
 
 /**
@@ -95,6 +96,7 @@ function Nothing({ title, create, first, second }: { title: string; /** 위에 �
 }
 
 const MAX_POSTS = 3;
+const MAX_SCHEDULE = 3;
 
 /** S-34 동아리 홈 */
 function ClubHome({ current }: { current: MyClub }) {
@@ -119,7 +121,9 @@ function ClubHome({ current }: { current: MyClub }) {
   // 고정 공지는 목록에도 또 온다
   const pinned = first?.pinned ?? [];
   const recent = [...pinned, ...(first?.items ?? []).filter((p) => !pinned.some((x) => x.postId === p.postId))].slice(0, MAX_POSTS);
-  const soon = useClubSchedule(id).data?.items[0];
+  const scheduled = useClubSchedule(id).data?.items ?? [];
+  const soon = scheduled[0];
+  const [picking, setPicking] = useState(false);
   const reserve = perms.has('RESERVATION_CREATE');
   const open = (path: string) => () => router.push(`/clubs/${id}/${path}` as '/clubs');
   const timetable = open('reservations');
@@ -136,6 +140,77 @@ function ClubHome({ current }: { current: MyClub }) {
     }, [toList]),
   );
 
+  if (!isWeb) {
+    const schedule = scheduled.slice(0, MAX_SCHEDULE);
+    const managing = canManage(club.data);
+    const waiting = [
+      { title: '가입 신청', count: applicants, go: open('manage/applications') },
+      { title: '연습실 예약', count: requests, go: open('reservations/requests') },
+      { title: '물품 대여', count: loans, go: open('manage/loans') },
+    ].filter((w) => w.count);
+    const total = waiting.reduce((sum, w) => sum + w.count, 0);
+    return (
+      <HeroPage
+        tab
+        photo={club.data?.coverPhoto?.url}
+        preview={club.data?.coverPhoto?.thumbUrl ?? current.coverThumbUrl}
+        name={current.name}
+        sub={<Text style={[type.rowSub, { color: color.sub }]}>{[clubPlace(current), club.data && `부원 ${club.data.memberCount}명`].filter(Boolean).join(', ')}</Text>}
+        onBack={toList}
+        actions={managing ? [{ label: '관리', onPress: open('manage') }] : []}
+        onRefresh={() => void invalidate(id)}
+      >
+        <TileMenu
+          items={[
+            { icon: 'events', label: '연습실 예약', onPress: timetable },
+            { icon: 'post', label: '게시판', dot: newPostsText(current), onPress: open('board') },
+            { icon: 'club', label: '부원', onPress: open('members') },
+            { icon: 'item', label: '물품', onPress: open('items') },
+            { icon: 'my', label: '내 활동', onPress: open('activity') },
+          ]}
+        />
+        {total ? <LinkRow hot title="승인을 기다리는 신청" value={String(total)} onPress={waiting.length === 1 ? waiting[0].go : () => setPicking(true)} /> : null}
+        <Divider />
+        <View>
+          <Section large title="일정" right={<More onPress={open('upcoming')} />} />
+          {booked.isError && !booked.data ? <RetryLine what="내 예약을" onRetry={() => void booked.refetch()} /> : null}
+          {next ? <DateLine date="오늘" title={`${timeLabel(next.reservation.startsAt)} ${next.reservation.memo || '연습실 예약'}`} sub={[next.resourceName, next.reservation.status === 'PENDING' && PENDING_LABEL].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${id}/reservations/${next.reservation.reservationId}`)} /> : null}
+          {schedule.map((x) => (
+            <DateLine key={x.postId} date={nearDay(seoulDate(x.schedule.startsAt))} title={x.title} sub={[clockLabel(x.schedule), x.schedule.place].filter(Boolean).join(', ')} onPress={() => router.push(`/clubs/${id}/board/${x.postId}`)} />
+          ))}
+          {!next && !schedule.length && booked.data ? <Note>다가오는 일정이 없어요.</Note> : null}
+        </View>
+        <Divider />
+        <View>
+          <Section large title="게시판" right={<More onPress={open('board')} />} />
+          {posts.isError && !posts.data ? <RetryLine what="글을" onRetry={() => void posts.refetch()} /> : null}
+          {posts.data && !recent.length ? <Note>아직 글이 없어요.</Note> : null}
+          {recent.map((p) => (
+            <PostLine key={p.postId} clubId={id} post={p} />
+          ))}
+        </View>
+        {picking ? (
+          <Sheet title="승인을 기다리는 신청" onClose={() => setPicking(false)}>
+            <View>
+              {waiting.map((w) => (
+                <SheetMenuRow
+                  key={w.title}
+                  label={w.title}
+                  value={`${w.count}건`}
+                  icon="next"
+                  onPress={() => {
+                    setPicking(false);
+                    w.go();
+                  }}
+                />
+              ))}
+              <SheetMenuRow last label="닫기" onPress={() => setPicking(false)} />
+            </View>
+          </Sheet>
+        ) : null}
+      </HeroPage>
+    );
+  }
   return (
     <ClubShell clubId={id} active="home">
       <WideProvider>
@@ -156,16 +231,6 @@ function ClubHome({ current }: { current: MyClub }) {
             right={<Badge label={roleOf(current)} />}
           />
           <TodayCard next={next} loading={isWeb && booked.isPending} onReserve={reserve ? timetable : undefined} />
-          {isWeb ? null : (
-            <RoundMenu
-              items={[
-                { icon: 'events', label: '연습실 예약', sub: requests ? `${PENDING_LABEL} ${requests}건` : club.data && !reserve && !approver ? '보기만 가능' : undefined, onPress: timetable },
-                { icon: 'post', label: '게시판', sub: newPostsText(current), onPress: open('board') },
-                { icon: 'club', label: '부원', sub: applicants ? `${PENDING_LABEL} ${applicants}건` : undefined, onPress: open('members') },
-                { icon: 'my', label: '내 활동', onPress: open('activity') },
-              ]}
-            />
-          )}
           <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.xl }}>
           <View style={columns ? { flex: 1.4, minWidth: 0 } : undefined}>
             <Section title="게시판" right={<More onPress={open('board')} />} />

@@ -19,7 +19,7 @@ export default function Reservations() {
   const canAdd = myPermissions(club.data).has('RESOURCE_MANAGE');
   return (
     <Screen>
-      <Header title="연습실 시간표" />
+      <Header title="연습실 예약" />
       {failed ? (
         <ErrorState message={messageOf(failed)} onRetry={() => void (club.error ? club.refetch() : resources.refetch())} />
       ) : !active ? (

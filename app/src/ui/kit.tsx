@@ -112,6 +112,7 @@ const ICONS = {
   instagram: 'instagram',
   edit: 'edit-2',
   settings: 'sliders',
+  gear: 'settings',
 } as const satisfies Record<string, ComponentProps<typeof Feather>['name']>;
 
 /** Feather에 없는 것 */
@@ -176,6 +177,8 @@ const BUTTON = {
   kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
   plain: { box: { backgroundColor: 'transparent', minHeight: 44 }, text: color.sub },
+  /** 검은 바탕 위의 글 버튼 */
+  stage: { box: { backgroundColor: 'transparent', minHeight: 44 }, text: color.onStageSub },
 } as const;
 
 export function Button({
@@ -213,7 +216,7 @@ export function Button({
       style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, bar && styles.buttonBar, disabled && variant === 'plain' && styles.off, pressed && !off && styles.pressed]}
     >
       {icon && !busy ? <Icon name={icon} size={18} color={variant === 'primary' ? color.onPrimaryInstagram : color.instagram} /> : null}
-      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' || variant === 'stage' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -368,10 +371,10 @@ export function TopBar({ title, brand, tight, onTitle, right }: { title: string;
 }
 
 /** 목록 위에 떠 있는 알약 버튼 (글쓰기 · 동아리 만들기). 목록 끝에 FAB_SPACE만큼 비워 둔다 */
-export function FloatingButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function FloatingButton({ label, icon = 'plus', onPress }: { label: string; icon?: IconName; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.fab, pressed && styles.pressed]}>
-      <Icon name="plus" size={size.iconSm} color={color.onPrimary} />
+      <Icon name={icon} size={size.iconSm} color={color.onPrimary} />
       <Text style={[type.bodyStrong, { color: color.onPrimary }]}>{label}</Text>
     </Pressable>
   );

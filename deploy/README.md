@@ -19,6 +19,7 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `db-init/` | DB를 빈 볼륨으로 처음 띄울 때: 앱 사용자 `scene_app` · `btree_gist` · 스키마 소유 |
 | `backup.sh` · `systemd/` | 매일 04:00(서울) DB 덤프 → S3 `backups/` |
 | `deploy.sh` | 맥에서 빌드 → ECR → SSH로 서버 교체 → health 확인. `--tag`로 되돌리기 · `--env`로 비밀값 반영 |
+| `wall.sh` | 로그인 화면에 올라가는 동아리 로고를 서버 `/opt/scene/wall`에 놓음. 표에서 '허락'인 곳만. 로고와 표는 레포 밖 |
 | `server-setup.sh` | 서버 처음 한 번 (Lightsail 시작 스크립트): Docker · compose · AWS CLI · 스왑 · journald |
 
 ## 비밀값

@@ -31,6 +31,7 @@
     },
     "plugins": [
       ["expo-router", { "asyncRoutes": { "web": false, "default": false } }],
+      ["expo-splash-screen", { "image": "./assets/logo.png", "imageWidth": 132, "backgroundColor": "#0A0A0A" }],
       "expo-web-browser",
       "expo-secure-store",
       "expo-apple-authentication",

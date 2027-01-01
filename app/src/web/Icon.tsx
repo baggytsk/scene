@@ -43,6 +43,7 @@ import Send from 'lucide-react/icons/send';
 import Share2 from 'lucide-react/icons/share-2';
 import Shield from 'lucide-react/icons/shield';
 import SlidersHorizontal from 'lucide-react/icons/sliders-horizontal';
+import Settings from 'lucide-react/icons/settings';
 import Ticket from 'lucide-react/icons/ticket';
 import Trash2 from 'lucide-react/icons/trash-2';
 import Upload from 'lucide-react/icons/upload';
@@ -113,6 +114,7 @@ const APP: Record<IconName, LucideIcon> = {
   instagram: Camera,
   edit: Pencil,
   settings: SlidersHorizontal,
+  gear: Settings,
 };
 
 /** 글자 옆 장식이라 낭독하지 않는다. 뜻은 버튼 글이나 aria-label로 */

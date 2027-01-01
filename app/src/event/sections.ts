@@ -65,6 +65,14 @@ export function closingSoon(rows: EventCard[], applied: string[], count: number)
   return [...due, ...rest.filter((e) => !begun(e)), ...rest.filter(begun)].slice(0, count);
 }
 
+/** 추천 행사: 지금 신청할 수 있는 것을 내 장르, 올장르, 나머지 순으로. 같은 순서 안에서는 closingSoon과 같다 */
+export function recommended(rows: EventCard[], applied: string[], genres: readonly string[], count: number): EventCard[] {
+  const rank = (e: EventCard) => (e.genres.some((g) => genres.includes(g)) ? 0 : e.genres.includes('ALL') ? 1 : 2);
+  return closingSoon(rows, applied, rows.length)
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, count);
+}
+
 /** 클래스 목록의 묶음. 위에서부터 한 묶음에만 넣는다. 마감되거나 취소된 것은 맨 끝 */
 export function classGroups(rows: EventCard[]): { title: string; data: EventCard[] }[] {
   const done = (e: EventCard) => e.status === 'CANCELED' || isClosed(e);

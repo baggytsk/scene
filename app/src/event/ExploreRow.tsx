@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { REGIONS } from '../club/codes';
-import { monthDay, seoulDate, timeLabel, weekday, weekdayName } from '../reservation/seoul';
+import { dayLabel, monthDay, seoulDate, timeLabel, weekday, weekdayName } from '../reservation/seoul';
 import { Icon, Text, useStacked, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import type { AppliedEvent, EventCard } from './api';
@@ -129,7 +129,7 @@ function Meta({ icon, text, shrink }: { icon: IconName; text: string; shrink?: b
 }
 
 /** 행사 탭의 한 칸: 포스터, 행사명, 시각과 지역, 지금 상황 하나 */
-export function PosterCard({ event: e, width, applied, scrapped }: { event: EventCard; width: number; applied?: boolean; scrapped?: boolean }) {
+export function PosterCard({ event: e, width, dated, applied, scrapped }: { event: EventCard; width: number; /** 시각과 지역 대신 날짜 (날짜로 묶지 않은 홈) */ dated?: boolean; applied?: boolean; scrapped?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityHint={scrapped ? '스크랩한 행사' : undefined} onPress={() => router.push(`/events/${e.eventId}`)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.7 }]}>
       <Poster uri={e.posterThumbnailUrl} width={width} height={Math.round((width * 4) / 3)} round={12} />
@@ -142,7 +142,7 @@ export function PosterCard({ event: e, width, applied, scrapped }: { event: Even
         {e.title}
       </Text>
       <Text style={[type.tinySub, { color: color.subStrong, paddingTop: 2 }]} numberOfLines={2}>
-        {`${e.source?.timeKnown === 'DATE_ONLY' ? '시간 미정' : timeLabel(e.startsAt)} ${areaOf(e, REGIONS[e.region])}`}
+        {dated ? dayLabel(seoulDate(e.startsAt)) : `${e.source?.timeKnown === 'DATE_ONLY' ? '시간 미정' : timeLabel(e.startsAt)} ${areaOf(e, REGIONS[e.region])}`}
       </Text>
       <EventMarks small marks={marksOf(e, applied).slice(0, 1)} style={{ paddingTop: 6 }} />
     </Pressable>

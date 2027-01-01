@@ -16,17 +16,17 @@ import { APPLE_USER_KEY, hasStoredRefresh, logout } from './tokens';
 const FAILED = '로그인하지 못했어요. 다시 해 주세요.';
 
 /** Apple 공식 버튼 (색 · 글자 · 로고는 Apple 규정). 높이 · 모서리만 우리 버튼과 맞춘다 */
-export function AppleButton({ onPress, busy }: { onPress: () => void; busy?: boolean }) {
+export function AppleButton({ onPress, busy, stage }: { onPress: () => void; busy?: boolean; /** 검은 바탕 위 */ stage?: boolean }) {
   return (
     <View style={{ gap: space.sm }} pointerEvents={busy ? 'none' : 'auto'}>
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        buttonStyle={stage ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
         cornerRadius={radius.lg}
         style={{ width: '100%', height: size.button }}
         onPress={onPress}
       />
-      <Text style={[type.note, { color: color.sub, textAlign: 'center' }]}>
+      <Text style={[type.note, { color: stage ? color.onStageSub : color.sub, textAlign: 'center' }]}>
         {'Apple로 가입하면 지금은 iPhone에서만 로그인할 수 있어요.\n카카오 계정과는 따로 만들어져요.'}
       </Text>
     </View>

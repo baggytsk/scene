@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Image, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { addDays, monthDay, monthOf, todaySeoul, weekday, weekdayName } from '../reservation/seoul';
 import { Avatar, Badge, Icon, Text, useStacked, type IconName } from './kit';
 import { color, radius, size, space, type } from './tokens';
@@ -109,6 +109,102 @@ export function IconRow({ icon, title, value, danger, onPress }: { icon: IconNam
       {under ? null : note}
       <Icon name="next" size={size.iconSm} color={color.faint} />
     </Pressable>
+  );
+}
+
+/** 이름 + 값 + ›. 아이콘과 선이 없는 큰 메뉴 줄 (프로필 · 설정). hot은 처리할 일의 수 */
+export function LinkRow({ title, value, hot, danger, onPress }: { title: string; value?: string; hot?: boolean; danger?: boolean; onPress: () => void }) {
+  const under = useStacked();
+  const note = value ? <Text style={[type.bodyStrong, { color: hot ? color.hot : color.sub, flexShrink: 1 }, !under && { textAlign: 'right', maxWidth: '55%' }]}>{value}</Text> : null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={value ? `${title}, ${value}` : title} onPress={onPress} style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.rowTitle, danger && { color: color.danger }]}>{title}</Text>
+        {under ? note : null}
+      </View>
+      {under ? null : note}
+      <Icon name="next" size={size.iconSm} color={color.faint} />
+    </Pressable>
+  );
+}
+
+const STATE = { hot: color.hot, able: color.able, text: color.text, sub: color.sub } as const;
+
+/** 줄 끝의 상태 글. 알약 배지는 행사의 신청 상태에만 쓴다 */
+export function StateText({ label, tone = 'sub' }: { label: string; tone?: keyof typeof STATE }) {
+  return <Text style={[type.captionStrong, { color: STATE[tone] }]}>{label}</Text>;
+}
+
+/** 밑줄로 고르는 줄 (주 · 요일 · 게시판 카테고리 · 연습실). 화면 폭을 채우고 넘치면 옆으로 민다. right는 오른쪽에 붙박이 */
+export function UnderTabs<T extends string | number>({ items, value, onChange, right }: { items: readonly { value: T; label: string; /** 화면 낭독 이름 */ name?: string; /** 안에 든 것이 없다 */ quiet?: boolean }[]; value: T; onChange: (value: T) => void; right?: ReactNode }) {
+  return (
+    <View style={styles.underTabs}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: space.xl, paddingHorizontal: space.page }}>
+        {items.map((i) => {
+          const on = i.value === value;
+          return (
+            <Pressable key={i.value} accessibilityRole="tab" accessibilityLabel={i.name} accessibilityState={{ selected: on }} onPress={() => onChange(i.value)} hitSlop={{ left: 8, right: 8 }} style={[styles.underTab, on && { borderBottomColor: color.text }]}>
+              <Text style={[type.bodyStrong, { color: on ? color.text : i.quiet ? color.faint : color.sub }]}>{i.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {right ? <View style={{ paddingRight: space.page, paddingLeft: space.sm }}>{right}</View> : null}
+    </View>
+  );
+}
+
+/** 묶음 사이의 얇은 선. 줄마다 긋지 않고 내용이 바뀌는 곳에만. 아래에 오는 묶음 제목이 여백을 갖고 있어 아래쪽은 조금 줄인다 */
+export function Divider({ flat }: { /** 아래가 제목 없는 줄 */ flat?: boolean }) {
+  return <View style={{ height: 1, marginBottom: flat ? 0 : -space.sm, backgroundColor: color.lineStrong }} />;
+}
+
+/** 왼쪽 날짜, 오른쪽 일정 이름과 설명 */
+export function DateLine({ date, title, sub, onPress }: { date: string; title: string; sub?: string; onPress: () => void }) {
+  const under = useStacked();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ flexDirection: under ? 'column' : 'row', minHeight: size.touch, paddingVertical: 9 }, pressed && { opacity: 0.7 }]}>
+      <Text style={[type.bodyStrong, { lineHeight: type.rowTitle.lineHeight }, !under && { width: 76 }]}>{date}</Text>
+      <View style={!under && { flex: 1 }}>
+        <Text style={type.rowTitle} numberOfLines={2}>
+          {title}
+        </Text>
+        {sub ? <Text style={[type.rowSub, { color: color.sub }]}>{sub}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** 이름과 값 여러 줄. 선도 상자도 없다 */
+export function Facts({ items }: { items: { label: string; value: string }[] }) {
+  const under = useStacked();
+  return (
+    <View style={{ gap: 10 }}>
+      {items.map((i) => (
+        <View key={i.label} style={{ flexDirection: under ? 'column' : 'row' }}>
+          <Text style={[type.label, { color: color.sub, lineHeight: 22 }, !under && { width: 92 }]}>{i.label}</Text>
+          <Text style={[type.bodyStrong, { lineHeight: 22 }, !under && { flex: 1 }]}>{i.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** 바탕이 있는 아이콘 메뉴 다섯 칸 (동아리 홈). dot은 새 글. 글자를 많이 키우면 두 칸씩 */
+export function TileMenu({ items }: { items: { icon: IconName; label: string; /** 점의 뜻 */ dot?: string; onPress: () => void }[] }) {
+  const two = useStacked();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, marginHorizontal: -6 }}>
+      {items.map((i) => (
+        <Pressable key={i.label} accessibilityRole="button" accessibilityLabel={i.dot ? `${i.label}, ${i.dot}` : i.label} onPress={i.onPress} style={({ pressed }) => [styles.tile, { width: two ? '50%' : `${100 / items.length}%` }, pressed && { opacity: 0.7 }]}>
+          <View style={styles.tileIcon}>
+            <Icon name={i.icon} size={size.iconMd} color={color.subStrong} />
+            {i.dot ? <View style={styles.tileDot} /> : null}
+          </View>
+          <Text style={[type.tiny, { textAlign: 'center' }]}>{i.label}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -273,22 +369,6 @@ export function Band({ icon, title, sub, ink, onPress }: { icon?: IconName; titl
   );
 }
 
-/** 동그란 메뉴 네 칸 (동아리 홈). 글자를 많이 키우면 두 칸씩 */
-export function RoundMenu({ items }: { items: { icon: IconName; label: string; sub?: string; onPress: () => void }[] }) {
-  const two = useStacked();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg }}>
-      {items.map((i) => (
-        <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.roundItem, { width: two ? '50%' : '25%' }, pressed && { opacity: 0.7 }]}>
-          <IconCircle icon={i.icon} size={52} />
-          <Text style={[type.captionStrong, { paddingTop: 6, textAlign: 'center' }]}>{i.label}</Text>
-          {i.sub ? <Text style={[type.tinySub, { color: color.sub, textAlign: 'center' }]}>{i.sub}</Text> : null}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const BONES = [
   [210, 160],
   [170, 120],
@@ -328,16 +408,6 @@ export function Finished({ icon, title, children, action }: { icon?: IconName; t
       {children ? <Text style={[type.note, { textAlign: 'center', color: color.sub }]}>{children}</Text> : null}
       {action ? <View style={{ minWidth: 200, paddingTop: space.md, gap: space.sm }}>{action}</View> : null}
     </View>
-  );
-}
-
-/** 좋아요 · 댓글 버튼 */
-export function CountAction({ icon, label, name, on, onPress }: { icon: IconName; label: string; name?: string; on?: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} accessibilityState={{ selected: on }} onPress={onPress} style={({ pressed }) => [styles.countAction, pressed && { opacity: 0.7 }]}>
-      <Icon name={on && icon === 'heart' ? 'heartOn' : on && icon === 'scrap' ? 'scrapOn' : icon} size={18} />
-      <Text style={type.captionStrong}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -397,8 +467,12 @@ const styles = StyleSheet.create({
   radioDot: { width: 14, height: 14, borderRadius: radius.pill, backgroundColor: color.primary },
 
   band: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 58, borderRadius: 18, backgroundColor: color.fill, paddingHorizontal: space.xl, paddingVertical: 10 },
-  roundItem: { alignItems: 'center', gap: 2 },
-  countAction: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52, paddingVertical: space.sm },
+  underTabs: { flexDirection: 'row', alignItems: 'center', flexGrow: 0, flexShrink: 0, marginHorizontal: -space.page, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.bg },
+  underTab: { minHeight: size.touch, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tile: { alignItems: 'center', gap: 7 },
+  tileIcon: { width: 50, height: 50, borderRadius: radius.lg, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
+  tileDot: { position: 'absolute', top: 10, right: 10, width: 7, height: 7, borderRadius: radius.pill, backgroundColor: color.hot },
 
   boneRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 76, borderBottomWidth: 1, borderBottomColor: color.line },
   bonePic: { width: size.thumb, height: size.thumb, borderRadius: radius.lg, backgroundColor: color.fill },
