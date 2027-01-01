@@ -106,6 +106,16 @@ class GoogleClient {
         return sheets.get(0);
     }
 
+    /** 시트의 탭 이름들 */
+    List<String> tabs() {
+        List<String> names = new ArrayList<>();
+        for (JsonNode sheet : call(bearer -> rest.get().uri(sheetsUrl + "?fields={fields}", sheetId(), "sheets(properties(title))")
+                .headers(h -> h.setBearerAuth(bearer)).retrieve().body(JsonNode.class)).path("sheets")) {
+            names.add(sheet.path("properties").path("title").asString(""));
+        }
+        return names;
+    }
+
     /** 요청 하나로 고친다: 구글은 모두 적거나 하나도 적지 않는다 */
     void updateSheet(List<Map<String, Object>> requests) {
         call(bearer -> rest.post().uri(sheetsUrl + ":batchUpdate", sheetId()).headers(h -> h.setBearerAuth(bearer))

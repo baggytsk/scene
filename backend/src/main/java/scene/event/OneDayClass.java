@@ -52,11 +52,19 @@ final class OneDayClass {
                 || details.opensOn() != null && today.isBefore(details.opensOn()))) {
             return false;
         }
-        return details != null && details.prices().stream().anyMatch(OneDayClass::sold)
+        return details != null && details.prices().stream().anyMatch(p -> sold(p, today))
                 || Arrays.stream(texts).filter(Objects::nonNull).flatMap(CLAUSE::splitAsStream).anyMatch(OneDayClass::said);
     }
 
-    private static boolean sold(CollectedDetails.CollectedPrice price) {
+    private static boolean sold(CollectedDetails.CollectedPrice price, LocalDate today) {
+        CollectedDetails.CollectedSale sale = price.sale();
+        if (sale != null && (sale.state() != null || sale.closesOn() != null && today.isAfter(sale.closesOn())
+                || sale.opensOn() != null && today.isBefore(sale.opensOn()))) {
+            return false;
+        }
+        if (sale != null && sale.pickDate()) {
+            return true;
+        }
         String line = Stream.of(price.group(), price.label(), price.amount()).filter(Objects::nonNull)
                 .reduce("", (a, b) -> a + " " + b);
         return line.contains(ONE_DAY) && !denied(line);

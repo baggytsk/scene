@@ -1,7 +1,7 @@
 import type { components } from '../api/schema';
 import { GENRES, REGIONS, type Genre, type Region } from '../club/codes';
 import { eventLabel, monthDay, seoulDate } from '../reservation/seoul';
-import { APPLY_METHODS, kindsLabel, type ApplyMethod, type EventKind } from './codes';
+import { APPLY_METHODS, EVENT_KINDS, kindsLabel, type ApplyMethod, type EventKind } from './codes';
 import type { EventBody } from './api';
 import { weeklyLabel, type Weekday } from './when';
 
@@ -51,8 +51,10 @@ export const FIELDS: Record<string, string> = {
   eligibility: '참가 자격', notes: '안내', source: '출처', 'source.hostName': '주최', 'source.priceNote': '가격 글',
   prices: '가격', hosts: '주최', links: '신청 링크', applyVia: '신청 방식', format: '형식 문구', viewing: '관람', account: '출처 계정', area: '지역',
   closesNote: '마감 글', opensOn: '신청 시작일', earlyBirdOn: '얼리버드 마감일', contact: '문의', weekly: '매주 요일',
+  mainKind: '대표 유형', dates: '날짜', entry: '입장 · 접수', placeNote: '장소 안내', qualify: '자격 조건', page: '소개, 룰, 타임테이블, 상금',
 };
 
+const QUALIFY: Record<string, string> = { NONE: '없음', RECOMMENDED: '추천', MAJOR: '전공', GENRE: '장르', TEAM: '팀', AGE: '나이', FIRST_COME: '선착순' };
 const VIEWING: Record<string, string> = { YES: '관람 가능', NO: '관람 불가', ASK: '문의 필요' };
 const TIMES: Record<string, string> = { FULL: '시작과 끝', START_ONLY: '시작만', DATE_ONLY: '날짜만' };
 
@@ -62,6 +64,10 @@ export function valueLabel(field: string, value: string | undefined): string {
   switch (field) {
     case 'kinds':
       return kindsLabel(value.split(',') as EventKind[]);
+    case 'mainKind':
+      return EVENT_KINDS[value as EventKind];
+    case 'qualify':
+      return value.replace(/[A-Z_]+/g, (q) => QUALIFY[q] ?? q);
     case 'viewing':
       return VIEWING[value];
     case 'genres':

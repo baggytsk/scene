@@ -1,4 +1,3 @@
-import { deviceIsNotSeoul, monthDay } from '../reservation/seoul';
 import type { EventDetail } from './api';
 import { isClass, isShow, manageStatus, priceLabel, priceNoteLabel } from './codes';
 
@@ -61,13 +60,6 @@ export function feeOf(e: EventDetail): string {
   const tickets = e.apply?.tickets ?? [];
   return e.source?.priceNote ? priceNoteLabel(e.source.priceNote) : !e.paid ? '무료' : tickets.length ? tickets.map((t) => `${t.name} ${priceLabel(t.price)}`).join(', ') : '유료';
 }
-
-/** 정리한 행사와 시각에 대한 안내 */
-export const noteLines = (e: EventDetail): string[] =>
-  [
-    e.source && `SCENE이 공개된 게시물을 보고 정리한 행사예요. ${monthDay(e.source.checkedOn)}에 확인했어요. 바뀔 수 있으니 신청 전에 원본을 확인해 주세요.`,
-    deviceIsNotSeoul() && '시각은 모두 서울 시각이에요.',
-  ].filter((v): v is string => !!v);
 
 /** 상세 본문에서 검수 대상 8칸만 (수정본과 견주기) */
 export const fieldsOf = (e: EventDetail) => ({

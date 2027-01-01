@@ -5,7 +5,7 @@ import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
 import { GENRES } from '../club/codes';
 import { useCancelApplication, useEvent, useLikeEvent, useMarkApplied, useScrapEvent, type EventDetail } from '../event/api';
-import { isClass, isInstagram, kindsLabel, manageStatus } from '../event/codes';
+import { isInstagram, kindsLabel, manageStatus, tabOfKinds } from '../event/codes';
 import { countLinkOpen, useCountView } from '../event/count';
 import { useEventCreation } from '../event/creation';
 import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, fieldsOf, oneDayOpen } from '../event/detail';
@@ -428,7 +428,7 @@ function OutsideApply({ event: e, target, onLeave }: { event: EventDetail; targe
           <span>{target.note}</span>
         </p>
         {target.go === 'others' ? (
-          <Go className="secondary" href={isClass(e.kinds) ? '/events?tab=class' : '/events'} how="navigate">
+          <Go className="secondary" href={tabOfKinds(e.kinds) === 'class' ? '/events?tab=class' : '/events'} how="navigate">
             {label}
           </Go>
         ) : target.go === 'pick' ? (

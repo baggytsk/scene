@@ -23,12 +23,11 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 구글 시트 · 드라이브 흉내 (HTTP). 시트 한 탭과 폴더 하나를 메모리에 둔다 */
+/** 구글 시트 · 드라이브 흉내 (HTTP). 행사 탭(과 가격 탭),  폴더 하나를 메모리에 둔다 */
 final class FakeGoogle {
 
     static final String FOLDER = "folder-1";
     static final int SHEET_ID = 77;
-    private static final int COLUMNS = EventSheet.HEADER.size();
 
     /**
      * @param link    줄마다 다르면 줄바꿈으로 나눈다
@@ -45,6 +44,8 @@ final class FakeGoogle {
     final HttpServer server;
     /** 행 → 칸. 첫 행은 칸 이름 */
     final List<Map<Integer, Cell>> rows = new ArrayList<>();
+    /** '가격' 탭. 비었으면 탭이 하나인 시트다 */
+    final List<Map<Integer, Cell>> prices = new ArrayList<>();
     final Map<String, DriveFile> files = new LinkedHashMap<>();
     /** 받은 요청 ('GET 경로?질의', 디코딩한 것) */
     final List<String> requests = new ArrayList<>();
@@ -84,6 +85,7 @@ final class FakeGoogle {
 
     void reset() {
         rows.clear();
+        prices.clear();
         files.clear();
         requests.clear();
         writtenColumns.clear();
@@ -102,6 +104,20 @@ final class FakeGoogle {
         } else {
             rows.set(0, row);
         }
+    }
+
+    /** '행사'와 '가격' 두 탭인 시트로 */
+    void twoTabs() {
+        header(EventSheet.TWO_TABS.header().toArray(String[]::new));
+        prices.add(cells(EventSheet.PRICE_HEADER));
+    }
+
+    static Map<Integer, Cell> cells(List<?> values) {
+        Map<Integer, Cell> row = new TreeMap<>();
+        for (int i = 0; i < values.size(); i++) {
+            row.put(i, new Cell(values.get(i), null, false));
+        }
+        return row;
     }
 
     void fail(String path, int status) {
@@ -178,15 +194,21 @@ final class FakeGoogle {
 
     private Map<String, Object> read(Map<String, List<String>> query) {
         String fields = query.get("fields").getFirst();
+        if (!query.containsKey("ranges")) {
+            return Map.of("sheets", (prices.isEmpty() ? List.of("행사 (진행 중)", "아카이브") : List.of("행사 (진행 중)", "행사", "가격"))
+                    .stream().map(t -> Map.of("properties", Map.of("title", t))).toList());
+        }
         List<Map<String, Object>> data = new ArrayList<>();
         for (String range : query.get("ranges")) {
             String[] ends = range.substring(range.indexOf('!') + 1).split(":");
             int from = column(ends[0]);
             int to = column(ends[1]);
             List<Object> rowData = new ArrayList<>();
-            for (Map<Integer, Cell> row : rows) {
+            List<Map<Integer, Cell>> tab = range.startsWith("'가격'!") ? prices : rows;
+            int columns = tab.getFirst().size();
+            for (Map<Integer, Cell> row : tab) {
                 List<Object> values = new ArrayList<>();
-                for (int c = from; c <= Math.min(to, COLUMNS - 1); c++) {
+                for (int c = from; c <= Math.min(to, columns - 1); c++) {
                     values.add(cell(row.get(c), fields));
                 }
                 rowData.add(Map.of("values", values));

@@ -51,12 +51,6 @@ function dueOn(e: Pick<EventCard, 'closesAt' | 'source'>): { day: string; early:
   return close ? { day: close, early: false } : undefined;
 }
 
-/** 한 줄에 하나만 보일 때의 배지: 신청했으면 신청했어요, 아니면 먼저 오는 마감 */
-export function firstBadge(e: EventCard, applied = false): EventBadge | undefined {
-  const badges = badgesOf(e, applied);
-  return !applied && dueOn(e)?.early && !isClosed(e) ? (badges.find((b) => b.label.includes('얼리버드')) ?? badges[0]) : badges[0];
-}
-
 /** 이미 시작했나. 날짜만 아는 행사는 0시로 저장되어 있다 */
 const begun = (e: EventCard) => (e.source?.timeKnown === 'DATE_ONLY' ? seoulDate(e.startsAt) < todaySeoul() : Date.parse(e.startsAt) <= Date.now());
 

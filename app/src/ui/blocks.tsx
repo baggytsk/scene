@@ -138,47 +138,61 @@ export function KeyValue({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * 행사 상세의 포스터. 화면 폭을 채운 회색 바탕 가운데에 원본 비율 그대로 담고, 원본 링크는 오른쪽 위에, 출처와 장수는 그 아래에 둔다.
+ * 행사 상세의 포스터. 같은 그림을 흐리게 깐 바탕 위에 원본 비율 그대로 담고, 아래 내용이 둥근 모서리로 겹쳐 올라온다.
  * 여러 장이면 첫 장만 보이고 나머지는 눌러서 본다. 불러오지 못하면 onFail (화면이 일반 머리로 바꾼다)
  */
-export function EventPoster({ photo, count = 1, credit, onOrigin, onPhoto, onFail }: { photo: string; count?: number; /** '포스터 출처 @계정' */ credit?: string; onOrigin?: () => void; onPhoto: () => void; onFail: () => void }) {
-  const [room, setRoom] = useState(0);
-  const [ratio, setRatio] = useState<number>();
-  const tallest = Math.min(useWindowDimensions().height * 0.42, 380);
-  const width = ratio ? Math.min(room, tallest * ratio) : room;
+export function EventPoster({ photo, count = 1, top, onPhoto, onFail }: { photo: string; count?: number; /** 시계 줄 높이 */ top: number; onPhoto: () => void; onFail: () => void }) {
+  const [ratio, setRatio] = useState(3 / 4);
+  const window = useWindowDimensions();
+  const room = Math.min(272, window.width - 88);
+  const width = Math.min(room, 360 * ratio);
   return (
-    <View style={{ marginHorizontal: -space.explore }}>
-      <View style={styles.posterFrame}>
-        <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ alignItems: 'center' }}>
-          <Pressable accessibilityRole="imagebutton" accessibilityLabel="포스터 크게 보기" onPress={onPhoto}>
-            <Image source={{ uri: photo }} resizeMode="contain" onLoad={(e) => setRatio(ratioOf(e.nativeEvent.source))} onError={onFail} style={{ width, height: ratio ? width / ratio : tallest }} />
-          </Pressable>
-        </View>
-        {onOrigin ? (
-          <Pressable accessibilityRole="link" onPress={onOrigin} style={({ pressed }) => [styles.posterOrigin, floating, pressed && { opacity: 0.7 }]}>
-            <Text style={type.captionStrong}>원본 공지</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {credit || count > 1 ? (
-        <View style={styles.posterCredit}>
-          <Text style={[type.tinySub, { color: color.sub, flex: 1 }]}>{credit}</Text>
-          {count > 1 ? <Text style={[type.tinySub, { color: color.sub }]}>{`포스터 ${count}장`}</Text> : null}
+    <View style={[styles.posterFrame, { paddingTop: top + 68 }]}>
+      <Image source={{ uri: photo }} accessible={false} blurRadius={Platform.OS === 'ios' ? 40 : 18} style={styles.posterBlur} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: color.posterShade }]} />
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel="포스터 크게 보기" onPress={onPhoto} style={styles.posterShadow}>
+        <Image source={{ uri: photo }} onLoad={(e) => setRatio(ratioOf(e.nativeEvent.source) ?? 3 / 4)} onError={onFail} style={{ width, height: width / ratio, borderRadius: 14 }} />
+      </Pressable>
+      {count > 1 ? (
+        <View style={styles.posterCount}>
+          <Text style={[type.captionStrong, { color: color.onPrimary }]}>{`포스터 ${count}장`}</Text>
         </View>
       ) : null}
     </View>
   );
 }
 
-/** 사진 위에 떠 있는 버튼의 그림자 */
-const floating = { shadowColor: color.text, shadowOpacity: 0.14, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 };
-
-/** 포스터 위에 떠 있는 뒤로 */
-export function FloatingBack({ onPress }: { onPress: () => void }) {
+/** 포스터 위의 뒤로와 오른쪽 버튼들 */
+export function PosterNav({ top, onBack, children }: { top: number; onBack: () => void; children?: ReactNode }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onPress} style={({ pressed }) => [styles.floatingBack, floating, pressed && { opacity: 0.7 }]}>
-      <Icon name="back" />
+    <View pointerEvents="box-none" style={[styles.posterNav, { top: top + space.sm }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="뒤로" onPress={onBack} style={({ pressed }) => [styles.posterBack, pressed && { opacity: 0.7 }]}>
+        <Icon name="back" color={color.onPrimary} />
+      </Pressable>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>{children}</View>
+    </View>
+  );
+}
+
+/** 포스터 위의 알약 버튼. white는 관리자에게만 보이는 것 */
+export function PosterButton({ icon, label, white, link, onPress }: { icon: IconName; label: string; white?: boolean; link?: boolean; onPress: () => void }) {
+  const tint = white ? color.text : color.onPrimary;
+  return (
+    <Pressable accessibilityRole={link ? 'link' : 'button'} onPress={onPress} style={({ pressed }) => [styles.posterButton, white && { backgroundColor: color.bg }, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={size.iconXs} color={tint} />
+      <Text style={[type.captionStrong, { color: tint }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** 네모 바탕의 아이콘 */
+export function IconTile({ icon, small, tone = 'plain' }: { icon: IconName; small?: boolean; tone?: 'plain' | 'white' | 'instagram' | 'ink' }) {
+  const d = small ? 36 : size.touch;
+  const look = { plain: [color.fill, color.subStrong], white: [color.bg, color.subStrong], instagram: [color.instagramSoft, color.instagram], ink: [color.primary, color.onPrimary] }[tone];
+  return (
+    <View style={{ width: d, height: d, borderRadius: small ? 11 : 14, backgroundColor: look[0], alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={small ? 18 : size.iconSm} color={look[1]} />
+    </View>
   );
 }
 
@@ -369,10 +383,13 @@ const styles = StyleSheet.create({
   menuIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   infoBox: { borderRadius: radius.xl, backgroundColor: color.surface, paddingHorizontal: 18, paddingVertical: space.lg, gap: space.xl },
   keyValue: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
-  posterFrame: { backgroundColor: color.fill, paddingVertical: space.lg, paddingHorizontal: space.explore },
-  posterCredit: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10, paddingHorizontal: space.explore, borderBottomWidth: 1, borderBottomColor: color.lineStrong },
-  floatingBack: { position: 'absolute', top: space.md, left: space.md, width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center' },
-  posterOrigin: { position: 'absolute', top: space.md, right: space.md, minHeight: size.touch, paddingVertical: space.xs, justifyContent: 'center', borderRadius: radius.pill, paddingHorizontal: 14, backgroundColor: color.bg },
+  posterFrame: { backgroundColor: color.primary, paddingBottom: 52, alignItems: 'center', overflow: 'hidden' },
+  posterBlur: { position: 'absolute', top: -40, right: -40, bottom: -40, left: -40 },
+  posterShadow: { borderRadius: 14, shadowColor: color.text, shadowOpacity: 0.38, shadowRadius: 20, shadowOffset: { width: 0, height: 16 } },
+  posterCount: { position: 'absolute', right: space.lg, bottom: 36, minHeight: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: color.overPhotoStrong },
+  posterNav: { position: 'absolute', left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between' },
+  posterBack: { width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.overPhoto, alignItems: 'center', justifyContent: 'center' },
+  posterButton: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: color.overPhoto },
 
   radio: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg },
   radioOutline: { borderWidth: 1.5, borderColor: 'transparent', backgroundColor: color.surface },

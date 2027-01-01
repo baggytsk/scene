@@ -193,7 +193,7 @@ public class EventService {
      * 모은 행사는 칸을 이어 가고(보내지 않았으면 그대로) 저장한 날을 확인한 날로. 회원 행사를 모은 행사로 바꾸거나
      * 모은 행사를 앱 안 신청으로 바꿀 수는 없다
      */
-    private static EventInput withSource(EventStore.Row row, EventInput input, Instant now) {
+    private EventInput withSource(EventStore.Row row, EventInput input, Instant now) {
         if (row.source() == null) {
             if (input.source() != null) {
                 throw invalid("source", "모은 행사가 아닙니다");
@@ -203,6 +203,9 @@ public class EventService {
         CollectedSource source = input.source() == null ? row.source() : input.source();
         if (source.details() == null) {
             source = source.details(CollectedDetails.kept(row.source(), source));
+        }
+        if (source.details() != null && (input.source() == null || input.source().details() == null)) {
+            source = source.details(source.details().fitting(store.content(row), input));
         }
         return input.collected(source.checkedOn(SceneTime.date(now)));
     }

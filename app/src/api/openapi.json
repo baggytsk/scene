@@ -6863,6 +6863,9 @@
             "type" : "string",
             "format" : "date"
           },
+          "page" : {
+            "$ref" : "#/components/schemas/CollectedPage"
+          },
           "prices" : {
             "type" : "array",
             "items" : {
@@ -6912,6 +6915,63 @@
         },
         "required" : [ "label", "url" ]
       },
+      "CollectedPage" : {
+        "type" : "object",
+        "properties" : {
+          "dates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            },
+            "maxItems" : 60,
+            "minItems" : 0
+          },
+          "entry" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "intro" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "mainKind" : {
+            "type" : "string",
+            "enum" : [ "BATTLE", "COMPETITION", "SHOWCASE", "REGULAR_SHOW", "PARTY", "MEETUP", "CLASS", "WORKSHOP" ]
+          },
+          "placeNote" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "prize" : {
+            "type" : "string",
+            "maxLength" : 3000,
+            "minLength" : 0
+          },
+          "qualify" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NONE", "RECOMMENDED", "MAJOR", "GENRE", "TEAM", "AGE", "FIRST_COME" ]
+            },
+            "maxItems" : 7,
+            "minItems" : 0
+          },
+          "rule" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "timetable" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          }
+        }
+      },
       "CollectedPrice" : {
         "type" : "object",
         "properties" : {
@@ -6929,9 +6989,60 @@
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
+          },
+          "sale" : {
+            "$ref" : "#/components/schemas/CollectedSale"
           }
         },
         "required" : [ "amount", "group" ]
+      },
+      "CollectedSale" : {
+        "type" : "object",
+        "properties" : {
+          "closesAt" : {
+            "type" : "string",
+            "pattern" : "\\d\\d:\\d\\d"
+          },
+          "closesOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "condition" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "onsite" : {
+            "type" : "boolean"
+          },
+          "opensOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "pickDate" : {
+            "type" : "boolean"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "SOLD_OUT", "CLOSED", "NOT_SOLD" ]
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "https?://\\S+"
+          },
+          "via" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "won" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "onsite", "pickDate" ]
       },
       "CommentRequest" : {
         "type" : "object",
