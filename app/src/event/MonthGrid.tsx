@@ -17,7 +17,7 @@ const CELL_LOW = 40;
 /**
  * 월 달력 (서울 날짜, 일요일 시작). 탐색 탭과 날짜 고르기가 함께 쓴다.
  * 다른 달 날짜는 흐리게 보이고, 누르면 그 달로 넘어간다.
- * count: 그날 행사 수. 있으면 회색 점. marked: 신청했다고 표시한 날은 진한 점
+ * count: 그날 행사 수. 있으면 회색 점. marked: 신청했다고 표시한 날은 진한 점. 고른 날은 바탕이 검어서 흰 점
  */
 export function MonthGrid({
   month,
@@ -107,7 +107,7 @@ export function MonthGrid({
                 >
                   <Text style={[on || date === today ? type.bodyStrong : type.menu, { color: on ? color.onPrimary : color.text }]}>{String(Number(date.slice(8)))}</Text>
                 </View>
-                {n ? <View style={{ position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: radius.pill, backgroundColor: !mine ? color.faint : on ? color.onPrimary : color.accent }} /> : null}
+                {n ? <View style={{ position: 'absolute', bottom: 4, width: 6, height: 6, borderRadius: radius.pill, backgroundColor: on ? color.onPrimary : mine ? color.accent : color.faint }} /> : null}
               </Pressable>
             );
           })}

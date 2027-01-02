@@ -41,7 +41,7 @@ class WithdrawalController {
             HttpServletRequest http) {
         WithdrawalService.WithdrawalReceipt receipt =
                 withdrawals.request(user.userId(), body.deletePosts(), new WithdrawalService.Proof(
-                        body.appleAuthorizationCode(), body.kakao() == null ? null : new WithdrawalService.KakaoCode(
+                        body.appleAuthorizationCode(), body.kakao() == null ? null : new WithdrawalService.BrowserCode(
                                 body.kakao().code(), body.kakao().codeVerifier()), webProof));
         ResponseEntity.BodyBuilder response = ResponseEntity.ok();
         if (http.getHeader(HttpHeaders.AUTHORIZATION) == null) {
@@ -62,7 +62,8 @@ class WithdrawalController {
     /**
      * @param deletePosts 글 · 댓글 · 사진 · 지난 개인 행사도 지울지
      * @param appleAuthorizationCode 애플 회원만: 방금 애플 확인 창에서 받은 일회용 코드 (5분)
-     * @param kakao 앱의 카카오 회원만: 방금 다시 로그인하고 받은 일회용 코드 (1분). 웹은 쿠키로 온다
+     * @param kakao 앱의 카카오 · 구글 회원: 방금 다시 로그인하고 받은 일회용 코드 (1분). 웹은 쿠키로 온다.
+     *              이름은 카카오뿐이던 때의 것이고, 어느 쪽인지는 코드가 안다
      */
     record WithdrawalRequest(@NotNull Boolean deletePosts, @Nullable @Size(max = 2000) String appleAuthorizationCode,
             @Nullable @Valid KakaoProof kakao) {

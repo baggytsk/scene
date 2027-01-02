@@ -12,6 +12,7 @@ import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 import { EventPanel } from '../../me/EventPanel';
 import { space } from '../../ui/tokens';
 import { isWeb } from '../../auth/tokens';
+import { Pull } from '../../ui/Pull';
 
 const WHENS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -137,8 +138,7 @@ function Applications() {
               {loading || mine.isFetchingNextPage ? <ActivityIndicator /> : null}
             </View>
           }
-          refreshing={(mine.isRefetching && !mine.isFetchingNextPage) || marked.isRefetching}
-          onRefresh={refresh}
+          refreshControl={<Pull onRefresh={refresh} />}
         />
         {wide ? (
           <EventPanel

@@ -5,6 +5,7 @@ import { ago } from '../reservation/seoul';
 import { ListLoading } from '../ui/blocks';
 import { Badge, Empty, ErrorState, Row } from '../ui/kit';
 import { useNotices } from './api';
+import { Pull } from '../ui/Pull';
 
 /** 알림함 '전체 공지' */
 export function NoticeList() {
@@ -21,8 +22,7 @@ export function NoticeList() {
       onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && list.fetchNextPage()}
       ListEmptyComponent={<Empty title="아직 공지가 없어요">서비스 점검이나 약관이 바뀌는 소식을 여기에 알려드려요.</Empty>}
       ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
-      refreshing={list.isRefetching && !list.isFetchingNextPage}
-      onRefresh={() => list.refetch()}
+      refreshControl={<Pull onRefresh={() => list.refetch()} />}
     />
   );
 }

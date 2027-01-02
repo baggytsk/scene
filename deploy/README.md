@@ -41,6 +41,7 @@ Lightsail 한 대(2GB, x86)에 컨테이너 세 개: `db`(PostgreSQL 18) · `app
 | `SCENE_SHARE_ANDROID_CERT_SHA256` | 예 | 업로드 키 · Play 앱 서명 키 SHA-256 (쉼표). **정식 앱을 폰에 깔기 전에** |
 | `SCENE_PUSH_EXPO_ENABLED` | 예 | `true` |
 | `SCENE_GOOGLE_CLIENT_EMAIL` · `SCENE_GOOGLE_PRIVATE_KEY` | 아니오 | 행사 시트 자동 반영: 구글 서비스 계정 메일 · 키(JSON의 `private_key`에서 첫 줄 · 끝 줄 · 줄바꿈을 뺀 Base64 한 줄). 비거나 틀리면 이 기능만 503 |
+| `SCENE_GOOGLE_LOGIN_CLIENT_ID` · `SCENE_GOOGLE_LOGIN_CLIENT_SECRET` | 아니오 | 구글 로그인: OAuth 웹 클라이언트 ID · 비밀번호. 하나라도 비면 꺼짐 (아래 '구글 로그인 켜고 끄기'). 행사 시트의 구글 키와 다르다 |
 | `SCENE_EVENT_SHEET_ID` · `SCENE_EVENT_POSTER_FOLDER_ID` | 아니오 | 행사 시트 파일 ID · 포스터 폴더 ID. 둘만 서비스 계정에 공유한다 |
 | `SCENE_PUSH_EXPO_ACCESS_TOKEN` | 아니오 | Expo 푸시 보안을 켰을 때 |
 | `SCENE_SHARE_APP_STORE_URL` · `SCENE_SHARE_PLAY_STORE_URL` | 아니오 | 비면 설치 안내 숨김 |
@@ -295,6 +296,17 @@ GROUP BY c.id HAVING count(b.id) <> 3 OR min(b.id) = c.default_join_role_id;
 끌 때는 그 줄을 지우고 `deploy/deploy.sh --env`. 켜 둔 앱에는 등록 버튼이 남아 있을 수 있지만 서버가 막는다. 값이 이상하면 서버는 꺼짐으로 뜨고 `행사 만들기 설정이 이상해` 한 줄을 남긴다.
 
 **이 설정이 없는 서버로 되돌리면 행사 만들기가 다시 열린다.** 되돌린 동안 올라온 행사는 승인하지 않는다.
+
+## 구글 로그인 켜고 끄기
+
+키가 스위치다. 비어 있으면 앱과 웹이 버튼을 숨긴다. 처리방침에 Google이 적힌 서버를 먼저 배포하고, 처리방침 시행일부터 켠다.
+
+1. 구글 클라우드 콘솔에서 동의 화면과 OAuth 클라이언트(웹 애플리케이션)를 만든다. 리디렉션 주소는 `https://api.thescene.co.kr/auth/google/callback` 하나, 범위는 `openid`만. 게시 상태는 '프로덕션'(테스트로 두면 등록한 계정만 로그인된다)
+2. `prod.env`에 `SCENE_GOOGLE_LOGIN_CLIENT_ID`와 `SCENE_GOOGLE_LOGIN_CLIENT_SECRET`을 넣는다
+3. `deploy/deploy.sh --env` → `curl https://api.thescene.co.kr/app/features`의 `googleLogin`이 `true`
+4. 웹에서 로그인해 본다
+
+끌 때는 두 줄을 지우고 `deploy/deploy.sh --env`. 구글로 가입한 회원은 끈 동안, 그리고 구글 로그인이 없는 서버(`768e725`까지)로 되돌린 동안 새로 로그인하지 못한다. 계정은 그대로 남고 다시 켜면 이어진다.
 
 ## 강제 업데이트
 

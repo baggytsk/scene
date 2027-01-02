@@ -9,22 +9,24 @@ import { randomValue, sha256 } from './pkce';
 import { isWeb } from './tokens';
 
 /**
- * 카카오 로그인. 웹은 서버로 이동하고 서버가 쿠키를 구워 돌려보낸다.
- * 앱은 PKCE verifier를 보안 저장소에 두고 시스템 브라우저로 서버 → 카카오 → 서버 → scene://auth?code=… 로 돌아온다.
+ * 브라우저를 다녀오는 로그인 (카카오 · 구글). 웹은 서버로 이동하고 서버가 쿠키를 구워 돌려보낸다.
+ * 앱은 PKCE verifier를 보안 저장소에 두고 시스템 브라우저로 서버 → 카카오나 구글 → 서버 → scene://auth?code=… 로 돌아온다.
  * 돌아오는 길은 둘(인증 창의 결과 · 카톡 앱을 거친 딥링크)이라 handleAppRedirect가 먼저 온 쪽 하나만 교환한다.
  */
 const VERIFIER_KEY = 'scene.pkce';
 
-export async function startKakaoLogin(): Promise<void> {
+export type BrowserProvider = 'kakao' | 'google';
+
+export async function startBrowserLogin(provider: BrowserProvider): Promise<void> {
   if (isWeb) {
-    window.location.assign(`${API_URL}/auth/kakao/authorize?client=web`);
+    window.location.assign(`${API_URL}/auth/${provider}/authorize?client=web`);
     return;
   }
   const verifier = randomValue();
   const challenge = await sha256(verifier);
   await SecureStore.setItemAsync(VERIFIER_KEY, verifier);
   const url =
-    `${API_URL}/auth/kakao/authorize?client=app` +
+    `${API_URL}/auth/${provider}/authorize?client=app` +
     `&code_challenge=${challenge}&code_challenge_method=S256`;
   const result = await WebBrowser.openAuthSessionAsync(url, APP_REDIRECT);
   if (result.type === 'success') {

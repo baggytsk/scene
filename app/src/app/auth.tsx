@@ -1,6 +1,6 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { handleAppRedirect } from '../auth/kakao';
+import { handleAppRedirect } from '../auth/browserLogin';
 import { APP_REDIRECT } from '../config';
 import { isWeb } from '../auth/tokens';
 import { Loading } from '../ui/kit';

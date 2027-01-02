@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { isWeb } from '../auth/tokens';
 import { Divider, ListLoading, More, RetryLine } from '../ui/blocks';
 import { IconButton, Note, Screen, SearchField, Section, TopBar, useDebounced } from '../ui/kit';
@@ -10,6 +10,7 @@ import { ClubRow, recruitBadge } from './ClubRow';
 import { ALL_GENRE_CLUBS, clubPlace, REGIONS } from './codes';
 import { newPostsText } from './members';
 import { PENDING_LABEL } from '../ui/words';
+import { Pull } from '../ui/Pull';
 
 /** 다른 동아리는 여기까지. 더 보거나 거르는 것은 동아리 찾기에서 */
 const MAX_OTHERS = 10;
@@ -47,7 +48,7 @@ export function ClubList({ items, onOpen }: { items: MyClub[]; onOpen: (clubId: 
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ gap: space.md, paddingBottom: space.page }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void Promise.all([refetch(), search.refetch()])} />}
+        refreshControl={<Pull onRefresh={() => Promise.all([refetch(), search.refetch()])} />}
       >
         <View style={columns ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.md }}>
         {mine.length ? (

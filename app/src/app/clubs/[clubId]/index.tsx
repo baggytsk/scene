@@ -108,7 +108,7 @@ export default function ClubPreviewScreen() {
         actions={[...(share ? [{ icon: 'share' as const, label: '공유', onPress: share }] : []), ...(report ? [{ icon: 'more' as const, label: '더보기', onPress: report }] : [])]}
         footer={action}
         onPhoto={() => setViewing(true)}
-        onRefresh={() => void club.refetch()}
+        onRefresh={() => club.refetch()}
       >
         {rejected ? <LinkRow title="가입 신청이 거절됐어요" value="사유 보기" onPress={() => router.push(mine)} /> : null}
         {c.intro ? <Text style={type.body}>{c.intro}</Text> : null}

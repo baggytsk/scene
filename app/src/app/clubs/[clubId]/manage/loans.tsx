@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../club/manage';
@@ -9,6 +9,7 @@ import { personName } from '../../../../reservation/codes';
 import { ListLoading } from '../../../../ui/blocks';
 import { Empty, ErrorState, Note, Row, Section, Text } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 const GROUPS = [
   { state: 'PENDING', title: '승인 대기' },
@@ -32,7 +33,7 @@ export default function ManageLoans() {
       ) : (
         <ScrollView
           contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         >
           {loans.length ? null : <Empty title="지금 빌려 간 물품이 없어요">새 신청이 오면 알림으로 알려드려요.</Empty>}
           {GROUPS.map(({ state, title }) => {

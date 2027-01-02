@@ -6,6 +6,7 @@ import { dayLabel, rangeLabel, timeLabel, todaySeoul } from '../../../../reserva
 import { ListLoading } from '../../../../ui/blocks';
 import { Empty, ErrorState, Header, Row, Screen, goBackOr } from '../../../../ui/kit';
 import { space } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 /** 오늘 우리 동아리의 확정 예약 전부 (모든 공간, 시작 순). 부원 누구나 */
 export default function TodayReservations() {
@@ -37,8 +38,7 @@ export default function TodayReservations() {
           )}
           ListEmptyComponent={<Empty title="오늘은 예약이 없어요">시간표에서 빈 시간을 골라 예약해 보세요.</Empty>}
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={list.isRefetching}
-          onRefresh={() => void list.refetch()}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         />
       )}
     </Screen>

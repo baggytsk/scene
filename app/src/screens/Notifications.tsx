@@ -13,6 +13,7 @@ import { ago } from '../reservation/seoul';
 import { ListLoading } from '../ui/blocks';
 import { Button, Empty, ErrorState, Header, HeaderAction, Loading, Note, Screen, Segmented, Text, notify } from '../ui/kit';
 import { color, radius, space, type } from '../ui/tokens';
+import { Pull } from '../ui/Pull';
 
 const TABS = [
   { value: 'notice', label: '전체 공지' },
@@ -116,8 +117,7 @@ function Mine() {
               </View>
             ) : undefined
           }
-          refreshing={list.isRefetching}
-          onRefresh={() => list.refetch()}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         />
       )}
     </>

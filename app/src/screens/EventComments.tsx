@@ -67,8 +67,7 @@ export default function EventComments() {
         sent={sent}
         items={(comments.data?.items ?? []).map((c) => eventCommentItem(c, me.data?.publicId))}
         empty={<Empty title="아직 댓글이 없어요">{open ? '첫 댓글을 남겨보세요' : undefined}</Empty>}
-        refreshing={comments.isRefetching}
-        onRefresh={() => void comments.refetch()}
+        onRefresh={() => comments.refetch()}
         onReply={open ? (me.data ? setReplyTo : login) : undefined}
         onLike={open ? (c) => (me.data ? like.mutate({ commentId: c.commentId, on: !c.likedByMe }, { onError: fail }) : login()) : undefined}
         onDelete={(c) => {

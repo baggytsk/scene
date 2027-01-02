@@ -11,6 +11,7 @@ import { Finished, ListLoading, UnderTabs } from '../../../../ui/blocks';
 import { Button, Chip, ErrorState, FAB_SPACE, FloatingButton, Header, HeaderAction, IconButton, Note, Screen, SearchField, goBackOr, useDebounced } from '../../../../ui/kit'; 
 import { space } from '../../../../ui/tokens';
 import { RESET_SEARCH } from '../../../../ui/words';
+import { Pull } from '../../../../ui/Pull';
 
 const KINDS = [
   { value: 'ALL', label: '전체' },
@@ -114,8 +115,7 @@ export default function BoardScreen() {
           }
           // 마지막 줄이 글쓰기 버튼에 가리지 않게
           contentContainerStyle={write ? { paddingBottom: FAB_SPACE } : undefined}
-          refreshing={posts.isRefetching && !posts.isFetchingNextPage}
-          onRefresh={() => void posts.refetch()}
+          refreshControl={<Pull onRefresh={() => posts.refetch()} />}
         />
       )}
       {!isWeb && write && rows.length + pinned.length ? <FloatingButton icon="edit" label="글쓰기" onPress={compose} /> : null}

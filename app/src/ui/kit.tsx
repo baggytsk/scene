@@ -175,7 +175,12 @@ const BUTTON = {
   primary: { box: { backgroundColor: color.primary }, text: color.onPrimary },
   secondary: { box: WEB ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }, text: color.text },
   /** 카카오 규정: 모서리 12, 말풍선은 검은색, 문구는 '카카오 로그인' */
-  kakao: { box: { backgroundColor: color.kakao, borderRadius: radius.md }, text: color.onKakao },
+  kakao: { box: { backgroundColor: color.kakao, borderRadius: radius.md, minHeight: size.buttonLogin, borderWidth: 1, borderColor: color.kakao }, text: color.onKakao },
+  /** 구글 규정: 흰 바탕 · 회색 테두리 1 · 정해진 글자색, G 로고는 색과 비율을 바꾸지 않는다 */
+  google: { box: { backgroundColor: color.bg, borderRadius: radius.md, minHeight: size.buttonLogin, borderWidth: 1, borderColor: color.googleLine }, text: color.onGoogle },
+  /** 애플 규정: 검은색이나 흰색만, 로고와 글자는 같은 색. 밝은 바탕에서는 검은 버튼 */
+  apple: { box: { backgroundColor: color.apple, borderRadius: radius.md, minHeight: size.buttonLogin, borderWidth: 1, borderColor: color.apple }, text: color.onPrimary },
+  appleStage: { box: { backgroundColor: color.bg, borderRadius: radius.md, minHeight: size.buttonLogin, borderWidth: 1, borderColor: color.googleLine }, text: color.apple },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
   plain: { box: { backgroundColor: 'transparent', minHeight: 44 }, text: color.sub },
   /** 검은 바탕 위의 글 버튼 */
@@ -191,8 +196,11 @@ export function Button({
   small,
   bar,
   icon,
+  logo,
 }: {
   label: string;
+  /** 로그인 버튼의 로고 (애플은 iOS 앱에만 있어 받아서 그린다) */
+  logo?: ReactNode;
   /** 글 앞의 인스타그램 아이콘 */
   icon?: 'instagram';
   onPress: () => void;
@@ -205,8 +213,10 @@ export function Button({
   bar?: boolean;
 }) {
   const off = disabled || busy;
+  /** 로그인 버튼: 로고는 왼쪽에 줄 맞추고 글자는 가운데 */
+  const login = variant === 'kakao' || variant === 'google' || variant === 'apple' || variant === 'appleStage';
   // 조건이 안 찬 버튼은 흐리게 하지 않고 회색 면으로 (글이 읽혀야 무엇이 모자란지 안다). 글자도 옅게 해 회색 버튼과 가른다
-  const look = disabled && variant !== 'plain' ? { box: { backgroundColor: color.fill }, text: color.sub } : BUTTON[variant];
+  const look = disabled && variant !== 'plain' && !login ? { box: { backgroundColor: color.fill }, text: color.sub } : BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -214,11 +224,17 @@ export function Button({
       accessibilityState={{ disabled: off, busy }}
       hitSlop={small ? 4 : undefined}
       onPress={off ? undefined : onPress}
-      style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, bar && styles.buttonBar, disabled && variant === 'plain' && styles.off, pressed && !off && styles.pressed]}
+      style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, bar && styles.buttonBar, disabled && (variant === 'plain' || login) && styles.off, pressed && !off && styles.pressed]}
     >
       {icon && !busy ? <Icon name={icon} size={18} color={variant === 'primary' ? color.onPrimaryInstagram : color.instagram} /> : null}
-      {variant === 'kakao' && !busy ? <Image source={require('../../assets/icons/kakao.png')} accessible={false} style={{ width: size.iconSm, height: size.iconSm }} /> : null}
-      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' || variant === 'stage' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }]}>{label}</Text>}
+      {login && !busy ? (
+        <View style={styles.loginLogo} pointerEvents="none">
+          {variant === 'kakao' ? <Image source={require('../../assets/icons/kakao.png')} accessible={false} style={styles.loginMark} /> : null}
+          {variant === 'google' ? <Image source={require('../../assets/icons/google.png')} accessible={false} style={styles.loginMark} /> : null}
+          {logo}
+        </View>
+      ) : null}
+      {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' || variant === 'stage' ? type.labelStrong : small ? type.bodyStrong : login ? type.login : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }, login && styles.loginLabel]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -597,14 +613,15 @@ export function SheetMenuRow({ label, value, icon, danger, last, onPress }: { la
 export const useStacked = () => useWindowDimensions().fontScale > 1.5;
 
 /** 목록 한 줄. plain은 선 없이 촘촘한 줄 (동아리), 배지는 가운데 */
-export function Row({ title, sub, left, right, plain, lines = 1, subLines = 1, onPress }: { plain?: boolean; title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
+export function Row({ title, sub, left, right, plain, lines = 1, subLines = 1, checked, disabled, onPress }: { plain?: boolean; /** 고르는 줄이면 오른쪽에 동그라미 */ checked?: boolean; /** 고를 수 없는 줄 */ disabled?: boolean; title: string; sub?: string; /** 제목 최대 줄 수 */ lines?: number; subLines?: number; left?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   const under = useStacked() && plain && !!right;
   return (
     <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={checked !== undefined ? 'checkbox' : onPress ? 'button' : undefined}
+      accessibilityState={checked !== undefined ? { checked, disabled } : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, plain && styles.rowPlain, pressed && onPress && styles.pressed]}
-      disabled={!onPress}
+      style={({ pressed }) => [styles.row, plain && styles.rowPlain, disabled && styles.off, pressed && onPress && styles.pressed]}
+      disabled={!onPress || disabled}
     >
       {left}
       <View style={styles.rowText}>
@@ -618,7 +635,9 @@ export function Row({ title, sub, left, right, plain, lines = 1, subLines = 1, o
         ) : null}
         {under ? <View style={{ alignItems: 'flex-start', paddingTop: space.xs }}>{right}</View> : null}
       </View>
-      {under ? null : right ? <View style={[styles.rowRight, (plain || !sub) && { alignSelf: 'center', marginTop: 0 }]}>{right}</View> : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
+      {under ? null : right ? <View style={[styles.rowRight, (plain || !sub) && { alignSelf: 'center', marginTop: 0 }]}>{right}</View> : checked !== undefined ? (
+        <View style={[styles.circle, checked && styles.circleOn, { alignSelf: 'center' }]}>{checked ? <Icon name="check" size={size.iconXs} color={color.onPrimary} /> : null}</View>
+      ) : right === undefined && onPress && !left ? <Icon name="next" size={size.iconSm} color={color.faint} /> : null}
     </Pressable>
   );
 }
@@ -689,10 +708,19 @@ export function Badge({ label, tone = 'default', small }: { label: string; tone?
 }
 
 /** 묶음 제목 + 오른쪽 자리 */
-export function Section({ title, right, large }: { title: string; right?: ReactNode; /** 홈 · 검색 결과 */ large?: boolean }) {
+export function Section({ title, right, large, open, onToggle }: { title: string; right?: ReactNode; /** 홈 · 검색 결과 */ large?: boolean; /** onToggle이 있으면 눌러서 접고 편다 */ open?: boolean; onToggle?: () => void }) {
+  const name = <Text accessibilityRole={onToggle ? undefined : 'header'} style={[large ? type.sectionLarge : type.section, { flexShrink: 1 }]}>{title}</Text>;
+  if (onToggle) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [styles.section, { flexWrap: 'nowrap' }, pressed && styles.pressed]}>
+        {name}
+        <Icon name={open ? 'up' : 'down'} size={size.iconSm} color={color.sub} />
+      </Pressable>
+    );
+  }
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[large ? type.sectionLarge : type.section, { flexShrink: 1 }]}>{title}</Text>
+      {name}
       {right}
     </View>
   );
@@ -879,6 +907,10 @@ export function useDebounced<T>(value: T, ms = 300): T {
 }
 
 const styles = StyleSheet.create({
+  loginLogo: { position: 'absolute', left: space.lg - 7, top: 0, bottom: 0, width: size.iconSm + 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  loginMark: { width: size.iconSm, height: size.iconSm },
+  /** 글자를 키워도 로고와 겹치지 않는다 */
+  loginLabel: { paddingHorizontal: space.xl },
   fill: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.bg },
   body: { flex: 1, paddingHorizontal: space.page, paddingBottom: space.lg, gap: space.lg, maxWidth: 480, width: '100%', alignSelf: 'center' },

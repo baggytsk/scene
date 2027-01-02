@@ -11,6 +11,7 @@ import { shareLink } from '../../../share/shareLink';
 import { Badge, Button, Empty, ErrorState, Header, HeaderNote, InfoRow, Loading, Note, Row, Screen, SearchField, Segmented, Sub, Title, confirm, goBackOr, notify } from '../../../ui/kit';
 import { useConfirmLeave } from '../../../ui/leave';
 import { space } from '../../../ui/tokens';
+import { Pull } from '../../../ui/Pull';
 
 const ALL = 'ALL';
 const CANCELED = 'CANCELED';
@@ -92,8 +93,7 @@ export default function Applicants() {
           )
         }
         ListFooterComponent={shown.length ? <Note>실명과 연락처는 참가자를 눌렀을 때만 보여요. 행사 운영에만 써주세요.</Note> : undefined}
-        refreshing={roster.isRefetching}
-        onRefresh={() => roster.refetch()}
+        refreshControl={<Pull onRefresh={() => roster.refetch()} />}
       />
     </Screen>
   );

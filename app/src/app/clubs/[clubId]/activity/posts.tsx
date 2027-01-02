@@ -8,6 +8,7 @@ import { PostRow } from '../../../../board/PostRow';
 import { ActivityChips } from '../../../../board/ActivityChips';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Button, ErrorState, Header, Loading, Screen, goBackOr } from '../../../../ui/kit';
+import { Pull } from '../../../../ui/Pull';
 
 /** 이 동아리에 쓴 내 글 */
 export default function MyClubPosts() {
@@ -42,8 +43,7 @@ export default function MyClubPosts() {
               <ActivityIndicator />
             ) : undefined
           }
-          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
-          onRefresh={() => void mine.refetch()}
+          refreshControl={<Pull onRefresh={() => mine.refetch()} />}
         />
       )}
     </Screen>

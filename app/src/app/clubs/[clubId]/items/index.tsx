@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { isWeb } from '../../../../auth/tokens';
 import { messageOf } from '../../../../api/errors';
 import { useEndedLoans, useItems, type Loan } from '../../../../item/api';
 import { LOAN_STATES, currentOf, periodOf, placesOf } from '../../../../item/codes';
 import { Finished, ListLoading, MenuRow } from '../../../../ui/blocks';
 import { Badge, ChipGroup, ErrorState, Header, Row, Note, Screen, Section, Text } from '../../../../ui/kit';
+import { Pull } from '../../../../ui/Pull';
 import { color, space, type } from '../../../../ui/tokens'; 
 
 type Tab = 'now' | 'pending' | 'ended';
@@ -45,7 +46,7 @@ export default function Items() {
       ) : (
         <ScrollView
           contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}
-          refreshControl={<RefreshControl refreshing={list.isRefetching || past.isRefetching} onRefresh={() => void Promise.all([list.refetch(), past.refetch()])} />}
+          refreshControl={<Pull onRefresh={() => Promise.all([list.refetch(), past.refetch()])} />}
         >
           {tab ? (
             <View>

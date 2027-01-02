@@ -43,3 +43,6 @@ yarn-error.*
 # AI 코딩 도구 설정 (로컬 전용)
 AGENTS.md
 .claude/
+
+# 애플이 준 로그인 로고. 나눠 줄 수 없어 공개 저장소에 올리지 않는다 (assets/apple/README.md)
+/assets/apple/*.png

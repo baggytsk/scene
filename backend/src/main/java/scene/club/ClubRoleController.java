@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -57,6 +58,16 @@ class ClubRoleController {
             @Valid @RequestBody RoleRequest body) {
         return roles.update(clubId, user.userId(), roleId, body.name(), body.permissionSet(),
                 body.permissionsVersion() != null);
+    }
+
+    /** 역할 전부를 원하는 순서로 */
+    @PutMapping("/clubs/{clubId}/roles/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reorder(SceneAuthentication user, @PathVariable UUID clubId, @Valid @RequestBody RoleOrderRequest body) {
+        roles.reorder(clubId, user.userId(), body.roleIds());
+    }
+
+    record RoleOrderRequest(@NotNull @Size(max = 500) List<@NotNull UUID> roleIds) {
     }
 
     /** 그 역할의 부원은 가입 기본 역할로 옮겨진다 */

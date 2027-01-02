@@ -1,5 +1,5 @@
 /** 애플 로그인은 iOS 앱에만 있다 (AppleLogin.ios.tsx). Android · 웹에서는 버튼도 안내도 그리지 않는다 */
-export function AppleButton(_: { onPress: () => void; busy?: boolean; stage?: boolean }) {
+export function AppleButton(_: { onPress: () => void; busy?: boolean; disabled?: boolean; stage?: boolean }) {
   return null;
 }
 

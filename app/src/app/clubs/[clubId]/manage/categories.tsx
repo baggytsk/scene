@@ -53,6 +53,11 @@ export default function ManageCategories() {
               render={(c) => <Row plain right={null} title={c.name} lines={2} onPress={() => setEditing(c)} />}
             />
             {items.length ? null : <Note>연습, 모집처럼 자주 올리는 글을 나눠 보세요.</Note>}
+            {items.length ? (
+              <View style={{ paddingVertical: space.md }}>
+                <Note>{canMove ? '오른쪽 손잡이를 끌면 순서를 바꿀 수 있어요.' : '두 개부터 순서를 바꿀 수 있어요.'}</Note>
+              </View>
+            ) : null}
             {items.length < LIMIT ? <MenuRow last icon="plus" title="카테고리 추가하기" onPress={() => setEditing('new')} /> : null}
           </View>
         </DragScroll>

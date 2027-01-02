@@ -7,6 +7,7 @@ import { ListLoading } from '../ui/blocks';
 import { Badge, Button, Empty, ErrorState, FAB_SPACE, FloatingButton, Row, Segmented } from '../ui/kit';
 import type { ManagedEvent, When } from './api';
 import { manageBadge } from './codes';
+import { Pull } from '../ui/Pull';
 
 const WHENS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -56,8 +57,7 @@ export function ManagedList({
             )
           }
           ListFooterComponent={more}
-          refreshing={query.isRefetching}
-          onRefresh={() => void query.refetch()}
+          refreshControl={<Pull onRefresh={() => query.refetch()} />}
         />
       )}
       {onRegister && (query.data?.items.length || more) ? <FloatingButton label="행사 등록" onPress={onRegister} /> : null}

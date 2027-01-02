@@ -70,6 +70,11 @@ scene:
     redirect-uri: ${SCENE_KAKAO_REDIRECT_URI:}
     # 탈퇴할 때 카카오 연결 끊기 (어드민 키). 비면 끊기만 건너뛴다
     admin-key: ${SCENE_KAKAO_ADMIN_KEY:}
+  # 구글 로그인. 셋 중 하나라도 없으면 꺼짐 (구글 경로만 503, 앱과 웹은 버튼을 숨김). 행사 시트의 google과는 다른 키다
+  google-login:
+    client-id: ${SCENE_GOOGLE_LOGIN_CLIENT_ID:}
+    client-secret: ${SCENE_GOOGLE_LOGIN_CLIENT_SECRET:}
+    redirect-uri: ${SCENE_GOOGLE_LOGIN_REDIRECT_URI:}
   # 애플 로그인 (iOS 앱). 받아 줄 앱 ID · 팀 ID는 비밀이 아니라 여기에 둔다
   apple:
     client-ids:

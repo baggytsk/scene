@@ -57,6 +57,11 @@ public class RestKakaoClient implements KakaoClient {
     }
 
     @Override
+    public boolean configured() {
+        return properties.configured();
+    }
+
+    @Override
     public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {
         UriComponentsBuilder url = UriComponentsBuilder.fromUriString(AUTHORIZE_URL)
                 .queryParam("response_type", "code")

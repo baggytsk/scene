@@ -7,6 +7,7 @@ import { PostRow } from '../../../../board/PostRow';
 import { ActivityChips } from '../../../../board/ActivityChips';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Button, ErrorState, Header, Loading, Screen, goBackOr } from '../../../../ui/kit';
+import { Pull } from '../../../../ui/Pull';
 
 /** 이 동아리에서 좋아요한 게시글 */
 export default function MyClubLikedPosts() {
@@ -32,8 +33,7 @@ export default function MyClubLikedPosts() {
           ListFooterComponent={
             mine.hasNextPage ? <Button variant="secondary" label="더보기" busy={mine.isFetchingNextPage} onPress={() => void mine.fetchNextPage()} /> : undefined
           }
-          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
-          onRefresh={() => void mine.refetch()}
+          refreshControl={<Pull onRefresh={() => mine.refetch()} />}
         />
       )}
     </Screen>

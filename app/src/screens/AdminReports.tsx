@@ -8,6 +8,7 @@ import { REASONS, TARGETS } from '../report/labels';
 import { ago } from '../reservation/seoul';
 import { ListLoading } from '../ui/blocks';
 import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Segmented } from '../ui/kit';
+import { Pull } from '../ui/Pull';
 
 const TABS = [
   { value: 'PENDING', label: '대기' },
@@ -42,8 +43,7 @@ export default function Reports() {
               onEndReached={() => reports.hasNextPage && !reports.isFetchingNextPage && reports.fetchNextPage()}
               ListEmptyComponent={tab === 'PENDING' ? <Empty title="처리할 신고가 없어요">새 신고가 들어오면 알려드릴게요.</Empty> : <Empty title="처리한 신고가 없어요" />}
               ListFooterComponent={reports.isFetchingNextPage ? <ActivityIndicator /> : undefined}
-              refreshing={reports.isRefetching && !reports.isFetchingNextPage}
-              onRefresh={() => reports.refetch()}
+              refreshControl={<Pull onRefresh={() => reports.refetch()} />}
             />
           )}
         </>

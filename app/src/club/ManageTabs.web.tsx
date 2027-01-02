@@ -18,7 +18,7 @@ export function ManageTabs({ clubId }: { clubId: string }) {
     { show: true, label: '관리 홈', path: '/manage', also: ['/manage/history', '/manage/events', '/manage/transfer', '/manage/delete', '/manage/categories'] },
     { show: members, label: '가입 신청', path: '/manage/applications', also: ['/manage/join', '/manage/questions'], count: applicants },
     { show: approver, label: '예약 승인', path: '/reservations/requests', also: ['/reservations/returns', '/reservations/recurring'], count: waiting },
-    { show: true, label: '부원', path: '/members', also: ['/manage/member', '/manage/members', '/manage/past'] },
+    { show: true, label: '부원', path: '/members', also: ['/manage/member', '/manage/past'] },
     { show: members, label: '역할과 권한', path: '/manage/roles' },
     { show: perms.has('RESOURCE_MANAGE'), label: '공간', path: '/manage/spaces', also: ['/reservations/spaces'] },
     { show: perms.has('ITEM_MANAGE'), label: '물품', path: '/manage/items', also: ['/manage/loans'] },

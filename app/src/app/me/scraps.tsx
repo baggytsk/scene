@@ -12,6 +12,7 @@ import { Button, Empty, ErrorState, Header, Loading, Note, Screen, Segmented } f
 import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 import { EventPanel } from '../../me/EventPanel';
 import { space } from '../../ui/tokens';
+import { Pull } from '../../ui/Pull';
 
 const WHENS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -86,8 +87,7 @@ function Scraps({ pushEnabled }: { pushEnabled: boolean }) {
               <Note>스크랩이 많아 일부만 보여요.</Note>
             ) : undefined
           }
-          refreshing={scraps.isRefetching}
-          onRefresh={() => void scraps.refetch()}
+          refreshControl={<Pull onRefresh={() => scraps.refetch()} />}
         />
         {wide ? (
           <EventPanel

@@ -7,6 +7,7 @@ import { useReviews, type ReviewItem } from '../event/api';
 import { label, monthDay, seoulDate } from '../reservation/seoul';
 import { ListLoading } from '../ui/blocks';
 import { Badge, Empty, ErrorState, Header, Loading, Row, Screen, Section, Segmented } from '../ui/kit';
+import { Pull } from '../ui/Pull';
 
 const TABS = [
   { value: 'PENDING', label: '대기' },
@@ -54,8 +55,7 @@ export default function Reviews() {
           onEndReached={() => reviews.hasNextPage && !reviews.isFetchingNextPage && reviews.fetchNextPage()}
           ListEmptyComponent={tab === 'PENDING' ? <Empty title="검수할 행사가 없어요">새 행사가 등록되면 알려드릴게요.</Empty> : <Empty title="처리한 검수가 없어요" />}
           ListFooterComponent={reviews.isFetchingNextPage ? <ActivityIndicator /> : undefined}
-          refreshing={reviews.isRefetching && !reviews.isFetchingNextPage}
-          onRefresh={() => reviews.refetch()}
+          refreshControl={<Pull onRefresh={() => reviews.refetch()} />}
         />
       )}
     </Screen>

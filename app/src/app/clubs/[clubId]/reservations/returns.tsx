@@ -9,6 +9,7 @@ import { ListLoading } from '../../../../ui/blocks';
 import { Badge, Empty, ErrorState, Note, Row } from '../../../../ui/kit';
 import { TableHead, TableRow, useWebOver } from '../../../../ui/table';
 import { space } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 const COLUMNS = [{ label: '시간', flex: 1.6 }, { label: '연습실' }, { label: '예약자' }, { label: '목적' }, { label: '상태', width: 80 }];
 const STATES: Record<ReturnState, string> = { MISSING: '기록 없음', WRITTEN: '확인 전', CONFIRMED: '확인함' };
@@ -44,8 +45,7 @@ export default function Returns() {
           ListEmptyComponent={<Empty title="아직 볼 기록이 없어요">연습실 설정에서 사용 후 기록 받기를 켜면 끝난 예약이 여기에 보여요.</Empty>}
           ListFooterComponent={items.length ? <Note>최근 7일에 끝난 예약과 아직 확인하지 않은 기록이 보여요.</Note> : undefined}
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={list.isRefetching}
-          onRefresh={() => void list.refetch()}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         />
       )}
     </ManageScreen>

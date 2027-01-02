@@ -209,8 +209,7 @@ public class ClubMemberService {
                          AND NOT EXISTS (SELECT 1 FROM user_blocks ub
                                          WHERE ub.blocker_user_id = m.user_id AND ub.blocked_user_id = :viewer)""") + """
 
-                        ORDER BY owner DESC, r.id, nickname, m.user_id
-                        """)
+                        ORDER BY """ + " " + ClubRoleService.IN_ORDER + ", owner DESC, nickname, m.user_id")
                 .param("club", clubId)
                 .param("viewer", viewerId)
                 .params(onlyUserId == null ? Map.of() : Map.of("only", onlyUserId))

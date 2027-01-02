@@ -58,7 +58,7 @@ function Editor({ clubId, club, saved, auto }: { clubId: string; club: ReturnTyp
       <DragScroll contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
         {auto ? <Note>가입 방식이 바로 가입이라 지금은 질문을 묻지 않아요.</Note> : null}
         <View>
-          <Row plain title="가입 이유" sub="기본, 선택, 직접 적기" />
+          <Row title="가입 이유" sub="기본, 선택, 직접 적기" />
           <DragList
             items={questions}
             keyOf={(q) => q.key}

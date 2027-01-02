@@ -92,7 +92,9 @@ class EventCreationOffTest {
         mockMvc.perform(get("/app/features"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache"))
-                .andExpect(jsonPath("$.eventCreation").value(false));
+                .andExpect(jsonPath("$.eventCreation").value(false))
+                // 키가 없으면 구글 로그인 버튼도 숨긴다
+                .andExpect(jsonPath("$.googleLogin").value(false));
     }
 
     @Test

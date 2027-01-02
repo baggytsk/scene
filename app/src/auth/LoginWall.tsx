@@ -8,7 +8,8 @@ import { color, space } from '../ui/tokens';
 /** 로고 목록이 있는 곳. 운영 웹 서버의 폴더라 앱을 새로 내지 않고 더하고 뺀다 */
 const WALL_URL = process.env.EXPO_PUBLIC_WALL_URL ?? 'https://thescene.co.kr/wall';
 
-const ROWS = 3;
+/** 로고가 이보다 작아지면 줄 수를 줄인다 */
+const SMALLEST = 76;
 /** 1초에 흐르는 거리. 줄마다 조금 달라 한 덩어리로 보이지 않는다 */
 const SPEED = [12, 16, 10];
 
@@ -17,8 +18,8 @@ const SPEED = [12, 16, 10];
  * 허락한 목록에만 있는 것을 보인다: SCENE에 만든 동아리라고 저절로 넣지 않는다.
  * 목록을 받지 못하면 그리지 않는다. 꾸밈이라 화면 읽기에는 숨긴다
  */
-export function LoginWall() {
-  const { width, height } = useWindowDimensions();
+export function LoginWall({ height: wall }: { height: number }) {
+  const { width } = useWindowDimensions();
   const top = useSafeAreaInsets().top + space.sm;
   const logos = useAllowedLogos();
   const ready = logos.length > 0;
@@ -27,14 +28,14 @@ export function LoginWall() {
   useEffect(() => {
     if (ready) Animated.timing(shown, { toValue: 1, duration: 600, useNativeDriver: true }).start();
   }, [ready, shown]);
-  if (!ready) return null;
-  const wall = height * 0.47;
-  // 낮은 화면에서도 세 줄이 들어가고, 한 줄에 로고가 세 개쯤 보이게
-  const logo = Math.round(Math.min((wall - top) / ROWS - space.sm, width * 0.29));
+  const rows = Math.min(SPEED.length, Math.floor((wall - top) / (SMALLEST + space.sm)));
+  if (!ready || rows < 1) return null;
+  // 한 줄에 로고가 세 개쯤 보이게
+  const logo = Math.floor(Math.min((wall - top) / rows - space.sm, width * 0.29));
   return (
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.wall, { height: wall, paddingTop: top, opacity: shown }]}>
-      {SPEED.map((speed, r) => (
-        <LogoRow key={speed} logos={shifted(logos, r)} size={logo} width={width} speed={speed} back={r % 2 === 1} moving={moving} />
+      {SPEED.slice(0, rows).map((speed, r) => (
+        <LogoRow key={speed} logos={shifted(logos, r, rows)} size={logo} width={width} speed={speed} back={r % 2 === 1} moving={moving} />
       ))}
       <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: color.stageFade }]} />
     </Animated.View>
@@ -42,8 +43,8 @@ export function LoginWall() {
 }
 
 /** 위아래 줄에 같은 로고가 나란히 놓이지 않게 줄마다 다른 로고부터 시작하고, 가운데 줄은 차례도 거꾸로 둔다 */
-const shifted = (logos: string[], row: number) => {
-  const from = Math.floor((logos.length * row) / ROWS);
+const shifted = (logos: string[], row: number, rows: number) => {
+  const from = Math.floor((logos.length * row) / rows);
   const line = [...logos.slice(from), ...logos.slice(0, from)];
   return row % 2 ? line.reverse() : line;
 };

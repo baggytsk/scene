@@ -9,6 +9,7 @@ import { monthDay, rangeLabel, seoulDate } from '../../../../reservation/seoul';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Badge, Button, ErrorState, Note, Row, Section, Text } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 /** S-48 예약 승인 대기 (시작 순). 승인 · 거절은 예약 상세에서. 승인하면 겹치는 다른 대기는 서버가 거절한다 */
 export default function ReservationRequests() {
@@ -92,8 +93,7 @@ export default function ReservationRequests() {
             </View>
           }
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={list.isRefetching}
-          onRefresh={() => void list.refetch()}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         />
       )}
     </ManageScreen>

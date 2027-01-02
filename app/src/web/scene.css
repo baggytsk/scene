@@ -103,7 +103,12 @@
 /* 전체 너비 CTA만 52px */
 .primary.wide, .secondary.wide, .dangerbtn.wide, .actions .primary, .auth .primary, .apply-bar .primary, .apply-bar .secondary { min-height: 52px; }
 .primary.wide, .secondary.wide, .dangerbtn.wide { width: 100%; }
-.kakao { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: var(--kakao); color: var(--on-kakao); font-size: 15px; }
+/* 로그인 버튼: 로고는 왼쪽에 줄 맞추고 글자는 가운데 (앱과 같은 모양) */
+.kakao, .google { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 0 44px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 600; }
+.kakao { background: var(--kakao); color: var(--on-kakao); }
+.google { border-color: var(--google-line); background: var(--bg); color: var(--on-google); }
+.kakao > svg, .google > img { position: absolute; left: 16px; }
+.auth .kakao + .google { margin-top: 12px; }
 .textbtn { min-height: 44px; border: 0; background: none; padding: 0 8px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; display: inline-flex; align-items: center; }
 .smallbtn { min-height: 44px; border: 1px solid var(--control); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 0 12px; font-weight: 600; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
@@ -600,8 +605,7 @@ textarea.input { min-height: 120px; line-height: 1.6; resize: none; }
 .auth-steps { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .auth .panel, .auth.panel { padding: 32px; }
 .auth h1 { text-align: center; font-size: 24px; }
-.auth .kakao { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
-.auth .kakao:disabled { background: var(--surface); color: var(--muted); cursor: not-allowed; }
+.auth .kakao:disabled, .auth .google:disabled { background: var(--surface); color: var(--muted); cursor: not-allowed; }
 .consent-all { background: var(--card); border-radius: var(--r-card); padding: 4px 16px; margin-bottom: 12px; }
 .consent-all .check-row { border-bottom: 0; }
 .consent-list { padding: 0 16px; }

@@ -11,6 +11,7 @@ import { ListLoading, RetryLine } from '../../ui/blocks';
 import { Badge, Button, ChipGroup, Empty, ErrorState, Header, Loading, Row, Screen } from '../../ui/kit';
 import { space } from '../../ui/tokens';
 import { ProfileShell } from '../../me/ProfileShell';
+import { Pull } from '../../ui/Pull';
 
 const TYPES = [
   { value: 'WRITTEN', label: '쓴 글' },
@@ -99,8 +100,7 @@ function MyPosts() {
               <RetryLine what="글을" onRetry={() => void (mine.hasNextPage ? mine.fetchNextPage() : mine.refetch())} />
             ) : undefined
           }
-          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
-          onRefresh={() => void mine.refetch()}
+          refreshControl={<Pull onRefresh={() => mine.refetch()} />}
         />
       )}
     </Screen></ProfileShell>
@@ -165,8 +165,7 @@ function LikedComments() {
           <RetryLine what="좋아요한 댓글을" onRetry={() => void (liked.hasNextPage ? liked.fetchNextPage() : liked.refetch())} />
         ) : undefined
       }
-      refreshing={liked.isRefetching && !liked.isFetchingNextPage}
-      onRefresh={() => void liked.refetch()}
+      refreshControl={<Pull onRefresh={() => liked.refetch()} />}
     />
   );
 }
