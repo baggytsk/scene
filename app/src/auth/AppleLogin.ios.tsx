@@ -2,12 +2,12 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Image } from 'react-native';
 import { api } from '../api/client';
 import { messageOf, apiError } from '../api/errors';
 import { forgetMember } from '../queryClient';
-import { Text, notify } from '../ui/kit';
-import { color, radius, size, space, type } from '../ui/tokens';
+import { Button, notify } from '../ui/kit';
+import { size } from '../ui/tokens';
 import { finishLogin } from './finishLogin';
 import { forgetReturn } from './returnTo';
 import { randomValue, sha256 } from './pkce';
@@ -15,22 +15,13 @@ import { APPLE_USER_KEY, hasStoredRefresh, logout } from './tokens';
 
 const FAILED = '로그인하지 못했어요. 다시 해 주세요.';
 
-/** Apple 공식 버튼 (색 · 글자 · 로고는 Apple 규정). 높이 · 모서리만 카카오 버튼과 맞춘다 */
-export function AppleButton({ onPress, busy, stage }: { onPress: () => void; busy?: boolean; /** 검은 바탕 위 */ stage?: boolean }) {
-  return (
-    <View style={{ gap: space.sm }} pointerEvents={busy ? 'none' : 'auto'}>
-      <AppleAuthentication.AppleAuthenticationButton
-        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-        buttonStyle={stage ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-        cornerRadius={radius.md}
-        style={{ width: '100%', height: size.button }}
-        onPress={onPress}
-      />
-      <Text style={[type.note, { color: stage ? color.onStageSub : color.sub, textAlign: 'center' }]}>
-        카카오와는 다른 계정이고, iPhone에서만 로그인할 수 있어요.
-      </Text>
-    </View>
-  );
+/** 애플이 준 로고 파일. 나눠 줄 수 없어 공개 저장소에 없다 (assets/apple/README.md) */
+const BLACK_LOGO = require('../../assets/apple/signin-black.png');
+const WHITE_LOGO = require('../../assets/apple/signin-white.png');
+
+/** Apple 규정대로 직접 그린 버튼. 로고 줄 · 글자 크기 · 높이를 다른 로그인 버튼과 맞춘다 */
+export function AppleButton({ onPress, busy, disabled, stage }: { onPress: () => void; busy?: boolean; disabled?: boolean; /** 검은 바탕 위 */ stage?: boolean }) {
+  return <Button variant={stage ? 'appleStage' : 'apple'} label="Apple로 로그인" logo={<Image source={stage ? BLACK_LOGO : WHITE_LOGO} accessible={false} style={{ width: 34, height: size.buttonLogin }} />} onPress={onPress} busy={busy} disabled={disabled} />;
 }
 
 /**

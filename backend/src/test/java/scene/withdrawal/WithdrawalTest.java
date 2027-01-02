@@ -788,6 +788,11 @@ class WithdrawalTest {
         }
 
         @Override
+        public boolean configured() {
+            return true;
+        }
+
+        @Override
         public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {
             throw new UnsupportedOperationException();
         }

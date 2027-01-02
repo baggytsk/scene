@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useMe } from '../auth/session';
 import { useClubSearch, useMyClubs } from '../club/api';
 import { ClubRow } from '../club/ClubRow';
@@ -21,6 +21,7 @@ import { Divider, LinkRow, ListLoading, More, RetryLine } from '../ui/blocks';
 import { Button, ErrorState, IconButton, Loading, Note, Screen, Section, Title, TopBar } from '../ui/kit';
 import { color, radius, size, space } from '../ui/tokens';
 import { PENDING_LABEL } from '../ui/words';
+import { Pull } from '../ui/Pull';
 
 const MAX_ROWS = 3;
 /** 가로로 미는 포스터 수 */
@@ -74,11 +75,7 @@ function MemberHome() {
     if (upcoming.isError) void upcoming.refetch();
     if (appliedStatus.failed) appliedStatus.retry();
   };
-  const refresh = () => {
-    void upcoming.refetch();
-    void myClubs.refetch();
-    void invalidateEvents();
-  };
+  const refresh = () => Promise.all([upcoming.refetch(), myClubs.refetch(), invalidateEvents()]);
   if (signedIn && [upcoming, myClubs, soon].every((q) => q.isError && !q.data)) {
     return (
       <Screen tab>
@@ -90,7 +87,7 @@ function MemberHome() {
   return (
     <Screen tab>
       <HomeBar />
-      <ScrollView style={{ flex: 1, marginHorizontal: -space.page }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.part, paddingHorizontal: space.page, paddingBottom: space.xxl }} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+      <ScrollView style={{ flex: 1, marginHorizontal: -space.page }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.part, paddingHorizontal: space.page, paddingBottom: space.xxl }} refreshControl={<Pull onRefresh={refresh} />}>
         <View style={{ gap: space.lg }}>
           {/* 예약이나 신청한 행사를 모르면 '없다'고 하지 않는다 */}
           {planFailed && !plan ? (
@@ -146,11 +143,12 @@ function MemberHome() {
 /** S-10B 둘러보는 사람의 홈: 다가오는 행사 · 동아리 */
 function GuestHome() {
   const clubs = useClubSearch({ q: '' });
+  const invalidateEvents = useInvalidateEvents();
   const items = clubs.data?.pages[0]?.items ?? [];
   return (
     <Screen tab footer={<Button label="로그인하고 시작하기" onPress={() => router.push('/login')} />}>
       <HomeBar />
-      <ScrollView style={{ flex: 1, marginHorizontal: -space.page }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.part, paddingHorizontal: space.page, paddingBottom: space.lg }}>
+      <ScrollView style={{ flex: 1, marginHorizontal: -space.page }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.part, paddingHorizontal: space.page, paddingBottom: space.lg }} refreshControl={<Pull onRefresh={() => Promise.all([clubs.refetch(), invalidateEvents()])} />}>
         <View style={{ paddingTop: space.sm }}>
           <Title>{'대학 댄스씬을\n한 곳에서'}</Title>
         </View>

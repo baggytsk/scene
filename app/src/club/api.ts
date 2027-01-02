@@ -337,6 +337,11 @@ export function useSetCohort(clubId: string) {
   );
 }
 
+/** 역할 전부를 원하는 순서로. 부원 목록도 이 순서로 묶인다 */
+export function useReorderRoles(clubId: string) {
+  return useClubWrite(clubId, (roleIds: string[]) => unwrap<unknown>(api.PUT('/clubs/{clubId}/roles/order', { params: { path: { clubId } }, body: { roleIds } })));
+}
+
 export function useAssignRoles(clubId: string) {
   return useClubWrite(clubId, (body: { roleId: string; userIds: string[] }) =>
     unwrap(api.PUT('/clubs/{clubId}/members/roles', { params: { path: { clubId } }, body })),

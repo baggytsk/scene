@@ -8,6 +8,7 @@ import { ago } from '../../../../reservation/seoul';
 import { ActivityChips } from '../../../../board/ActivityChips';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Button, ErrorState, Header, Loading, Row, Screen, goBackOr } from '../../../../ui/kit';
+import { Pull } from '../../../../ui/Pull';
 
 /** 이 동아리에 단 내 댓글. 누르면 그 글로 */
 export default function MyClubComments() {
@@ -40,8 +41,7 @@ export default function MyClubComments() {
               <ActivityIndicator />
             ) : undefined
           }
-          refreshing={mine.isRefetching && !mine.isFetchingNextPage}
-          onRefresh={() => void mine.refetch()}
+          refreshControl={<Pull onRefresh={() => mine.refetch()} />}
         />
       )}
     </Screen>

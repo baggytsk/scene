@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, HeaderAction, Icon, IconButton, Screen, Text, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import { useLightStatusBar } from '../ui/useLightStatusBar';
+import { Pull } from '../ui/Pull';
 
 type Action = { /** 없으면 글로 */ icon?: IconName; label: string; onPress: () => void };
 
@@ -26,7 +27,7 @@ export function HeroPage({ photo, preview, name, sub, onBack, actions, tab, foot
   tab?: boolean;
   footer?: ReactNode;
   onPhoto?: () => void;
-  onRefresh: () => void;
+  onRefresh: () => unknown;
   children: ReactNode;
 }) {
   const top = useSafeAreaInsets().top;
@@ -52,7 +53,7 @@ export function HeroPage({ photo, preview, name, sub, onBack, actions, tab, foot
         contentContainerStyle={{ paddingBottom: space.xxl }}
         scrollEventThrottle={32}
         onScroll={(s: NativeSyntheticEvent<NativeScrollEvent>) => setStuck(s.nativeEvent.contentOffset.y > height - OVER - top - size.touch)}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} />}
+        refreshControl={<Pull onRefresh={onRefresh} />}
       >
         {hero ? (
           <Pressable accessibilityRole={onPhoto ? 'imagebutton' : undefined} accessibilityLabel={onPhoto ? '대표 사진 크게 보기' : undefined} disabled={!onPhoto} onPress={onPhoto} style={{ height, backgroundColor: color.photoEmpty }}>

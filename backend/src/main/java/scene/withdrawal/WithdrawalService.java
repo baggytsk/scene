@@ -12,6 +12,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import scene.auth.SignupTokens;
 import scene.auth.WithdrawalProofs;
 import scene.auth.apple.AppleLoginException;
 import scene.auth.apple.AppleRevocation;
@@ -64,10 +65,11 @@ public class WithdrawalService {
      * @param applications 취소될 행사 신청 수
      * @param paidApplications 그중 유료
      * @param apple 애플로 가입한 회원인가 (신청 직전에 애플 확인 창을 띄운다)
+     * @param google 구글로 가입한 회원인가 (본인 확인을 카카오 대신 구글로 한다)
      * @param completesAt 지금 신청하면 끝나는 때
      */
     public record WithdrawalPreview(List<WithdrawalClub> ownedClubs, List<WithdrawalEvent> events, int reservations,
-            int applications, int paidApplications, boolean apple, Instant completesAt) {
+            int applications, int paidApplications, boolean apple, boolean google, Instant completesAt) {
     }
 
     public record WithdrawalClub(UUID clubId, String name) {
@@ -125,6 +127,7 @@ public class WithdrawalService {
                 store.ownedClubs(userId).stream().map(c -> new WithdrawalClub(c.clubId(), c.name())).toList(),
                 hosted, reservations, applied.all(), applied.paid(),
                 !store.providerUserIds(userId, LoginProvider.APPLE.name()).isEmpty(),
+                !store.providerUserIds(userId, LoginProvider.GOOGLE.name()).isEmpty(),
                 WithdrawalPeriod.completesAt(now));
     }
 
@@ -132,13 +135,13 @@ public class WithdrawalService {
      * 방금 다시 로그인한 증거. 셋 중 하나만 있으면 된다. 먼저 적은 것부터 본다.
      *
      * @param appleAuthorizationCode 애플 확인 창에서 받은 일회용 코드
-     * @param kakao 앱이 카카오로 다시 로그인하고 받은 일회용 코드
-     * @param webCookie 웹이 카카오로 다시 로그인하고 받은 쿠키
+     * @param browser 앱이 카카오나 구글로 다시 로그인하고 받은 일회용 코드
+     * @param webCookie 웹이 카카오나 구글로 다시 로그인하고 받은 쿠키
      */
-    public record Proof(@Nullable String appleAuthorizationCode, @Nullable KakaoCode kakao, @Nullable String webCookie) {
+    public record Proof(@Nullable String appleAuthorizationCode, @Nullable BrowserCode browser, @Nullable String webCookie) {
     }
 
-    public record KakaoCode(String code, String codeVerifier) {
+    public record BrowserCode(String code, String codeVerifier) {
     }
 
     /**
@@ -152,11 +155,11 @@ public class WithdrawalService {
             confirmed = confirmApple(proof.appleAuthorizationCode());
             requireMine(userId, LoginProvider.APPLE, confirmed.appleUserId());
         } else {
-            String kakaoUserId = (proof.kakao() != null
-                    ? proofs.kakaoFromApp(proof.kakao().code(), proof.kakao().codeVerifier())
-                    : proofs.kakaoFromWeb(proof.webCookie()))
+            SignupTokens.SocialAccount account = (proof.browser() != null
+                    ? proofs.fromApp(proof.browser().code(), proof.browser().codeVerifier())
+                    : proofs.fromWeb(proof.webCookie()))
                     .orElseThrow(() -> new SceneException(ErrorCode.REAUTH_REQUIRED));
-            requireMine(userId, LoginProvider.KAKAO, kakaoUserId);
+            requireMine(userId, account.provider(), account.providerUserId());
         }
         Instant requestedAt = tx.execute(s -> save(userId, deletePosts));
         return new WithdrawalReceipt(WithdrawalPeriod.completesAt(requestedAt),

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../api/errors';
 import { loginThenReturn } from '../auth/returnTo';
 import { useMe } from '../auth/session';
@@ -18,6 +18,7 @@ import { addDays, dayLabel, monthOf, seoulDate, timeLabel, todaySeoul, weekday, 
 import { UnderTabs } from '../ui/blocks';
 import { Button, Empty, ErrorState, Icon, IconButton, Loading, Note, Screen, Text, useStacked, useTopGap } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
+import { Pull } from '../ui/Pull';
 
 const TABS = [
   { value: 'event', label: '행사' },
@@ -232,7 +233,7 @@ function List({ mine, today, filter, applied, scrapped, empty }: Part) {
       showsVerticalScrollIndicator={false}
       style={styles.wide}
       contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.explore, paddingBottom: LIST_END }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
+      refreshControl={<Pull onRefresh={() => list.refetch()} />}
     >
       {/* 위에 붙는 줄은 자기 모양을 잃으므로 안쪽에 그린다 */}
       <View style={styles.pickBar}>
@@ -273,7 +274,7 @@ function Classes({ mine, today, filter, applied, scrapped, empty }: Part) {
       showsVerticalScrollIndicator={false}
       style={styles.wide}
       contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.explore, paddingBottom: space.xxl }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
+      refreshControl={<Pull onRefresh={() => list.refetch()} />}
     >
       <View style={styles.pickBar}>
         <UnderTabs

@@ -101,7 +101,8 @@ public final class SecurityRules {
                         "/clubs/{clubId}/history/roles").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(POST, "/clubs/{clubId}/roles", "/clubs/{clubId}/owner-transfer")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/clubs/{clubId}/roles/{roleId}", "/clubs/{clubId}/join-settings",
+                .requestMatchers(PUT, "/clubs/{clubId}/roles/order", "/clubs/{clubId}/roles/{roleId}",
+                        "/clubs/{clubId}/join-settings",
                         "/clubs/{clubId}/members/roles", "/clubs/{clubId}/members/{userId}/manager")
                         .hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/roles/{roleId}").hasAuthority(SceneAuthorities.ACTIVE)

@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { Avatar, Icon, Sheet, SheetMenuRow, Text, TextInput, afterSheet, confirm } from '../ui/kit';
 import { ReportRows, type Reportable } from '../report/ReportMenu';
 import { ago } from '../reservation/seoul';
+import { Pull } from '../ui/Pull';
 import { color, radius, size, space, type } from '../ui/tokens';
 
 /** 댓글 하나 (행사 · 게시판이 함께 쓴다). 답글은 한 단계 */
@@ -50,7 +51,7 @@ type Actions = {
 export type Sent = { parentId?: string };
 
 /** header: 댓글 위에 함께 스크롤되는 것 (게시판 글 본문). sent: 방금 내가 쓴 것. 새 댓글이면 맨 아래로, 답글이면(parentId) 그 묶음의 끝으로 간다 */
-export function CommentList({ items, empty, header, sent, refreshing, onRefresh, onReply, ...actions }: Actions & { items: CommentItem[]; empty: ReactElement; header?: ReactElement; sent?: Sent; refreshing: boolean; onRefresh: () => void }) {
+export function CommentList({ items, empty, header, sent, onRefresh, onReply, ...actions }: Actions & { items: CommentItem[]; empty: ReactElement; header?: ReactElement; sent?: Sent; onRefresh: () => unknown }) {
   const list = useRef<FlatList<CommentItem>>(null);
   /** 답글을 펼친 댓글 */
   const [opened, setOpened] = useState<string[]>([]);
@@ -112,8 +113,7 @@ export function CommentList({ items, empty, header, sent, refreshing, onRefresh,
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{ flexGrow: 1, paddingBottom: space.lg }}
-        refreshing={refreshing}
-        onRefresh={onRefresh}
+        refreshControl={<Pull onRefresh={onRefresh} />}
       />
       {menu ? <CommentMenu comment={menu} {...actions} onReply={isParent(menu) ? reply : undefined} onClose={() => setMenu(undefined)} /> : null}
     </>

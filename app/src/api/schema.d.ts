@@ -452,6 +452,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/google/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["authorize_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["callback_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/kakao/authorize": {
         parameters: {
             query?: never;
@@ -1636,6 +1668,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/roles/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/roles/{roleId}": {
         parameters: {
             query?: never;
@@ -2482,6 +2530,7 @@ export interface components {
         };
         AppFeatures: {
             eventCreation: boolean;
+            googleLogin: boolean;
         };
         AppleTokenRequest: {
             choosesWithdrawal?: boolean;
@@ -4260,6 +4309,9 @@ export interface components {
             /** Format: uuid */
             roleId?: string;
         };
+        RoleOrderRequest: {
+            roleIds: string[];
+        };
         RoleRecord: {
             action: string;
             actor: components["schemas"]["Person"];
@@ -4632,6 +4684,7 @@ export interface components {
             /** Format: date-time */
             completesAt: string;
             events: components["schemas"]["WithdrawalEvent"][];
+            google: boolean;
             ownedClubs: components["schemas"]["WithdrawalClub"][];
             /** Format: int32 */
             paidApplications: number;
@@ -5366,6 +5419,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TokenResponse"] | components["schemas"]["SignupResponse"];
                 };
+            };
+        };
+    };
+    authorize_1: {
+        parameters: {
+            query: {
+                client: string;
+                code_challenge?: string;
+                code_challenge_method?: string;
+                redirect?: string;
+                purpose?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    callback_1: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                scene_oauth?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7722,6 +7823,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleItem"];
                 };
+            };
+        };
+    };
+    reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../../api/errors';
 import { useMe } from '../../../auth/session';
 import { useCancelApplication, useClub, useMyApplication } from '../../../club/api';
@@ -10,6 +10,7 @@ import { Finished, InfoBox } from '../../../ui/blocks';
 import { Badge, Button, ErrorState, ErrorText, Header, Loading, Note, Row, Screen, Section, confirm, goBackOr } from '../../../ui/kit';
 import { space } from '../../../ui/tokens';
 import { PENDING_LABEL } from '../../../ui/words';
+import { Pull } from '../../../ui/Pull';
 
 /** S-34J · L 내 가입 신청 하나: 기다리는 중이면 취소, 거절됐으면 사유와 다시 신청 */
 export default function MyApplication() {
@@ -78,7 +79,7 @@ export default function MyApplication() {
       }
     >
       <Header title="가입 신청" onBack={back} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void Promise.all([club.refetch(), mine.refetch()])} />}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md, paddingBottom: space.xxl }} refreshControl={<Pull onRefresh={() => Promise.all([club.refetch(), mine.refetch()])} />}>
         <ClubRow name={c.name} photo={c.coverPhoto?.thumbUrl} sub={clubPlace(c)} onPress={() => router.push(`/clubs/${clubId}`)} />
         <View>
           <Section title="가입 현황" />

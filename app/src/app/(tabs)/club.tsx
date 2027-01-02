@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { BackHandler, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { BackHandler, ScrollView, View, useWindowDimensions } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { useClubSchedule, usePosts } from '../../board/api';
@@ -22,6 +22,7 @@ import { ClubHead, DateLine, Divider, Finished, LinkRow, MenuRow, More, RetryLin
 import { Badge, BoneRows, Button, ErrorState, Header, IconButton, Loading, Note, Screen, Section, Sheet, SheetMenuRow, Text, TopBar } from '../../ui/kit';
 import { color, space, type } from '../../ui/tokens';
 import { PENDING_LABEL } from '../../ui/words';
+import { Pull } from '../../ui/Pull';
 
 /**
  * 동아리 탭. 손님 S-34M, 가입한 곳이 없으면 S-34E, 있으면 목록 S-34B.
@@ -158,7 +159,7 @@ function ClubHome({ current }: { current: MyClub }) {
         sub={<Text style={[type.rowSub, { color: color.sub }]}>{[clubPlace(current), club.data && `부원 ${club.data.memberCount}명`].filter(Boolean).join(', ')}</Text>}
         onBack={toList}
         actions={managing ? [{ label: '관리', onPress: open('manage') }] : []}
-        onRefresh={() => void invalidate(id)}
+        onRefresh={() => invalidate(id)}
       >
         <TileMenu
           items={[
@@ -221,7 +222,7 @@ function ClubHome({ current }: { current: MyClub }) {
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[wide.content, { gap: space.xl, paddingBottom: space.page }]}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={() => void invalidate(id)} />}
+          refreshControl={<Pull onRefresh={() => invalidate(id)} />}
         >
           <ClubHead
             photo={club.data?.coverPhoto?.url}

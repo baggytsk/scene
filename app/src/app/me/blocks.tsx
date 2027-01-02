@@ -7,6 +7,7 @@ import { ListLoading } from '../../ui/blocks';
 import { Avatar, Chip, Empty, ErrorState, Header, Note, Row, Screen, confirm, notify } from '../../ui/kit';
 import { ProfileShell } from '../../me/ProfileShell';
 import { isWeb } from '../../auth/tokens';
+import { Pull } from '../../ui/Pull';
 
 /** S-58 차단 목록 */
 export default function Blocks() {
@@ -51,8 +52,7 @@ export default function Blocks() {
           ListEmptyComponent={<Empty icon="block" title="차단한 사람이 없어요">글이나 댓글의 더보기에서 차단할 수 있어요.</Empty>}
           ListFooterComponent={blocks.data.items.length ? <Note>상대에게 알리지 않고 글과 댓글을 숨겨요.</Note> : undefined}
           contentContainerStyle={{ flexGrow: 1 }}
-          refreshing={blocks.isRefetching}
-          onRefresh={() => void blocks.refetch()}
+          refreshControl={<Pull onRefresh={() => blocks.refetch()} />}
         />
       )}
     </Screen></ProfileShell>

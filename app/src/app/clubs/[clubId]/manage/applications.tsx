@@ -11,6 +11,7 @@ import { useConfirmLeave } from '../../../../ui/leave';
 import { ReasonScreen } from '../../../../ui/ReasonScreen';
 import { TableHead, TableRow, useWebOver } from '../../../../ui/table';
 import { color, space, type } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 const WITHOUT = {
   OLD_APP: '질문을 받지 못한 신청이에요. 예전 버전의 앱으로 신청했거나 질문을 정하기 전에 신청했어요.',
@@ -80,8 +81,7 @@ export default function Applications() {
           ListEmptyComponent={<Finished icon="club" title="새 가입 신청이 없어요" action={<Button variant="secondary" label="동아리 관리로 돌아가기" onPress={() => router.dismissTo(`/clubs/${clubId}/manage`)} />} />}
           ListFooterComponent={<Recent clubId={clubId} />}
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={list.isRefetching}
-          onRefresh={() => void list.refetch()}
+          refreshControl={<Pull onRefresh={() => list.refetch()} />}
         />
       )}
     </ManageScreen>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { ApiError, ShownError, messageOf } from '../../api/errors';
 import { appleWithdrawalCode } from '../../auth/AppleLogin';
-import { PROOF_FAILED, startKakaoWithdrawal, webDeletePosts, withdrawWithKakao } from '../../auth/kakaoWithdrawal';
+import { PROOF_FAILED, startBrowserWithdrawal, webDeletePosts, withdrawWithCode } from '../../auth/browserWithdrawal';
 import { useMe } from '../../auth/session';
 import { APPLE_USER_KEY, isWeb } from '../../auth/tokens';
 import { useWithdrawalPreview, withdraw, withdrawalDay } from '../../auth/withdrawal';
@@ -15,7 +15,7 @@ import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 
 /** 회원 탈퇴. 소유자인 동아리가 있으면 먼저 넘기거나 지우게 한다. 본인 확인이 끝나야 신청된다 */
 export default function Withdraw() {
-  // 앱: 카카오를 거친 딥링크의 code. 웹: 본인 확인을 마치고 돌아오면 confirmed=1 (서버가 구운 5분 쿠키가 증거)
+  // 앱: 카카오나 구글을 거친 딥링크의 code. 웹: 본인 확인을 마치고 돌아오면 confirmed=1 (서버가 구운 5분 쿠키가 증거)
   const params = useLocalSearchParams<{ code?: string; error?: string; confirmed?: string }>();
   const preview = useWithdrawalPreview();
   const suspended = useMe().data?.status === 'SUSPENDED';
@@ -51,7 +51,7 @@ export default function Withdraw() {
   const { code } = params;
   useEffect(() => {
     if (!isWeb && code) {
-      void run(() => withdrawWithKakao(code));
+      void run(() => withdrawWithCode(code));
     }
   }, [code, run]);
 
@@ -85,16 +85,18 @@ export default function Withdraw() {
       </Screen></ProfileShell>
     );
   }
-  const { ownedClubs, events, reservations, applications, paidApplications, apple, completesAt } = preview.data;
+  const { ownedClubs, events, reservations, applications, paidApplications, apple, google, completesAt } = preview.data;
   // Apple 본인 확인은 iOS 앱에서만 받는다. 웹과 Android에서는 Apple로 가입했어도 카카오로 확인한다
   const appleHere = apple && Platform.OS === 'ios';
+  const provider = google ? 'google' : 'kakao';
+  const providerName = google ? 'Google' : '카카오';
 
   const submit = async () => {
     if (isWeb && !confirmed) {
-      return run(() => startKakaoWithdrawal(deletePosts));
+      return run(() => startBrowserWithdrawal(provider, deletePosts));
     }
     if (!(await confirm('정말 탈퇴할까요?', `지금 모든 기기에서 로그아웃되고, ${withdrawalDay(completesAt)}에 계정이 지워져요. 그 전에 다시 로그인하면 취소할 수 있어요.`, '탈퇴하기', 'danger'))) return;
-    await run(() => (isWeb ? withdraw({ deletePosts }) : appleHere ? withApple() : startKakaoWithdrawal(deletePosts)));
+    await run(() => (isWeb ? withdraw({ deletePosts }) : appleHere ? withApple() : startBrowserWithdrawal(provider, deletePosts)));
   };
 
   const withApple = async () => {
@@ -139,7 +141,7 @@ export default function Withdraw() {
   }
 
   return (
-    <ProfileShell><Screen wide={isWeb} footer={<Button variant={isWeb && !confirmed ? 'primary' : 'danger'} label={isWeb && !confirmed ? '카카오로 본인 확인하기' : '탈퇴하기'} onPress={submit} busy={busy} disabled={!agreed} />}>
+    <ProfileShell><Screen wide={isWeb} footer={<Button variant={isWeb && !confirmed ? 'primary' : 'danger'} label={isWeb && !confirmed ? `${providerName}로 본인 확인하기` : '탈퇴하기'} onPress={submit} busy={busy} disabled={!agreed} />}>
       <Header title="회원 탈퇴" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : { gap: space.lg }}>
@@ -187,7 +189,7 @@ export default function Withdraw() {
               ? '탈퇴하기를 누르면 Apple 확인 창이 떠요. 본인인지 확인하고 SCENE과 Apple 계정의 연결을 끊는 데 써요.'
               : apple
                 ? '본인인지 확인하려고 카카오에서 한 번 더 로그인해요. Apple 계정 연결은 탈퇴한 뒤 직접 끊어 주세요.'
-                : '본인인지 확인하려고 카카오에서 한 번 더 로그인해요.'}
+                : `본인인지 확인하려고 ${providerName}에서 한 번 더 로그인해요.`}
         </Note>
         <ErrorText>{error}</ErrorText>
           </View>

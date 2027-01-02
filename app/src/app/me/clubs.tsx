@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { messageOf } from '../../api/errors';
 import { useMe } from '../../auth/session';
 import { isWeb } from '../../auth/tokens';
@@ -13,6 +13,7 @@ import { Button, ErrorState, Header, Loading, Note, Screen, Section } from '../.
 import { space } from '../../ui/tokens';
 import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 import { PENDING_LABEL } from '../../ui/words';
+import { Pull } from '../../ui/Pull';
 
 /** S-68 가입 신청 현황: 기다리는 신청과 거절된 신청. 누르면 하나씩 본다 */
 export default function MyClubApplications() {
@@ -36,7 +37,7 @@ function Applications() {
       ) : !mine.data ? (
         <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
       ) : (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, gap: space.md, paddingBottom: space.xxl }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void Promise.all([mine.refetch(), turned.refetch()])} />}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, gap: space.md, paddingBottom: space.xxl }} refreshControl={<Pull onRefresh={() => Promise.all([mine.refetch(), turned.refetch()])} />}>
           <View style={wide ? { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space.xl } : { gap: space.md }}>
           {pending.length ? (
             <View style={wide ? { flexBasis: 300, flexGrow: 1 } : undefined}>

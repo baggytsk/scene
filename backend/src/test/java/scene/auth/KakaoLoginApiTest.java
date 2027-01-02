@@ -296,7 +296,7 @@ class KakaoLoginApiTest {
         expectFailed(mockMvc.perform(get("/auth/kakao/callback").param("code", "1003").param("state", started.state())
                 .cookie(new Cookie(AuthCookies.OAUTH, "e30.e30."))), failed);
         // 10분 지남
-        clock.advance(KakaoLoginController.STATE_LIFETIME);
+        clock.advance(BrowserLogin.STATE_LIFETIME);
         expectFailed(callback(started, "1003"), failed);
 
         assertThat(sessions(user, "WEB")).isZero();
@@ -484,6 +484,11 @@ class KakaoLoginApiTest {
 
         volatile String lastVerifier;
         volatile boolean reauthenticated;
+
+        @Override
+        public boolean configured() {
+            return true;
+        }
 
         @Override
         public String authorizeUrl(String state, String codeChallenge, boolean reauthenticate) {

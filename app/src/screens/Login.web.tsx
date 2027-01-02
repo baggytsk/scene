@@ -1,14 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { startKakaoLogin } from '../auth/kakao';
+import { type BrowserProvider, startBrowserLogin } from '../auth/browserLogin';
 import { loginError } from '../auth/loginError';
 import { forgetReturn, hasReturn, touchReturn } from '../auth/returnTo';
 import { useClubSearch } from '../club/api';
 import { useEventList } from '../event/api';
+import { useGoogleLogin } from '../features';
 import { NO_FILTER } from '../event/filter';
 import { todaySeoul } from '../reservation/seoul';
 import { CONTACT_EMAIL } from '../contact';
-import { KakaoMark } from '../web/Icon';
+import { GoogleMark, KakaoMark } from '../web/Icon';
 import { Page } from '../web/Page';
 
 /** 웹 로그인. 애플 로그인은 iPhone 앱에만 있어 안내만 둔다 */
@@ -19,17 +20,18 @@ export default function Login() {
   useEffect(() => {
     if (expired === '1') setEnded(true);
   }, [expired]);
+  const google = useGoogleLogin();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | undefined>();
   const events = useEventList(todaySeoul(), NO_FILTER, true).data?.pages[0]?.total;
   const clubs = useClubSearch({ q: '' }).data?.pages[0]?.total;
   const message = failed ?? loginError(error);
 
-  const kakao = async () => {
+  const login = async (provider: BrowserProvider) => {
     setBusy(true);
     setFailed(undefined);
     try {
-      await startKakaoLogin();
+      await startBrowserLogin(provider);
     } catch {
       setFailed('서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.');
       setBusy(false);
@@ -85,16 +87,30 @@ export default function Login() {
             {message}
           </p>
         ) : null}
-        <button className="kakao" type="button" onClick={kakao} disabled={busy}>
+        <button className="kakao" type="button" onClick={() => login('kakao')} disabled={busy}>
           <KakaoMark />
           카카오 로그인
         </button>
+        {google ? (
+          <button className="google" type="button" onClick={() => login('google')} disabled={busy}>
+            <GoogleMark />
+            Google로 로그인
+          </button>
+        ) : null}
         <div className="auth-alt">
           <button className="textbtn" type="button" onClick={look}>
             로그인 없이 둘러보기
           </button>
         </div>
-        <p className="hint">애플로 가입했다면 iPhone 앱에서 로그인해 주세요</p>
+        <p className="hint">
+          {google ? (
+            <>
+              로그인 방법마다 계정이 따로 만들어져요.
+              <br />
+            </>
+          ) : null}
+          애플로 가입했다면 iPhone 앱에서 로그인해 주세요.
+        </p>
         {message ? (
           <p className="hint">
             로그인이 계속 안 되면{' '}

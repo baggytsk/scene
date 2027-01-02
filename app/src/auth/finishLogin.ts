@@ -12,7 +12,7 @@ import { notifyWithdrawalCanceled } from './withdrawal';
 type LoginResponse = components['schemas']['TokenResponse'] | components['schemas']['SignupResponse'];
 
 /**
- * 앱 소셜 로그인의 마지막 (카카오 · 애플 공통): 처음 온 사람은 가입 화면, 회원은 보던 곳이나 홈으로.
+ * 앱 소셜 로그인의 마지막 (카카오 · 구글 · 애플 공통): 처음 온 사람은 가입 화면, 회원은 보던 곳이나 홈으로.
  * appleUser는 애플 로그인일 때만. 다른 방법으로 로그인하면 앞 사람의 값을 지운다
  */
 export async function finishLogin(data: LoginResponse, appleUser?: string): Promise<void> {

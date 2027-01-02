@@ -39,6 +39,8 @@ const VARS = {
   accent: color.accent,
   kakao: color.kakao,
   'on-kakao': color.onKakao,
+  'on-google': color.onGoogle,
+  'google-line': color.googleLine,
   'shade-dark': palette.grey700,
   scrim: color.scrim,
   /** 고른 탭 아래 그림자 (잉크 12%) */

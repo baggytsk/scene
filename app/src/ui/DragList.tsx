@@ -1,21 +1,23 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Platform, ScrollView, View, type ScrollViewProps } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { color, radius } from './tokens';
+import { color, radius, space } from './tokens';
 
 /** 끄는 중인 줄. dy는 손가락이 움직인 거리, to는 지금 놓으면 들어갈 자리 */
 type Drag = { key: string; from: number; to: number; dy: number };
 
 export const HANDLE_WIDTH = 44;
+/** 끄는 줄의 바탕이 글자와 손잡이 밖으로 나가는 만큼. 글자 자리는 그대로다 */
+const OUTSET = space.md;
 
 const HoldScroll = createContext<(held: boolean) => void>(() => undefined);
 
-/** DragList를 담는 스크롤. 줄을 끄는 동안에는 화면이 같이 움직이지 않게 멈춘다 */
+/** DragList를 담는 스크롤. 줄을 끄는 동안에는 화면이 같이 움직이지 않게 멈춘다. 끄는 줄의 바탕이 잘리지 않게 양옆으로 조금 넓다 */
 export function DragScroll(props: ScrollViewProps) {
   const [held, setHeld] = useState(false);
   return (
     <HoldScroll.Provider value={setHeld}>
-      <ScrollView {...props} scrollEnabled={!held} />
+      <ScrollView {...props} style={[{ marginHorizontal: -OUTSET }, props.style]} contentContainerStyle={[{ paddingHorizontal: OUTSET }, props.contentContainerStyle]} scrollEnabled={!held} />
     </HoldScroll.Provider>
   );
 }
@@ -70,7 +72,7 @@ export function DragList<T>({ items, keyOf, nameOf, render, onReorder, off }: { 
               { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: color.line, transform: [{ translateY: y }] },
               // 비켜 주는 줄만 미끄러진다. 놓는 순간에는 자리가 이미 바뀌어 있어 움직이지 않는다
               { transitionProperty: 'transform', transitionDuration: drag && !mine ? 160 : 0 },
-              mine && { zIndex: 1, backgroundColor: color.fill, borderRadius: radius.md, borderBottomColor: 'transparent' },
+              mine && { zIndex: 1, marginHorizontal: -OUTSET, paddingHorizontal: OUTSET, backgroundColor: color.fill, borderRadius: radius.md, borderBottomColor: 'transparent' },
             ]}
           >
             <View style={{ flex: 1, minWidth: 0 }}>{render(item)}</View>

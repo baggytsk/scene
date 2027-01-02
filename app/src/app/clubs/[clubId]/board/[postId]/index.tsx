@@ -99,8 +99,7 @@ export default function PostScreen() {
         header={<PostBody clubId={clubId} post={p} onPhotoError={reloadPhotos} />}
         items={(comments.data?.items ?? []).map(toItem)}
         empty={<Empty>{comments.data ? '아직 댓글이 없어요' : '댓글을 불러오지 못했어요. 아래로 당겨 다시 불러와 주세요.'}</Empty>}
-        refreshing={post.isRefetching || comments.isRefetching}
-        onRefresh={() => void Promise.all([post.refetch(), comments.refetch()])}
+        onRefresh={() => Promise.all([post.refetch(), comments.refetch()])}
         onReply={canWrite ? setReplyTo : undefined}
         onLike={(c) => like.mutate({ commentId: c.commentId, on: !c.likedByMe }, { onError: fail })}
         onDelete={(c) => {

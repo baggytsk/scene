@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +43,9 @@ public class ClubRoleService {
     private static final String DEFER_JOIN_ROLE = "SET CONSTRAINTS clubs_default_join_role_fkey DEFERRED";
     private static final String CHECK_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey IMMEDIATE";
     private static final String DEFER_OWNER = "SET CONSTRAINTS clubs_owner_membership_fkey DEFERRED";
+
+    /** 정한 순서, 그 뒤에 아직 정하지 않은 역할을 만든 순으로. {@code r}은 {@code club_roles} */
+    static final String IN_ORDER = "r.sort_order = 0, r.sort_order, r.id";
 
     private final ClubRepository clubs;
     private final ClubRoleRepository roles;
@@ -83,8 +87,7 @@ public class ClubRoleService {
                         FROM club_roles r
                         JOIN clubs c ON c.id = r.club_id
                         WHERE c.public_id = :club AND c.deleted_at IS NULL
-                        ORDER BY r.id
-                        """)
+                        ORDER BY """ + " " + IN_ORDER)
                 .param("club", clubId)
                 .query((rs, n) -> new RoleItem(rs.getObject("public_id", UUID.class), rs.getString("name"),
                         ordered(parse(rs.getString("permissions"))), rs.getInt("members"),
@@ -177,6 +180,31 @@ public class ClubRoleService {
         em.flush();
         jdbc.sql(CHECK_JOIN_ROLE).update();
         jdbc.sql(DEFER_JOIN_ROLE).update();
+    }
+
+    /**
+     * 순서를 통째로 정한다. 지금 있는 역할을 한 번씩 모두 보내야 한다: 보는 사이 생기거나 지워졌으면 바꾸지 않고 다시 보게 한다.
+     * 보이는 순서일 뿐 권한과 상관없어, 내 권한보다 넓은 역할도 옮길 수 있다
+     */
+    @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)
+    @Transactional
+    public void reorder(UUID clubId, long actorId, List<UUID> roleIds) {
+        Club club = lockedClub(clubId);
+        actor(club, actorId);
+        List<UUID> now = jdbc.sql("SELECT public_id FROM club_roles WHERE club_id = :club")
+                .param("club", club.getId())
+                .query(UUID.class)
+                .list();
+        if (now.size() != roleIds.size() || !Set.copyOf(now).equals(new HashSet<>(roleIds))) {
+            throw new SceneException(ErrorCode.ROLES_CHANGED);
+        }
+        for (int i = 0; i < roleIds.size(); i++) {
+            jdbc.sql("UPDATE club_roles SET sort_order = :at WHERE club_id = :club AND public_id = :role")
+                    .param("at", i + 1)
+                    .param("club", club.getId())
+                    .param("role", roleIds.get(i))
+                    .update();
+        }
     }
 
     @RequiresClubPermission(ClubPermission.MEMBER_MANAGE)

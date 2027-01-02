@@ -74,6 +74,40 @@ class ClubRoleApiTest {
         expectProblem(authed(get("/clubs/" + club + "/roles"), login()), 403, "FORBIDDEN");
     }
 
+    // ── 순서 ──
+
+    @Test
+    void 역할_순서를_정하면_역할과_부원_목록이_그_순서로_나오고_새_역할은_맨_뒤에_온다() throws Exception {
+        TestTokens.Login owner = login();
+        String club = club(owner);
+        joinAs(club, login(), ClubCreationService.MEMBER_ROLE);
+        TestTokens.Login viewer = login();
+        joinAs(club, viewer, ClubCreationService.VIEWER_ROLE);
+        String staff = roleId(club, "운영진");
+        String member = roleId(club, ClubCreationService.MEMBER_ROLE);
+        String view = roleId(club, ClubCreationService.VIEWER_ROLE);
+
+        expectProblem(orderRoles(viewer, club, view, member, staff), 403, "FORBIDDEN");
+        orderRoles(owner, club, view, staff, member).andExpect(status().isNoContent());
+        String added = createRoleId(owner, club, "새 역할", List.of());
+
+        authed(get("/clubs/" + club + "/roles"), owner)
+                .andExpect(jsonPath("$.items[*].roleId").value(Matchers.contains(view, staff, member, added)));
+        authed(get("/clubs/" + club + "/members"), owner)
+                .andExpect(jsonPath("$.items[*].role.roleId").value(Matchers.contains(view, staff, member)));
+
+        // 빠졌거나 겹치거나 모르는 역할이 있으면 바꾸지 않는다
+        expectProblem(orderRoles(owner, club, member, staff, view), 409, "ROLES_CHANGED");
+        expectProblem(orderRoles(owner, club, member, staff, view, view), 409, "ROLES_CHANGED");
+        expectProblem(orderRoles(owner, club, member, staff, view, UUID.randomUUID().toString()), 409,
+                "ROLES_CHANGED");
+    }
+
+    private ResultActions orderRoles(TestTokens.Login login, String club, String... roles) throws Exception {
+        return authed(put("/clubs/" + club + "/roles/order").contentType(MediaType.APPLICATION_JSON)
+                .content(ClubApiTest.json(Map.of("roleIds", List.of(roles)))), login);
+    }
+
     // ── 만들기 · 바꾸기 ──
 
     @Test

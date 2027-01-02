@@ -10,6 +10,7 @@ import { rangeLabel } from '../../../../reservation/seoul';
 import { Finished, ListLoading } from '../../../../ui/blocks';
 import { Badge, Button, ChipGroup, ErrorState, Header, Loading, Note, Row, Screen, Section, Text, goBackOr } from '../../../../ui/kit';
 import { color, space, type } from '../../../../ui/tokens';
+import { Pull } from '../../../../ui/Pull';
 
 const TABS = [
   { value: 'UPCOMING', label: '다가오는' },
@@ -39,10 +40,7 @@ export default function MyReservations() {
   const items: Item[] = tab === 'UPCOMING' && fallback ? (all.data?.items ?? []).filter(here) : ((tab === 'PAST' ? past : tab === 'ENDED' ? ended : upcoming).data?.items ?? []);
   const toWrite = tab === 'UPCOMING' ? (all.data?.returnsToWrite ?? []).filter(here) : [];
   const back = () => goBackOr(`/clubs/${clubId}/reservations`);
-  const refresh = () => {
-    void list.refetch();
-    void all.refetch();
-  };
+  const refresh = () => Promise.all([list.refetch(), all.refetch()]);
 
   return (
     <Screen footer={tab === 'ENDED' && items.length ? <Button label="시간표에서 다시 신청하기" onPress={back} /> : undefined}>
@@ -92,8 +90,7 @@ export default function MyReservations() {
           }
           ListFooterComponent={items.length ? <Note>{tab === 'UPCOMING' ? '예약을 누르면 취소할 수 있어요.' : '최근 90일의 예약만 보여요.'}</Note> : undefined}
           contentContainerStyle={{ paddingBottom: space.xxl }}
-          refreshing={list.isRefetching}
-          onRefresh={refresh}
+          refreshControl={<Pull onRefresh={refresh} />}
         />
       )}
     </Screen>

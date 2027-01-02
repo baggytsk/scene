@@ -39,6 +39,9 @@ export const palette = {
   amberSoft: '#FFF4E5',
   greyBlue: '#EEF1F4',
   kakao: '#FEE500',
+  appleBlack: '#000000',
+  googleText: '#1F1F1F',
+  googleLine: '#747775',
   blue: '#1B58B8',
   blueBright: '#1B64DA',
   blueSoft: '#E8F1FD',
@@ -134,6 +137,9 @@ export const color = {
   coverShade: 'linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0))',
   kakao: palette.kakao,
   onKakao: palette.grey900,
+  apple: palette.appleBlack,
+  onGoogle: palette.googleText,
+  googleLine: palette.googleLine,
   /** 시트 · 확인 창 뒤 */
   scrim: 'rgba(25, 31, 40, 0.45)',
 } as const;
@@ -176,6 +182,8 @@ export const type = {
   amount: t(font.bold, 17, 22),
   /** 홈의 오늘 일정 시각 */
   clock: t(font.bold, 30, 38),
+  /** 로그인 버튼. 애플 공식 버튼이 높이에 맞춰 정하는 글자 크기와 같게 */
+  login: t(font.semibold, 16, 24),
   section: t(font.semibold, 17, 22),
   /** 홈과 검색 결과의 묶음 제목 */
   sectionLarge: t(font.bold, 19, 24),
@@ -225,4 +233,4 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, /** 탐색 쪽 화�
 export const radius = { sm: 8, md: 12, field: 16, lg: 16, xl: 20, sheet: 24, pill: 999 } as const;
 
 /** 크기 (높이 · 아이콘) */
-export const size = { button: 56, /** 아래 바의 버튼 */ buttonBar: 52, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, /** 홈의 가로 줄 포스터 */ posterRail: 150, /** 시작 화면 · 로그인 화면의 로고 */ logo: 132, logoSm: 52, /** 동아리 대표 사진 */ cover: 256, avatarLg: 96 } as const;
+export const size = { button: 56, /** 로그인 버튼 셋 (카카오 · 구글 · 애플) */ buttonLogin: 48, /** 아래 바의 버튼 */ buttonBar: 52, buttonSm: 36, buttonMd: 48, fab: 52, fabRound: 48, chipSm: 32, filter: 40, tabBar: 64, field: 56, chip: 44, badge: 28, check: 24, icon: 24, iconMd: 22, iconSm: 20, iconXs: 16, touch: 44, thumb: 56, /** 홈 · 검색의 행사 줄 포스터 */ poster: 48, posterTall: 64, /** 홈의 가로 줄 포스터 */ posterRail: 150, /** 시작 화면 · 로그인 화면의 로고 */ logo: 132, logoSm: 52, /** 동아리 대표 사진 */ cover: 256, avatarLg: 96 } as const;

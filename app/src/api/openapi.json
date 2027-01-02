@@ -829,6 +829,93 @@
         "tags" : [ "apple-login-controller" ]
       }
     },
+    "/auth/google/authorize" : {
+      "get" : {
+        "operationId" : "authorize_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "client",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "code_challenge",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "code_challenge_method",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "redirect",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "purpose",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "google-login-controller" ]
+      }
+    },
+    "/auth/google/callback" : {
+      "get" : {
+        "operationId" : "callback_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "code",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "error",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "cookie",
+          "name" : "scene_oauth",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "google-login-controller" ]
+      }
+    },
     "/auth/kakao/authorize" : {
       "get" : {
         "operationId" : "authorize",
@@ -4255,6 +4342,36 @@
         "tags" : [ "club-role-controller" ]
       }
     },
+    "/clubs/{clubId}/roles/order" : {
+      "put" : {
+        "operationId" : "reorder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "club-role-controller" ]
+      }
+    },
     "/clubs/{clubId}/roles/{roleId}" : {
       "delete" : {
         "operationId" : "delete_1",
@@ -6149,9 +6266,12 @@
         "properties" : {
           "eventCreation" : {
             "type" : "boolean"
+          },
+          "googleLogin" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "eventCreation" ]
+        "required" : [ "eventCreation", "googleLogin" ]
       },
       "AppleTokenRequest" : {
         "type" : "object",
@@ -11319,6 +11439,21 @@
         },
         "required" : [ "name" ]
       },
+      "RoleOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "roleIds" ]
+      },
       "RoleRecord" : {
         "type" : "object",
         "properties" : {
@@ -12394,6 +12529,9 @@
               "$ref" : "#/components/schemas/WithdrawalEvent"
             }
           },
+          "google" : {
+            "type" : "boolean"
+          },
           "ownedClubs" : {
             "type" : "array",
             "items" : {
@@ -12409,7 +12547,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "apple", "applications", "completesAt", "events", "ownedClubs", "paidApplications", "reservations" ]
+        "required" : [ "apple", "applications", "completesAt", "events", "google", "ownedClubs", "paidApplications", "reservations" ]
       },
       "WithdrawalReceipt" : {
         "type" : "object",
