@@ -56,8 +56,8 @@ function roleLine(r: RoleRecord) {
   const renamed = r.before && r.after && r.before.name !== r.after.name ? ` (${r.before.name} → ${r.after.name})` : '';
   const perms = r.after ? r.after.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만' : '';
   return {
-    cells: [when(r.createdAt), r.member ? (r.member.nickname ?? '(탈퇴한 회원)') : name, `${r.member ? `매니저 ${name}, ` : ''}${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`, r.actor.nickname ?? '(탈퇴한 회원)', perms],
-    title: `${r.member ? `${r.member.nickname ?? '(탈퇴한 회원)'}님의 매니저 ` : ''}${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
+    cells: [when(r.createdAt), r.member ? (r.member.nickname ?? '(탈퇴한 회원)') : name, `${r.member ? `${name}, ` : ''}${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`, r.actor.nickname ?? '(탈퇴한 회원)', perms],
+    title: `${r.member ? `${r.member.nickname ?? '(탈퇴한 회원)'}님의 역할 ` : ''}${name}, ${ROLE_ACTIONS[r.action] ?? r.action}${renamed}`,
     sub: [when(r.createdAt), r.actor.nickname ?? '(탈퇴한 회원)', perms].filter(Boolean).join(', '),
   };
 }

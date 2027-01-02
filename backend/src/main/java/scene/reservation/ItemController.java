@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,16 @@ class ItemController {
     void updateItem(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID itemId,
             @Valid @RequestBody ItemRequest body) {
         items.update(clubId, user.userId(), itemId, body.input());
+    }
+
+    /** 순서를 통째로 정한다. 지금 있는 물품과 다르면 409 */
+    @PutMapping("/clubs/{clubId}/items/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reorderItems(SceneAuthentication user, @PathVariable UUID clubId, @Valid @RequestBody ItemOrderRequest body) {
+        items.reorder(clubId, user.userId(), body.itemIds());
+    }
+
+    record ItemOrderRequest(@NotNull @Size(max = 500) List<@NotNull UUID> itemIds) {
     }
 
     /** 시작 전 예약도 취소된다. 빌려 간 채면 409 */

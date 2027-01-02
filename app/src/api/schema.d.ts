@@ -820,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clubs/{clubId}/items/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorderItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clubs/{clubId}/items/{itemId}": {
         parameters: {
             query?: never;
@@ -1005,22 +1021,6 @@ export interface paths {
         };
         get?: never;
         put: operations["changeCohort"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/clubs/{clubId}/members/{userId}/manager": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["setManager"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1518,6 +1518,22 @@ export interface paths {
         get: operations["listResources"];
         put?: never;
         post: operations["createResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clubs/{clubId}/resources/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorderResources"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3162,6 +3178,10 @@ export interface components {
             availableCount: number;
             items: components["schemas"]["ItemView"][];
             mine: components["schemas"]["ItemReservationView"][];
+            reorderable: boolean;
+        };
+        ItemOrderRequest: {
+            itemIds: string[];
         };
         ItemRequest: {
             /** @enum {string} */
@@ -3344,12 +3364,6 @@ export interface components {
             /** @enum {string} */
             status: "REVIEW" | "APPROVED" | "REJECTED" | "WITHDRAWN";
         };
-        ManagerRequest: {
-            name: string;
-            permissions: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
-            /** Format: int32 */
-            permissionsVersion?: number;
-        };
         Me: {
             bio?: string;
             /** Format: date-time */
@@ -3381,7 +3395,6 @@ export interface components {
             genres: ("HIPHOP" | "BREAKING" | "LOCKING" | "WAACKING" | "HOUSE" | "POPPING" | "KRUMP" | "VOGUING" | "CHOREOGRAPHY" | "GIRLS_HIPHOP" | "DANCEHALL" | "SOUL" | "TUTTING" | "AFRO" | "ALL")[];
             /** Format: date-time */
             joinedAt?: string;
-            managerPermissions?: ("POST_WRITE" | "RESERVATION_CREATE" | "NOTICE_MANAGE" | "POST_MANAGE" | "RESERVATION_APPROVE" | "RESOURCE_MANAGE" | "ITEM_MANAGE" | "MEMBER_MANAGE" | "CLUB_MANAGE")[];
             nickname: string;
             owner: boolean;
             profilePhotoThumbUrl?: string;
@@ -4100,6 +4113,10 @@ export interface components {
         };
         ResourceList: {
             items: components["schemas"]["ResourceView"][];
+            reorderable: boolean;
+        };
+        ResourceOrderRequest: {
+            resourceIds: string[];
         };
         ResourceRequest: {
             /** @enum {string} */
@@ -4255,7 +4272,6 @@ export interface components {
             roleId: string;
         };
         RoleRef: {
-            manager: boolean;
             name: string;
             /** Format: uuid */
             roleId: string;
@@ -6016,6 +6032,30 @@ export interface operations {
             };
         };
     };
+    reorderItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     item: {
         parameters: {
             query?: never;
@@ -6363,31 +6403,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CohortRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    setManager: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clubId: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ManagerRequest"];
             };
         };
         responses: {
@@ -7443,6 +7458,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResourceView"];
                 };
+            };
+        };
+    };
+    reorderResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

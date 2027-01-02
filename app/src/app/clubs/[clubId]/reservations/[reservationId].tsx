@@ -172,7 +172,7 @@ export default function ReservationScreen() {
         ) : null}
         {r.recurrenceId && open ? <Note>취소하면 이 회차만 취소돼요</Note> : null}
         {returnLater ? <Note>예약이 끝나면 24시간 안에 여기서 사용 후 기록을 남길 수 있어요.</Note> : null}
-        {returnWritable && !record ? <Note>사용 후 기록은 끝난 뒤 24시간 안에 남길 수 있어요. 남기지 않아도 괜찮아요.</Note> : null}
+        {returnWritable && !record ? <Note>사용 후 기록은 끝난 뒤 24시간 안에 남길 수 있어요.</Note> : null}
         {record ? (
           <View style={{ gap: space.md }}>
             <Section title="사용 후 기록" />

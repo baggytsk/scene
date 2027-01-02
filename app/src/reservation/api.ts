@@ -298,6 +298,10 @@ export function useSaveResource(clubId: string) {
   );
 }
 
+export function useReorderResources(clubId: string) {
+  return useClubWrite(clubId, (resourceIds: string[]) => unwrap<unknown>(api.PUT('/clubs/{clubId}/resources/order', { params: { path: { clubId } }, body: { resourceIds } })));
+}
+
 export function useDeleteResource(clubId: string) {
   return useClubWrite(clubId, (resourceId: string) =>
     unwrap(api.DELETE('/clubs/{clubId}/resources/{resourceId}', { params: { path: { clubId, resourceId } } })),

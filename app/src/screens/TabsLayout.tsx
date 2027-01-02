@@ -25,6 +25,7 @@ export default function TabsLayout() {
   }
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: color.text,

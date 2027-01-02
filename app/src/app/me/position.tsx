@@ -96,17 +96,15 @@ function Form({ saved }: { saved: Me['position'] }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxl }}>
         <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl } : undefined}>
           <View style={wide ? { flex: 1 } : undefined}>
-        <Section title="전공 여부" />
+        <Section title="춤이나 무용 전공" right={<Text style={[type.caption, { color: color.sub }]}>나만 볼 수 있어요</Text>} />
         <View style={{ gap: space.md, paddingBottom: space.md }}>
-          <Note>고등학교나 대학에서 춤, 무용을 전공했거나 전공하고 있으면 전공이에요. 나만 볼 수 있어요.</Note>
           <ChipGroup options={MAJORS} selected={[major == null ? 'none' : major ? 'yes' : 'no']} onPick={(v) => setMajor(v === 'none' ? undefined : v === 'yes')} />
         </View>
-        <Section title="동아리 입부 연도" right={year ? <Text style={[type.caption, { color: color.sub }]}>{`${thisYear}년 기준 ${yearsSince(year)}년차`}</Text> : undefined} />
+        <Section title="동아리 입부 연도" right={<Text style={[type.caption, { color: color.sub }]}>나만 볼 수 있어요</Text>} />
         <View style={{ gap: space.sm, paddingBottom: space.md }}>
-          <Note>춤 동아리나 크루에 처음 들어간 해예요. 고등학교 동아리도 포함하고, 학원과 레슨은 빼요. 여러 곳이면 가장 이른 해를 골라 주세요. 나만 볼 수 있어요.</Note>
-          <InfoRow label="입부 연도" value={year ? `${year}년` : '안 적음'} onPress={() => setYearOpen(true)} />
+          <InfoRow label="처음 들어간 해" value={year ? `${year}년 (${yearsSince(year)}년차)` : '안 적음'} onPress={() => setYearOpen(true)} />
           {yearOpen ? (
-            <Sheet pinned title="입부 연도" onClose={() => setYearOpen(false)}>
+            <Sheet pinned title="처음 들어간 해" message="춤 동아리나 크루에 처음 들어간 해를 골라 주세요. 고등학교 동아리도 포함하고, 학원과 레슨은 빼요." onClose={() => setYearOpen(false)}>
               <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
                 <ChipGroup
                   options={years}
@@ -123,7 +121,7 @@ function Form({ saved }: { saved: Me['position'] }) {
           </View>
           <View style={wide ? { flex: 1 } : undefined}>
         <Section title="내 장르" right={<Text style={[type.caption, { color: color.sub }]}>{`${genres.length}/${MAX_GENRES}`}</Text>} />
-        <Note>주 장르 하나와 부 장르 두 개까지 고를 수 있어요. 처음 고른 장르가 주 장르예요. 부 장르를 누르면 주 장르로 바뀌고, 주 장르를 누르면 빠져요. 동아리 부원에게는 주 장르만 보여요.</Note>
+        {isWeb ? null : <Note>처음 고른 장르가 주 장르예요. 동아리 부원에게는 주 장르만 보여요.</Note>}
         <View style={{ paddingTop: space.md, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
           {GENRE_OPTIONS.map((g) => (
             <Chip
@@ -137,21 +135,14 @@ function Form({ saved }: { saved: Me['position'] }) {
             />
           ))}
         </View>
-        {isWeb ? (
+        {isWeb && genres.length ? (
           <>
-            <Section title="주 장르" right={<Text style={[type.caption, { color: color.sub }]}>내 장르 중에서 하나만 골라요</Text>} />
-            {genres.length ? (
-              <>
-                <Note>동아리 부원에게는 주 장르만 보여요. 다른 장르를 주 장르로 하려면 내 장르에 먼저 추가해 주세요.</Note>
-                <View style={{ paddingTop: space.md, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
+            <Section title="주 장르" right={<Text style={[type.caption, { color: color.sub }]}>동아리 부원에게 보여요</Text>} />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, rowGap: 6 }}>
                   {GENRE_OPTIONS.filter((g) => genres.includes(g.value)).map((g) => (
                     <Chip key={g.value} label={g.label} name={`${g.label}, 주 장르로 고르기`} tag={g.value === genres[0] ? '주 장르' : undefined} on={g.value === genres[0]} onPress={() => pickPrimary(g.value)} />
                   ))}
                 </View>
-              </>
-            ) : (
-              <Note>내 장르를 먼저 고르면 그중에서 주 장르를 고를 수 있어요.</Note>
-            )}
           </>
         ) : null}
           </View>

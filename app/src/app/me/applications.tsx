@@ -18,14 +18,14 @@ const WHENS = [
   { value: 'PAST', label: '지난' },
 ] as const;
 
-/** S-53 내가 신청한 행사 */
+/** S-53 신청한 행사 (클래스도 함께) */
 export default function MyApplicationsScreen() {
   const me = useMe();
   if (me.isPending) return <Loading />;
   if (!me.data && me.isError)
     return (
       <ProfileShell><Screen wide={isWeb}>
-        <Header title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'} />
+        <Header title="신청한 행사" />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
       </Screen></ProfileShell>
     );
@@ -78,7 +78,7 @@ function Applications() {
   const emptyBlocked = !rows.length && (mineFailed || markedFailed);
   return (
     <ProfileShell><Screen wide={isWeb}>
-      <Header title={isWeb ? '신청한 행사와 클래스' : '내가 신청한 행사'} />
+      <Header title="신청한 행사" />
       <Note>앱 밖에서 신청하고 '신청했어요'로 표시한 행사도 여기에 모여요.</Note>
       <View style={wide ? { maxWidth: 360 } : undefined}>
         <Segmented options={WHENS} value={when} onChange={setWhen} />

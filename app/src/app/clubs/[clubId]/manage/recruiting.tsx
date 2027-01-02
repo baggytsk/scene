@@ -36,8 +36,8 @@ function Editor({ club, data }: { club: ReturnType<typeof useManaged>['club']; d
   return (
     <ManageScreen form title="모집 상태" club={club} need="CLUB_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={busy} disabled={on === data.recruiting} />}>
       <View style={{ gap: space.sm }}>
-        <RadioCard outline title="모집 중" sub="동아리 찾기에서 가입 신청을 받아요" on={on} onPress={() => setPicked(true)} />
-        <RadioCard outline title="모집하지 않아요" sub="가입 신청을 받지 않아요" on={!on} onPress={() => setPicked(false)} />
+        <RadioCard outline title="모집 중" sub="가입 신청을 받아요" on={on} onPress={() => setPicked(true)} />
+        <RadioCard outline title="모집 안 함" sub="가입 신청을 받지 않아요" on={!on} onPress={() => setPicked(false)} />
       </View>
     </ManageScreen>
   );

@@ -13,7 +13,7 @@ import { ProfileShell, useWebWide } from '../../me/ProfileShell';
 
 type Line = { category: NotificationCategory; label: string; sub: string };
 const GROUPS: { title: string; rows: Line[] }[] = [
-  { title: '행사', rows: [{ category: 'EVENT_NEWS', label: '신청한 행사 소식', sub: '변경과 취소. 표시한 행사도 알려 드려요' }] },
+  { title: '행사', rows: [{ category: 'EVENT_NEWS', label: '신청한 행사 소식', sub: '일정이 바뀌거나 취소될 때' }] },
   {
     title: '동아리',
     rows: [
@@ -76,7 +76,7 @@ export default function NotificationSettings() {
       <Header title="알림 설정" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
         {isWeb ? (
-          <Note>{pushOn ? '폰 알림은 SCENE 앱에서 받을 수 있어요.' : '지금은 폰 알림이 모두 꺼져 있어요. SCENE 앱의 알림 설정에서 켜면 아래에서 고른 대로 와요.'}</Note>
+          <Note>{pushOn ? '폰 알림은 SCENE 앱에서 받을 수 있어요.' : '폰 알림이 꺼져 있어요. SCENE 앱의 알림 설정에서 켤 수 있어요.'}</Note>
         ) : (
           <View style={{ gap: space.sm }}>
             <MenuCard>
@@ -110,7 +110,7 @@ export default function NotificationSettings() {
             </View>
             <ErrorText>{choose.isError ? messageOf(choose.error) : undefined}</ErrorText>
             <Note>
-              {(isWeb || pushOn ? '' : '알림 받기를 켜면 고른 대로 와요. ') + '꺼도 알림함에서는 볼 수 있어요. 마감 알림은 끄면 알림함에도 오지 않아요. 가입 결과, 운영, 신고, 서비스 공지는 따로 끌 수 없어요.'}
+              {'꺼도 알림함에는 남아요. 마감 알림은 끄면 알림함에도 오지 않아요. 가입 결과, 운영, 신고, 서비스 공지는 따로 끌 수 없어요.'}
             </Note>
           </View>
         ) : settings.isPending ? (

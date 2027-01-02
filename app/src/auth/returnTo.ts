@@ -57,6 +57,18 @@ export function forgetReturn() {
   write(null);
 }
 
+/**
+ * 시작 · 로그인 화면을 떠나 다음 화면으로. 앱은 그 아래에 홈이 이미 깔려 있다:
+ * 홈으로 갈 때 새로 얹으면 홈이 두 겹이 되어 뒤로를 두 번 눌러야 닫힌다
+ */
+export function leaveTo(path: string) {
+  if (path === '/home' && !isWeb) {
+    router.dismissTo('/home');
+  } else {
+    router.replace(path as '/home');
+  }
+}
+
 /** 한 번 꺼내고 지운다. 정지 · 탈퇴 대기 회원은 그 화면이 먼저라 돌려보내지 않는다. 막 가입했으면 null을 넘긴다. 내 정보를 읽지 못했으면 부르지 않는다 (주소가 사라진다) */
 export function takeReturn(me: { publicId: string; status: string } | null): string | null {
   const saved = read();

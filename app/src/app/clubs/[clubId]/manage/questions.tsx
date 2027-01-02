@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { messageOf } from '../../../../api/errors';
 import { useJoinQuestions, useSaveJoinQuestions, type JoinQuestion } from '../../../../club/api';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { QuestionSheet, type QuestionDraft } from '../../../../event/TicketSheet';
 import { ListLoading, MenuRow } from '../../../../ui/blocks';
-import { Button, ErrorState, ErrorText, IconButton, Note, Row, useStacked } from '../../../../ui/kit';
+import { Button, ErrorState, ErrorText, Note, Row } from '../../../../ui/kit';
+import { DragList, DragScroll } from '../../../../ui/DragList';
 import { useConfirmLeave } from '../../../../ui/leave';
 import { space } from '../../../../ui/tokens';
 
@@ -40,13 +41,6 @@ function Editor({ clubId, club, saved, auto }: { clubId: string; club: ReturnTyp
     setDirty(true);
     setEditing(null);
   };
-  const stacked = useStacked();
-  /** 신청 화면에서 묻는 순서 */
-  const move = (at: number, to: number) => {
-    const next = [...questions];
-    [next[at], next[to]] = [next[to], next[at]];
-    change(next);
-  };
   const exists = questions.some((q) => q.key === editing?.key);
 
   const submit = async () => {
@@ -61,32 +55,26 @@ function Editor({ clubId, club, saved, auto }: { clubId: string; club: ReturnTyp
 
   return (
     <ManageScreen form title="가입 질문" club={club} need="MEMBER_MANAGE" footer={<Button label="저장하기" onPress={submit} busy={save.isPending} disabled={!dirty} />}>
-      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
-        <Note>답변은 운영진과 부원 관리 권한자만 볼 수 있어요.</Note>
-        {auto ? <Note>지금은 바로 가입이라 묻지 않아요. 가입 방식을 승인 필요로 바꾸면 이 질문을 물어요.</Note> : null}
+      <DragScroll contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
+        {auto ? <Note>가입 방식이 바로 가입이라 지금은 질문을 묻지 않아요.</Note> : null}
         <View>
           <Row plain title="가입 이유" sub="기본, 선택, 직접 적기" />
-          {/* 버튼 안에 버튼을 넣지 않는다: 화면 읽기로 화살표를 누를 수 없다 */}
-          {questions.map((q, i) => (
-            <View key={q.key} style={stacked ? undefined : { flexDirection: 'row', alignItems: 'center' }}>
-              <View style={stacked ? undefined : { flex: 1 }}>
-                <Row plain right={null} title={q.label} lines={stacked ? 0 : 2} sub={[q.required ? '필수' : '선택', q.kind === 'CHOICE' ? `보기 ${q.options.length}개` : '직접 적기'].join(', ')} onPress={() => setEditing(q)} />
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: stacked ? 'flex-start' : 'flex-end', minWidth: 88 }}>
-                {i > 0 ? <IconButton icon="up" name={`${q.label} 위로 옮기기`} onPress={() => move(i, i - 1)} /> : null}
-                {i < questions.length - 1 ? <IconButton icon="down" name={`${q.label} 아래로 옮기기`} onPress={() => move(i, i + 1)} /> : null}
-              </View>
-            </View>
-          ))}
+          <DragList
+            items={questions}
+            keyOf={(q) => q.key}
+            nameOf={(q) => q.label}
+            onReorder={change}
+            render={(q) => <Row plain right={null} title={q.label} lines={2} sub={[q.required ? '필수' : '선택', q.kind === 'CHOICE' ? `보기 ${q.options.length}개` : '직접 적기'].join(', ')} onPress={() => setEditing(q)} />}
+          />
           {questions.length < MAX ? <MenuRow last icon="plus" title="질문 추가하기" onPress={() => setEditing({ key: `new${keys++}`, kind: 'SHORT', label: '', options: [], required: false })} /> : null}
         </View>
         {questions.length < MAX ? null : <Note>{`질문은 ${MAX}개까지 넣을 수 있어요.`}</Note>}
         <View style={{ gap: space.sm }}>
-          <Note>주민등록번호, 건강, 연락처처럼 민감한 정보는 묻지 마세요.</Note>
-          <Note>답은 승인하거나 거절하면 바로 지워져요. 나중에도 필요한 내용은 가입한 뒤에 물어보세요.</Note>
+          <Note>연락처, 주민등록번호, 건강 정보는 묻지 마세요.</Note>
+          <Note>답변은 승인하거나 거절하면 지워져요.</Note>
         </View>
         <ErrorText>{error}</ErrorText>
-      </ScrollView>
+      </DragScroll>
       {editing ? (
         <QuestionSheet
           question={editing}

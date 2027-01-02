@@ -200,7 +200,7 @@ export function PostForm({
               {!post?.pinned && (pinnedCount ?? 0) >= MAX_PINNED ? (
                 <Note>{`고정 공지가 ${MAX_PINNED}개라 더 고정할 수 없어요. 하나를 풀면 고정할 수 있어요.`}</Note>
               ) : (
-                <SwitchRow label="공지로 고정하기" sub={`고정은 최대 ${MAX_PINNED}개까지예요.${pinnedCount === undefined ? '' : ` 지금 ${pinnedCount}개 고정 중이에요.`}`} value={draft.pinned} onChange={(pinned) => set({ pinned })} />
+                <SwitchRow label="공지로 고정하기" sub={pinnedCount === undefined ? `${MAX_PINNED}개까지 고정할 수 있어요` : `${MAX_PINNED}개 가운데 ${pinnedCount}개를 고정했어요`} value={draft.pinned} onChange={(pinned) => set({ pinned })} />
               )}
               <SwitchRow label="일정 첨부하기" sub="다가오는 일정에도 함께 보여요" value={draft.scheduled} onChange={(scheduled) => set({ scheduled })} />
               {draft.scheduled ? (

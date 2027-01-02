@@ -2,6 +2,7 @@ package scene.reservation;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,10 +44,11 @@ public class ItemService {
         store.checkResourceName(club, input.name(), null);
         return jdbc.sql("""
                         INSERT INTO resources (club_id, kind, name, notice, approval_mode, storage_place,
-                                               pickup_place)
-                        VALUES (:club, 'ITEM', :name, :notice, :mode, :storage, :pickup)
+                                               pickup_place, sort_order)
+                        VALUES (:club, :kind, :name, :notice, :mode, :storage, :pickup, %s)
                         RETURNING public_id
-                        """)
+                        """.formatted(ReservationStore.LAST))
+                .param("kind", ResourceKind.ITEM.name())
                 .param("club", club.id())
                 .param("name", input.name())
                 .param("notice", input.notice())
@@ -55,6 +57,13 @@ public class ItemService {
                 .param("pickup", input.places() == null ? null : input.places().pickup())
                 .query(UUID.class)
                 .single();
+    }
+
+    /** 순서를 통째로 정한다 */
+    @RequiresClubPermission(ClubPermission.ITEM_MANAGE)
+    @Transactional
+    public void reorder(UUID clubId, long userId, List<UUID> itemIds) {
+        store.reorder(store.lockClub(clubId, userId, ClubPermission.ITEM_MANAGE), ResourceKind.ITEM, itemIds);
     }
 
     /** 통째로 바꾼다. 승인 방식을 바꿔도 쌓인 대기는 그대로 둔다 */

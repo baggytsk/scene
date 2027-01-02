@@ -58,10 +58,9 @@ export default function Manage() {
       { icon: 'joining', title: '가입 승인', badge: count(applicants.data?.items?.length ?? 0), tone: 'strong', onPress: go('applications') },
       { icon: 'shield', title: '역할, 권한 설정', onPress: go('roles') },
       { icon: 'club', title: '부원 목록', sub: `${data.memberCount}명`, onPress: () => router.push(`/clubs/${clubId}/members`) },
-      { icon: 'my', title: '여러 명 역할 바꾸기', onPress: go('members') },
       { icon: 'lock', title: '가입 방식', sub: data.joinPolicy === 'AUTO' ? '바로 가입' : '승인 필요', onPress: go('join') },
     );
-    if (knowsNew) people.push({ icon: 'post', title: '가입 질문 설정', sub: questions ? (questions.items?.length ? `질문 ${questions.items.length}개` : '더한 질문 없음') : undefined, onPress: go('questions') });
+    if (knowsNew) people.push({ icon: 'post', title: '가입 질문 설정', sub: questions ? (questions.items?.length ? `질문 ${questions.items.length}개` : '추가한 질문 없음') : undefined, onPress: go('questions') });
     people.push(
       { icon: 'clock', title: '기록', onPress: go('history') },
     );
@@ -83,7 +82,7 @@ export default function Manage() {
   }
   const settings: Line[] = [];
   if (editor) {
-    settings.push({ icon: 'landmark', title: '동아리 정보', onPress: go('profile') }, { icon: 'megaphone', title: '모집 상태', sub: data.recruiting ? '모집 중' : '모집하지 않아요', onPress: go('recruiting') });
+    settings.push({ icon: 'landmark', title: '동아리 정보', onPress: go('profile') }, { icon: 'megaphone', title: '모집 상태', sub: data.recruiting ? '모집 중' : '모집 안 함', onPress: go('recruiting') });
   }
   if (owner) {
     settings.push({ icon: 'my', title: '소유자 이전', onPress: go('transfer') }, { icon: 'trash', title: '동아리 삭제', danger: true, last: true, onPress: go('delete') });

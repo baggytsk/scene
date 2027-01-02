@@ -21,8 +21,7 @@ public interface ClubRoleRepository extends Repository<ClubRole, Long> {
 
     void flush();
 
-    /** 함께 쓰는 역할만. 매니저 역할은 번호로 다룰 수 없다 */
-    Optional<ClubRole> findByClubIdAndPublicIdAndMemberUserIdIsNull(Long clubId, UUID publicId);
+    Optional<ClubRole> findByClubIdAndPublicId(Long clubId, UUID publicId);
 
     Optional<ClubRole> findByClubIdAndId(Long clubId, Long id);
 

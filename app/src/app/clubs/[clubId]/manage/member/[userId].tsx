@@ -1,24 +1,19 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { ApiError, messageOf } from '../../../../../api/errors';
+import { messageOf } from '../../../../../api/errors';
 import { useMe } from '../../../../../auth/session';
-import { covers, useAssignRoles, useKick, useMembers, useRoles, useKnowsNewFields, useSetCohort, useSetManager, type Member, type RoleItem } from '../../../../../club/api';
+import { covers, useAssignRoles, useKick, useMembers, useRoles, useKnowsNewFields, useSetCohort, type Member, type RoleItem } from '../../../../../club/api';
 import { CohortField } from '../../../../../club/CohortField';
-import { GENRES, MEMBER_PERMISSIONS, PERMISSIONS, permissionCodes, type Permission } from '../../../../../club/codes';
+import { GENRES, PERMISSIONS, type Permission } from '../../../../../club/codes';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
-import { UNKNOWN_ROLE, cohortText, lockedReason, memberOnly, memberRole, operating, reservedName, roleName } from '../../../../../club/members';
-import { PermissionSwitches } from '../../../../../club/PermissionSwitches';
+import { UNKNOWN_ROLE, cohortText, lockedReason, memberRole, operating } from '../../../../../club/members';
 import { ReportRows } from '../../../../../report/ReportMenu';
 import { monthDay, seoulDate } from '../../../../../reservation/seoul';
 import { InfoBox, MenuRow, PersonHead, RadioCard } from '../../../../../ui/blocks';
-import { Button, Empty, ErrorText, Field, Header, Loading, Note, Screen, Section, Sheet, Sub, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
-import { useFormScroll } from '../../../../../ui/keyboard';
+import { Button, Empty, ErrorText, Header, Loading, Note, Screen, Section, Sheet, Sub, Title, confirm, goBackOr, notify } from '../../../../../ui/kit';
 import { useConfirmLeave } from '../../../../../ui/leave';
 import { space } from '../../../../../ui/tokens';
-
-/** 역할 고르기에서 '매니저' 줄. 역할 번호와 겹치지 않는다 */
-const MANAGER = 'manager';
 
 /** S-40C 부원 관리: 역할 바꾸기 · 내보내기 */
 export default function ManageMember() {
@@ -40,7 +35,7 @@ export default function ManageMember() {
   const locked = m && lockedReason(m, { userId: me.data?.publicId, owner, perms }, roles.data?.items);
   const back = () => goBackOr(`/clubs/${clubId}/members`);
   if (m && changing && !locked && roles.data) {
-    return <ChangeRole clubId={clubId} member={m} roles={items} mine={perms} knowsManager={knowsNew} onBack={() => setChanging(false)} />;
+    return <ChangeRole clubId={clubId} member={m} roles={items} mine={perms} onBack={() => setChanging(false)} />;
   }
 
   const doKick = async () => {
@@ -71,7 +66,6 @@ export default function ManageMember() {
     ? [
         { label: '실명', value: m.realName },
         { label: '역할', value: memberRole(m) },
-        { label: '권한', value: m.managerPermissions?.map((p) => PERMISSIONS[p]).join(', ') },
         { label: '주 장르', value: GENRES[m.genres[0]] },
         { label: '가입일', value: m.joinedAt && `${seoulDate(m.joinedAt).slice(0, 4)}년 ${monthDay(seoulDate(m.joinedAt))}` },
       ].flatMap(({ label, value }) => (value ? [{ label, value }] : []))
@@ -85,7 +79,7 @@ export default function ManageMember() {
         <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
           <PersonHead uri={m.profilePhotoThumbUrl} name={m.nickname} sub={m.bio} />
           <InfoBox items={facts} />
-          {locked ? <Note>{locked === '나' ? '내 역할은 다른 운영진이 바꿀 수 있어요.' : locked === '소유자' ? '소유자의 역할은 바꿀 수 없어요.' : locked === UNKNOWN_ROLE ? '이 부원의 역할을 확인하지 못해 바꿀 수 없어요.' : '내게 없는 권한을 가진 부원이라 바꿀 수 없어요.'}</Note> : null}
+          {locked ? <Note>{locked === '나' ? '내 역할은 부원 관리 권한이 있는 다른 사람이 바꿀 수 있어요.' : locked === '소유자' ? '소유자의 역할은 바꿀 수 없어요.' : locked === UNKNOWN_ROLE ? '이 부원의 역할을 확인하지 못해 바꿀 수 없어요.' : '내게 없는 권한을 가진 부원이라 바꿀 수 없어요.'}</Note> : null}
           {roles.error ? (
             <View style={{ gap: space.sm }}>
               <ErrorText>{`역할을 불러오지 못했어요. ${messageOf(roles.error)}`}</ErrorText>
@@ -99,7 +93,7 @@ export default function ManageMember() {
             {knowsNew ? <MenuRow last={!!locked} icon="list" title="기수 바꾸기" sub={cohortText(m.cohort) ?? '기수 없음'} onPress={() => editCohort(m.cohort ? String(m.cohort) : '')} /> : null}
             {locked ? null : <MenuRow last icon="close" title="동아리에서 내보내기" onPress={() => !kick.isPending && void doKick()} />}
           </View>
-          {m.realName ? <Note>실명은 운영진과 부원 관리 권한자에게만 보여요.</Note> : null}
+          {m.realName ? <Note>실명은 부원 관리 권한이 있는 사람에게만 보여요.</Note> : null}
           {locked === '나' ? null : (
             <View>
               <ReportRows target={{ type: 'USER', id: m.userId, clubId, author: { userId: m.userId, name: m.nickname, blockNote: m.owner ? '이 동아리의 소유자예요. 차단해도 소유자의 권한과 내 역할은 그대로예요.' : undefined } }} onBlocked={blocked} />
@@ -117,76 +111,41 @@ export default function ManageMember() {
   );
 }
 
-/** S-40E 역할 변경. 매니저를 고르면 이 사람만의 이름과 권한을 정한다 */
-function ChangeRole({ clubId, member, roles, mine, knowsManager, onBack }: { clubId: string; member: Member; roles: RoleItem[]; mine: Set<Permission>; /** 앞 서버는 매니저를 모른다 */ knowsManager: boolean; onBack: () => void }) {
+/** S-40E 역할 변경 */
+function ChangeRole({ clubId, member, roles, mine, onBack }: { clubId: string; member: Member; roles: RoleItem[]; mine: Set<Permission>; onBack: () => void }) {
   const assign = useAssignRoles(clubId);
-  const manager = useSetManager(clubId);
-  const was = member.role.manager;
-  const [roleId, setRoleId] = useState(was ? MANAGER : member.role.roleId);
-  const [name, setName] = useState(was ? member.role.name : '');
-  const [perms, setPerms] = useState<Permission[]>(member.managerPermissions ?? MEMBER_PERMISSIONS.filter((p) => mine.has(p)));
-  const [nameError, setNameError] = useState<string>();
-  const scroll = useFormScroll();
+  const [roleId, setRoleId] = useState(member.role.roleId);
   useConfirmLeave(false, onBack);
-
-  // 운영 권한을 모두 끈 매니저가 갈 부원 역할. 가입 기본 역할을 쓸 수 없으면 다른 부원 역할로
-  const joining = [...roles.filter((r) => r.defaultJoin), ...roles].find((r) => memberOnly(r) && covers(mine, r.permissions));
-  const order = [...roles.filter((r) => r.defaultJoin), ...roles.filter((r) => r.staff && !r.defaultJoin)];
-  const rest = roles.filter((r) => !order.includes(r));
-  const picking = roleId === MANAGER;
-  const operates = operating(perms);
-  // 운영 권한이 없으면 매니저가 아니라 부원이 된다
-  const target = picking ? (operates ? undefined : joining?.roleId) : roleId;
-  const same = target ? target === member.role.roleId : was && name.trim() === member.role.name && perms.length === member.managerPermissions?.length && covers(new Set(perms), member.managerPermissions);
+  const same = roleId === member.role.roleId;
 
   const submit = async () => {
-    setNameError(undefined);
-    if (!target && reservedName(name)) {
-      setNameError('소유자, 회장, 운영진은 매니저 이름으로 쓸 수 없어요.');
-      return;
-    }
-    const had = member.managerPermissions ?? roles.find((r) => r.roleId === member.role.roleId)?.permissions ?? [];
-    const gained = (target ? (roles.find((r) => r.roleId === target)?.permissions ?? []) : perms).filter((p) => !had.includes(p));
-    if (operating(gained) && !(await confirm(`${member.nickname}님에게 운영 권한을 줄까요?`, `${gained.map((p) => PERMISSIONS[p]).join(', ')} 권한을 새로 받아요.`, picking && was ? '저장하기' : '역할 바꾸기'))) return;
+    const of = (id: string) => roles.find((r) => r.roleId === id)?.permissions ?? [];
+    const had = of(member.role.roleId);
+    const gained = of(roleId).filter((p) => !had.includes(p));
+    if (operating(gained) && !(await confirm(`${member.nickname}님에게 운영 권한을 줄까요?`, `${gained.map((p) => PERMISSIONS[p]).join(', ')} 권한을 새로 받아요.`, '역할 바꾸기'))) return;
     try {
-      if (target) await assign.mutateAsync({ roleId: target, userIds: [member.userId] });
-      else await manager.mutateAsync({ userId: member.userId, name: name.trim(), permissions: perms });
+      await assign.mutateAsync({ roleId, userIds: [member.userId] });
       onBack();
     } catch (e) {
-      const field = e instanceof ApiError ? e.fieldError('name') : undefined;
-      if (field) setNameError(field);
-      else notify('역할을 바꾸지 못했어요', messageOf(e));
+      notify('역할을 바꾸지 못했어요', messageOf(e));
     }
   };
 
-  const card = (r: RoleItem) => (
-    <RadioCard outline key={r.roleId} title={roleName(r)} sub={[r.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만', covers(mine, r.permissions) ? '' : '내게 없는 권한이 있어 줄 수 없어요'].filter(Boolean).join('\n')} on={r.roleId === roleId} disabled={!covers(mine, r.permissions)} onPress={() => setRoleId(r.roleId)} />
-  );
   return (
-    <Screen footer={<Button label={picking && was && operates ? '저장하기' : '역할 바꾸기'} onPress={submit} busy={assign.isPending || manager.isPending} disabled={same || (picking && (operates ? !name.trim() : !joining))} />}>
+    <Screen footer={<Button label="역할 바꾸기" onPress={submit} busy={assign.isPending} disabled={same} />}>
       <Header title="역할 변경" onBack={onBack} />
-      <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
         <View style={{ gap: space.sm }}>
           <Title>{member.nickname}</Title>
-          <Sub>{`지금 역할: ${memberRole(member)}\n역할은 하나만 줄 수 있어요.`}</Sub>
+          <Sub>{`지금 역할: ${memberRole(member)}`}</Sub>
         </View>
         <View style={{ gap: space.sm }}>
-          {order.map(card)}
-          {knowsManager || was ? <RadioCard outline title="매니저" sub="이 사람에게만 이름과 권한을 따로 정해요" on={picking} onPress={() => setRoleId(MANAGER)} /> : null}
-          {rest.map(card)}
+          {roles.map((r) => {
+            const off = !covers(mine, r.permissions);
+            return <RadioCard outline key={r.roleId} title={r.name} sub={[r.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만', off ? '내게 없는 권한이 있어 줄 수 없어요' : ''].filter(Boolean).join('\n')} on={r.roleId === roleId} disabled={off} onPress={() => setRoleId(r.roleId)} />;
+          })}
         </View>
         <Note>새 역할은 역할, 권한 설정에서 만들 수 있어요.</Note>
-        {picking ? (
-          <>
-            <Field label="매니저 이름" value={name} onChangeText={setName} error={nameError} placeholder="예약 담당" maxLength={20} onFocus={scroll.onFocus} />
-            <PermissionSwitches shown={permissionCodes.filter((p) => mine.has(p))} value={perms} onChange={setPerms} />
-            {mine.size < permissionCodes.length ? <Note>내게 있는 권한만 줄 수 있어요.</Note> : null}
-            {operates ? null : <Note>{same ? '운영 권한을 하나 이상 켜야 매니저로 정할 수 있어요.' : joining ? `운영 권한이 없어 '${roleName(joining)}' 역할로 저장돼요.` : '운영 권한이 없으면 매니저로 둘 수 없어요. 위에서 다른 역할을 골라 주세요.'}</Note>}
-          </>
-        ) : was ? (
-          <Note>다른 역할로 바꾸면 매니저 이름과 권한이 사라져요.</Note>
-        ) : null}
-        {same && (!picking || operates) ? <Note>{picking ? '지금과 같아요. 이름이나 권한을 바꾸면 저장할 수 있어요.' : '지금 역할과 같아요. 다른 역할을 고르면 바꿀 수 있어요.'}</Note> : null}
       </ScrollView>
     </Screen>
   );

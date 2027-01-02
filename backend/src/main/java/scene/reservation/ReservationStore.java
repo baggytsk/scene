@@ -15,6 +15,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -228,13 +229,42 @@ class ReservationStore {
                 .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
-    /** 살아 있는 연습 공간 목록, 이름순 */
+    /** 정한 순서. 0은 순서를 모르는 앞 서버가 만든 것이라 맨 뒤에 이름순으로 */
+    static final String IN_ORDER = "ORDER BY s.sort_order = 0, s.sort_order, lower(s.name COLLATE \"C\"), s.id";
+
+    /** 새로 만드는 공간 · 물품의 자리. 같은 종류의 맨 뒤 */
+    static final String LAST = "(SELECT coalesce(max(sort_order), 0) + 1 FROM resources "
+            + "WHERE club_id = :club AND kind = :kind AND deleted_at IS NULL)";
+
+    /**
+     * 공간이나 물품의 순서를 통째로 정한다. 지금 있는 것을 한 번씩 모두 보내야 한다:
+     * 보는 사이 다른 사람이 만들거나 지웠으면 바꾸지 않고 다시 보게 한다. 동아리 행을 잡은 뒤 부른다
+     */
+    void reorder(ClubRow club, ResourceKind kind, List<UUID> ids) {
+        List<UUID> now = jdbc.sql("SELECT public_id FROM resources WHERE club_id = :club AND kind = :kind "
+                        + "AND deleted_at IS NULL ORDER BY id FOR UPDATE")
+                .param("club", club.id())
+                .param("kind", kind.name())
+                .query(UUID.class)
+                .list();
+        if (now.size() != ids.size() || !Set.copyOf(now).equals(new HashSet<>(ids))) {
+            throw new SceneException(ErrorCode.RESOURCES_CHANGED);
+        }
+        for (int i = 0; i < ids.size(); i++) {
+            jdbc.sql("UPDATE resources SET sort_order = :at WHERE club_id = :club AND public_id = :resource")
+                    .param("at", i + 1)
+                    .param("club", club.id())
+                    .param("resource", ids.get(i))
+                    .update();
+        }
+    }
+
+    /** 살아 있는 연습 공간 목록, 정한 순서 */
     List<ResourceRow> resources(UUID clubPublicId) {
         return jdbc.sql("""
                         SELECT s.* FROM resources s JOIN clubs c ON c.id = s.club_id
                         WHERE c.public_id = :club AND s.deleted_at IS NULL AND s.kind = 'SPACE'
-                        ORDER BY lower(s.name COLLATE "C"), s.id
-                        """)
+                        """ + IN_ORDER)
                 .param("club", clubPublicId)
                 .query((rs, n) -> resource(rs))
                 .list();

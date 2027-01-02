@@ -17,12 +17,10 @@ import scene.user.WithdrawalRequested;
 class MembershipWithdrawal {
 
     private final JdbcClient jdbc;
-    private final ManagerRoles managers;
     private final ApplicationEventPublisher events;
 
-    MembershipWithdrawal(JdbcClient jdbc, ManagerRoles managers, ApplicationEventPublisher events) {
+    MembershipWithdrawal(JdbcClient jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
-        this.managers = managers;
         this.events = events;
     }
 
@@ -72,7 +70,10 @@ class MembershipWithdrawal {
                 .param("now", now)
                 .param("user", event.userId())
                 .update();
-        managers.removeAll(event.userId());
+        // 전에 한 사람만 쓰던 역할의 기록에 남은 그 사람
+        jdbc.sql("UPDATE club_role_history SET member_user_id = NULL WHERE member_user_id = :user")
+                .param("user", event.userId())
+                .update();
         jdbc.sql("""
                         UPDATE club_memberships SET nickname = NULL, bio = NULL, profile_photo_id = NULL,
                                                     cohort = NULL

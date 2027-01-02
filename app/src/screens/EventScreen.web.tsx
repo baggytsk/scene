@@ -11,7 +11,6 @@ import { useEventCreation } from '../event/creation';
 import { CLOSED_LABELS, MARK, applyStep, applyWord, badgeOf, canMark, cancelQuestion, fieldsOf, oneDayOpen } from '../event/detail';
 import { APPLIED, applyLinks, applyTarget, cancelNote, leaveNote, whereApplied, type ApplyTarget } from '../event/sections';
 import { AccountCheck, ApproveBar, ChangeCard, RejectReview } from '../event/ReviewBar';
-import { monthDay } from '../reservation/seoul';
 import { goBackOr } from '../ui/kit';
 import { Dialog, ask, toast } from '../web/dialog';
 import { EventSections, KeyBox } from '../web/EventSections';
@@ -137,7 +136,6 @@ function Detail({ event: e, loggedIn, reviewing }: { event: EventDetail; loggedI
           <EventSections event={e} />
           {e.source ? (
             <p className="where">
-              {`공개된 게시물을 보고 ${monthDay(e.source.checkedOn)}에 정리했어요. 신청 전에 원본을 확인해 주세요. `}
               <a href={correctionMail(e.title)}>주최자 수정 요청</a>
             </p>
           ) : null}

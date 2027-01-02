@@ -72,6 +72,17 @@ class ReservationController {
         return resources.update(clubId, user.userId(), resourceId, body.input());
     }
 
+    /** 순서를 통째로 정한다. 지금 있는 공간과 다르면 409 */
+    @PutMapping("/clubs/{clubId}/resources/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reorderResources(SceneAuthentication user, @PathVariable UUID clubId,
+            @Valid @RequestBody ResourceOrderRequest body) {
+        resources.reorder(clubId, user.userId(), body.resourceIds());
+    }
+
+    record ResourceOrderRequest(@NotNull @Size(max = 500) List<@NotNull UUID> resourceIds) {
+    }
+
     /** 시작 전 예약 · 차단도 모두 취소된다 */
     @DeleteMapping("/clubs/{clubId}/resources/{resourceId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -265,7 +276,7 @@ class ReservationController {
             @Nullable @Size(max = 500) @CleanText String notice,
             @Nullable @Min(1) @Max(999) Integer capacity,
             @NotNull ApprovalMode approvalMode,
-            @NotNull @Min(1) @Max(90) Integer bookingWindowDays,
+            @NotNull @Min(1) @Max(365) Integer bookingWindowDays,
             @Nullable @Min(1) @Max(24) Integer maxHours,
             boolean returnRecordEnabled,
             @Nullable Boolean noticeConsentRequired,

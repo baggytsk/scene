@@ -1802,6 +1802,36 @@
         "tags" : [ "item-controller" ]
       }
     },
+    "/clubs/{clubId}/items/order" : {
+      "put" : {
+        "operationId" : "reorderItems",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItemOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "item-controller" ]
+      }
+    },
     "/clubs/{clubId}/items/{itemId}" : {
       "delete" : {
         "operationId" : "deleteItem",
@@ -2310,44 +2340,6 @@
           }
         },
         "tags" : [ "club-member-controller" ]
-      }
-    },
-    "/clubs/{clubId}/members/{userId}/manager" : {
-      "put" : {
-        "operationId" : "setManager",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "clubId",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "in" : "path",
-          "name" : "userId",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ManagerRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        },
-        "tags" : [ "club-role-controller" ]
       }
     },
     "/clubs/{clubId}/my-comments" : {
@@ -3866,6 +3858,36 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "reservation-controller" ]
+      }
+    },
+    "/clubs/{clubId}/resources/order" : {
+      "put" : {
+        "operationId" : "reorderResources",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "clubId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResourceOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         },
         "tags" : [ "reservation-controller" ]
@@ -8238,9 +8260,27 @@
             "items" : {
               "$ref" : "#/components/schemas/ItemReservationView"
             }
+          },
+          "reorderable" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "availableCount", "items", "mine" ]
+        "required" : [ "availableCount", "items", "mine", "reorderable" ]
+      },
+      "ItemOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "itemIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "itemIds" ]
       },
       "ItemRequest" : {
         "type" : "object",
@@ -8771,30 +8811,6 @@
         },
         "required" : [ "kind", "status" ]
       },
-      "ManagerRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "pattern" : "[^\\p{Cntrl}]{1,20}"
-          },
-          "permissions" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
-            },
-            "uniqueItems" : true
-          },
-          "permissionsVersion" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 2,
-            "minimum" : 2
-          }
-        },
-        "required" : [ "name", "permissions" ]
-      },
       "Me" : {
         "type" : "object",
         "properties" : {
@@ -8877,13 +8893,6 @@
           "joinedAt" : {
             "type" : "string",
             "format" : "date-time"
-          },
-          "managerPermissions" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "enum" : [ "POST_WRITE", "RESERVATION_CREATE", "NOTICE_MANAGE", "POST_MANAGE", "RESERVATION_APPROVE", "RESOURCE_MANAGE", "ITEM_MANAGE", "MEMBER_MANAGE", "CLUB_MANAGE" ]
-            }
           },
           "nickname" : {
             "type" : "string"
@@ -10903,9 +10912,27 @@
             "items" : {
               "$ref" : "#/components/schemas/ResourceView"
             }
+          },
+          "reorderable" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "reorderable" ]
+      },
+      "ResourceOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resourceIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "resourceIds" ]
       },
       "ResourceRequest" : {
         "type" : "object",
@@ -10917,7 +10944,7 @@
           "bookingWindowDays" : {
             "type" : "integer",
             "format" : "int32",
-            "maximum" : 90,
+            "maximum" : 365,
             "minimum" : 1
           },
           "capacity" : {
@@ -11324,9 +11351,6 @@
       "RoleRef" : {
         "type" : "object",
         "properties" : {
-          "manager" : {
-            "type" : "boolean"
-          },
           "name" : {
             "type" : "string"
           },
@@ -11338,7 +11362,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "manager", "name", "roleId", "staff" ]
+        "required" : [ "name", "roleId", "staff" ]
       },
       "RoleRequest" : {
         "type" : "object",

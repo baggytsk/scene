@@ -4,13 +4,13 @@ import { ScrollView, View } from 'react-native';
 import { ApiError, messageOf } from '../../api/errors';
 import { useCreateClub, type School } from '../../club/api';
 import { askAfterAction } from '../../notification/push';
-import { GENRE_OPTIONS, GENRES, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
+import { GENRE_OPTIONS, RECRUITING, REGION_OPTIONS, type Genre, type Region } from '../../club/codes';
 import { useNameNotice } from '../../club/NameNotice';
 import { SchoolPicker } from '../../club/SchoolPicker';
 import { pickPhoto, uploadPhoto, type PickedPhoto } from '../../photo';
 import { CoverField } from '../../CoverField';
 import { Finished } from '../../ui/blocks';
-import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Label, Note, Screen, SwitchRow } from '../../ui/kit';
+import { Button, ChipGroup, ErrorText, Field, Header, InfoRow, Label, Note, PickRow, Screen } from '../../ui/kit';
 import { useFormScroll } from '../../ui/keyboard';
 import { space } from '../../ui/tokens';
 
@@ -122,24 +122,23 @@ export default function NewClub() {
         {type === 'CREW' ? null : (
           <View>
             <InfoRow label="학교" value={school?.name ?? '고르기'} onPress={() => setPicking(true)} />
-            <Note>학교는 나중에 바꿀 수 없어요. 학교 동아리가 아니면 크루를 골라 주세요.</Note>
+            <View style={{ paddingTop: space.sm }}>
+              <Note>학교는 나중에 바꿀 수 없어요.</Note>
+            </View>
             <ErrorText>{errors.schoolId}</ErrorText>
           </View>
         )}
-        <Choice label="지역">
-          <ChipGroup options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
-        </Choice>
+        <PickRow label="지역" options={REGION_OPTIONS} selected={region ? [region] : []} onPick={setRegion} />
         {type === 'CREW' ? (
           <Choice label="장르 (하나만)">
             <ChipGroup options={GENRE_OPTIONS} selected={genre ? [genre] : []} onPick={setGenre} />
           </Choice>
-        ) : (
-          <InfoRow label="장르" value={GENRES.ALL} />
-        )}
-        <SwitchRow label="모집 중으로 보여주기" sub="켜면 동아리 찾기에 모집 중으로 보여요" value={recruiting} onChange={setRecruiting} />
+        ) : null}
+        <Choice label="부원 모집">
+          <ChipGroup options={RECRUITING} selected={[recruiting ? 'ON' : 'OFF']} onPick={(v) => setRecruiting(v === 'ON')} />
+        </Choice>
         <Field label="소개 (선택)" value={intro} onChangeText={setIntro} error={errors.intro} placeholder="500자까지" maxLength={500} multiline onFocus={scroll.onFocus} />
         <CoverField uri={photo?.uri} onPress={choosePhoto} />
-        <Note>만든 사람이 소유자가 돼요. 가입은 승인을 거치고, 관리에서 바꿀 수 있어요. 가입 질문은 만든 뒤 가입 질문 설정에서 정해요.</Note>
         <ErrorText>{errors.form}</ErrorText>
       </ScrollView>
       <SchoolPicker

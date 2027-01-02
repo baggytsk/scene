@@ -46,7 +46,8 @@ class ClubRoleController {
     @PostMapping("/clubs/{clubId}/roles")
     ResponseEntity<ClubRoleService.RoleItem> create(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody RoleRequest body) {
-        ClubRoleService.RoleItem role = roles.create(clubId, user.userId(), body.name(), body.permissionSet());
+        ClubRoleService.RoleItem role = roles.create(clubId, user.userId(), body.name(), body.permissionSet(),
+                body.permissionsVersion() != null);
         return ResponseEntity.created(URI.create("/clubs/" + clubId + "/roles/" + role.roleId())).body(role);
     }
 
@@ -76,15 +77,6 @@ class ClubRoleController {
     AssignResponse assign(SceneAuthentication user, @PathVariable UUID clubId,
             @Valid @RequestBody AssignRequest body) {
         return new AssignResponse(roles.assignRole(clubId, user.userId(), body.userIds(), body.roleId()));
-    }
-
-    /** 한 사람에게 매니저 이름과 권한을 정한다. 이미 매니저면 고친다. 그만두게 할 때는 다른 역할을 지정한다 */
-    @PutMapping("/clubs/{clubId}/members/{userId}/manager")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void setManager(SceneAuthentication user, @PathVariable UUID clubId, @PathVariable UUID userId,
-            @Valid @RequestBody ManagerRequest body) {
-        roles.setManager(clubId, user.userId(), userId, body.name(), body.permissions(),
-                body.permissionsVersion() != null);
     }
 
     /** 넘긴 뒤 내 역할을 고를 수 있다 (비우면 지금 역할 그대로) */
@@ -126,15 +118,6 @@ class ClubRoleController {
 
         Set<ClubPermission> permissionSet() {
             return permissions.isEmpty() ? EnumSet.noneOf(ClubPermission.class) : EnumSet.copyOf(permissions);
-        }
-    }
-
-    /** 이름 규칙과 {@code permissionsVersion}은 역할과 같다. 권한에는 운영 권한이 하나는 있어야 한다 */
-    record ManagerRequest(@NotNull @Pattern(regexp = "[^\\p{Cntrl}]{1,20}") @CleanText String name,
-            @NotNull Set<ClubPermission> permissions, @Nullable @Min(2) @Max(2) Integer permissionsVersion) {
-
-        ManagerRequest {
-            name = ProfileText.clean(name);
         }
     }
 

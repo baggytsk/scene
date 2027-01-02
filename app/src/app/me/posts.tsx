@@ -26,14 +26,14 @@ const EMPTY: Record<Kind, string> = {
   LIKED: '아직 좋아요한 게시글이 없어요',
 };
 
-/** S-52 내 글 활동. 지금 부원인 동아리의 글만 */
+/** S-52 내 글과 댓글. 지금 부원인 동아리의 글만 */
 export default function MyPostsScreen() {
   const me = useMe();
   if (me.isPending) return <Loading />;
   if (!me.data && me.isError)
     return (
       <ProfileShell><Screen wide={isWeb}>
-        <Header title={isWeb ? '내 활동' : '내 글 활동'} />
+        <Header title="내 글과 댓글" />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
       </Screen></ProfileShell>
     );
@@ -53,7 +53,7 @@ function MyPosts() {
   const showLikedComments = isWeb && kind === 'LIKED' && likedKind === 'COMMENTS';
   return (
     <ProfileShell><Screen wide={isWeb}>
-      <Header title={isWeb ? '내 활동' : '내 글 활동'} />
+      <Header title="내 글과 댓글" />
       <ChipGroup
         options={isWeb ? [...TYPES, { value: 'JOINS' as const, label: '가입 신청 현황' }] : TYPES.filter((t) => t.value !== 'LIKED')}
         selected={[kind]}
@@ -66,7 +66,7 @@ function MyPosts() {
         <ListLoading what="글을" />
       ) : !mine.data ? (
         unsupported(mine.error) ? (
-          <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 내 글 활동을 지원하지 않아요." />
+          <ErrorState title="아직 지원하지 않는 서버예요" message="서버가 아직 내 글과 댓글을 지원하지 않아요." />
         ) : (
           <ErrorState message={messageOf(mine.error)} onRetry={() => void mine.refetch()} />
         )

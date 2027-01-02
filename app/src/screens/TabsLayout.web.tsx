@@ -22,6 +22,7 @@ export default function TabsLayout() {
   }
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }}
       tabBar={() => null}
     >

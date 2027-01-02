@@ -166,13 +166,13 @@ export default function NewReservation() {
       ) : (
         <ScrollView {...scroll.scrollProps} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
           <TimeCard name={resource.name} startsAt={startsAt} endsAt={endsAt} />
-          {auto ? null : <MenuRow last icon="shield" title="운영진 승인이 필요해요" sub="운영진이 확인하면 확정돼요" />}
+          {auto ? null : <MenuRow last icon="shield" title="운영진 승인이 필요해요" />}
           <HoursPicker date={start.date} hour={start.hour} hours={hours} limit={maxHours} longest={longest} note={!approver && maxHours < 24} onChange={setHours} />
           <Field label="예약 제목 (선택)" value={memo} onChangeText={setMemo} maxLength={30} placeholder="루틴 연습" hint="시간표에 이 제목으로 보여요" onFocus={scroll.onFocus} />
           <View>
             <MenuRow icon="club" title="함께 쓰는 사람" sub={people.length ? people.map(personName).join(', ') : '선택 안 함'} onPress={() => setPicking('people')} />
             {approver ? <MenuRow icon="my" title="담당자" sub={owner ? personName(owner) : '나'} onPress={() => setPicking('owner')} /> : null}
-            <SwitchRow label="함께 써도 괜찮아요" sub="시간표에 표시만 돼요. 이 시간에 다른 예약은 할 수 없어요" value={share} onChange={setShare} />
+            <SwitchRow label="함께 써도 괜찮아요" sub="시간표에 표시돼요. 다른 예약을 받지는 않아요" value={share} onChange={setShare} />
           </View>
           {noticeHash ? (
             <View>

@@ -6,9 +6,9 @@ import { dayLabel, monthDay, seoulDate, timeLabel, weekday, weekdayName } from '
 import { Icon, Text, useStacked, type IconName } from '../ui/kit';
 import { color, radius, size, space, type } from '../ui/tokens';
 import type { AppliedEvent, EventCard } from './api';
-import { marksOf, type Mark } from './display';
+import { closedMark, marksOf, type Mark } from './display';
 import { EventMarks } from './EventMarks';
-import { areaOf, closedAhead } from './sections';
+import { areaOf } from './sections';
 import { cardWhen, weeklyLabel } from './when';
 
 /** 세로 포스터 조각. 없거나 못 불러오면 그림 아이콘 */
@@ -99,6 +99,7 @@ export function DayRow({ event: e, applied, scrapped, last }: { event: AppliedEv
   const titleLines = useStacked() ? 2 : 1;
   const source = 'source' in e ? e.source : undefined;
   const place = 'region' in e ? areaOf(e, REGIONS[e.region]) : e.placeName;
+  const mark = e.status === 'CANCELED' ? CANCELED : applied ? APPLIED : closedMark(e);
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/events/${e.eventId}`)} style={({ pressed }) => [styles.row, { gap: space.md, paddingVertical: 10 }, last && styles.last, pressed && { opacity: 0.7 }]}>
       <Poster uri={e.posterThumbnailUrl} width={39} height={52} round={7} />
@@ -111,7 +112,7 @@ export function DayRow({ event: e, applied, scrapped, last }: { event: AppliedEv
           <Meta icon="place" text={place} shrink />
         </View>
       </View>
-      <EventMarks small marks={e.status === 'CANCELED' ? [CANCELED] : applied ? [APPLIED] : closedAhead(e) ? [{ label: '신청 마감', tone: 'off' }] : []} />
+      <EventMarks small marks={mark ? [mark] : []} />
       {scrapped ? <Scrapped /> : null}
     </Pressable>
   );

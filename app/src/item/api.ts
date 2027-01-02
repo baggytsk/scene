@@ -26,6 +26,10 @@ export function useItems(clubId: string, enabled = true) {
   });
 }
 
+export function useReorderItems(clubId: string) {
+  return useClubWrite(clubId, (itemIds: string[]) => unwrap<unknown>(api.PUT('/clubs/{clubId}/items/order', { params: { path: { clubId } }, body: { itemIds } })));
+}
+
 /** 물품 하나 + 앞으로의 예약 */
 export function useItem(clubId: string, itemId: string) {
   return useQuery({

@@ -149,10 +149,10 @@ class ItemApiTest {
                 .andExpect(jsonPath("$.items.length()").value(0));
 
         authed(post(c.path("/reservations/" + loan + "/approve")), c.owner).andExpect(status().is2xxSuccessful());
-        // 이름순이라 마이크가 먼저
+        // 만든 순서라 스피커가 먼저
         authed(get(c.path("/items")), other)
-                .andExpect(jsonPath("$.items[1].current.returnsOn").value(TODAY.plusDays(2).toString()))
-                .andExpect(jsonPath("$.items[1].current.overdue").value(false))
+                .andExpect(jsonPath("$.items[0].current.returnsOn").value(TODAY.plusDays(2).toString()))
+                .andExpect(jsonPath("$.items[0].current.overdue").value(false))
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.availableCount").value(1));
         expectProblem(borrow(c, other, item, 2, 3), 409, "RESERVATION_CONFLICT");

@@ -103,7 +103,7 @@
 /* 전체 너비 CTA만 52px */
 .primary.wide, .secondary.wide, .dangerbtn.wide, .actions .primary, .auth .primary, .apply-bar .primary, .apply-bar .secondary { min-height: 52px; }
 .primary.wide, .secondary.wide, .dangerbtn.wide { width: 100%; }
-.kakao { width: 100%; min-height: 52px; border: 0; border-radius: var(--r-btn); background: var(--kakao); color: var(--on-kakao); font-size: 15px; }
+.kakao { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: var(--kakao); color: var(--on-kakao); font-size: 15px; }
 .textbtn { min-height: 44px; border: 0; background: none; padding: 0 8px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; display: inline-flex; align-items: center; }
 .smallbtn { min-height: 44px; border: 1px solid var(--control); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 0 12px; font-weight: 600; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
@@ -241,7 +241,8 @@ a.list-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
 .cal-ev { font-size: 12px; line-height: 28px; font-weight: 600; background: var(--surface); border-radius: 8px; padding: 0 8px; height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .cal-more, .cal-count { font-size: 12px; line-height: 1.35; color: var(--muted); font-weight: 600; }
 .cal-count { display: none; }
-.day-list { margin-top: 24px; }
+.day-list { display: none; margin-top: 24px; }
+.dialog-actions > .day-events { flex: 1 1 100%; min-width: 0; }
 
 /* 행사 상세 */
 .detail { display: grid; grid-template-columns: 430px minmax(0, 1fr); gap: 52px; align-items: start; }
@@ -434,6 +435,7 @@ a.list-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
   .cal-day { min-height: 64px; padding: 8px 4px; align-items: center; text-align: center; }
   .cal-ev, .cal-more { display: none; }
   .cal-count { display: block; }
+  .day-list { display: block; }
   .cal-num { justify-content: center; flex-wrap: wrap; gap: 4px; }
   .cal-num .today { padding: 0 4px; }
   .cal-dow { padding: 12px 4px; }

@@ -77,10 +77,7 @@ public enum ErrorCode {
     OWNER_PROTECTED(HttpStatus.CONFLICT, "소유자는 나가거나 내보낼 수 없습니다. 먼저 소유자를 넘겨 주세요."),
     ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "역할을 찾을 수 없습니다."),
     ROLE_IS_DEFAULT_JOIN(HttpStatus.CONFLICT, "가입 기본 역할은 지울 수 없습니다. 가입 기본 역할을 바꾼 뒤 지워 주세요."),
-    JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "가입 기본 역할에는 부원 · 역할 관리나 동아리 정보 · 행사 권한을 둘 수 없습니다."),
-    OPERATION_PERMISSION_NOT_ALLOWED(HttpStatus.CONFLICT, "운영 권한은 운영진 역할이나 매니저에게만 줄 수 있습니다. 부원 관리에서 매니저로 정해 주세요."),
-    STAFF_ROLE_REQUIRED(HttpStatus.CONFLICT, "운영진 역할은 지울 수 없습니다. 이름과 권한은 바꿀 수 있습니다."),
-    STAFF_ROLE_NOT_FOR_JOIN(HttpStatus.CONFLICT, "운영진 역할은 가입 기본 역할로 고를 수 없습니다."),
+    JOIN_ROLE_TOO_BROAD(HttpStatus.CONFLICT, "새로 가입한 모두가 받는 역할에는 운영 권한을 넣을 수 없습니다."),
     CLUB_HAS_MEMBERS(HttpStatus.CONFLICT, "부원이 남아 있는 동아리는 지울 수 없습니다. 부원을 내보내거나 소유자를 넘긴 뒤 지워 주세요."),
 
     // 연습 공간 · 예약
@@ -115,6 +112,7 @@ public enum ErrorCode {
     POST_CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다. 다시 골라 주세요."),
     POST_CATEGORY_NAME_TAKEN(HttpStatus.CONFLICT, "이미 있는 카테고리 이름입니다."),
     POST_CATEGORY_LIMIT(HttpStatus.CONFLICT, "카테고리는 5개까지 만들 수 있습니다."),
+    RESOURCES_CHANGED(HttpStatus.CONFLICT, "목록이 바뀌었습니다. 다시 확인해 주세요."),
     POST_CATEGORIES_CHANGED(HttpStatus.CONFLICT, "카테고리가 바뀌었습니다. 다시 확인해 주세요."),
     REPLY_DEPTH(HttpStatus.BAD_REQUEST, "답글에는 답글을 달 수 없습니다."),
 

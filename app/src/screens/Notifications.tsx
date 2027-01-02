@@ -105,14 +105,14 @@ function Mine() {
             isWeb ? (
               <View style={{ gap: space.md, paddingVertical: space.lg }}>
                 {list.hasNextPage ? <Button variant="secondary" label="더보기" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} /> : null}
-                {items.length && !list.hasNextPage ? <Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note> : null}
+                {items.length && !list.hasNextPage ? <Note>알림은 90일 동안 보관해요.</Note> : null}
                 <ReadAll bottom />
               </View>
             ) : list.isFetchingNextPage ? (
               <ActivityIndicator />
             ) : items.length && !list.hasNextPage ? (
               <View style={{ paddingVertical: space.lg }}>
-                <Note>알림은 90일 동안 보관해요. 누르면 해당 화면으로 이동해요.</Note>
+                <Note>알림은 90일 동안 보관해요.</Note>
               </View>
             ) : undefined
           }

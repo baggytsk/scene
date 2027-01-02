@@ -20,15 +20,13 @@ import scene.photo.PhotoService;
 public class OwnerSuccession {
 
     private final JdbcClient jdbc;
-    private final ManagerRoles managers;
     private final PhotoService photos;
     private final NotificationWriter notifications;
     private final ApplicationEventPublisher events;
 
-    OwnerSuccession(JdbcClient jdbc, ManagerRoles managers, PhotoService photos, NotificationWriter notifications,
+    OwnerSuccession(JdbcClient jdbc, PhotoService photos, NotificationWriter notifications,
             ApplicationEventPublisher events) {
         this.jdbc = jdbc;
-        this.managers = managers;
         this.photos = photos;
         this.notifications = notifications;
         this.events = events;
@@ -73,7 +71,6 @@ public class OwnerSuccession {
                 .param("club", club)
                 .update();
         record(club, to, MembershipAction.OWNER_TRANSFERRED, from, now);
-        managers.becameOwner(club, to, from, now);
         notifications.write(List.of(to), NotificationType.CLUB_OWNER_ASSIGNED, NotificationTarget.club(club), null,
                 null, now);
     }

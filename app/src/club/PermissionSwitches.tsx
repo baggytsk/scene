@@ -15,7 +15,7 @@ const HINTS: Record<Permission, string> = {
 };
 
 /**
- * 권한 고르기 (역할 고치기 · 매니저가 함께 쓴다). 부원 권한과 운영 권한을 나눠 보인다.
+ * 권한 고르기 (역할 만들기 · 고치기). 부원 권한과 운영 권한을 나눠 보인다.
  * shown: 보일 권한. 나머지는 이 화면에서 줄 수 없는 것이다
  */
 export function PermissionSwitches({ shown, value, onChange }: { shown: readonly Permission[]; value: readonly Permission[]; onChange: (next: Permission[]) => void }) {

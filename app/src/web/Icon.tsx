@@ -122,3 +122,10 @@ export function Icon({ name, size = 20, filled }: { name: IconName; size?: numbe
   const Glyph = APP[name];
   return <Glyph size={size} strokeWidth={2} fill={filled ? 'currentColor' : 'none'} aria-hidden />;
 }
+
+/** 카카오 로그인 버튼의 말풍선. 모양은 카카오 규정 */
+export const KakaoMark = () => (
+  <svg width={18} height={18} viewBox="0 0 18 18" fill="currentColor" aria-hidden>
+    <path d="M9 .6C4.03.6 0 3.713 0 7.552c0 2.388 1.558 4.493 3.932 5.745l-.999 3.648c-.088.322.281.579.564.392l4.376-2.889c.37.036.745.056 1.127.056 4.97 0 9-3.112 9-6.952S13.97.6 9 .6Z" />
+  </svg>
+);

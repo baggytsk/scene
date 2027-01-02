@@ -206,7 +206,7 @@ public class ClubQueryService {
         return jdbc.sql("""
                         SELECT m.status, m.applied_at, c.owner_user_id = m.user_id AS owner, r.public_id AS role_public_id,
                                m.nickname, m.bio, ph.public_id AS photo_public_id,
-                               r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
+                               r.name AS role_name, r.staff AS role_staff,
                                array_to_string(ARRAY(SELECT p.permission FROM club_role_permissions p
                                                      WHERE p.role_id = m.role_id), ',') AS permissions
                         FROM club_memberships m

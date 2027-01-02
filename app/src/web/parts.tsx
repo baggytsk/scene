@@ -4,7 +4,8 @@ import type { ClubSummary } from '../club/api';
 import { clubGenreLabels, REGIONS } from '../club/codes';
 import type { EventCard as Event } from '../event/api';
 import { kindsLabel } from '../event/codes';
-import { areaOf, badgesOf } from '../event/sections';
+import { marksOf, type Mark } from '../event/display';
+import { areaOf } from '../event/sections';
 import { cardWhen } from '../event/when';
 import { dayLabel } from '../reservation/seoul';
 import { Go } from './Go';
@@ -13,16 +14,16 @@ import { Icon } from './Icon';
 type Heading = 'h2' | 'h3';
 
 /** 상태 색: 초록은 신청 가능, 주황은 마감 D-1부터 D-3까지, 빨강은 오늘 마감만 */
-function badgeTone(label: string, tone: string): string {
-  if (['신청했어요', '원데이 신청 가능', '신청 가능', '수시 신청'].includes(label)) return 'applied';
+function badgeTone({ label, tone }: Mark): string {
+  if (tone === 'mark' || label === '원데이 신청 가능' || /^현장 .*가능$/.test(label)) return 'applied';
+  if (tone === 'hot' && label.startsWith('오늘')) return 'urgent';
   const left = /D-(\d+)/.exec(label)?.[1];
-  if (left) return Number(left) <= 3 ? 'soon' : 'soft';
-  return tone;
+  return left && Number(left) <= 3 ? 'soon' : 'soft';
 }
 
 /** 목록 카드: 포스터, 배지 둘까지, 행사명, 형식, 일시, 장소. 가격은 상세에서 본다. 스크랩은 한 것만 표시하고 켜고 끄기는 상세에서 한다 */
 export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 'h3' }: { event: Event; applied?: boolean; scrapped?: boolean; eager?: boolean; as?: Heading }) {
-  const badges = badgesOf(e, applied);
+  const badges = marksOf(e, applied);
   return (
     <article className="card">
       <Go className="card-link" href={`/events/${e.eventId}`}>
@@ -31,7 +32,7 @@ export function EventCard({ event: e, applied = false, scrapped, eager, as: H = 
           {badges.length ? (
             <div className="badges">
               {badges.map((b) => (
-                <span key={b.label} className={`badge ${badgeTone(b.label, b.tone)}`}>
+                <span key={b.label} className={`badge ${badgeTone(b)}`}>
                   {b.label}
                 </span>
               ))}

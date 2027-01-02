@@ -25,7 +25,7 @@ export default function MyScraps() {
   if (!me.data && me.isError)
     return (
       <ProfileShell><Screen wide={isWeb}>
-        <Header title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'} />
+        <Header title="스크랩한 행사" />
         <ErrorState title="회원 정보를 불러오지 못했어요" message={messageOf(me.error)} onRetry={() => void me.refetch()} />
       </Screen></ProfileShell>
     );
@@ -43,7 +43,7 @@ function Scraps({ pushEnabled }: { pushEnabled: boolean }) {
   const picked = scraps.data?.items.find((e) => e.eventId === pickedId) ?? scraps.data?.items[0];
   return (
     <ProfileShell><Screen wide={isWeb}>
-      <Header title={isWeb ? '스크랩한 행사와 클래스' : '스크랩한 행사'} />
+      <Header title="스크랩한 행사" />
       <View style={wide ? { maxWidth: 360 } : undefined}>
         <Segmented options={WHENS} value={when} onChange={setWhen} />
       </View>
