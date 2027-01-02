@@ -638,7 +638,54 @@ class ReservationFeaturesApiTest {
                 itemJson("앰프", ",\"places\":{\"storage\":\"시바새끼\"}")), 400, "VALIDATION_FAILED");
     }
 
+    // ── 순서 ──
+
+    @Test
+    void 공간과_물품의_순서를_따로_정하고_새로_만든_것은_맨_뒤에_온다() throws Exception {
+        String a = room("가", "AUTO", "");
+        String b = room("나", "AUTO", "");
+        for (String name : List.of("마이크", "스피커")) {
+            send(post(path("/items")), owner, "{\"name\":\"" + name + "\",\"approvalMode\":\"AUTO\"}")
+                    .andExpect(status().isCreated());
+        }
+        List<String> items = jdbc.queryForList(
+                "SELECT public_id::text FROM resources WHERE kind = 'ITEM' ORDER BY id DESC", String.class);
+
+        expectProblem(send(put(path("/resources/order")), member, order("resourceIds", b, a)), 403, "FORBIDDEN");
+        send(put(path("/resources/order")), owner, order("resourceIds", b, a)).andExpect(status().isNoContent());
+        send(put(path("/items/order")), owner, order("itemIds", items.get(0), items.get(1)))
+                .andExpect(status().isNoContent());
+        String c = room("0번", "AUTO", "");
+
+        authed(get(path("/resources")), member).andExpect(jsonPath("$.reorderable").value(true))
+                .andExpect(jsonPath("$.items[*].resourceId").value(org.hamcrest.Matchers.contains(b, a, c)));
+        authed(get(path("/items")), member).andExpect(jsonPath("$.reorderable").value(true))
+                .andExpect(jsonPath("$.items[*].name").value(org.hamcrest.Matchers.contains("스피커", "마이크")));
+
+        // 빠졌거나 겹치거나 다른 종류면 바꾸지 않는다
+        for (String bad : List.of(order("resourceIds", a, b), order("resourceIds", a, a, b),
+                order("resourceIds", a, b, items.get(0)))) {
+            expectProblem(send(put(path("/resources/order")), owner, bad), 409, "RESOURCES_CHANGED");
+        }
+    }
+
+    private static String order(String key, String... ids) {
+        return "{\"" + key + "\":[\"" + String.join("\",\"", ids) + "\"]}";
+    }
+
     // ── 예약이 열리는 방식 ──
+
+    @Test
+    void 일_년까지_열어_둘_수_있다() throws Exception {
+        String room = room("연습실", "AUTO", "");
+        String year = roomJson("연습실", "AUTO", ",\"opening\":{}").replace(":14", ":365");
+        send(put(path("/resources/" + room)), owner, year).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookableUntil").value(TODAY.plusDays(364).toString()));
+        reserve(member, room, at(300, 10), at(300, 11), null).andExpect(status().isCreated());
+        expectProblem(reserve(member, room, at(365, 10), at(365, 11), null), 400, "OUTSIDE_BOOKING_WINDOW");
+        expectProblem(send(put(path("/resources/" + room)), owner, year.replace(":365", ":366")), 400,
+                "VALIDATION_FAILED");
+    }
 
     @Test
     void 매주_열리는_공간은_여는_요일부터_기간만큼만_예약된다() throws Exception {

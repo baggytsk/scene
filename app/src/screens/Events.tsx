@@ -9,7 +9,7 @@ import { useAppliedEvents, useEventList, useEventWindow, useScrapped, type Appli
 import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, type EventTab } from '../event/codes';
 import { weekLabel, weekOf } from '../event/display';
-import { byDate, closedLast } from '../event/sections';
+import { byDate, closedLast } from '../event/display';
 import { DayRow, LessonRow, PosterCard, RowsLoading } from '../event/ExploreRow';
 import { NO_FILTER, filterOf, filterQuery, tabOf, withTab, withoutMine, type FilterParams } from '../event/filter';
 import { GRID_DAYS, MonthGrid, gridStart } from '../event/MonthGrid';

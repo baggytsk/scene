@@ -43,7 +43,8 @@ class PermissionTableTest {
 
     enum Act {
         WRITE_POST, WRITE_NOTICE, DELETE_OTHERS_POST, DELETE_OTHERS_NOTICE, DELETE_OTHERS_COMMENT, RESERVE,
-        APPROVE_SPACE, APPROVE_ITEM, CREATE_SPACE, CREATE_ITEM, HANDLE_JOIN, EDIT_CLUB, CREATE_CATEGORY, ORDER_CATEGORIES
+        APPROVE_SPACE, APPROVE_ITEM, CREATE_SPACE, CREATE_ITEM, HANDLE_JOIN, EDIT_CLUB, CREATE_CATEGORY, ORDER_CATEGORIES,
+        ORDER_SPACES, ORDER_ITEMS
     }
 
     private static final Map<ClubPermission, Set<Act>> ALLOWED = Map.of(
@@ -52,8 +53,8 @@ class PermissionTableTest {
             ClubPermission.NOTICE_MANAGE, EnumSet.of(Act.WRITE_NOTICE, Act.DELETE_OTHERS_NOTICE),
             ClubPermission.POST_MANAGE, EnumSet.of(Act.DELETE_OTHERS_POST, Act.DELETE_OTHERS_COMMENT),
             ClubPermission.RESERVATION_APPROVE, EnumSet.of(Act.APPROVE_SPACE, Act.APPROVE_ITEM),
-            ClubPermission.RESOURCE_MANAGE, EnumSet.of(Act.CREATE_SPACE),
-            ClubPermission.ITEM_MANAGE, EnumSet.of(Act.CREATE_ITEM),
+            ClubPermission.RESOURCE_MANAGE, EnumSet.of(Act.CREATE_SPACE, Act.ORDER_SPACES),
+            ClubPermission.ITEM_MANAGE, EnumSet.of(Act.CREATE_ITEM, Act.ORDER_ITEMS),
             ClubPermission.MEMBER_MANAGE, EnumSet.of(Act.HANDLE_JOIN),
             ClubPermission.CLUB_MANAGE, EnumSet.of(Act.EDIT_CLUB, Act.CREATE_CATEGORY, Act.ORDER_CATEGORIES));
 
@@ -105,6 +106,10 @@ class PermissionTableTest {
         result.put(Act.RESERVE, status(post(path("/reservations")), holder, bookingJson(space, 14)));
         result.put(Act.APPROVE_SPACE, status(post(path("/reservations/" + booking + "/approve")), holder, null));
         result.put(Act.APPROVE_ITEM, status(post(path("/reservations/" + loan + "/approve")), holder, null));
+        result.put(Act.ORDER_SPACES,
+                status(put(path("/resources/order")), holder, "{\"resourceIds\":[\"" + space + "\"]}"));
+        result.put(Act.ORDER_ITEMS,
+                status(put(path("/items/order")), holder, "{\"itemIds\":[\"" + item + "\"]}"));
         result.put(Act.CREATE_SPACE, status(post(path("/resources")), holder, spaceJson("새 공간")));
         result.put(Act.CREATE_ITEM, status(post(path("/items")), holder, itemJson("마이크")));
         result.put(Act.HANDLE_JOIN,

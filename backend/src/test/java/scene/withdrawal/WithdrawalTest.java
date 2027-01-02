@@ -419,7 +419,6 @@ class WithdrawalTest {
         assertThat(allText()).contains(mine.post(), mine.comment(), mine.eventComment());
         assertThat(count("SELECT count(*) FROM club_memberships WHERE user_id = ? AND board_seen_post_id IS NOT NULL", me.id()))
                 .isZero();
-        assertThat(count("SELECT count(*) FROM club_roles WHERE member_user_id = ?", me.id())).isZero();
         assertThat(count("SELECT count(*) FROM club_role_history WHERE member_user_id = ?", me.id())).isZero();
         assertThat(count("SELECT count(*) FROM club_role_history WHERE name_after = '담당'")).isEqualTo(1);
         TestTokens.Login fresh = testTokens.again(owner.login(), ClientType.APP);
@@ -578,15 +577,15 @@ class WithdrawalTest {
         jdbc.update("""
                 INSERT INTO admin_actions (action, admin_user_id, subject_user_id, club_id, previous_user_id, reason, created_at)
                 VALUES ('OWNER_RECOVERED', ?, ?, ?, ?, ?, now())""", id, id, club, id, "복구이유" + k);
-        // 매니저: 이 사람만 쓰는 역할과 그 기록
-        long manager = jdbc.queryForObject("INSERT INTO club_roles (club_id, name, member_user_id) VALUES (?, '담당', ?) RETURNING id",
-                Long.class, club, id);
+        // 전에 이 사람만 쓰던 역할과 그 기록
+        long manager = jdbc.queryForObject("INSERT INTO club_roles (club_id, name) VALUES (?, '담당' || ?) RETURNING id",
+                Long.class, club, k);
         jdbc.update("INSERT INTO club_role_permissions (role_id, permission) VALUES (?, 'ITEM_MANAGE')", manager);
         jdbc.update("UPDATE club_memberships SET role_id = ? WHERE club_id = ? AND user_id = ?", manager, club, id);
         jdbc.update("""
                 INSERT INTO club_role_history (club_id, role_public_id, action, actor_user_id, name_after, member_user_id)
-                SELECT club_id, public_id, 'CREATED', (SELECT owner_user_id FROM clubs WHERE id = club_id), name, member_user_id
-                FROM club_roles WHERE id = ?""", manager);
+                SELECT club_id, public_id, 'CREATED', (SELECT owner_user_id FROM clubs WHERE id = club_id), '담당', ?
+                FROM club_roles WHERE id = ?""", id, manager);
         // 게시판: 글 · 사진 · 댓글 · 좋아요 + 예전에 지운 글
         long post = writePost(club, id, "글" + k, false);
         jdbc.update("INSERT INTO post_photos (club_id, post_id, photo_id, position) VALUES (?, ?, ?, 0)", club, post,

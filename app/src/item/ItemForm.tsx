@@ -55,7 +55,7 @@ export function ItemForm({ clubId, current, busy, onSubmit, children }: {
             <Field label="대여 장소 (선택)" value={pickup} onChangeText={setPickup} placeholder="학생회관 1층" hint={PUBLIC_HINT} maxLength={50} error={field('places.pickup')} />
           </>
         ) : null}
-        <Note>{`${mode === 'AUTO' ? '신청하면 바로 확정돼요.' : '운영진이 승인해야 확정돼요.'} 같은 물품이 여러 개면 하나씩 추가해 주세요.`}</Note>
+        <Note>같은 물품이 여러 개면 하나씩 추가해 주세요.</Note>
         {children}
         <ErrorText>{error && !(error instanceof ApiError && error.problem.errors?.length) ? messageOf(error) : undefined}</ErrorText>
       </ScrollView>

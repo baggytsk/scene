@@ -98,10 +98,15 @@ export const clubGenreLabels = (c: { genres: Genre[]; allGenres?: boolean }) => 
 export const ALL_GENRE_CLUBS = '올장르 동아리';
 export const permissionCodes = Object.keys(PERMISSIONS) as Permission[];
 export const MEMBER_PERMISSIONS: readonly Permission[] = ['POST_WRITE', 'RESERVATION_CREATE'];
-/** 운영진 역할과 매니저에게만 새로 줄 수 있다 (서버가 다시 막는다) */
+/** 가입하면 받는 역할에는 새로 넣을 수 없다 (서버가 다시 막는다) */
 export const OPERATION_PERMISSIONS = permissionCodes.filter((p) => !MEMBER_PERMISSIONS.includes(p));
 
 /** 고르기 줄(PickRow)에 넣는 모양 */
 export const REGION_OPTIONS = regionCodes.map((value) => ({ value, label: REGIONS[value] }));
+/** 부원 모집. 동아리 만들기와 동아리 정보에서 고른다 */
+export const RECRUITING = [
+  { value: 'ON', label: '모집 중' },
+  { value: 'OFF', label: '모집 안 함' },
+] as const;
 export const GENRE_OPTIONS = clubGenreCodes.map((value) => ({ value, label: GENRES[value] }));
 export const EVENT_GENRE_OPTIONS = genreCodes.map((value) => ({ value, label: GENRES[value] }));

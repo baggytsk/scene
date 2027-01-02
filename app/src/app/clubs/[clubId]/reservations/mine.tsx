@@ -70,7 +70,7 @@ export default function MyReservations() {
                     onPress={() => router.push(`/clubs/${clubId}/reservations/${r.reservationId}/return`)}
                   />
                 ))}
-                <Note>끝난 뒤 24시간 안에 남길 수 있어요. 남기지 않아도 괜찮아요.</Note>
+                <Note>끝난 뒤 24시간 안에 남길 수 있어요.</Note>
                 {items.length ? <Section title="다가오는 예약" /> : null}
               </View>
             ) : table && items.length ? (

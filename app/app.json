@@ -33,12 +33,17 @@
       ["expo-router", { "asyncRoutes": { "web": false, "default": false } }],
       ["expo-splash-screen", { "image": "./assets/logo.png", "imageWidth": 132, "backgroundColor": "#0A0A0A" }],
       "expo-web-browser",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-image-picker",
         {
-          "photosPermission": "프로필 · 동아리 사진을 고르려면 사진 접근이 필요해요",
+          "photosPermission": "프로필, 동아리, 게시글에 올릴 사진을 고를 때 사용해요.",
           "cameraPermission": false,
           "microphonePermission": false
         }

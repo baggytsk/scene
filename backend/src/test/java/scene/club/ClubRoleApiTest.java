@@ -202,7 +202,7 @@ class ClubRoleApiTest {
     void 가입_기본_역할이_내_권한보다_넓으면_다른_역할도_지울_수_없다() throws Exception {
         TestTokens.Login owner = login();
         String club = club(owner);
-        String broad = createRoleId(owner, club, "예약담당", List.of("RESERVATION_APPROVE"));
+        String broad = createRoleId(owner, club, "예약만", List.of("RESERVATION_CREATE"));
         joinSettings(owner, club, "APPROVAL", broad).andExpect(status().isOk());
         createRoleId(owner, club, "관리", List.of("MEMBER_MANAGE"));
         TestTokens.Login manager = login();

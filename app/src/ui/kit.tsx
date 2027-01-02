@@ -174,7 +174,8 @@ export function ErrorText({ children }: { children?: ReactNode }) {
 const BUTTON = {
   primary: { box: { backgroundColor: color.primary }, text: color.onPrimary },
   secondary: { box: WEB ? { backgroundColor: color.bg, borderWidth: 1, borderColor: color.control } : { backgroundColor: color.fill }, text: color.text },
-  kakao: { box: { backgroundColor: color.kakao }, text: color.onKakao },
+  /** 카카오 규정: 모서리 12, 말풍선은 검은색, 문구는 '카카오 로그인' */
+  kakao: { box: { backgroundColor: color.kakao, borderRadius: radius.md }, text: color.onKakao },
   danger: { box: { backgroundColor: color.danger }, text: color.onPrimary },
   plain: { box: { backgroundColor: 'transparent', minHeight: 44 }, text: color.sub },
   /** 검은 바탕 위의 글 버튼 */
@@ -216,6 +217,7 @@ export function Button({
       style={({ pressed }) => [styles.button, look.box, small && styles.buttonSm, bar && styles.buttonBar, disabled && variant === 'plain' && styles.off, pressed && !off && styles.pressed]}
     >
       {icon && !busy ? <Icon name={icon} size={18} color={variant === 'primary' ? color.onPrimaryInstagram : color.instagram} /> : null}
+      {variant === 'kakao' && !busy ? <Image source={require('../../assets/icons/kakao.png')} accessible={false} style={{ width: size.iconSm, height: size.iconSm }} /> : null}
       {busy ? <ActivityIndicator color={look.text} /> : <Text style={[variant === 'plain' || variant === 'stage' ? type.labelStrong : small ? type.bodyStrong : type.button, { color: look.text, textAlign: 'center', flexShrink: 1 }]}>{label}</Text>}
     </Pressable>
   );

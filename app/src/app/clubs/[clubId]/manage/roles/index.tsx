@@ -4,7 +4,6 @@ import { isWeb } from '../../../../../auth/tokens';
 import { messageOf } from '../../../../../api/errors';
 import { useRoles } from '../../../../../club/api';
 import { PERMISSIONS } from '../../../../../club/codes';
-import { roleName } from '../../../../../club/members';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
 import { ListLoading, MenuRow } from '../../../../../ui/blocks';
 import { Badge, ErrorText, Note, Row, Text } from '../../../../../ui/kit';
@@ -18,22 +17,21 @@ export default function Roles() {
 
   return (
     <ManageScreen title="역할, 권한 설정" club={club} need="MEMBER_MANAGE">
-      <Note>역할을 만들고 권한을 정해요. 만든 역할은 부원에게 줄 수 있어요.</Note>
       <ErrorText>{roles.error ? messageOf(roles.error) : undefined}</ErrorText>
       <FlatList
         data={roles.data?.items ?? []}
         keyExtractor={(r) => r.roleId}
         renderItem={({ item }) =>
           table ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`${roleName(item)}, 부원 ${item.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/manage/roles/${item.roleId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
-              <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{roleName(item)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, 부원 ${item.memberCount}명`} onPress={() => router.push(`/clubs/${clubId}/manage/roles/${item.roleId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+              <Text style={[type.bodyStrong, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{item.name}</Text>
               <Text style={[type.caption, { flex: 2, minWidth: 0, color: color.sub }]} numberOfLines={2}>{`${item.defaultJoin ? '가입 기본, ' : ''}${item.permissions.length ? item.permissions.map((p) => PERMISSIONS[p]).join(', ') : '보기만'}`}</Text>
               <Text style={[type.caption, { width: 72, textAlign: 'right', color: color.sub }]}>{`${item.memberCount}명`}</Text>
               <Text style={[type.captionStrong, { width: 64, textAlign: 'right', color: color.subStrong }]}>상세 보기</Text>
             </Pressable>
           ) : (
             <Row
-              title={roleName(item)}
+              title={item.name}
               lines={2}
               subLines={2}
               sub={`${item.defaultJoin ? '가입 기본, ' : ''}${item.permissions.length ? item.permissions.map((p) => PERMISSIONS[p]).join(', ') : '보기만'}`}
@@ -56,10 +54,10 @@ export default function Roles() {
         ListFooterComponent={
           <View style={{ gap: space.lg }}>
             <View>
-              <MenuRow last={!owner} icon="plus" title="새 역할 만들기" sub="이름과 권한을 정해서 만들어요" onPress={() => router.push(`/clubs/${clubId}/manage/roles/new`)} />
+              <MenuRow last={!owner} icon="plus" title="새 역할 만들기" onPress={() => router.push(`/clubs/${clubId}/manage/roles/new`)} />
               {owner ? <MenuRow last icon="my" title="소유자 이전하기" onPress={() => router.push(`/clubs/${clubId}/manage/transfer`)} /> : null}
             </View>
-            <Note>소유자는 역할과 상관없이 모든 권한을 가져요. 한 사람에게만 운영 권한을 주려면 부원 목록에서 매니저로 정해 주세요.</Note>
+            <Note>소유자는 항상 모든 권한을 가져요.</Note>
           </View>
         }
         contentContainerStyle={{ paddingBottom: space.xxl }}

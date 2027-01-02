@@ -73,10 +73,10 @@ class ReservationApiTest {
         authed(get(c.path("/resources")), c.member)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].name").value("A연습실"))
-                .andExpect(jsonPath("$.items[0].maxHours").value(2))
-                .andExpect(jsonPath("$.items[1].approvalMode").value("APPROVAL"))
-                .andExpect(jsonPath("$.items[1].bookingWindowDays").value(14));
+                .andExpect(jsonPath("$.items[1].name").value("A연습실"))
+                .andExpect(jsonPath("$.items[1].maxHours").value(2))
+                .andExpect(jsonPath("$.items[0].approvalMode").value("APPROVAL"))
+                .andExpect(jsonPath("$.items[0].bookingWindowDays").value(14));
         expectProblem(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)
                 .content(resourceJson("a연습실", "AUTO", null)), c.owner), 409, "RESOURCE_NAME_TAKEN");
         expectProblem(authed(post(c.path("/resources")).contentType(MediaType.APPLICATION_JSON)

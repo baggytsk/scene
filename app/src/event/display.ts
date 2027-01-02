@@ -1,7 +1,7 @@
 import type { Me } from '../auth/session';
 import type { Genre } from '../club/codes';
 import { addDays, dayLabel, monthDay, seoulDate, timeLabel, toIso, todaySeoul, weekday } from '../reservation/seoul';
-import type { EventCard, EventDetail } from './api';
+import type { AppliedEvent, EventCard, EventDetail } from './api';
 import { EVENT_KINDS, isInstagram, kindsLabel, priceLabel, priceNoteLabel, type EventKind } from './codes';
 import { applyStep, applyWord, externalClosed, noApply } from './detail';
 import { applyLinks, applyTarget, contactOf, dmOf, hostsOf, originOf } from './sections';
@@ -154,6 +154,18 @@ export function marksOf(event: EventDetail | EventCard, applied = false): Mark[]
   }
   return marks.filter(has).slice(0, 2);
 }
+
+/** 달력에서 고른 날의 줄: 더는 신청할 수 없을 때만 '신청 마감'이나 '전석 매진'. 현장이 남았거나 끝난 행사에는 없다 */
+export function closedMark(e: AppliedEvent): Mark | undefined {
+  if (!('region' in e) || e.status === 'CANCELED' || cardOf(e).over) return undefined;
+  const marks = marksOf(e);
+  return marks.some((m) => m.label.startsWith('현장 ')) ? undefined : marks.find((m) => m.tone === 'off');
+}
+
+/** 같은 날에는 더는 신청할 수 없는 행사를 뒤로 */
+export const closedLast = (a: AppliedEvent, b: AppliedEvent) => Number(!!closedMark(a)) - Number(!!closedMark(b));
+/** 목록 순서: 날짜, 더는 신청할 수 없나, 시각 (서버와 같다) */
+export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt).localeCompare(seoulDate(b.startsAt)) || closedLast(a, b) || Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
 // ── 날짜와 장소 ──
 

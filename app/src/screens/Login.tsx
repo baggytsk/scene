@@ -1,11 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppleButton, startAppleLogin } from '../auth/AppleLogin';
 import { startKakaoLogin } from '../auth/kakao';
 import { loginError } from '../auth/loginError';
-import { forgetReturn, hasReturn, touchReturn } from '../auth/returnTo';
+import { forgetReturn, hasReturn, leaveTo, touchReturn } from '../auth/returnTo';
 import { LoginWall } from '../auth/LoginWall';
 import { Button, Text, useStacked } from '../ui/kit';
 import { color, size, space, type } from '../ui/tokens';
@@ -47,7 +47,7 @@ export default function Login() {
 
   const look = () => {
     forgetReturn();
-    router.replace('/home');
+    leaveTo('/home');
   };
 
   return (
@@ -66,8 +66,8 @@ export default function Login() {
             {message}
           </Text>
         ) : null}
-        <Button variant="kakao" label="카카오로 시작하기" onPress={kakao} busy={busy === 'kakao'} disabled={busy === 'apple'} />
-        <AppleButton stage onPress={apple} busy={busy !== undefined} />
+        <Button variant="kakao" label="카카오 로그인" onPress={kakao} busy={busy === 'kakao'} disabled={busy === 'apple'} />
+        <AppleButton stage onPress={apple} busy={busy === 'apple'} />
         <Button variant="stage" label="로그인 없이 둘러보기" onPress={look} />
       </View>
     </View>

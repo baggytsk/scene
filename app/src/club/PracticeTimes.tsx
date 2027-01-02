@@ -33,7 +33,7 @@ export function PracticeTimes({ value, onChange }: { value: PracticeTime[]; onCh
         <InfoRow key={order(t)} label={`${DAYS[t.day]}요일`} value={practiceHours(t)} onPress={() => setEditing(i)} />
       ))}
       {value.length < MAX ? <MenuRow last icon="plus" title="연습 시간 추가하기" onPress={() => setEditing(value.length)} /> : null}
-      <Note>소개에만 보여요. 연습실 예약은 정기 예약에서 따로 잡아요.</Note>
+      <Note>동아리 소개에 보여요. 연습실이 예약되지는 않아요.</Note>
       {editing !== undefined ? (
         <TimeSheet
           first={value[editing] ?? { day: 'FRIDAY', startsAt: '19:00', endsAt: '21:00' }}

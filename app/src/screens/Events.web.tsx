@@ -6,12 +6,14 @@ import { AREA_OPTIONS, AREAS, EVENT_GENRE_OPTIONS, GENRES } from '../club/codes'
 import { useAppliedEvents, useEventList, useEventSearch, useEventWindow, usePastEvents, useScrapped, type AppliedEvent, type EventCard as Event, type EventFilter } from '../event/api';
 import { useEventCreation } from '../event/creation';
 import { EVENT_KINDS, TAB_KINDS, type EventTab } from '../event/codes';
-import { NO_FILTER, filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
+import { filterOf, tabOf, toggled, withTab, type FilterParams } from '../event/filter';
 import { GRID_DAYS, gridStart } from '../event/MonthGrid';
-import { APPLIED, classGroups, closedAhead, closedLast } from '../event/sections';
+import { closedLast, closedMark } from '../event/display';
+import { APPLIED, classGroups } from '../event/sections';
 import { daysOf } from '../event/when';
 import { addDays, dayLabel, isDate, monthOf, plusMonths, todaySeoul, weekdayName } from '../reservation/seoul';
 import type { IconName } from '../ui/kit';
+import { Dialog } from '../web/dialog';
 import { byClock, clock, fullDay } from '../web/format';
 import { Go } from '../web/Go';
 import { Icon } from '../web/Icon';
@@ -372,6 +374,10 @@ function Calendar({ today, tab, filter, applied, mine, loggedIn, day, mineOnly, 
   const past = useAppliedEvents(mineOnly, 'PAST');
   const grid = useRef<HTMLDivElement>(null);
   const keyboard = useRef(false);
+  // 넓은 화면은 누른 날의 행사를 창으로, 폰 너비는 달력 아래 목록으로 본다
+  const [opened, setOpened] = useState(false);
+  // 다른 화면으로 가면 닫는다 (창은 모든 화면 위에 뜬다)
+  useFocusEffect(useCallback(() => () => setOpened(false), []));
   const next = plusMonths(month, 1);
   const days = Array.from({ length: GRID_DAYS }, (_, i) => addDays(from, i)).slice(0, addDays(from, GRID_DAYS - 7) < next ? GRID_DAYS : GRID_DAYS - 7);
 
@@ -408,6 +414,25 @@ function Calendar({ today, tab, filter, applied, mine, loggedIn, day, mineOnly, 
   const settled = (mineOnly || (!!events.data && !events.isPlaceholderData)) && (!q || (!!search.data && !search.isPlaceholderData));
   const here = byDay.get(day) ?? [];
   const [year, m] = month.split('-').map(Number);
+  const dayEvents = (
+    <div aria-live="polite">
+      {here.map((e) => (
+        <div key={e.eventId} className="list-row">
+          <span className="row-ic">
+            <Icon name="events" />
+          </span>
+          <div className="row-main">
+            <b>{e.title}</b>
+            <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? APPLIED.label : closedMark(e)?.label].filter(Boolean).join(', ')}</span>
+          </div>
+          <Go className="smallbtn" href={`/events/${e.eventId}`} aria-label={`${e.title} 자세히 보기`}>
+            자세히
+          </Go>
+        </div>
+      ))}
+      {here.length ? null : <p className="meta">{!settled ? '불러오고 있어요' : mineOnly ? '신청한 일정이 없어요' : `등록된 ${what}가 없어요`}</p>}
+    </div>
+  );
   return (
     <>
       <div className="cal-head">
@@ -449,7 +474,10 @@ function Calendar({ today, tab, filter, applied, mine, loggedIn, day, mineOnly, 
               aria-current={d === today ? 'date' : undefined}
               aria-label={`${fullDay(d)}, ${noun} ${list.length}개${dotted ? `, 신청한 ${noun} 있음` : ''}`}
               tabIndex={d === day ? 0 : -1}
-              onClick={() => pick(d)}
+              onClick={() => {
+                pick(d);
+                setOpened(window.matchMedia('(min-width: 768px)').matches);
+              }}
             >
               <span className="cal-num">
                 {Number(d.slice(8))}
@@ -470,24 +498,16 @@ function Calendar({ today, tab, filter, applied, mine, loggedIn, day, mineOnly, 
       {events.data?.truncated ? <p className="notice">{`${what}가 많아 일부만 보여요. 필터로 좁혀 주세요.`}</p> : null}
       <section className="panel day-list">
         <h2>{dayLabel(day)}</h2>
-        <div aria-live="polite">
-          {here.map((e) => (
-            <div key={e.eventId} className="list-row">
-              <span className="row-ic">
-                <Icon name="events" />
-              </span>
-              <div className="row-main">
-                <b>{e.title}</b>
-                <span>{[clock(e) ?? '시간 미정', e.placeName, e.status === 'CANCELED' ? '취소됨' : isMine(e) ? APPLIED.label : closedAhead(e) ? '신청 마감' : undefined].filter(Boolean).join(', ')}</span>
-              </div>
-              <Go className="smallbtn" href={`/events/${e.eventId}`} aria-label={`${e.title} 자세히 보기`}>
-                자세히
-              </Go>
-            </div>
-          ))}
-          {here.length || !settled ? null : <p className="meta">{mineOnly ? '신청한 일정이 없어요' : `등록된 ${what}가 없어요`}</p>}
-        </div>
+        {dayEvents}
       </section>
+      {opened ? (
+        <Dialog title={dayLabel(day)} onClose={() => setOpened(false)}>
+          <div className="day-events">{dayEvents}</div>
+          <button className="secondary" type="button" onClick={() => setOpened(false)}>
+            닫기
+          </button>
+        </Dialog>
+      ) : null}
     </>
   );
 }

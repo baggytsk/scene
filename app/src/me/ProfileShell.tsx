@@ -21,9 +21,9 @@ type Item = { href: string; label: string; icon: IconName; on: (path: string) =>
 
 const ACTIVITY: Item[] = [
   { href: '/my', label: '프로필', icon: 'my', on: (p) => p === '/my' || p === '/me/profile' || p === '/me/position' || p === '/me/real-name' },
-  { href: '/me/applications', label: '신청한 행사와 클래스', icon: 'events', on: (p) => p === '/me/applications' },
-  { href: '/me/scraps', label: '스크랩한 행사와 클래스', icon: 'scrap', on: (p) => p === '/me/scraps' },
-  { href: '/me/posts', label: '내 활동', icon: 'post', on: (p) => p === '/me/posts' },
+  { href: '/me/applications', label: '신청한 행사', icon: 'events', on: (p) => p === '/me/applications' },
+  { href: '/me/scraps', label: '스크랩한 행사', icon: 'scrap', on: (p) => p === '/me/scraps' },
+  { href: '/me/posts', label: '내 글과 댓글', icon: 'post', on: (p) => p === '/me/posts' },
   { href: '/me/clubs', label: '가입 신청 현황', icon: 'joined', on: (p) => p === '/me/clubs' },
 ];
 

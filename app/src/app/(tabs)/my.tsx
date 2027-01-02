@@ -118,8 +118,8 @@ function Profile({ me }: { me: Me }) {
         {nav ? null : <View style={{ paddingTop: space.xs }}><Divider flat /></View>}
         {nav && signedIn ? (
           <View style={{ flexDirection: 'row', gap: space.md }}>
-            <StatCard label="신청한 행사와 클래스" value={applied} unit="건" onPress={() => router.push('/me/applications')} />
-            <StatCard label="스크랩한 행사와 클래스" value={scrapped} unit="건" onPress={() => router.push('/me/scraps')} />
+            <StatCard label="신청한 행사" value={applied} unit="건" onPress={() => router.push('/me/applications')} />
+            <StatCard label="스크랩한 행사" value={scrapped} unit="건" onPress={() => router.push('/me/scraps')} />
             <StatCard label="내 동아리" value={active.length} unit="개" onPress={() => router.push('/club')} />
             {pending ? <StatCard label="가입 신청 현황" value={pending} unit="건" onPress={() => router.push('/me/clubs')} /> : null}
           </View>

@@ -53,13 +53,13 @@ public class MembershipQueryService {
             @Nullable Instant lastActiveAt, @Nullable Integer pendingApprovals, @Nullable Instant joinedAt) {
     }
 
-    /** 부원의 역할. 이름은 바꿀 수 있어 운영진인지 · 매니저(한 사람만 쓰는 역할)인지는 표시로 본다 */
-    public record RoleRef(UUID roleId, String name, boolean staff, boolean manager) {
+    /** 부원의 역할. {@code staff}는 앱 빌드 10까지만 읽는다 */
+    public record RoleRef(UUID roleId, String name, boolean staff) {
 
-        /** {@code role_public_id · role_name · role_staff · role_manager} 열 */
+        /** {@code role_public_id · role_name · role_staff} 열 */
         static RoleRef of(ResultSet rs) throws SQLException {
             return new RoleRef(rs.getObject("role_public_id", UUID.class), rs.getString("role_name"),
-                    rs.getBoolean("role_staff"), rs.getBoolean("role_manager"));
+                    rs.getBoolean("role_staff"));
         }
     }
 
@@ -117,7 +117,7 @@ public class MembershipQueryService {
         List<MyClub> items = jdbc.sql("""
                         SELECT c.public_id, c.name, c.type, s.public_id AS school_public_id, s.name AS school_name,
                                p.public_id AS cover_public_id, m.status, r.public_id AS role_public_id,
-                               r.name AS role_name, r.staff AS role_staff, r.member_user_id IS NOT NULL AS role_manager,
+                               r.name AS role_name, r.staff AS role_staff,
                                c.owner_user_id = m.user_id AS owner, m.applied_at, m.joined_at,
                                coalesce(m.nickname, u.nickname) AS nickname,
                                (SELECT count(*) FROM (

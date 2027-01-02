@@ -360,12 +360,12 @@ function MemberHome({ me }: { me: Me }) {
             )}
             <Go className="list-row" href="/me/applications">
               <span className="row-main">
-                <b>신청한 행사와 클래스</b>
+                <b>신청한 행사</b>
               </span>
             </Go>
             <Go className="list-row" href="/me/scraps">
               <span className="row-main">
-                <b>스크랩한 행사와 클래스</b>
+                <b>스크랩한 행사</b>
               </span>
             </Go>
           </section>

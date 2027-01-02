@@ -1,5 +1,5 @@
 import { monthDay, seoulDate, timeLabel, todaySeoul } from '../reservation/seoul';
-import type { AppliedEvent, EventCard, EventDetail } from './api';
+import type { EventCard, EventDetail } from './api';
 import { isClass, isInstagram, isShow, priceLabel, seatsLabel } from './codes';
 import { applyStep, applyWord, canMark, externalClosed, feeOf, noApply } from './detail';
 
@@ -15,33 +15,8 @@ export const APPLIED: EventBadge = { label: '신청했어요', tone: 'applied' }
 
 /** 클래스 묶음에서 마감 임박으로 보는 날 */
 const SOON_DAYS = 7;
-/** 이만큼 남으면 주황 */
-const SOON_TONE_DAYS = 5;
-
-/** 신청 마감이 지났고 아직 끝나지 않은 행사 */
-export const closedAhead = (e: AppliedEvent) => 'applyClosed' in e && e.applyClosed && (!!e.weekly || Date.parse(e.endsAt) > Date.now());
-/** 같은 날에는 신청 마감이 지난 행사를 뒤로 */
-export const closedLast = (a: AppliedEvent, b: AppliedEvent) => Number(closedAhead(a)) - Number(closedAhead(b));
-/** 목록 순서: 날짜, 신청 마감이 지났나, 시각 (서버와 같다) */
-export const byDate = (a: AppliedEvent, b: AppliedEvent) => seoulDate(a.startsAt).localeCompare(seoulDate(b.startsAt)) || closedLast(a, b) || Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
 const isClosed = (e: Pick<EventCard, 'applyClosed' | 'closesAt'>) => e.applyClosed || (!!e.closesAt && Date.parse(e.closesAt) <= Date.now());
-
-/** 카드의 배지, 두 개까지: 신청함, 신청 마감, 얼리버드 마감, 원데이(없으면 수시 신청), 관람. 앞 서버에는 oneDay가 없다 */
-export function badgesOf(e: Pick<EventCard, 'status' | 'applyClosed' | 'closesAt' | 'source' | 'kinds' | 'applyMethod' | 'oneDay'>, applied = false): EventBadge[] {
-  const soft = (label: string) => ({ label, tone: 'soft' as const });
-  if (e.status === 'CANCELED') return [soft('취소됨')];
-  const d = e.source?.details;
-  const until = (name: string, left: number) => (left <= 0 ? { label: `오늘 ${name} 마감`, tone: 'urgent' as const } : { label: `${name} 마감 D-${left}`, tone: left <= SOON_TONE_DAYS ? ('soon' as const) : ('soft' as const) });
-  // 읽어 둔 사이에 마감이 지났을 수 있다
-  const closed = isClosed(e);
-  const closing = closed ? soft('신청 마감') : e.closesAt ? until('신청', daysTo(lastDay(e.closesAt))) : undefined;
-  const open = closed ? undefined : e.oneDay === true ? soft('원데이 신청 가능') : !e.closesAt && isClass(e.kinds) && anytime(e) ? soft('수시 신청') : undefined;
-  const early = !closed && d?.earlyBirdOn ? daysTo(d.earlyBirdOn) : -1;
-  return [applied ? APPLIED : undefined, closing, early >= 0 ? until('얼리버드', early) : undefined, open, d?.viewing === 'YES' ? soft('관람 가능') : undefined]
-    .filter((b): b is EventBadge => !!b)
-    .slice(0, 2);
-}
 
 /** 먼저 오는 날: 신청 마감과 얼리버드 마감 가운데 */
 function dueOn(e: Pick<EventCard, 'closesAt' | 'source'>): { day: string; early: boolean } | undefined {

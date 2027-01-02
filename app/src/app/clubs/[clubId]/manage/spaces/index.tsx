@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { isWeb } from '../../../../../auth/tokens';
 import { messageOf } from '../../../../../api/errors';
 import { ManageScreen, useManaged } from '../../../../../club/manage';
-import { usePendingReservations, useResources } from '../../../../../reservation/api';
+import { usePendingReservations, useReorderResources, useResources } from '../../../../../reservation/api';
 import { maintenanceState } from '../../../../../reservation/codes';
 import { openText } from '../../../../../reservation/hours';
 import { monthDay } from '../../../../../reservation/seoul';
 import { ListLoading, MenuRow } from '../../../../../ui/blocks';
-import { ErrorState, Note, Section, Text } from '../../../../../ui/kit';
+import { ErrorState, ErrorText, Note, Section, Text } from '../../../../../ui/kit';
+import { DragList, DragScroll, HANDLE_WIDTH } from '../../../../../ui/DragList';
 import { color, space, type } from '../../../../../ui/tokens';
 
 /** S-45 연습 공간 관리 */
@@ -18,6 +19,14 @@ export default function Spaces() {
   const requests = usePendingReservations(clubId, approver).data?.items?.length ?? 0;
   const list = useResources(clubId);
   const spaces = list.data?.items ?? [];
+  const reorder = useReorderResources(clubId);
+  /** 그사이 목록이 바뀌어 저장하지 못했으면 다시 읽는다 */
+  const saveOrder = (next: { resourceId: string }[]) =>
+    reorder.mutateAsync(next.map((i) => i.resourceId)).catch((e: unknown) => {
+      void list.refetch();
+      throw e;
+    });
+  const canMove = list.data?.reorderable === true && spaces.length > 1;
   const table = isWeb && useWindowDimensions().width > 1023;
 
   return (
@@ -27,10 +36,10 @@ export default function Spaces() {
       ) : !list.data ? (
         <ErrorState message={messageOf(list.error)} onRetry={() => void list.refetch()} />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
+        <DragScroll showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.xl, paddingBottom: space.xxl }}>
           <View>
             {table && spaces.length ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, paddingRight: canMove ? HANDLE_WIDTH : 0, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
                 <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>공간</Text>
                 <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>정원</Text>
                 <Text style={[type.captionStrong, { flex: 1, minWidth: 0, color: color.sub }]}>예약 방식</Text>
@@ -39,9 +48,15 @@ export default function Spaces() {
                 <Text style={[type.captionStrong, { width: 72, textAlign: 'right', color: color.sub }]}>관리</Text>
               </View>
             ) : null}
-            {spaces.map((r, i) =>
+            <DragList
+              items={spaces}
+              keyOf={(r) => r.resourceId}
+              nameOf={(r) => r.name}
+              off={!canMove}
+              onReorder={saveOrder}
+              render={(r) =>
               table ? (
-                <Pressable key={r.resourceId} accessibilityRole="button" accessibilityLabel={r.name} onPress={() => router.push(`/clubs/${clubId}/manage/spaces/${r.resourceId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.line }, pressed && { opacity: 0.7 }]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={r.name} onPress={() => router.push(`/clubs/${clubId}/manage/spaces/${r.resourceId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, }, pressed && { opacity: 0.7 }]}>
                   <Text style={[type.bodyStrong, { flex: 1.2, minWidth: 0 }]} numberOfLines={1}>{r.maintenance ? `${r.name}, ${maintenanceState(r.maintenance)}` : r.name}</Text>
                   <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]}>{r.capacity ? `${r.capacity}명` : ''}</Text>
                   <Text style={[type.caption, { flex: 1, minWidth: 0, color: color.sub }]}>{r.approvalMode === 'AUTO' ? '바로 예약' : '승인 필요'}</Text>
@@ -51,8 +66,8 @@ export default function Spaces() {
                 </Pressable>
               ) : (
               <MenuRow
-                key={r.resourceId}
-                last={i === spaces.length - 1}
+                last
+                right={canMove ? null : undefined}
                 icon="place"
                 title={r.name}
                 sub={[
@@ -64,8 +79,10 @@ export default function Spaces() {
                 badge={r.maintenance && maintenanceState(r.maintenance)}
                 onPress={() => router.push(`/clubs/${clubId}/manage/spaces/${r.resourceId}`)}
               />
-              ),
-            )}
+              )
+              }
+            />
+            <ErrorText>{reorder.error ? messageOf(reorder.error) : undefined}</ErrorText>
             {spaces.length ? null : <Note>연습실을 추가하면 부원이 예약할 수 있어요.</Note>}
           </View>
           <View>
@@ -78,7 +95,7 @@ export default function Spaces() {
             ) : null}
             <MenuRow last icon="plus" title="공간 추가하기" onPress={() => router.push(`/clubs/${clubId}/manage/spaces/new`)} />
           </View>
-        </ScrollView>
+        </DragScroll>
       )}
     </ManageScreen>
   );

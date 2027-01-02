@@ -20,7 +20,6 @@ export type JoinQuestion = components['schemas']['JoinQuestion'];
 export type PracticeTime = components['schemas']['PracticeTime'];
 export type JoinSettingsRequest = components['schemas']['JoinSettingsRequest'];
 export type RoleRequest = components['schemas']['RoleRequest'];
-type ManagerRequest = components['schemas']['ManagerRequest'];
 
 /**
  * 질의 키. 동아리 한 곳의 쓰기는 ['club', clubId] 앞머리 전체와 내 동아리 목록을 무효화한다
@@ -102,7 +101,7 @@ export function useMyClubs(enabled: boolean) {
 }
 
 /**
- * 이 서버가 거절 사유, 정기 예약의 부원, 예약 가능 시간, 물품 장소, 가입 질문, 카테고리, 지난 부원, 이름 바꾸기, 매니저를 아는가.
+ * 이 서버가 거절 사유, 정기 예약의 부원, 예약 가능 시간, 물품 장소, 가입 질문, 카테고리, 지난 부원, 이름 바꾸기를 아는가.
  * 새 글 수가 함께 생겨 그것으로 안다. 앞 서버로 되돌린 동안 새 칸과 들어가는 줄을 숨긴다 (보이면 적은 것이 말없이 사라진다)
  */
 export function useKnowsNewFields(clubId: string, enabled = true) {
@@ -357,14 +356,6 @@ export function useSaveRole(clubId: string) {
     return roleId
       ? unwrap(api.PUT('/clubs/{clubId}/roles/{roleId}', { params: { path: { clubId, roleId } }, body }))
       : unwrap(api.POST('/clubs/{clubId}/roles', { params: { path: { clubId } }, body }));
-  });
-}
-
-/** 매니저로 정하거나, 이미 매니저면 이름과 권한을 고친다. permissionsVersion은 역할 저장과 같다 */
-export function useSetManager(clubId: string) {
-  return useClubWrite(clubId, ({ userId, ...manager }: { userId: string } & Omit<ManagerRequest, 'permissionsVersion'>) => {
-    const body: Required<ManagerRequest> = { ...manager, permissionsVersion: 2 };
-    return unwrap(api.PUT('/clubs/{clubId}/members/{userId}/manager', { params: { path: { clubId, userId } }, body }));
   });
 }
 

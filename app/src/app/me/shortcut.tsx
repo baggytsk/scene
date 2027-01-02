@@ -32,12 +32,12 @@ export default function Shortcut() {
     <ProfileShell><Screen wide={isWeb}>
       <Header title="홈 바로가기 설정" />
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xxl }}>
-        <Note>홈에서 '동방 예약'을 누르면 고른 공간이 열려요. 고르지 않으면 마지막으로 예약한 곳이 열려요.</Note>
-        <Row title="마지막 예약한 곳" sub="예약한 적이 없으면 가장 먼저 가입한 동아리" right={<Picked on={!saved.data} />} onPress={() => void saveShortcut(null)} />
+        <Note>홈에서 동방 예약을 누르면 여기서 고른 곳이 열려요.</Note>
+        <Row title="마지막 예약한 곳" right={<Picked on={!saved.data} />} onPress={() => void saveShortcut(null)} />
         {active.map((c) => (
           <Spaces key={c.clubId} club={c} saved={saved.data ?? null} />
         ))}
-        <Note>{isWeb ? '이 브라우저에만 저장돼요. 로그아웃하면 처음으로 돌아가요.' : '이 폰에만 저장돼요. 로그아웃하면 처음으로 돌아가요.'}</Note>
+        <Note>{isWeb ? '이 브라우저에만 저장돼요.' : '이 폰에만 저장돼요.'}</Note>
       </ScrollView>
     </Screen></ProfileShell>
   );

@@ -8,6 +8,7 @@ import { useEventList } from '../event/api';
 import { NO_FILTER } from '../event/filter';
 import { todaySeoul } from '../reservation/seoul';
 import { CONTACT_EMAIL } from '../contact';
+import { KakaoMark } from '../web/Icon';
 import { Page } from '../web/Page';
 
 /** 웹 로그인. 애플 로그인은 iPhone 앱에만 있어 안내만 둔다 */
@@ -85,7 +86,8 @@ export default function Login() {
           </p>
         ) : null}
         <button className="kakao" type="button" onClick={kakao} disabled={busy}>
-          카카오로 시작하기
+          <KakaoMark />
+          카카오 로그인
         </button>
         <div className="auth-alt">
           <button className="textbtn" type="button" onClick={look}>

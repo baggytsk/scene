@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { components } from '../api/schema';
 import { exceptMe, queryClient } from '../queryClient';
 import { clearShortcut } from '../reservation/shortcut';
-import { closeStacked, takeReturn } from './returnTo';
+import { closeStacked, leaveTo, takeReturn } from './returnTo';
 import { memberUnknown, readMe } from './session';
 import { signupDraft } from './signupDraft';
 import { APPLE_USER_KEY, saveTokens } from './tokens';
@@ -49,7 +49,7 @@ export async function finishLogin(data: LoginResponse, appleUser?: string): Prom
     queryClient.removeQueries(exceptMe);
     closeStacked();
   }
-  router.replace((takeReturn(me) ?? '/home') as '/home');
+  leaveTo(takeReturn(me) ?? '/home');
   // 앞 버전 서버는 로그인하면 탈퇴를 바로 취소한다
   if ('withdrawalCanceled' in data && data.withdrawalCanceled) {
     notifyWithdrawalCanceled();

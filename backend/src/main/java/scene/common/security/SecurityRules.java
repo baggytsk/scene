@@ -125,7 +125,7 @@ public final class SecurityRules {
                         "/clubs/{clubId}/reservations/{reservationId}/reject",
                         "/clubs/{clubId}/reservations/{reservationId}/return/confirm",
                         "/clubs/{clubId}/reservations/{reservationId}/cancel").hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/clubs/{clubId}/resources/{resourceId}",
+                .requestMatchers(PUT, "/clubs/{clubId}/resources/order", "/clubs/{clubId}/resources/{resourceId}",
                         "/clubs/{clubId}/resources/{resourceId}/maintenance").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/resources/{resourceId}",
                         "/clubs/{clubId}/resources/{resourceId}/blocks/{reservationId}",
@@ -141,7 +141,7 @@ public final class SecurityRules {
                 .requestMatchers(POST, "/clubs/{clubId}/items", "/clubs/{clubId}/items/{itemId}/reservations",
                         "/clubs/{clubId}/item-reservations/{reservationId}/return")
                         .hasAuthority(SceneAuthorities.ACTIVE)
-                .requestMatchers(PUT, "/clubs/{clubId}/items/{itemId}").hasAuthority(SceneAuthorities.ACTIVE)
+                .requestMatchers(PUT, "/clubs/{clubId}/items/order", "/clubs/{clubId}/items/{itemId}").hasAuthority(SceneAuthorities.ACTIVE)
                 .requestMatchers(DELETE, "/clubs/{clubId}/items/{itemId}").hasAuthority(SceneAuthorities.ACTIVE)
                 // 정기 예약: 활동 회원 + 메서드의 예약 승인 권한 확인
                 .requestMatchers(GET, "/clubs/{clubId}/recurring-reservations").hasAuthority(SceneAuthorities.ACTIVE)

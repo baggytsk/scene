@@ -1,7 +1,6 @@
-import { Redirect } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { takeReturn } from '../auth/returnTo';
+import { leaveTo, takeReturn } from '../auth/returnTo';
 import { useMe, useMemberKnown } from '../auth/session';
 import { MemberError } from '../auth/WithdrawalGate';
 import { color, size } from '../ui/tokens';
@@ -26,17 +25,13 @@ export default function Start() {
     return <Leave to="/login" />;
   }
   target.current ??= takeReturn(me.data) ?? '/home';
-  return <Leave to={target.current as '/home'} />;
+  return <Leave to={target.current} />;
 }
 
 /** 다음 화면이 뜰 때까지 로고를 남겨 둔다 */
-function Leave({ to }: { to: '/home' | '/login' }) {
-  return (
-    <>
-      <Splash />
-      <Redirect href={to} />
-    </>
-  );
+function Leave({ to }: { to: string }) {
+  useEffect(() => leaveTo(to), [to]);
+  return <Splash />;
 }
 
 function Splash() {

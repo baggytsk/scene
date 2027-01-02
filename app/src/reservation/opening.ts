@@ -3,6 +3,9 @@ import { addDays, monthDay, dayLabel, weekday } from './seoul';
 /** 매주 열리는 공간의 가장 짧은 기간. 이보다 짧으면 다음에 열릴 때까지 빈 날이 생긴다 */
 export const WEEKLY_MIN_DAYS = 7;
 
+/** '항상 열려 있어요'로 저장하는 기간. 서버가 받는 가장 긴 기간 */
+export const ALWAYS_DAYS = 365;
+
 /**
  * 공간 설정의 미리보기에만 쓴다 (저장하기 전이라 서버가 모르는 값). 예약 화면은 서버가 준 bookableUntil을 쓴다.
  * 기간은 열린 날을 넣어 센다: 매일이면 오늘부터, 매주면 가장 최근의 여는 요일(오늘 포함)부터.

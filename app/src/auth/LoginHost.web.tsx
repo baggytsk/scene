@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { KakaoMark } from '../web/Icon';
 import { Dialog, toast } from '../web/dialog';
 import { startKakaoLogin } from './kakao';
 import { forgetReturn, onLoginNeeded } from './returnTo';
@@ -22,7 +23,8 @@ export function LoginHost() {
   return (
     <Dialog stack title="로그인이 필요해요" message="로그인하면 보던 화면으로 바로 돌아와요." onClose={close}>
       <button className="kakao" type="button" onClick={kakao}>
-        카카오로 시작하기
+        <KakaoMark />
+        카카오 로그인
       </button>
       <button className="textbtn" type="button" onClick={close}>
         계속 둘러보기

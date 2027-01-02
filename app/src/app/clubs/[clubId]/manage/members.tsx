@@ -5,7 +5,7 @@ import { messageOf } from '../../../../api/errors';
 import { useMe } from '../../../../auth/session';
 import { covers, useAssignRoles, useMembers, useRoles, type Member } from '../../../../club/api';
 import { PERMISSIONS } from '../../../../club/codes';
-import { lockedReason, memberName, memberRole, operating, roleName } from '../../../../club/members';
+import { lockedReason, memberName, memberRole, operating } from '../../../../club/members';
 import { ManageScreen, useManaged } from '../../../../club/manage';
 import { ListLoading, RadioCard } from '../../../../ui/blocks';
 import { Avatar, Button, Check, Empty, ErrorState, ErrorText, HeaderNote, InfoRow, SearchField, Sheet, Sub, Text, confirm, notify, useStacked } from '../../../../ui/kit';
@@ -52,12 +52,7 @@ export default function ManageMembers() {
   const doAssign = async () => {
     setError(undefined);
     if (!target) return;
-    const managers = chosen.filter((m) => m.role.manager).length;
-    const warnings = [
-      operating(target.permissions) && `${chosen.length}명이 ${target.permissions.map((p) => PERMISSIONS[p]).join(', ')} 권한을 받아요.`,
-      managers > 0 && `매니저 ${managers}명은 매니저 이름과 권한이 사라져요.`,
-    ].filter(Boolean);
-    if (warnings.length && !(await confirm(`${chosen.length}명의 역할을 바꿀까요?`, warnings.join(' '), '바꾸기'))) return;
+    if (operating(target.permissions) && !(await confirm(`${chosen.length}명의 역할을 바꿀까요?`, `${chosen.length}명이 ${target.permissions.map((p) => PERMISSIONS[p]).join(', ')} 권한을 받아요.`, '바꾸기'))) return;
     try {
       const res = await assign.mutateAsync({ roleId: target.roleId, userIds: chosen.map((m) => m.userId) });
       notify(res.changed ? `${res.changed}명의 역할을 바꿨어요` : '바뀐 부원이 없어요');
@@ -72,7 +67,7 @@ export default function ManageMembers() {
     <View style={{ gap: space.md }}>
       {roles.data ? (
         <View>
-          <InfoRow label="바꿀 역할" value={target ? roleName(target) : '고르기'} onPress={() => setPicking(true)} />
+          <InfoRow label="바꿀 역할" value={target ? target.name : '고르기'} onPress={() => setPicking(true)} />
         </View>
       ) : roles.error ? (
         <View style={{ gap: space.sm }}>
@@ -152,7 +147,7 @@ export default function ManageMembers() {
         keyboardShouldPersistTaps="handled"
       />
       {picking ? (
-        <Sheet pinned title="바꿀 역할" message="역할은 한 사람에게 하나만 줄 수 있어요." onClose={() => setPicking(false)}>
+        <Sheet pinned title="바꿀 역할" onClose={() => setPicking(false)}>
           <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space.sm }}>
             {items.map((r) => {
               const off = !owner && !covers(perms, r.permissions);
@@ -160,7 +155,7 @@ export default function ManageMembers() {
                 <RadioCard
                   key={r.roleId}
                   outline
-                  title={roleName(r)}
+                  title={r.name}
                   sub={[r.permissions.map((p) => PERMISSIONS[p]).join(', ') || '보기만', off ? '내게 없는 권한이 있어 줄 수 없어요' : ''].filter(Boolean).join('\n')}
                   on={r.roleId === roleId}
                   disabled={off}

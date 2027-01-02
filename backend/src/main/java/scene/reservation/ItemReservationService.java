@@ -67,7 +67,7 @@ public class ItemReservationService {
         ReservationStore.ClubRow club = store.findClub(clubId);
         List<ItemView> items = items(club, null);
         return new ItemList(items, open(club, userId, false, " AND r.owner_user_id = :me", Map.of("me", userId)),
-                (int) items.stream().filter(i -> i.current() == null).count());
+                (int) items.stream().filter(i -> i.current() == null).count(), true);
     }
 
     @RequiresClubMember
@@ -182,7 +182,7 @@ public class ItemReservationService {
                 .list());
     }
 
-    /** 살아 있는 물품, 이름순. {@code itemId}가 있으면 그것만 */
+    /** 살아 있는 물품, 정한 순서. {@code itemId}가 있으면 그것만 */
     private List<ItemView> items(ReservationStore.ClubRow club, @Nullable UUID itemId) {
         Instant now = clock.instant();
         return jdbc.sql("""
@@ -200,8 +200,7 @@ public class ItemReservationService {
                         ) l ON true
                         WHERE s.club_id = :club AND s.kind = 'ITEM' AND s.deleted_at IS NULL
                           AND (CAST(:item AS uuid) IS NULL OR s.public_id = :item)
-                        ORDER BY lower(s.name COLLATE "C"), s.id
-                        """)
+                        """ + ReservationStore.IN_ORDER)
                 .param("club", club.id())
                 .param("now", ReservationStore.utc(now))
                 .param("item", itemId)

@@ -45,7 +45,6 @@ public class MembershipService {
     private final NotificationWriter notifications;
     private final EntityManager em;
     private final JdbcClient jdbc;
-    private final ManagerRoles managerRoles;
     private final ClubAccess access;
     private final JoinQuestionService questions;
     private final Clock clock;
@@ -53,7 +52,7 @@ public class MembershipService {
 
     MembershipService(ClubRepository clubs, ClubRoleRepository roles, ClubMembershipRepository memberships,
             MembershipHistoryRepository history, UserRepository users, NotificationWriter notifications,
-            EntityManager em, JdbcClient jdbc, ManagerRoles managerRoles, ClubAccess access,
+            EntityManager em, JdbcClient jdbc, ClubAccess access,
             JoinQuestionService questions, Clock clock, ApplicationEventPublisher events) {
         this.clubs = clubs;
         this.roles = roles;
@@ -63,7 +62,6 @@ public class MembershipService {
         this.notifications = notifications;
         this.em = em;
         this.jdbc = jdbc;
-        this.managerRoles = managerRoles;
         this.access = access;
         this.questions = questions;
         this.clock = clock;
@@ -234,7 +232,6 @@ public class MembershipService {
         membership.end(reason, clock.instant());
         history.save(new MembershipHistory(club.getId(), membership.getUserId(), action, actorId, from, null, null));
         checkOwner();
-        managerRoles.remove(club.getId(), membership.getUserId());
         events.publishEvent(new MembershipEnded(club.getId(), membership.getUserId(), actorId, clock.instant()));
     }
 

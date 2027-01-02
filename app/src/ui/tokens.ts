@@ -130,7 +130,7 @@ export const color = {
   onStageSub: palette.grey300,
   onStageError: palette.pinkLight,
   /** 로그인 배경이 아래로 갈수록 바탕에 묻힌다 */
-  stageFade: 'linear-gradient(rgba(10, 10, 10, 0.55), rgba(10, 10, 10, 0.2) 35%, rgba(10, 10, 10, 1))',
+  stageFade: 'linear-gradient(rgba(10, 10, 10, 0.3), rgba(10, 10, 10, 0) 25%, rgba(10, 10, 10, 0.1) 60%, rgba(10, 10, 10, 0.9))',
   coverShade: 'linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0))',
   kakao: palette.kakao,
   onKakao: palette.grey900,

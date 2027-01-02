@@ -19,7 +19,7 @@ public enum ClubPermission {
     MEMBER_MANAGE,
     CLUB_MANAGE;
 
-    /** 운영 권한: 글쓰기 · 예약하기를 뺀 전부. 운영진 역할과 매니저로만 새로 줄 수 있다 */
+    /** 운영 권한: 글쓰기 · 예약하기를 뺀 전부. 가입 기본 역할에는 새로 넣을 수 없다 */
     static final Set<ClubPermission> OPERATION =
             Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(POST_WRITE, RESERVATION_CREATE)));
 }

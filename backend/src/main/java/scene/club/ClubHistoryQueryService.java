@@ -50,7 +50,7 @@ public class ClubHistoryQueryService {
     public record RoleState(String name, List<ClubPermission> permissions) {
     }
 
-    /** @param member 매니저 역할이면 그 사람. 함께 쓰는 역할이거나 그 회원이 탈퇴했으면 없음 */
+    /** @param member 한 사람만 쓰던 역할의 지난 기록이면 그 사람. 그 밖이거나 그 회원이 탈퇴했으면 없음 */
     public record RoleRecord(String action, UUID roleId, @Nullable RoleState before, @Nullable RoleState after,
             Person actor, @Nullable Person member, Instant createdAt) {
     }

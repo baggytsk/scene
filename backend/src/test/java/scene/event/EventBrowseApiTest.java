@@ -482,6 +482,12 @@ class EventBrowseApiTest {
                 .andExpect(jsonPath("$.items[1].applyClosed").value(true)).andExpect(jsonPath("$.total").value(3));
         search("배틀").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(open, closed, later)));
         window(today.minusDays(14)).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(ended, open, closed, later)));
+
+        // 사전 신청이 끝났어도 현장에서 살 수 있으면 시각 순서 그대로
+        jdbc.update("UPDATE events SET onsite_also = true WHERE public_id = ?", UUID.fromString(closed));
+        window(today).andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(closed, open, later)))
+                .andExpect(jsonPath("$.items[0].applyClosed").value(true));
+        search("배틀").andExpect(jsonPath("$.items[*].eventId").value(Matchers.contains(closed, open, later)));
     }
 
     private ResultActions window(LocalDate from) throws Exception {

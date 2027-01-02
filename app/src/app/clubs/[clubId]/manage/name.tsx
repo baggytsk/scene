@@ -45,7 +45,7 @@ function Editor({ club, data }: { club: ReturnType<typeof useManaged>['club']; d
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}>
         <Field label="이름" value={name} onChangeText={setName} error={error} placeholder="2~30자" maxLength={30} />
         {checking && next !== data.name ? <Note>쓸 수 있는 이름인지 확인하는 중이에요.</Note> : notice}
-        <Note>이름은 30일에 한 번 바꿀 수 있어요. 전 이름으로 되돌리는 것도 한 번으로 세요.</Note>
+        <Note>이름은 30일에 한 번만 바꿀 수 있어요.</Note>
       </ScrollView>
     </ManageScreen>
   );

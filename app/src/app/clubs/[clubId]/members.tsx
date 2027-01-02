@@ -7,7 +7,7 @@ import { messageOf } from '../../../api/errors';
 import { useApplicants, useKnowsNewFields, useMembers, type Member } from '../../../club/api';
 import { useManaged } from '../../../club/manage';
 import { GENRES } from '../../../club/codes';
-import { cohortText, genresText, memberName, memberRole, roleName } from '../../../club/members';
+import { cohortText, genresText, memberName, memberRole } from '../../../club/members';
 import { Finished, ListLoading, MenuRow } from '../../../ui/blocks';
 import { Avatar, Button, ErrorState, Header, IconButton, Row, Screen, SearchField, Section, Text } from '../../../ui/kit';
 import { color, space, type } from '../../../ui/tokens'; 
@@ -33,18 +33,11 @@ export default function Members() {
     const list = (members.data?.items ?? []).filter((m) => !word || [m.nickname, m.realName, memberRole(m), cohortText(m.cohort), ...m.genres.map((g) => GENRES[g])].some((v) => v?.toLowerCase().includes(word)));
     const groups = new Map<string, { title: string; data: Member[] }>();
     for (const m of list) {
-      // 소유자는 운영진 묶음에. 매니저는 이름이 저마다라 한 묶음으로 따로 센다
-      const key = m.owner || m.role.staff ? 'staff' : m.role.manager ? 'manager' : m.role.roleId;
-      const group = groups.get(key) ?? { title: roleName(m.role), data: [] };
+      const group = groups.get(m.role.roleId) ?? { title: m.role.name, data: [] };
       group.data.push(m);
-      groups.set(key, group);
+      groups.set(m.role.roleId, group);
     }
-    const staff = groups.get('staff');
-    const managers = groups.get('manager');
-    // 묶음 이름은 동아리가 정한 운영진 역할의 이름
-    const staffRole = list.find((m) => m.role.staff)?.role;
-    const rest = [...groups].filter(([key]) => key !== 'staff' && key !== 'manager').map(([, g]) => g);
-    return [...(staff ? [{ ...staff, title: staffRole ? roleName(staffRole) : '운영진' }] : []), ...(managers ? [{ ...managers, title: '매니저' }] : []), ...rest].map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
+    return [...groups.values()].map((g) => ({ ...g, title: `${g.title} ${g.data.length}명` }));
   }, [members.data, q]);
 
   return (
@@ -86,6 +79,7 @@ export default function Members() {
           ListHeaderComponent={
             <View>
               {applicants && !q ? <MenuRow last icon="alert" title="가입 신청" badge={`${PENDING_LABEL} ${applicants}건`} tone="strong" onPress={() => router.push(`/clubs/${clubId}/manage/applications`)} /> : null}
+              {manager && !q && (members.data.items?.length ?? 0) > 1 ? <MenuRow last icon="shield" title="여러 명 역할 바꾸기" onPress={() => router.push(`/clubs/${clubId}/manage/members`)} /> : null}
               {table ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 40, borderBottomWidth: 1, borderBottomColor: color.lineStrong }}>
                   <Text style={[type.captionStrong, { flex: 1.2, minWidth: 0, color: color.sub }]}>닉네임</Text>
@@ -102,7 +96,7 @@ export default function Members() {
               닉네임, 역할, 기수, 장르를 다시 확인해 보세요.
             </Finished>
           }
-          ListFooterComponent={manager && knowsPast ? <MenuRow last icon="club" title="지난 부원" sub="운영진과 부원 관리 권한자만 볼 수 있어요" onPress={() => router.push(`/clubs/${clubId}/manage/past`)} /> : undefined}
+          ListFooterComponent={manager && knowsPast ? <MenuRow last icon="club" title="지난 부원" onPress={() => router.push(`/clubs/${clubId}/manage/past`)} /> : undefined}
           contentContainerStyle={{ paddingBottom: space.xxl }}
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"

@@ -2,6 +2,7 @@ package scene.reservation;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,7 +76,14 @@ public class ResourceService {
     public ResourceList list(UUID clubId) {
         return new ResourceList(store.resources(clubId).stream()
                 .map(r -> ResourceView.of(r, SceneTime.date(clock.instant()), maintenance.current(r.id())))
-                .toList());
+                .toList(), true);
+    }
+
+    /** 순서를 통째로 정한다 */
+    @RequiresClubPermission(ClubPermission.RESOURCE_MANAGE)
+    @Transactional
+    public void reorder(UUID clubId, long userId, List<UUID> resourceIds) {
+        store.reorder(store.lockClub(clubId, userId, ClubPermission.RESOURCE_MANAGE), ResourceKind.SPACE, resourceIds);
     }
 
     private ResourceView view(UUID clubId, UUID resourceId) {
@@ -95,11 +103,12 @@ public class ResourceService {
                         INSERT INTO resources (club_id, kind, name, notice, capacity, approval_mode,
                                                booking_window_days, max_hours, return_record_enabled,
                                                notice_consent_required, open_hour, close_hour,
-                                               booking_open_weekday)
+                                               booking_open_weekday, sort_order)
                         VALUES (:club, 'SPACE', :name, :notice, :capacity, :mode, :window, :maxHours, :returnRecord,
-                                :consent, :openHour, :closeHour, :openWeekday)
+                                :consent, :openHour, :closeHour, :openWeekday, %s)
                         RETURNING public_id
-                        """)
+                        """.formatted(ReservationStore.LAST))
+                .param("kind", ResourceKind.SPACE.name())
                 .param("club", club.id())
                 .param("name", input.name())
                 .param("notice", input.notice())

@@ -205,9 +205,9 @@ public class EventQueryService {
                         (SELECT f.closes_at FROM event_application_forms f WHERE f.event_id = e.id)) END
             END)""";
 
-    /** 날짜순. 같은 날에는 신청 마감이 지난 행사가 뒤로 간다 (끝난 행사는 가르지 않음, 진 12/26) */
+    /** 날짜순. 같은 날에는 신청 마감이 지난 행사가 뒤로 간다. 끝난 행사와 현장에서 살 수 있는 행사는 그대로 둔다 */
     private static final String BY_DATE = " ORDER BY (e.starts_at AT TIME ZONE 'Asia/Seoul')::date, (e.last_ends_at > :now"
-            + " AND (COALESCE((e.source_details ->> 'closed')::boolean, false) OR COALESCE(" + CLOSES_AT + " <= :now, false))),"
+            + " AND NOT e.onsite_also AND (COALESCE((e.source_details ->> 'closed')::boolean, false) OR COALESCE(" + CLOSES_AT + " <= :now, false))),"
             + " e.starts_at, e.id";
 
     private static final String PUBLIC_FILTER = PUBLIC + """
